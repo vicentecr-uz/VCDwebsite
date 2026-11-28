@@ -18,7 +18,7 @@ export function hoistCanvasChrome(scope: ReturnType<typeof createPageScope>) {
   const styles = new Map<Element, Element>();
   const moved = new Map<Element, Comment>();
   const inspectorSelector = '[data-lapse-slot], [data-agentation-toolbar]';
-  const chromeSelector = `.dev-text-action-stack, .site-draw-launcher, [data-dev-overlay], .dev-shortcuts-help, ${inspectorSelector}`;
+  const chromeSelector = `.dev-text-action-stack, .toast-stack--fixed, .site-draw-launcher, [data-dev-overlay], .dev-shortcuts-help, ${inspectorSelector}`;
   const agentationWrappers = new Map<Element, { wrapper: HTMLElement; observer: MutationObserver }>();
   const closingToolbars = new WeakSet<Element>();
   const query = document.querySelector.bind(document);

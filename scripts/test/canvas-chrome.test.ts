@@ -578,3 +578,18 @@ test('inspector viewport overrides use the shell only for tools and restore exac
     properties.forEach(([target, name], index) => expect(Object.getOwnPropertyDescriptor(target, name)).toEqual(descriptors[index]));
   } finally { await f.dispose(); }
 });
+
+test('hoists the fixed toast stack beside the save bar', async () => {
+  const f = fixture('default', true, (frame) => {
+    frame.document.body.insertAdjacentHTML('beforeend', '<div class="toast-stack toast-stack--fixed" data-toast-stack></div><div class="toast-stack" data-toast-stack></div>');
+  });
+  try {
+    await flush();
+    const fixed = f.document.querySelector('.toast-stack--fixed')!;
+    const inline = f.document.querySelector('.toast-stack:not(.toast-stack--fixed)')!;
+    expect(fixed.ownerDocument).toBe(f.shell.document);
+    expect(inline.ownerDocument).toBe(f.document);
+  } finally {
+    await f.dispose();
+  }
+});
