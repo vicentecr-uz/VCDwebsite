@@ -124,6 +124,27 @@ const initialThemeColor = resolveToken('sys.color.srf');
       }
     </script>
     <script>
+      if (!import.meta.env.DEV && import.meta.env.PUBLIC_REMOTE_EDITOR !== '1') {
+        const localOrigin = 'http://localhost:4321';
+        let probing = false;
+        window.addEventListener('keydown', async (event) => {
+          if (event.code !== 'KeyE' || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat || probing) return;
+          try { if (!localStorage.getItem('umami.disabled')) return; } catch { return; }
+          const target = event.target as HTMLElement | null;
+          if (target?.isContentEditable || target?.closest('input, textarea, select')) return;
+          event.preventDefault();
+          probing = true;
+          try {
+            const response = await fetch(`${localOrigin}/api/local-checkout`, { cache: 'no-store', signal: AbortSignal.timeout(1500) });
+            if (response.ok) window.open(localOrigin + location.pathname + location.search + location.hash, '_blank');
+          } catch {
+          } finally {
+            probing = false;
+          }
+        });
+      }
+    </script>
+    <script>
       import { define } from 'sabi-input/core';
       import { bindSafeVh } from '../lib/safeVh';
       define();
