@@ -71,6 +71,7 @@ import { homeRevealConfigWriter } from './scripts/home-reveal-config-writer.mjs'
 import { awardBlockSizeWriter } from './scripts/award-block-size-writer.mjs';
 import { carouselDragTuningWriter } from './scripts/carousel-drag-tuning-writer.mjs';
 import { signupDevApi } from './scripts/signup-dev-api.mjs';
+import { localCheckoutDevApi } from './scripts/local-checkout-dev-api.mjs';
 import { annotationDevWriter } from './scripts/dev-annotations.mjs';
 import { componentNotesDevApi } from './scripts/dev-component-notes.mjs';
 import { debugRecordDevApi } from './scripts/dev-debug-record.mjs';
@@ -2813,6 +2814,7 @@ export default defineConfig({
       homeRevealConfigWriter(),
       awardBlockSizeWriter(),
       signupDevApi(),
+      localCheckoutDevApi(),
       ...(process.env.NODE_ENV === 'production' ? [] : [carouselDragTuningWriter()]),
     ],
     optimizeDeps: {
