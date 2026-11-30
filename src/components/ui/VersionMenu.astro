@@ -34,7 +34,7 @@ const current = versions.find((version) => version.id === value) ?? versions[0] 
     <Hairline />
     <Button emphasis="ghost" align="start" width="fill" class="dev-menu__item" label="Save as new" role="menuitem" data-version-action="save" />
     <Button emphasis="ghost" align="start" width="fill" class="dev-menu__item" label="Rename" role="menuitem" data-version-action="rename" />
-    <Button emphasis="ghost" align="start" width="fill" class="dev-menu__item" label="Delete" role="menuitem" disabled={versions.length <= 1} data-version-action="delete" />
+    <Button emphasis="ghost" align="start" width="fill" class="dev-menu__item dev-version-menu__delete" label="Delete" role="menuitem" disabled={versions.length <= 1} data-version-action="delete" />
   </Menu>
 </div>
 
@@ -143,8 +143,12 @@ const current = versions.find((version) => version.id === value) ?? versions[0] 
       const row = currentRow();
       if (!current || !row) return;
 
+      const lockedWidth = popover.offsetWidth;
+      popover.style.minWidth = `${Math.max(trigger.offsetWidth, lockedWidth)}px`;
+
       const input = doc.createElement('input');
       input.type = 'text';
+      input.size = 1;
       input.className = 'dev-version-menu__rename';
       input.setAttribute('aria-label', 'Version name');
       input.setAttribute('data-native-text-field', '');
@@ -167,6 +171,8 @@ const current = versions.find((version) => version.id === value) ?? versions[0] 
           }
         }
         renderList();
+        popover.style.minWidth = `${trigger.offsetWidth}px`;
+        if (isOpen()) position();
         if (renamed) emit('vcd:version-rename', renamed);
         if (restoreFocus) currentRow()?.focus();
       };
@@ -345,7 +351,10 @@ const current = versions.find((version) => version.id === value) ?? versions[0] 
 
   .dev-version-menu :global(.dev-version-menu__rename) {
     min-height: var(--dev-control-height);
-    width: 100%;
+    field-sizing: content;
+    min-width: 100%;
+    width: auto;
+    max-width: 18em;
     box-sizing: border-box;
     border: 0;
     outline: 0;
@@ -361,5 +370,21 @@ const current = versions.find((version) => version.id === value) ?? versions[0] 
   .dev-version-menu :global(.dev-version-menu__rename:focus-visible) {
     outline: 2px solid var(--sys-color-outline);
     outline-offset: -2px;
+  }
+
+  .dev-version-menu :global(.dev-version-menu__delete) {
+    color: var(--sys-color-error);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .dev-version-menu :global(.dev-version-menu__delete:hover:not(:disabled)) {
+      background: var(--comp-button-danger-container);
+      color: var(--comp-button-danger-label);
+    }
+  }
+
+  .dev-version-menu :global(.dev-version-menu__delete:active:not(:disabled)) {
+    background: var(--comp-button-danger-container-hover);
+    color: var(--comp-button-danger-label);
   }
 </style>
