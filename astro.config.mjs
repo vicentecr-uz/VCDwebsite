@@ -2760,6 +2760,10 @@ const isolatedViteCommandCache = () => ({
 export default defineConfig({
   site: process.env.PUBLIC_SITE_URL || 'https://vicentecr.uz',
   devToolbar: { enabled: false },
+  prefetch: {
+    prefetchAll: true,
+    defaultStrategy: process.env.NODE_ENV === 'production' ? 'viewport' : 'hover',
+  },
   integrations: [
     // known limit: issue #274
     react({ babel: () => ({}) }),
