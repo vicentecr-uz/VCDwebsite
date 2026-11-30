@@ -32,6 +32,7 @@ type PreviewKey =
   | 'ui-panel-actions'
   | 'ui-badge'
   | 'ui-hairline'
+  | 'ui-field-group'
   | 'ui-viewport-selector'
   | 'project-award'
   | 'project-details';
@@ -400,6 +401,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'orientation, ...rest',
     usedOn: ['Not yet adopted — Stage 1 primitive'],
     preview: 'ui-hairline',
+  },
+  {
+    id: 'component-ui-field-group',
+    name: 'FieldGroup',
+    category: 'ui-primitives',
+    purpose: 'Collapsible group of fields inside a dev panel. Nests.',
+    classRef: '.dev-field-group',
+    source: 'src/components/ui/FieldGroup.astro',
+    props: 'label, open? (default true)',
+    usedOn: ['/styles'],
+    preview: 'ui-field-group',
   },
   ];
 }

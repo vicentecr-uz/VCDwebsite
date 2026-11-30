@@ -25,6 +25,7 @@ import ToggleRow from './ui/ToggleRow.astro';
 import PanelActions from './ui/PanelActions.astro';
 import Badge from './ui/Badge.astro';
 import Hairline from './ui/Hairline.astro';
+import FieldGroup from './ui/FieldGroup.astro';
 import Menu from './ui/Menu.astro';
 import { loadPageDocument } from '../lib/projects';
 import '../styles/project.css';
@@ -413,6 +414,20 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                             <Hairline orientation="vertical" />
                             <p class="preview-note" style="margin: 0;">Right</p>
                           </div>
+                        </div>
+                      )}
+                      {component.preview === 'ui-field-group' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: var(--dev-panel-content-gap); max-width: 22em;">
+                          <FieldGroup label="Layout">
+                            <TextField label="Class" placeholder="project-block" />
+                            <ToggleRow label="Wrap" checked />
+                          </FieldGroup>
+                          <FieldGroup label="Advanced" open={false}>
+                            <TextField label="Selector" placeholder="[data-block]" />
+                            <FieldGroup label="Nested">
+                              <ToggleRow label="Inherit" />
+                            </FieldGroup>
+                          </FieldGroup>
                         </div>
                       )}
                     </div>

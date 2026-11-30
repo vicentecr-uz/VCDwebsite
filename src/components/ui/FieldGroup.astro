@@ -1,0 +1,96 @@
+---
+import '../../styles/dev-chrome.css';
+
+interface Props {
+  label: string;
+  open?: boolean;
+  [key: string]: any;
+}
+
+const { label, open = true, class: className, ...rest } = Astro.props;
+---
+
+<details class:list={['dev-field-group', className]} open={open} {...rest}>
+  <summary class="dev-field-group__summary">
+    <span class="dev-field-group__label">{label}</span>
+    <svg class="dev-field-group__chevron" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.667" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <path d="M6 3.5l4.5 4.5-4.5 4.5" />
+    </svg>
+  </summary>
+  <div class="dev-field-group__body">
+    <slot />
+  </div>
+</details>
+
+<style>
+  .dev-field-group {
+    display: block;
+    width: 100%;
+    interpolate-size: allow-keywords;
+  }
+
+  .dev-field-group__summary {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    list-style: none;
+    cursor: pointer;
+    font: var(--dev-text-field-label);
+    color: var(--sys-color-on-srf);
+  }
+
+  .dev-field-group__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .dev-field-group__summary::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--dev-hit-inset));
+  }
+
+  .dev-field-group__summary:focus-visible {
+    outline: 2px solid var(--sys-color-outline);
+    outline-offset: 2px;
+    border-radius: calc(var(--dev-radius-checkbox) * var(--continuous-corner-scale, 1));
+  }
+
+  .dev-field-group__chevron {
+    flex: none;
+    color: var(--sys-color-on-srf-variant);
+  }
+
+  .dev-field-group[open] > .dev-field-group__summary > .dev-field-group__chevron {
+    rotate: 90deg;
+  }
+
+  .dev-field-group__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dev-panel-content-gap);
+    padding-block-start: var(--dev-panel-spacing);
+  }
+
+  .dev-field-group::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    opacity: 0;
+    transition: opacity 200ms ease-out, content-visibility 200ms allow-discrete;
+  }
+
+  .dev-field-group[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .dev-field-group__chevron {
+      transition: rotate 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    .dev-field-group::details-content {
+      transition: block-size 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms ease-out, content-visibility 200ms allow-discrete;
+    }
+  }
+</style>
