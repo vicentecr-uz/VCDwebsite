@@ -21,6 +21,7 @@ type PreviewKey =
   | 'ui-button'
   | 'ui-menu'
   | 'ui-segmented-control'
+  | 'ui-transition-field'
   | 'ui-dev-panel'
   | 'ui-dev-panel-title'
   | 'ui-field'
@@ -272,6 +273,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'label, class? (dev-segmented--demo: the larger pill variant for switching an interactive demo between versions), ...rest (children passed via default slot)',
     usedOn: ['ViewportSelector', 'Edit carousel Direction', 'Pages', 'Section title visibility', 'Sabi demos (Demo variant)'],
     preview: 'ui-segmented-control',
+  },
+  {
+    id: 'component-ui-transition-field',
+    name: 'TransitionField',
+    category: 'ui-primitives',
+    purpose: 'Edits a transition as a cubic easing, a time-defined spring, or a physics spring, with the curve drawn live.',
+    classRef: '.dev-transition-field',
+    source: 'src/components/ui/TransitionField.astro',
+    props: 'label, id, value? ({ type: easing, duration, ease } | { type: spring, visualDuration, bounce } | { type: spring, stiffness, damping, mass })',
+    usedOn: ['/styles'],
+    preview: 'ui-transition-field',
   },
   {
     id: 'component-ui-viewport-selector',
