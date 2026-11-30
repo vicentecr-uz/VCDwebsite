@@ -30,6 +30,7 @@ type PreviewKey =
   | 'ui-filmstrip'
   | 'ui-pad-field'
   | 'ui-text-field'
+  | 'ui-color-field'
   | 'ui-text-area'
   | 'ui-select-field'
   | 'ui-toggle-row'
@@ -385,6 +386,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'label, value?, placeholder?, disabled?, ...rest',
     usedOn: ['Not yet adopted — Stage 1 primitive'],
     preview: 'ui-text-field',
+  },
+  {
+    id: 'component-ui-color-field',
+    name: 'ColorField',
+    category: 'ui-primitives',
+    purpose: 'CSS colour as text, with a swatch that opens the picker.',
+    classRef: '.dev-field--color / .dev-color-field__swatch',
+    source: 'src/components/ui/ColorField.astro',
+    props: 'label, value? (any CSS colour), id?, disabled?',
+    usedOn: ['/styles'],
+    preview: 'ui-color-field',
   },
   {
     id: 'component-ui-text-area',

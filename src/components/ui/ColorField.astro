@@ -1,0 +1,202 @@
+---
+import TextField from './TextField.astro';
+
+interface Props {
+  label: string;
+  value?: string;
+  id?: string;
+  disabled?: boolean;
+  class?: string;
+  [key: string]: any;
+}
+
+const { label, value = '#000000', id, disabled = false, class: className, ...rest } = Astro.props;
+---
+
+<TextField
+  label={label}
+  id={id}
+  value={value}
+  disabled={disabled}
+  class:list={['dev-field--color', className]}
+  autocomplete="off"
+  autocapitalize="off"
+  spellcheck="false"
+  data-color-input
+  {...rest}
+>
+  <span class="dev-color-field__trail" slot="trail" data-dev-color-field>
+    <button
+      type="button"
+      class="dev-color-field__swatch"
+      aria-label={`${label} picker`}
+      disabled={disabled}
+      data-color-swatch
+      style={`--color-field-value: ${value}`}
+    ></button>
+    <color-picker
+      data-color-picker
+      label-title="Colour"
+      label-hue="Hue"
+      label-saturation="Saturation"
+      label-lightness="Lightness"
+      label-opacity="Opacity"
+      label-ok="Done"
+    ></color-picker>
+  </span>
+</TextField>
+
+<script>
+  import 'color-dialog-box';
+  import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
+
+  type ColorPickerElement = HTMLElement;
+
+  const valid = (value: string) => value.trim() !== '' && CSS.supports('color', value.trim());
+
+  const toHex8 = (value: string, doc: Document) => {
+    const context = doc.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (!context) return '#000000ff';
+    context.canvas.width = context.canvas.height = 1;
+    context.fillStyle = value;
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+    return `#${[r, g, b, a].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+  };
+
+  const fromHex8 = (hex: string) => {
+    const match = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(hex.trim());
+    if (!match) return null;
+    return `#${match[1]}${match[2] && match[2].toLowerCase() !== 'ff' ? match[2] : ''}`.toLowerCase();
+  };
+
+  const dispose = onPageLoad(() => {
+    const scope = createPageScope();
+    document.querySelectorAll<HTMLElement>('[data-dev-color-field]').forEach((trail) => {
+      const root = trail.closest<HTMLElement>('.dev-field');
+      const input = root?.querySelector<HTMLInputElement>('[data-color-input]');
+      const swatch = trail.querySelector<HTMLButtonElement>('[data-color-swatch]');
+      const picker = trail.querySelector<ColorPickerElement>('[data-color-picker]');
+      if (!root || !input || !swatch || !picker) return;
+
+      let committed = input.value;
+
+      const paint = (value: string) => {
+        swatch.style.setProperty('--color-field-value', value);
+      };
+
+      const emit = (type: 'vcd:color-input' | 'vcd:color-change') => {
+        const View = root.ownerDocument.defaultView ?? window;
+        root.dispatchEvent(new View.CustomEvent(type, { bubbles: true, detail: { value: committed } }));
+      };
+
+      scope.listen(input, 'input', () => {
+        if (valid(input.value)) {
+          input.removeAttribute('aria-invalid');
+          committed = input.value.trim();
+          paint(committed);
+          emit('vcd:color-input');
+        } else {
+          input.setAttribute('aria-invalid', 'true');
+        }
+      });
+
+      scope.listen(input, 'change', () => {
+        if (!valid(input.value)) {
+          input.value = committed;
+          input.removeAttribute('aria-invalid');
+        }
+        emit('vcd:color-change');
+      });
+
+      scope.listen(swatch, 'click', () => {
+        picker.setAttribute('hex', toHex8(committed, root.ownerDocument));
+        if (picker.getAttribute('open') === 'true') {
+          picker.removeAttribute('open');
+        }
+        picker.setAttribute('open', 'true');
+      });
+
+      scope.listen(picker, 'update-color', (event) => {
+        const detail = (event as CustomEvent<{ hex?: string }>).detail;
+        const next = fromHex8(detail?.hex || '');
+        if (!next) return;
+        committed = next;
+        input.value = next;
+        paint(next);
+        input.removeAttribute('aria-invalid');
+        emit('vcd:color-input');
+        emit('vcd:color-change');
+      });
+
+      scope.listen(root, 'vcd:color-refresh', () => {
+        if (!valid(input.value)) return;
+        committed = input.value.trim();
+        paint(committed);
+        input.removeAttribute('aria-invalid');
+      });
+    });
+    return () => scope.destroy();
+  });
+  import.meta.hot?.dispose(dispose);
+</script>
+
+<style>
+  .dev-color-field__trail {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: var(--dev-field-padding);
+    opacity: 1;
+  }
+
+  .dev-color-field__trail .dev-color-field__swatch {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    position: relative;
+    border-radius: calc(var(--dev-radius-checkbox) * var(--continuous-corner-scale, 1));
+    corner-shape: var(--squircle-shape);
+    box-shadow: inset 0 0 0 1px var(--sys-color-outline-variant);
+    background:
+      linear-gradient(var(--color-field-value), var(--color-field-value)),
+      repeating-conic-gradient(var(--sys-color-outline-variant) 0 25%, transparent 0 50%) 0 0 / 8px 8px;
+  }
+
+  .dev-color-field__trail .dev-color-field__swatch::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--dev-hit-inset));
+  }
+
+  .dev-color-field__trail .dev-color-field__swatch:focus-visible {
+    outline: 2px solid var(--sys-color-outline);
+    outline-offset: 2px;
+  }
+
+  .dev-color-field__trail .dev-color-field__swatch:disabled {
+    opacity: var(--dev-opacity-disabled);
+    cursor: default;
+  }
+
+  .dev-color-field__trail :global(color-picker) {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: visible;
+  }
+
+  :global(color-picker) {
+    --font: var(--font-sans);
+    --bg-primary: var(--sys-color-srf);
+    --bg-secondary: var(--sys-color-srf-container-low);
+    --bg-header: var(--sys-color-srf-container-high);
+    --border-color-primary: var(--sys-color-outline-variant);
+    --border-color-secondary: var(--sys-color-on-srf);
+    --txt-color-primary: var(--sys-color-on-srf);
+  }
+</style>
