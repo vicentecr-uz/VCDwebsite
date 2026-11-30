@@ -135,7 +135,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
           event.preventDefault();
           probing = true;
           try {
-            const response = await fetch(`${localOrigin}/api/local-checkout`, { cache: 'no-store', signal: AbortSignal.timeout(1500) });
+            const response = await fetch(`${localOrigin}/api/local-checkout`, { cache: 'no-store' });
             if (response.ok) location.assign(localOrigin + location.pathname + location.search + location.hash);
           } catch {
           } finally {
