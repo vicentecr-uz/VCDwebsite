@@ -1,3 +1,5 @@
+import { timeSpring } from './springMath';
+
 export const selected = ':scope > .dev-btn:is(.is-active, .is-selected, [aria-pressed="true"])';
 const motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: no-preference)') : null;
 
@@ -7,26 +9,8 @@ const STEP = 10;
 const REST_DELTA = 0.1;
 const REST_SPEED = 2;
 
-const spring = ({ visualDuration, bounce }: typeof LEAD) => {
-  const w = (2 * Math.PI) / ((visualDuration / 1000) * 1.2);
-  const z = Math.max(1 - bounce, 0.05);
-  if (z >= 1) {
-    return (t: number, delta: number) => {
-      const e = Math.exp(-w * t);
-      return [delta - e * delta * (1 + w * t), delta * w * w * t * e];
-    };
-  }
-  const wd = w * Math.sqrt(1 - z * z);
-  return (t: number, delta: number) => {
-    const e = Math.exp(-z * w * t);
-    return [
-      delta - e * delta * (Math.cos(wd * t) + ((z * w) / wd) * Math.sin(wd * t)),
-      delta * (w / Math.sqrt(1 - z * z)) * e * Math.sin(wd * t),
-    ];
-  };
-};
-const lead = spring(LEAD);
-const trail = spring(TRAIL);
+const lead = timeSpring(LEAD);
+const trail = timeSpring(TRAIL);
 const resting = (edge: typeof lead, delta: number, ms: number) => {
   const [x, v] = edge(ms / 1000, delta);
   return Math.abs(delta - x) <= REST_DELTA && Math.abs(v) <= REST_SPEED;

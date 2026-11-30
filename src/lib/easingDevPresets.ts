@@ -1,3 +1,6 @@
+import { generateSpringEasing } from './springMath';
+export { springDurationMs, generateSpringEasing } from './springMath';
+
 export interface CubicEasingPreset {
   name: string;
   type: 'cubic';
@@ -31,33 +34,6 @@ export const SPRING_EASING_PRESETS: readonly SpringEasingPreset[] = [
   ['Swift', 280, 18, .3], ['Float', 290, 15, 2], ['Slow', 26.7, 4.1, .2], ['Snap', 320, 20, .4],
   ['Stern', 550, 30, 1.2], ['Boingoingoing', 1000, 1.5, .1],
 ].map(([name, stiffness, damping, mass]) => ({ name, type: 'spring', stiffness, damping, mass }));
-
-export function springDurationMs({ stiffness, damping, mass }: SpringEasingPreset, threshold = .01) {
-  return Number((-(Math.log(threshold) / (damping / (2 * Math.sqrt(mass * stiffness)) * Math.sqrt(stiffness / mass)) * 1000)).toFixed(2));
-}
-
-export function generateSpringEasing(preset: SpringEasingPreset, steps = 100, threshold = 1e-4) {
-  const { stiffness, damping, mass } = preset;
-  const angular = Math.sqrt(stiffness / mass);
-  const ratio = damping / (2 * Math.sqrt(mass * stiffness));
-  const underDamped = Math.sqrt(1 - ratio ** 2);
-  const samples: string[] = [];
-  for (let e = 0; e <= steps; e += 1) {
-    const time = e / steps;
-    const decay = Math.exp(-ratio * angular * time);
-    const angle = angular * underDamped * time;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    const value = Number.isNaN(cos) || Number.isNaN(sin)
-      ? time
-      : 1 - decay * (cos + ratio / underDamped * sin);
-    const rounded = Number(value.toFixed(6));
-    const percentage = Number((e / steps * 100).toFixed(6));
-    samples.push(`${rounded} ${percentage}%`);
-    if (e > 0 && Math.abs(1 - value) <= threshold) break;
-  }
-  return `linear(${samples.join(', ')})`;
-}
 
 export function presetEasing(preset: EasingDevPreset) {
   if (preset.type === 'cubic') return `cubic-bezier(${preset.points.join(', ')})`;
