@@ -28,6 +28,7 @@ type PreviewKey =
   | 'ui-field'
   | 'ui-range-field'
   | 'ui-filmstrip'
+  | 'ui-pad-field'
   | 'ui-text-field'
   | 'ui-text-area'
   | 'ui-select-field'
@@ -362,6 +363,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'label, ...rest (range input attributes; the caller paints the canvases)',
     usedOn: ['Video page dev panel'],
     preview: 'ui-filmstrip',
+  },
+  {
+    id: 'component-ui-pad-field',
+    name: 'PadField',
+    category: 'ui-primitives',
+    purpose: 'Sets two numbers at once by moving a puck in a square.',
+    classRef: '.dev-field--pad / .dev-pad-field',
+    source: 'src/components/ui/PadField.astro',
+    props: 'label, id, x?, y?, minX?, maxX?, minY?, maxY?, step?, xLabel?, yLabel?, disabled?',
+    usedOn: ['/styles'],
+    preview: 'ui-pad-field',
   },
   {
     id: 'component-ui-text-field',

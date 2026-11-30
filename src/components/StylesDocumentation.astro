@@ -20,6 +20,7 @@ import DevPanelTitle from './ui/DevPanelTitle.astro';
 import Field from './ui/Field.astro';
 import RangeField from './ui/RangeField.astro';
 import Filmstrip from './ui/Filmstrip.astro';
+import PadField from './ui/PadField.astro';
 import TextField from './ui/TextField.astro';
 import TextArea from './ui/TextArea.astro';
 import EditorSelectField from './ui/EditorSelectField.astro';
@@ -383,6 +384,12 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                       {component.preview === 'ui-filmstrip' && (
                         <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em;">
                           <Field label="Frame"><Filmstrip label="Frame" /></Field>
+                        </div>
+                      )}
+                      {component.preview === 'ui-pad-field' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: var(--dev-panel-content-gap); max-width: 16em;">
+                          <PadField label="Offset" id="styles-pad-offset" x={40} y={60} />
+                          <PadField label="Origin" id="styles-pad-origin" x={0.5} y={0.5} minX={0} maxX={1} minY={0} maxY={1} step={0.05} disabled />
                         </div>
                       )}
                       {component.preview === 'ui-text-field' && (
