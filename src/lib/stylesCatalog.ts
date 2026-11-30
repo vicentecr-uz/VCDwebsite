@@ -24,6 +24,7 @@ type PreviewKey =
   | 'ui-dev-panel'
   | 'ui-dev-panel-title'
   | 'ui-field'
+  | 'ui-range-field'
   | 'ui-filmstrip'
   | 'ui-text-field'
   | 'ui-text-area'
@@ -31,6 +32,7 @@ type PreviewKey =
   | 'ui-toggle-row'
   | 'ui-panel-actions'
   | 'ui-badge'
+  | 'ui-keycap'
   | 'ui-hairline'
   | 'ui-field-group'
   | 'ui-viewport-selector'
@@ -315,6 +317,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     preview: 'ui-field',
   },
   {
+    id: 'component-ui-range-field',
+    name: 'RangeField',
+    category: 'ui-primitives',
+    purpose: 'Slider with the value printed in the track. Click the value or press Enter to type one.',
+    classRef: '.dev-field--range / .dev-range-field',
+    source: 'src/components/ui/RangeField.astro',
+    props: 'label, id, unit?, variant? (default | compact), shortcut?, min, max, step, value',
+    usedOn: ['/styles'],
+    preview: 'ui-range-field',
+  },
+  {
     id: 'component-ui-filmstrip',
     name: 'Filmstrip',
     category: 'ui-primitives',
@@ -390,6 +403,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'label, ...rest',
     usedOn: ['Not yet adopted — Stage 1 primitive'],
     preview: 'ui-badge',
+  },
+  {
+    id: 'component-ui-keycap',
+    name: 'Keycap',
+    category: 'ui-primitives',
+    purpose: 'A keyboard key beside the control it drives.',
+    classRef: '.dev-keycap',
+    source: 'src/components/ui/Keycap.astro',
+    props: '(slot)',
+    usedOn: ['/styles'],
+    preview: 'ui-keycap',
   },
   {
     id: 'component-ui-hairline',
