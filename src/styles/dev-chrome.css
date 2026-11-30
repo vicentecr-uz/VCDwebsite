@@ -325,7 +325,7 @@
   }
 }
 
-.dev-field:hover:not(.dev-field--quiet) .dev-field__value {
+.dev-field:hover:not(.dev-field--quiet):not(:has(:disabled, [aria-disabled='true'])) .dev-field__value {
   background: var(--comp-button-soft-container-hover);
 }
 
@@ -333,9 +333,14 @@
   opacity: var(--dev-opacity-disabled);
 }
 
+.dev-field:has(:disabled, [aria-disabled='true']),
+.dev-field:has(:disabled, [aria-disabled='true']) :where(.dev-field__value, .dev-field__value *, .dev-field__label, .dev-field__label *) {
+  cursor: not-allowed;
+}
+
 .dev-field__input--area {
   line-height: 1.4;
-  resize: vertical;
+  resize: none;
   field-sizing: content;
   min-height: calc(1.4em * var(--rows, 3) + 16px);
   max-height: calc(1.4em * var(--max-rows) + 16px);
