@@ -31,6 +31,7 @@ import Keycap from './ui/Keycap.astro';
 import Hairline from './ui/Hairline.astro';
 import FieldGroup from './ui/FieldGroup.astro';
 import Menu from './ui/Menu.astro';
+import VersionMenu from './ui/VersionMenu.astro';
 import { loadPageDocument } from '../lib/projects';
 import '../styles/project.css';
 import '../styles/demoFrame.css';
@@ -303,6 +304,11 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                             <li><a class="dev-btn dev-btn--ghost dev-btn--align-start dev-btn--fill dev-menu__item" href="#component-ui-menu">Menu</a></li>
                             <li><a class="dev-btn dev-btn--ghost dev-btn--align-start dev-btn--fill dev-menu__item" href="#component-ui-button">Button</a></li>
                           </Menu>
+                        </div>
+                      )}
+                      {component.preview === 'ui-version-menu' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em;">
+                          <VersionMenu versions={[{ id: 'default', name: 'Default' }, { id: 'snappy', name: 'Snappy' }, { id: 'slow', name: 'Slow and soft' }]} value="snappy" />
                         </div>
                       )}
                       {component.preview === 'ui-segmented-control' && (

@@ -20,6 +20,7 @@ type PreviewKey =
   | 'video'
   | 'ui-button'
   | 'ui-menu'
+  | 'ui-version-menu'
   | 'ui-segmented-control'
   | 'ui-transition-field'
   | 'ui-dev-panel'
@@ -262,6 +263,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'size? (dev | page, default dev), as? (div | ul, default div), backplate? (default true; false keeps row geometry without the surface), ...rest (role, popover, id); rows are Button with class="dev-menu__item" (ghost, align start, width fill), separators are Hairline',
     usedOn: ['Select listbox', 'Project cover visibility menu', 'Sabi hero Install menu', 'Documentation contents'],
     preview: 'ui-menu',
+  },
+  {
+    id: 'component-ui-version-menu',
+    name: 'VersionMenu',
+    category: 'ui-primitives',
+    purpose: 'Switches between named versions of a panel, and saves, renames and deletes them.',
+    classRef: '.dev-version-menu',
+    source: 'src/components/ui/VersionMenu.astro',
+    props: 'versions[] ({ id, name }), value?, label? (default Version)',
+    usedOn: ['/styles'],
+    preview: 'ui-version-menu',
   },
   {
     id: 'component-ui-segmented-control',
