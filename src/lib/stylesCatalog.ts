@@ -22,13 +22,11 @@ type PreviewKey =
   | 'ui-menu'
   | 'ui-version-menu'
   | 'ui-segmented-control'
-  | 'ui-transition-field'
   | 'ui-dev-panel'
   | 'ui-dev-panel-title'
   | 'ui-field'
   | 'ui-range-field'
   | 'ui-filmstrip'
-  | 'ui-pad-field'
   | 'ui-text-field'
   | 'ui-color-field'
   | 'ui-text-area'
@@ -289,17 +287,6 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     preview: 'ui-segmented-control',
   },
   {
-    id: 'component-ui-transition-field',
-    name: 'TransitionField',
-    category: 'ui-primitives',
-    purpose: 'Edits a transition as a cubic easing, a time-defined spring, or a physics spring, with the curve drawn live.',
-    classRef: '.dev-transition-field',
-    source: 'src/components/ui/TransitionField.astro',
-    props: 'label, id, value? ({ type: easing, duration, ease } | { type: spring, visualDuration, bounce } | { type: spring, stiffness, damping, mass })',
-    usedOn: ['/styles'],
-    preview: 'ui-transition-field',
-  },
-  {
     id: 'component-ui-viewport-selector',
     name: 'ViewportSelector',
     category: 'ui-primitives',
@@ -364,17 +351,6 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'label, ...rest (range input attributes; the caller paints the canvases)',
     usedOn: ['Video page dev panel'],
     preview: 'ui-filmstrip',
-  },
-  {
-    id: 'component-ui-pad-field',
-    name: 'PadField',
-    category: 'ui-primitives',
-    purpose: 'Sets two numbers at once by moving a puck in a square.',
-    classRef: '.dev-field--pad / .dev-pad-field',
-    source: 'src/components/ui/PadField.astro',
-    props: 'label, id, x?, y?, minX?, maxX?, minY?, maxY?, step?, xLabel?, yLabel?, disabled?',
-    usedOn: ['/styles'],
-    preview: 'ui-pad-field',
   },
   {
     id: 'component-ui-text-field',

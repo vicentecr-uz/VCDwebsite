@@ -13,14 +13,12 @@ import ProjectVideo from './project/ProjectVideo.astro';
 import ProjectGrid from './ProjectGrid.astro';
 import Button from './ui/Button.astro';
 import SegmentedControl from './ui/SegmentedControl.astro';
-import TransitionField from './ui/TransitionField.astro';
 import ViewportSelector from './ui/ViewportSelector.astro';
 import DevOverlay from './DevOverlay.astro';
 import DevPanelTitle from './ui/DevPanelTitle.astro';
 import Field from './ui/Field.astro';
 import RangeField from './ui/RangeField.astro';
 import Filmstrip from './ui/Filmstrip.astro';
-import PadField from './ui/PadField.astro';
 import TextField from './ui/TextField.astro';
 import ColorField from './ui/ColorField.astro';
 import TextArea from './ui/TextArea.astro';
@@ -329,15 +327,6 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                           </div>
                         </div>
                       )}
-                      {component.preview === 'ui-transition-field' && (
-                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: var(--dev-panel-content-gap); max-width: 22em;" data-transition-specimen>
-                          <TransitionField label="Transition" id="styles-transition" />
-                          <div data-transition-specimen-track style="position: relative; height: 12px;">
-                            <span data-transition-specimen-dot style="position: absolute; inset-block: 0; inset-inline-start: 0; width: 12px; border-radius: 50%; background: var(--sys-color-on-srf);"></span>
-                          </div>
-                          <Button emphasis="soft" label="Replay" data-transition-specimen-replay />
-                        </div>
-                      )}
                       {component.preview === 'ui-viewport-selector' && (
                         <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em;">
                           <ViewportSelector dataAttr="data-viewport" />
@@ -385,12 +374,6 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                       {component.preview === 'ui-filmstrip' && (
                         <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em;">
                           <Field label="Frame"><Filmstrip label="Frame" /></Field>
-                        </div>
-                      )}
-                      {component.preview === 'ui-pad-field' && (
-                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: var(--dev-panel-content-gap); max-width: 16em;">
-                          <PadField label="Offset" id="styles-pad-offset" x={40} y={60} />
-                          <PadField label="Origin" id="styles-pad-origin" x={0.5} y={0.5} minX={0} maxX={1} minY={0} maxY={1} step={0.05} disabled />
                         </div>
                       )}
                       {component.preview === 'ui-text-field' && (
@@ -709,7 +692,6 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
 
 <script>
   import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
-  import { resolveTransition, type TransitionValue } from '../lib/springMath';
 
   onPageLoad(() => {
     const scope = createPageScope();
@@ -724,30 +706,6 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
       btn.classList.add('is-selected', 'is-active');
       btn.setAttribute('aria-pressed', 'true');
       });
-    });
-    document.querySelectorAll<HTMLElement>('[data-transition-specimen]').forEach((specimen) => {
-      const field = specimen.querySelector<HTMLElement>('[data-dev-transition-field]');
-      const track = specimen.querySelector<HTMLElement>('[data-transition-specimen-track]');
-      const dot = specimen.querySelector<HTMLElement>('[data-transition-specimen-dot]');
-      const replay = specimen.querySelector<HTMLButtonElement>('[data-transition-specimen-replay]');
-      if (!field || !track || !dot || !replay || !field.dataset.value) return;
-      let resolved = resolveTransition(JSON.parse(field.dataset.value) as TransitionValue);
-      let animation: Animation | undefined;
-      const play = () => {
-        animation?.cancel();
-        animation = dot.animate(
-          [{ translate: '0' }, { translate: `${track.clientWidth - dot.offsetWidth}px` }],
-          { duration: Math.max(1, resolved.durationMs), easing: resolved.easing, fill: 'both' },
-        );
-      };
-      scope.add(() => animation?.cancel());
-      scope.listen(field, 'vcd:transition-change', (event) => {
-        const detail = (event as CustomEvent<{ easing: string; durationMs: number }>).detail;
-        if (!detail) return;
-        resolved = { easing: detail.easing, durationMs: detail.durationMs };
-        play();
-      });
-      scope.listen(replay, 'click', play);
     });
     return scope.destroy;
   });
