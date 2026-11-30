@@ -338,6 +338,7 @@
   resize: vertical;
   field-sizing: content;
   min-height: calc(1.4em * var(--rows, 3) + 16px);
+  max-height: calc(1.4em * var(--max-rows) + 16px);
   /* field-sizing: content would otherwise hug the typed line and park the
      native resize glyph under the text instead of the box's bottom-right. */
   min-width: calc(100% + 16px);

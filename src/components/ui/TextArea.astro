@@ -8,10 +8,11 @@ interface Props {
   placeholder?: string;
   disabled?: boolean;
   rows?: number;
+  maxRows?: number;
   [key: string]: any;
 }
 
-const { label, value, placeholder, disabled = false, rows = 3, class: className, ...rest } = Astro.props;
+const { label, value, placeholder, disabled = false, rows = 3, maxRows, class: className, ...rest } = Astro.props;
 ---
 
 <Field label={label} class={className}>
@@ -19,7 +20,7 @@ const { label, value, placeholder, disabled = false, rows = 3, class: className,
     placeholder={placeholder}
     disabled={disabled}
     class="dev-field__input dev-field__input--area"
-    style={`--rows: ${rows}`}
+    style={`--rows: ${rows}${maxRows ? `; --max-rows: ${maxRows}` : ''}`}
     {...rest}
   >{value}</textarea>
 </Field>

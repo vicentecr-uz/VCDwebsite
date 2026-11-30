@@ -342,7 +342,7 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     purpose: 'Multi-line text input composed on Field — auto-resizes to typed content, with a native vertical drag handle.',
     classRef: '.dev-field / .dev-field__input--area',
     source: 'src/components/ui/TextArea.astro',
-    props: 'label, value?, placeholder?, disabled?, rows? (default 3), ...rest',
+    props: 'label, value?, placeholder?, disabled?, rows? (default 3), maxRows?, ...rest',
     usedOn: ['Not yet adopted — Stage 1 primitive'],
     preview: 'ui-text-area',
   },
