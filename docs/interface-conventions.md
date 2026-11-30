@@ -5,6 +5,7 @@ Read this before any site or dev-layer UI work. It holds the rules every UI task
 ## Always
 
 - **Compose, don't style.** Build from `src/components/ui/` and the blocks on `/styles`. A component owns its padding, gap and radius; a call site never sets them. To change one, change the component so every instance moves together.
+- **Editable pages by default.** Compose new pages (including documentation and `/styles` pages) from existing content-backed editable components wherever possible. If a new one is needed, build it as a plausible extension of the design system and tell the owner what was created and why.
 - **Tokens only.** Page spacing is `var(--space-unit)`; dev chrome reads the `--dev-*` tokens in `global.css`. No literal spacing, and no re-pointing a token at a call site.
 - **Measure, don't eyeball.** In a preview, `(await import('/scripts/dev-measure.ts')).report('<selector>')` prints all four insets and the baselines of texts sharing a row. Equal means within 0.5px.
 - **Floating layers** are native popovers, and menus are `Menu` (`.dev-menu`).

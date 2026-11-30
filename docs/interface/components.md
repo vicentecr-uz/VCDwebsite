@@ -22,9 +22,9 @@ Any interactive element built from Button Base or its variants needs a hit area 
 
 ## Page blocks
 
-When creating a page, compose its headings, text, and media from the existing content-backed page blocks wherever they fit, so Anto can edit them through in-page Edit. Use the disk-backed page loader and verify Save survives a reload; styled hardcoded text is not equivalent to an editable block.
+When creating a page — including documentation, reference, and `/styles` pages, not just case studies — compose its headings, text, and media from the existing content-backed editable components and page blocks wherever they fit, so Anto can edit them through in-page Edit (`⌥E`). Use the disk-backed page loader and verify Save survives a reload; styled hardcoded text is not equivalent to an editable block.
 
-Any new kind of block Anto asks for (a footnote, a label, a toggle line) ships editable without being asked: its words and settings live in content, carry in-page Edit wiring, and get whatever Edit-mode control the block needs to change them. Hardcoding the first version and waiting to be asked for controls is not done.
+If an existing editable component does not fit, build a new one as a plausible, thoughtful extension of the design system (carrying content JSON, in-page Edit wiring, and whatever Edit-mode control it needs) rather than hardcoding copy or waiting to be asked for controls, and explicitly tell Anto what was created and why.
 
 Those controls open from where the thing lives: an Edit button on the page or the block in Edit mode. The ⌥M panel list is not a substitute for that entry point. It stays a shortcut that reaches every panel, for comparing and aligning panels side by side or skipping the hunt for an on-page button.
 
