@@ -23,6 +23,7 @@ import TextField from './ui/TextField.astro';
 import TextArea from './ui/TextArea.astro';
 import EditorSelectField from './ui/EditorSelectField.astro';
 import ToggleRow from './ui/ToggleRow.astro';
+import ImageField from './ui/ImageField.astro';
 import PanelActions from './ui/PanelActions.astro';
 import Badge from './ui/Badge.astro';
 import Keycap from './ui/Keycap.astro';
@@ -47,6 +48,10 @@ const previewDetail = examples.detail;
 
 const previewPressQuotes = examples.pressQuotes;
 const previewRedditComments = examples.redditComments;
+const imageFieldOptions = [['Dusk', '#a78bfa', '#312e81'], ['Moss', '#86efac', '#14532d'], ['Clay', '#fdba74', '#7c2d12'], ['Slate', '#cbd5e1', '#0f172a']].map(([label, from, to]) => ({
+  label,
+  src: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="48" height="48" fill="url(#g)"/></svg>`)}`,
+}));
 
 const typographyScale = [
   { role: 'body', label: 'Text', spec: '400 · 1.0625rem/1.6 · 0 · 60ch · 1u · on-srf (1rem/1.6 phone)', sample: 'Used for narrative sections. Measure capped at 60ch.', note: 'Long-form description text (.project-body-text)' },
@@ -395,6 +400,12 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                         <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: 0.5em;">
                           <ToggleRow label="Unchecked" />
                           <ToggleRow label="Checked" checked />
+                        </div>
+                      )}
+                      {component.preview === 'ui-image-field' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: var(--dev-panel-content-gap); max-width: 22em;">
+                          <ImageField label="Texture" options={imageFieldOptions} value={imageFieldOptions[1].src} />
+                          <ImageField label="Disabled" options={imageFieldOptions} disabled />
                         </div>
                       )}
                       {component.preview === 'ui-panel-actions' && (

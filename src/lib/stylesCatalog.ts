@@ -30,6 +30,7 @@ type PreviewKey =
   | 'ui-text-area'
   | 'ui-select-field'
   | 'ui-toggle-row'
+  | 'ui-image-field'
   | 'ui-panel-actions'
   | 'ui-badge'
   | 'ui-keycap'
@@ -381,6 +382,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'label, checked?, ...rest',
     usedOn: ['Not yet adopted — Stage 1 primitive'],
     preview: 'ui-toggle-row',
+  },
+  {
+    id: 'component-ui-image-field',
+    name: 'ImageField',
+    category: 'ui-primitives',
+    purpose: 'Picks an image from a set of options, or uploads one from disk.',
+    classRef: '.dev-field--image / .dev-image-field__trigger',
+    source: 'src/components/ui/ImageField.astro',
+    props: 'label, options[] ({ src, label }), value?, id?, disabled?',
+    usedOn: ['/styles'],
+    preview: 'ui-image-field',
   },
   {
     id: 'component-ui-panel-actions',
