@@ -4,11 +4,11 @@ import Demo from '../../components/project/demos/CropFrameDemo.astro';
 import { loadProjectBySlug } from '../../lib/projects';
 import { readPublishedDemoAssets } from '../../../scripts/public-demo-assets.mjs';
 import path from 'node:path';
-const project = loadProjectBySlug('image-framing');
+const project = loadProjectBySlug('on-page-image-crop');
 const sectionIndex = project?.sections.findIndex((section) => section.id === 'demo-image-framing') ?? -1;
 const sample = sectionIndex >= 0 ? project?.sections[sectionIndex].sample : undefined;
 const authoring = import.meta.env.DEV && sample ? {
-  documentKey: 'image-framing', path: ['sections', sectionIndex, 'sample'], sectionId: 'demo-image-framing',
+  documentKey: 'on-page-image-crop', path: ['sections', sectionIndex, 'sample'], sectionId: 'demo-image-framing',
 } : undefined;
 const catalog = import.meta.env.DEV ? await readPublishedDemoAssets({
   distDir: path.join(process.cwd(), 'dist'),

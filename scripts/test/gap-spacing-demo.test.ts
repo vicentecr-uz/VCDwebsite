@@ -203,7 +203,7 @@ test('Astro lifecycle exposes the image framing link and disconnect cleanup', ()
   expect(demo.querySelectorAll('[data-demo-spacing].is-dev-spacing-dirty').length).toBe(0);
   expect(actionBar.hidden).toBe(true);
   const trigger = demo.querySelector('.dev-block-edit-trigger') as HTMLAnchorElement;
-  expect(trigger.getAttribute('href')).toBe('/image-framing');
+  expect(trigger.getAttribute('href')).toBe('/on-page-image-crop');
   expect(trigger.target).toBe('_top');
   expect(demo.querySelector('[data-crop-active]')).toBeNull();
   lift?.();
