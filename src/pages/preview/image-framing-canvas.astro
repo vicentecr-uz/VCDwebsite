@@ -2,7 +2,7 @@
 import DemoLayout from '../../layouts/DemoLayout.astro';
 import Demo from '../../components/project/demos/CropFrameDemo.astro';
 import { loadProjectBySlug } from '../../lib/projects';
-const project = loadProjectBySlug('image-framing');
+const project = loadProjectBySlug('on-page-image-crop');
 const sample = project?.sections.find((section) => section.id === 'demo-image-framing')?.sample;
 ---
 

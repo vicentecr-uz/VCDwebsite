@@ -26,3 +26,7 @@
 # Previously shared Design futures overview.
 /reports /reports/design-futures-nov-11/ 301
 /reports/ /reports/design-futures-nov-11/ 301
+
+# Renamed image-framing project slug.
+/image-framing /on-page-image-crop 301
+/image-framing/ /on-page-image-crop 301
