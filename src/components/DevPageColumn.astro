@@ -26,9 +26,7 @@
     };
 
   const zone = document.querySelector<HTMLElement>('[data-dev-project-drop-zone]');
-  const wrapper = document.documentElement.hasAttribute('data-adaptive-page-columns')
-    ? document.getElementById('site-wrapper')
-    : zone?.closest<HTMLElement>('[data-adaptive-sidebar]');
+  const wrapper = zone?.closest<HTMLElement>('[data-adaptive-sidebar]');
 
   if (wrapper && zone && !zone.hasAttribute('data-dev-page-column-static')) {
     // Media sections. Text blocks only ever contribute the floor, and the
@@ -83,11 +81,6 @@
           `max(var(--page-text-max-width), calc(var(--page-media-max-width) * ${widest}))`,
         );
       }
-
-      // --page-header-width is owned by the scroll sync in Header.astro, which
-      // measures the block actually under the header. Tell it the sections
-      // changed rather than writing that property from here too.
-      document.dispatchEvent(new CustomEvent('vcd:page-column-changed'));
     };
 
     // Coalesce: a single tuner save can fire several mutations plus the

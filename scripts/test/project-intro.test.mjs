@@ -11,13 +11,11 @@ import {
   reorderProjectStackSpacingSeams,
   shouldKeepLeadingSpacingSeam,
 } from '../../src/lib/projectStack.ts';
-import { ADAPTIVE_PAGE_COLUMNS_ENABLED, pageColumnStyle } from '../../src/lib/pageColumn.ts';
+import { pageColumnStyle } from '../../src/lib/pageColumn.ts';
 import { createScrollDriver, EDGE_SCROLL, resolveGapLaneSide } from '../../src/scripts/sectionReorder.ts';
 import { resolveProjectOutline } from '../../src/lib/projectOutline.ts';
 import { validateProjectOutlineTargets } from '../dev-api-plugins.mjs';
 
-const headerSource = readFileSync(new URL('../../src/components/Header.astro', import.meta.url), 'utf8');
-const layoutSource = readFileSync(new URL('../../src/layouts/Layout.astro', import.meta.url), 'utf8');
 const projectBodyText = readFileSync(new URL('../../src/components/project/ProjectBodyText.astro', import.meta.url), 'utf8');
 const projectSectionTitle = readFileSync(new URL('../../src/components/project/ProjectSectionTitle.astro', import.meta.url), 'utf8');
 const globalCss = readFileSync(new URL('../../src/styles/global.css', import.meta.url), 'utf8');
@@ -126,10 +124,6 @@ assert.equal(layout.outerGapPx, 200);
 assert.equal(introLayout(100, 1000, 1000).flexibleAirPx, 0);
 assert.equal(introLayout(80, 1000, 100).outerGapPx, 350);
 
-assert.equal(ADAPTIVE_PAGE_COLUMNS_ENABLED, false);
-assert.match(layoutSource, /style=\{ADAPTIVE_PAGE_COLUMNS_ENABLED \? columnStyle : undefined\}/);
-assert.match(layoutSource, /showDevTools && ADAPTIVE_PAGE_COLUMNS_ENABLED && <DevPageColumn \/>/);
-assert.match(headerSource, /if \(!adaptivePageColumnsEnabled \|\| !siteWrapper\) return;/);
 assert.match(globalCss, /--page-text-max-width: 37\.5em;[\s\S]*?--page-media-max-width: 50em;/);
 assert.match(projectCss, /\.project-block\s*\{[^}]*margin-inline: 0 auto;/);
 assert.match(projectCss, /\.project-block--text\s*\{[^}]*max-width: var\(--page-text-max-width\);/);
@@ -137,14 +131,14 @@ assert.match(projectBodyText, /'project-block--text'/);
 assert.match(projectSectionTitle, /'project-block--text'/);
 assert.equal(
   pageColumnStyle([{ type: 'bodyText' }]),
-  '--page-max-width: var(--page-text-max-width); --page-header-width: var(--page-text-max-width)',
+  '--page-max-width: var(--page-text-max-width)',
 );
 for (const type of ['projectGrid', 'interactiveDemo', 'codeBlock', 'sabiExample', 'productHero']) {
   assert.equal(pageColumnStyle([{ type }]), undefined, `${type} uses the media column`);
 }
 assert.equal(
   pageColumnStyle([{ type: 'imageGrid', constrained: { desktop: 50, tablet: 50, mobile: 50 } }]),
-  '--page-max-width: max(var(--page-text-max-width), calc(var(--page-media-max-width) * 0.5)); --page-header-width: calc(var(--page-media-max-width) * 0.5)',
+  '--page-max-width: max(var(--page-text-max-width), calc(var(--page-media-max-width) * 0.5))',
 );
 
 assert.equal(resolveGapLaneSide(100, 200, 124, 1, 'before'), 'before');

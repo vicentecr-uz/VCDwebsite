@@ -271,7 +271,6 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
   const tapModeMq = window.matchMedia('(hover: none), (pointer: coarse)');
   const isTapMode = () => tapModeMq.matches;
   const isDevEditing = () => document.documentElement.classList.contains('is-dev-mode');
-  const adaptivePageColumnsEnabled = document.documentElement.hasAttribute('data-adaptive-page-columns');
 
   const header = document.querySelector('.site-header');
   const headerSlot = document.querySelector('.site-header-slot');
@@ -555,53 +554,6 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
       }
     });
 
-    // The header row spans whatever block it is currently over, so the wordmark
-    // and logo line up with the content behind them instead of with one
-    // page-wide column. Measured from the rendered block, which already
-    // accounts for the text vs media caps, constrained percentages and narrow
-    // viewports — none of that is re-derived here.
-    //
-    // No feedback loop: a block's width comes from the column and its own cap,
-    // never from the header row. The server-rendered --page-header-width (the
-    // first block, from pageColumnStyle) is the pre-JS value this replaces.
-    const BLOCK_SELECTOR = '.project-block, .project-image, .project-image-grid, .project-image-carousel';
-    const siteWrapper = document.querySelector<HTMLElement>('#site-wrapper');
-    let appliedHeaderWidthPx = 0;
-
-    /** Commit width only while fully off-screen; the next fade masks the swap. */
-    const syncHeaderWidth = (probeEdge: number, initialize = false) => {
-      if (!adaptivePageColumnsEnabled || !siteWrapper) return;
-      const headerRect = logicalHeaderRect();
-      if (!initialize && (mode !== 'flow' || headerRect.bottom > 0)) return;
-
-      const blocks = Array.from(document.querySelectorAll<HTMLElement>(BLOCK_SELECTOR)).filter(
-        (block) => !block.closest('.component-preview'),
-      );
-      if (!blocks.length) return;
-
-      // Keep a short first text block in charge of the gap until its successor reaches the probe edge.
-      const firstBlock = blocks[0];
-      const nextBlock = blocks[1];
-      const firstTextStillLeads = firstBlock.matches('.project-block--text') &&
-        (!nextBlock || nextBlock.getBoundingClientRect().top > probeEdge);
-      let current = firstBlock;
-      if (!firstTextStillLeads) {
-        for (const block of blocks) {
-          current = block;
-          if (block.getBoundingClientRect().bottom > probeEdge) break;
-        }
-      }
-
-      const widthPx = Math.round(current.getBoundingClientRect().width);
-      if (widthPx === appliedHeaderWidthPx) return;
-      // Only the page's first text block may return the header to its narrower width.
-      const isFirstTextBlock = current === firstBlock && current.matches('.project-block--text');
-      if (appliedHeaderWidthPx > 0 && widthPx < appliedHeaderWidthPx && !isFirstTextBlock) return;
-
-      appliedHeaderWidthPx = widthPx;
-      siteWrapper.style.setProperty('--page-header-width', `${widthPx}px`);
-    };
-
     const update = () => {
       updateFrame = null;
       const y = window.scrollY;
@@ -611,12 +563,6 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
         lastY = y;
         ticking = false;
         return;
-      }
-      const headerRect = logicalHeaderRect();
-      // Once the flow header is fully off-screen, keep its next reveal width
-      // current using the docked footprint. Never write while it is visible.
-      if (mode === 'flow' && headerRect.bottom <= 0) {
-        syncHeaderWidth(headerHeight);
       }
 
       document.documentElement.classList.toggle('is-page-top', y <= 8);
@@ -725,11 +671,6 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
       } else if (trend === 'up' && anchorY - y > REVEAL_PX) {
         const rect = logicalHeaderRect();
         if (rect.bottom <= 0 && y > headerHeight) {
-          // Fully off-screen: dock + fade in at full height. Small threshold
-          // stays here so a stray 1px nudge deep in the page doesn't flash it.
-          // Final same-frame sync before docking. The fade then reveals the
-          // already-correct row; there is no visible width transition.
-          syncHeaderWidth(headerHeight);
           setMode('docked', true);
         }
         // Partly visible and scrolling up: leave it in flow — it rides down
@@ -751,7 +692,6 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
       trend = null; anchorY = lastY = window.scrollY;
       setMode('flow');
       syncMobileHeaderMode(); syncSlot(); captureGeo();
-      syncHeaderWidth(logicalHeaderRect().bottom, true);
       update();
     });
 
@@ -768,26 +708,18 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
       { passive: true },
     );
 
-    // Sections added or removed while authoring — dispatched by DevPageColumn.
-    document.addEventListener('vcd:page-column-changed', () => {
-      syncHeaderWidth(headerHeight);
-    });
-
     void document.fonts?.ready.then(() => {
       syncSlot();
-      syncHeaderWidth(headerHeight);
     });
     syncMobileHeaderMode();
     syncSlot();
     captureGeo();
-    syncHeaderWidth(logicalHeaderRect().bottom, true);
 
     const syncViewportWidth = () => {
       const nextViewportWidth = document.documentElement.clientWidth;
       if (nextViewportWidth === viewportWidth) return;
       viewportWidth = nextViewportWidth;
       syncMobileHeaderMode();
-      syncHeaderWidth(headerHeight);
       syncSlot();
       document
         .querySelectorAll<HTMLElement>('.header-trigger')
@@ -2299,21 +2231,8 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
      .header-trigger__panel-bg (z-index: -1) can drop behind .site-header__bg,
      which lives outside the row. Tree order already puts the row above the bg. */
   .site-header__row {
-    /* The header reads as a pair with the block directly under it, so the row
-       spans that first block's width (see pageColumnStyle in
-       src/lib/pageColumn.ts). ONLY the row narrows: the header box, its slot
-       and .site-header__bg stay at the column width, so the fill still reaches
-       the viewport edge and the dock/ride geometry — which measures the header
-       box, and pins `left: 0` against the slot when riding — is unaffected. */
-    max-width: var(--page-header-width, 100%);
-    margin-inline: auto;
     width: 100%;
-    /* Deliberately NOT transitioned. The width only ever changes while the
-       header is off-screen (see syncHeaderWidth), so there is nothing to
-       animate — and easing it would be the one thing that draws the eye. */
     display: flex;
-    /* Logo is taller than the trimmed wordmark; centre so the inset above
-       the caps equals the inset below the baseline. */
     align-items: center;
     justify-content: space-between;
     position: relative;

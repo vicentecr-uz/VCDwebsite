@@ -3,7 +3,6 @@ import type { ImageMetadata } from 'astro';
 import HeroLayout from '../layouts/HeroLayout.astro';
 import ProjectSections from '../components/project/ProjectSections.astro';
 import { loadPageDocument } from '../lib/projects';
-import { pageColumnStyle } from '../lib/pageColumn';
 import { projectStackClass, spacingDevAttrs } from '../lib/projectStack';
 
 const page = loadPageDocument('sabi');
@@ -15,7 +14,6 @@ const ogImage = cover && (import.meta.env.DEV ? new URL(cover.src, Astro.url).hr
 <HeroLayout
   title={page.title ?? 'Sabi'}
   description={page.description}
-  columnStyle={pageColumnStyle(page.sections)}
   canonicalUrl="https://sabi.vicentecr.uz/"
   favicon="/sabi-tab.png?v=4"
   ogImage={ogImage}

@@ -25,7 +25,6 @@ import DevShortcutsHelp from '../components/DevShortcutsHelp.astro';
 import DevViewportPreview from '../components/DevViewportPreview.astro';
 import DevAssetManager from '../components/DevAssetManager.astro';
 import DevImageDescriptions from '../components/DevImageDescriptions.astro';
-import DevPageColumn from '../components/DevPageColumn.astro';
 import DevAwardBadgeSize from '../components/DevAwardBadgeSize.astro';
 import DevAwardBlockSize from '../components/DevAwardBlockSize.astro';
 import DevRedditBoardHeight from '../components/DevRedditBoardHeight.astro';
@@ -34,7 +33,6 @@ import GalleryMediaInk from '../components/GalleryMediaInk.astro';
 import CaptionMediaInk from '../components/CaptionMediaInk.astro';
 import ProjectVideoControls from '../components/project/ProjectVideoControls.astro';
 import ImageLightbox from '../components/ImageLightbox.astro';
-import { ADAPTIVE_PAGE_COLUMNS_ENABLED } from '../lib/pageColumn';
 import { getPageMediaFeatures } from '../lib/pageMediaFeatures';
 
 if (import.meta.env.DEV) {
@@ -56,7 +54,6 @@ interface Props {
   ogImageDetails?: { alt: string; width: number; height: number };
   canonicalUrl?: string;
   noindex?: boolean;
-  columnStyle?: string;
 }
 
 const {
@@ -71,7 +68,6 @@ const {
   favicon,
   canonicalUrl,
   noindex = false,
-  columnStyle,
 } = Astro.props;
 
 const canonical = canonicalUrl ? new URL(canonicalUrl) : new URL(Astro.url.pathname, Astro.site);
@@ -103,7 +99,6 @@ const initialThemeColor = resolveToken('sys.color.srf');
 <html
   lang="en"
   data-theme={showDevTools ? undefined : 'light'}
-  data-adaptive-page-columns={ADAPTIVE_PAGE_COLUMNS_ENABLED ? '' : undefined}
 >
   <head>
     {showDevTools && (
@@ -342,7 +337,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
 
     {(showDevTools || mediaFeatures.lightbox) && <ImageLightbox />}
 
-    <div id="site-wrapper" style={ADAPTIVE_PAGE_COLUMNS_ENABLED ? columnStyle : undefined}>
+    <div id="site-wrapper">
       <Fragment set:html={pageHtml} />
     </div>
 
@@ -506,7 +501,6 @@ const initialThemeColor = resolveToken('sys.color.srf');
     {showDevTools && <DevViewportPreview />}
     {showDevTools && <DevAssetManager />}
     {showDevTools && <DevImageDescriptions />}
-    {showDevTools && ADAPTIVE_PAGE_COLUMNS_ENABLED && <DevPageColumn />}
     {showDevTools && <ArchivedDevPanels />}
     {(showDevTools || mediaFeatures.gallery) && <GalleryMediaInk />}
     {(showDevTools || mediaFeatures.captions) && <CaptionMediaInk />}
