@@ -238,3 +238,30 @@ test('the bio opens from its hash with the collapsed pane inert, and toggles bac
   expect(bio.dataset.animating).toBe('true');
   expect([summary.inert, full.inert]).toEqual([false, true]);
 });
+
+test('a renamed active slide stays the active slug for editors', () => {
+  const { root } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  root.querySelector<HTMLElement>('[data-stage-slide="tapico"]')!.dataset.stageSlide = 'tapico-renamed';
+  root.querySelector<HTMLElement>('[data-site-row="tapico"]')!.dataset.siteRow = 'tapico-renamed';
+  expect(stage.activeSlug).toBe('tapico-renamed');
+});
+
+test('a specimen slide previews its first cover and reverts to the specimen', async () => {
+  const { root } = fixture();
+  const { previewStageCover } = await import('../../src/scripts/stageMediaEditor');
+  const slide = root.querySelector<HTMLElement>('[data-stage-slide="sabi-input"]')!;
+  slide.innerHTML = '<div class="home-stage__media"><div class="home-stage__inner home-stage__specimen" data-stage-inner></div></div>';
+  const specimen = slide.querySelector<HTMLElement>('.home-stage__media')!;
+  expect(previewStageCover(slide, '')).toBe(false);
+  expect(previewStageCover(slide, '/images/cover.png')).toBe(true);
+  expect(slide.dataset.stageKind).toBe('cover');
+  expect(specimen.hidden).toBe(true);
+  expect(slide.querySelector('[data-stage-inner]')!.querySelector('img')!.getAttribute('src')).toBe('/images/cover.png');
+  expect(previewStageCover(slide, '/images/cover.png')).toBe(false);
+  expect(previewStageCover(slide, '')).toBe(true);
+  expect(slide.dataset.stageKind).toBe('specimen');
+  expect(specimen.hidden).toBe(false);
+  expect(slide.querySelector('[data-stage-cover-preview]')).toBeNull();
+});

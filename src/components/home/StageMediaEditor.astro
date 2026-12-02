@@ -3,6 +3,7 @@ import DevOverlay from '../DevOverlay.astro';
 import Button from '../ui/Button.astro';
 import Field from '../ui/Field.astro';
 import FieldGroup from '../ui/FieldGroup.astro';
+import ImageReplaceControls from '../project/ImageReplaceControls.astro';
 import PanelActions from '../ui/PanelActions.astro';
 import RangeField from '../ui/RangeField.astro';
 import SegmentedControl from '../ui/SegmentedControl.astro';
@@ -18,7 +19,11 @@ import { STAGE_DELAY } from '../../lib/listingStage.mjs';
     </SegmentedControl>
 
     <div class="stage-media__body" data-stage-media-single>
-      <div class="stage-media__part" data-stage-media-image></div>
+      <div class="stage-media__part" data-stage-media-image>
+        <div class="stage-media__part" data-stage-media-cover hidden>
+          <ImageReplaceControls showAssetManager={false} />
+        </div>
+      </div>
       <div class="stage-media__part" data-stage-media-video hidden>
         <Field label="Source" labelFor="stage-media-video-source" data-stage-media-source>
           <output slot="labelAccessory" class="stage-media__error" for="stage-media-video-source" data-stage-media-error></output>

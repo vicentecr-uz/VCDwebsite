@@ -428,7 +428,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       if (slug === shownSlug) applyMedia(slug);
     },
     get activeSlug() {
-      return activeSlug;
+      return slideFor(activeSlug) ? activeSlug : slides().find((slide) => slide.hasAttribute('data-active'))?.dataset.stageSlide ?? activeSlug;
     },
     destroy() {
       window.clearInterval(autoTimer);

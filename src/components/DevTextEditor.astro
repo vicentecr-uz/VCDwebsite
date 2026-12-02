@@ -2363,7 +2363,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
           const key = payload.document ?? payload.slug;
           const path = payload.path ?? (payload.token ? [payload.token] : []);
           const grid = typeof payload.grid === 'string'
-            ? document.querySelector<HTMLElement>(`[data-dev-project-grid="${CSS.escape(payload.grid)}"]`)
+            ? document.querySelector<HTMLElement>(`[data-dev-project-grid="${CSS.escape(payload.grid)}"], [data-home-list="${CSS.escape(payload.grid)}"]`)
             : null;
           const card = typeof key === 'string'
             ? (grid ?? document).querySelector<HTMLElement>(`[data-dev-project-slug="${CSS.escape(key)}"]`)

@@ -1,7 +1,10 @@
 import { createHistory, registerHistoryScope } from '../lib/devHistory';
 import { projectImage } from '../lib/images';
 import { isAcceptedVideoFile } from '../lib/imageUpload.mjs';
+import { bindImageReplaceControls } from '../lib/imageReplaceControls';
+import { isAcceptedImageFile } from '../lib/imageUpload.mjs';
 import { createPageScope } from '../lib/pageLifecycle';
+import { isPlaceholderCoverSrc } from '../lib/placeholderCover.mjs';
 import {
   clampStageDelay,
   stageDraft,
@@ -19,10 +22,12 @@ type ListingStageApi = {
   read(slug: string, grid: string): Promise<unknown>;
   write(slug: string, grid: string, stage: unknown): Promise<void>;
 };
+type ListingCoverApi = { replace(slug: string, grid: string, file: File): Promise<void> };
 
 const MAX_UPLOAD_BYTES = 37_000_000;
 
 const listingStageApi = () => (window as Window & { __vcdListingStage?: ListingStageApi }).__vcdListingStage;
+const listingCoverApi = () => (window as Window & { __vcdListingCover?: ListingCoverApi }).__vcdListingCover;
 
 const toast = (message: string, icon: 'success' | 'warning' = 'warning') =>
   window.dispatchEvent(new CustomEvent('vcd:edit-toast', { detail: { message, icon } }));
@@ -39,6 +44,39 @@ export function writeStageSlide(slide: HTMLElement, draft: StageDraft) {
   if (video) slide.dataset.stageVideo = video;
   else delete slide.dataset.stageVideo;
   slide.dataset.stageDelay = String(draft.delay);
+}
+
+export function previewStageCover(slide: HTMLElement, image: string) {
+  const preview = slide.querySelector<HTMLElement>('[data-stage-cover-preview]');
+  const specimen = slide.querySelector<HTMLElement>('.home-stage__specimen')?.closest<HTMLElement>('.home-stage__media');
+  if (!specimen) return false;
+  const src = isPlaceholderCoverSrc(image) ? '' : image;
+  if (!src) {
+    if (!preview) return false;
+    preview.remove();
+    specimen.hidden = false;
+    slide.dataset.stageKind = 'specimen';
+    return true;
+  }
+  if (preview?.querySelector('img')?.getAttribute('src') === src) return false;
+  const media = preview ?? document.createElement('div');
+  if (!preview) {
+    media.className = 'home-stage__media';
+    media.dataset.stageCoverPreview = '';
+    const inner = document.createElement('div');
+    inner.className = 'home-stage__inner';
+    inner.dataset.stageInner = '';
+    const img = document.createElement('img');
+    img.className = 'home-stage__img';
+    img.alt = '';
+    inner.append(img);
+    media.append(inner);
+    specimen.before(media);
+  }
+  media.querySelector('img')?.setAttribute('src', src);
+  specimen.hidden = true;
+  slide.dataset.stageKind = 'cover';
+  return true;
 }
 
 const readFileAsBase64 = (file: File) => new Promise<string>((resolve, reject) => {
@@ -60,6 +98,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
   const imagePart = panel.querySelector<HTMLElement>('[data-stage-media-image]');
   const videoPart = panel.querySelector<HTMLElement>('[data-stage-media-video]');
   const imageSlot = panel.querySelector<HTMLElement>('[data-stage-media-image-slot]');
+  const coverWell = panel.querySelector<HTMLElement>('[data-stage-media-cover]');
   const videoSlot = panel.querySelector<HTMLElement>('[data-stage-media-video-slot]');
   const source = panel.querySelector<HTMLInputElement>('[data-stage-media-source-input]');
   const sourceField = panel.querySelector<HTMLElement>('[data-stage-media-source]');
@@ -70,7 +109,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
   const delay = panel.querySelector<HTMLInputElement>('[data-stage-media-delay]');
   const revertButton = panel.querySelector<HTMLButtonElement>('[data-stage-media-revert]');
   const saveButton = panel.querySelector<HTMLButtonElement>('[data-stage-media-save]');
-  if (!root || !single || !sequence || !imagePart || !videoPart || !imageSlot || !videoSlot || !source || !error
+  if (!root || !single || !sequence || !imagePart || !videoPart || !imageSlot || !coverWell || !videoSlot || !source || !error
     || !fileInput || !chooseButton || !removeButton || !delay || !revertButton || !saveButton) {
     scope.destroy();
     return () => {};
@@ -107,11 +146,12 @@ export function mountStageMediaEditor(panel: HTMLElement) {
       button.classList.toggle('is-selected', active);
     });
     const both = draft.mode === 'sequence';
-    single.hidden = both || (draft.mode === 'image' && !session.cropTarget);
+    single.hidden = both;
     sequence.hidden = !both;
     if (imagePart.parentElement !== (both ? imageSlot : single)) (both ? imageSlot : single).prepend(imagePart);
     if (videoPart.parentElement !== (both ? videoSlot : single)) (both ? videoSlot : single).append(videoPart);
-    imagePart.hidden = draft.mode === 'video' || !session.cropTarget;
+    imagePart.hidden = draft.mode === 'video';
+    coverWell.hidden = Boolean(session.cropTarget);
     videoPart.hidden = draft.mode === 'image';
     if (document.activeElement !== source) source.value = draft.video;
     const message = stageMediaError(draft);
@@ -277,6 +317,24 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     }
   };
 
+  const replaceCover = async (file: File | undefined) => {
+    if (!session || !file) return;
+    if (!isAcceptedImageFile(file)) {
+      toast('Choose an image');
+      return;
+    }
+    const api = listingCoverApi();
+    if (!api) return;
+    coverWell.setAttribute('aria-busy', 'true');
+    try {
+      await api.replace(session.slug, session.grid, file);
+    } catch {
+      return;
+    } finally {
+      coverWell.removeAttribute('aria-busy');
+    }
+  };
+
   const save = async () => {
     if (!session || stageMediaError(session.draft) || uploading) return false;
     const current = session;
@@ -322,11 +380,13 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     if (event.detail?.active === false) end(true);
   }) as EventListener);
 
-  scope.listen(window, 'vcd:dev-listing-preview', ((event: CustomEvent<{ slug?: string; bg?: string; stage?: unknown }>) => {
-    const { slug, bg, stage } = event.detail ?? {};
-    if (!slug || session?.slug === slug) return;
+  scope.listen(window, 'vcd:dev-listing-preview', ((event: CustomEvent<{ slug?: string; bg?: string; stage?: unknown; image?: string }>) => {
+    const { slug, bg, stage, image } = event.detail ?? {};
+    if (!slug) return;
     const slide = document.querySelector<HTMLElement>(`[data-stage-slide="${CSS.escape(slug)}"]`);
     if (!slide) return;
+    if (typeof image === 'string' && previewStageCover(slide, image)) currentHomeStage()?.refresh(slug);
+    if (session?.slug === slug) return;
     const media = slide.querySelector<HTMLElement>('.home-stage__media');
     if (media && bg && slide.dataset.stageKind === 'cover') media.style.backgroundColor = bg;
     const next = stageDraft(stage as Parameters<typeof stageDraft>[0]) as StageDraft;
@@ -377,6 +437,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
       source.blur();
     }
   });
+  bindImageReplaceControls(coverWell, { onFile: (file) => { void replaceCover(file); }, signal: scope.signal });
   scope.listen(chooseButton, 'click', () => fileInput.click());
   scope.listen(fileInput, 'change', () => {
     const file = fileInput.files?.[0];

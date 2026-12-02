@@ -439,8 +439,12 @@ const pageTypeOptions = [
     ?? item.closest('[data-dev-listing-grid]')?.getAttribute('data-dev-listing-grid')
     ?? 'home';
 
-  const gridItemForSlug = (slug) =>
-    document.querySelector(`[data-dev-project-slug="${CSS.escape(slug)}"]`);
+  const listForGrid = (grid) =>
+    document.querySelector(`[data-dev-project-grid="${CSS.escape(grid)}"], [data-home-list="${CSS.escape(grid)}"]`);
+
+  const gridItemForSlug = (slug, grid) =>
+    (grid ? listForGrid(grid) : null)?.querySelector(`[data-dev-project-slug="${CSS.escape(slug)}"]`)
+    ?? document.querySelector(`[data-dev-project-slug="${CSS.escape(slug)}"]`);
 
   const readInlineText = (item) => {
     const titleNode = item?.querySelector('[data-dev-project-title]');
@@ -645,16 +649,8 @@ const pageTypeOptions = [
     }
 
     if (item.classList.contains('project-grid__item')) item.classList.toggle('project-grid__item--full', Boolean(listing.full));
-    if (item.hasAttribute('data-site-row')) {
-      item.dataset.status = snapshot.status;
-      const badge = item.querySelector('[data-dev-row-status]');
-      if (badge instanceof HTMLElement) {
-        badge.textContent = rowStatusLabels[snapshot.status] ?? '';
-        badge.hidden = !rowStatusLabels[snapshot.status];
-      }
-    }
     window.dispatchEvent(new CustomEvent('vcd:dev-listing-preview', {
-      detail: { slug, grid, status: snapshot.status, bg: listing.bg, stage: listing.stage ?? null },
+      detail: { slug, grid, status: snapshot.status, bg: listing.bg, stage: listing.stage ?? null, image: displayImage || '' },
     }));
     if (cover instanceof HTMLElement) {
       const background = listing.bg || '#efefef';
@@ -711,6 +707,16 @@ const pageTypeOptions = [
   };
 
   const syncStatusChip = (item, status) => {
+    if (item.hasAttribute('data-site-row')) {
+      item.dataset.status = status;
+      const badge = item.querySelector('[data-dev-row-status]');
+      const label = item.hasAttribute('data-dev-hidden') ? 'Hidden' : rowStatusLabels[status] ?? '';
+      if (badge instanceof HTMLElement) {
+        badge.textContent = label;
+        badge.hidden = !label;
+      }
+      return;
+    }
     const btn = item.querySelector('[data-dev-project-status]');
     const icon = btn?.querySelector('.project-grid__chip-icon');
     const svg = statusIcons[status] || statusIcons.published;
@@ -768,7 +774,40 @@ const pageTypeOptions = [
     });
   };
 
+  const buildListRow = ({ slug, title, status, subtitle, grid }) => {
+    const seed = listForGrid(grid)?.querySelector('[data-dev-row-template]')?.content?.firstElementChild;
+    if (!(seed instanceof HTMLElement)) return null;
+    const row = seed.cloneNode(true);
+    rewriteTemplateSlug(row, slug);
+    row.dataset.status = status;
+    const titleEl = row.querySelector('[data-dev-project-title]');
+    if (titleEl) titleEl.textContent = title;
+    const subtitleEl = row.querySelector('[data-dev-project-subtitle]');
+    if (subtitleEl) subtitleEl.textContent = subtitle ?? '';
+    row.querySelector('[data-dev-project-settings]')?.setAttribute('aria-label', `Page settings for ${title}`);
+    syncStatusChip(row, status);
+    if (document.documentElement.classList.contains('is-dev-mode')) {
+      row.querySelectorAll('[data-dev-mode-only]').forEach((node) => { node.hidden = false; });
+      enableCardEditing(row);
+    }
+    return row;
+  };
+  window.__vcdBuildListRow = buildListRow;
+  scope.add(() => { delete window.__vcdBuildListRow; });
+
   const insertCreatedProjectCard = ({ slug, title, status, grid }) => {
+    const list = listForGrid(grid);
+    if (list?.hasAttribute('data-home-list')) {
+      const existingRow = list.querySelector(`[data-dev-project-slug="${CSS.escape(slug)}"]`);
+      const row = existingRow ?? buildListRow({
+        slug, title, status, grid,
+        subtitle: grid === 'play' ? '' : `'${new Date().getFullYear().toString().slice(-2)}`,
+      });
+      if (!row) return;
+      if (!existingRow) list.querySelector('.home-list__rows')?.append(row);
+      row.scrollIntoView({ block: 'center', inline: 'nearest' });
+      return;
+    }
     const gridEl = document.querySelector(`[data-dev-project-grid="${grid}"]`);
     const template = gridEl?.querySelector('[data-dev-grid-card-template]');
     const seed = template?.content?.firstElementChild;
@@ -933,6 +972,10 @@ const pageTypeOptions = [
     },
   };
   scope.add(() => { delete window.__vcdListingStage; });
+  window.__vcdListingCover = {
+    replace: (slug, grid, file) => applyCoverFileToCard(slug, file, '', 'image', '', grid),
+  };
+  scope.add(() => { delete window.__vcdListingCover; });
   window.__vcdEnableCardEditing = enableCardEditing;
 
   const readInlineIntoDraft = (entry) => {
@@ -1069,7 +1112,7 @@ const pageTypeOptions = [
   // Visibility is owned by the Pages panel (gallery membership).
   const renderGalleryFields = () => {
     const entry = panelSlug ? caches.get(panelSlug) : null;
-    const state = entry ? window.__vcdGalleryPages?.state(panelSlug) : null;
+    const state = entry ? window.__vcdGalleryPages?.state(panelSlug, entry.grid) : null;
     if (galleryFields instanceof HTMLElement) galleryFields.hidden = !state;
     if (!entry || !state) return;
     setSelect(gallerySelect, state.on ? 'shown' : 'hidden', false);
@@ -1135,12 +1178,15 @@ const pageTypeOptions = [
   };
 
   const openSettings = async (slug, trigger, grid) => {
-    const found = gridItemForSlug(slug);
+    const found = gridItemForSlug(slug, grid);
     const item = found instanceof HTMLElement ? found : null;
+    const firstList = document.querySelector('[data-dev-project-grid], [data-home-list]');
+    const listGrid = grid || (item ? gridForItem(item) : null)
+      || firstList?.getAttribute('data-dev-project-grid') || firstList?.getAttribute('data-home-list') || 'home';
     try {
       const [entry] = await Promise.all([
-        ensureLoaded(slug, item, grid || document.querySelector('[data-dev-project-grid]')?.getAttribute('data-dev-project-grid') || 'home'),
-        window.__vcdGalleryPages?.load(),
+        ensureLoaded(slug, item, listGrid),
+        window.__vcdGalleryPages?.load(listGrid),
       ]);
       panelSlug = slug;
       settingsEntry = entry;
@@ -1345,12 +1391,12 @@ const pageTypeOptions = [
     return `/images/${encodeURIComponent(filename)}`;
   };
 
-  const applyCoverFileToCard = async (slug, file, blobUrl, slot = 'image', uploadedUrl = '') => {
+  const applyCoverFileToCard = async (slug, file, blobUrl, slot = 'image', uploadedUrl = '', grid = '') => {
     if (!(file instanceof File) || !window.__vcdIsAcceptedImageFile?.(file)) return;
-    const item = gridItemForSlug(slug);
+    const item = gridItemForSlug(slug, grid);
     if (!(item instanceof HTMLElement)) return;
     try {
-      const entry = await ensureLoaded(slug, item);
+      const entry = await ensureLoaded(slug, item, grid || undefined);
       const url = uploadedUrl || await uploadCoverImage(slug, file);
       const before = structuredClone(entry.draft);
       if (slot === 'hoverImage') {
@@ -1772,7 +1818,7 @@ const pageTypeOptions = [
         closeSettingsPanel();
         return;
       }
-      void openSettings(slug, settingsButton);
+      void openSettings(slug, settingsButton, gridForItem(item));
       return;
     }
 
@@ -1790,8 +1836,8 @@ const pageTypeOptions = [
     if (newButton) {
       event.preventDefault();
       event.stopPropagation();
-      const gridRoot = newButton.closest('[data-dev-project-grid]');
-      createActiveGrid = gridRoot?.getAttribute('data-dev-project-grid') ?? 'home';
+      const gridRoot = newButton.closest('[data-dev-project-grid], [data-home-list]');
+      createActiveGrid = gridRoot?.getAttribute('data-dev-project-grid') ?? gridRoot?.getAttribute('data-home-list') ?? 'home';
       window.dispatchEvent(new CustomEvent('vcd:dev-new-project-open', {
         detail: {
           grid: createActiveGrid,
@@ -1976,7 +2022,8 @@ const pageTypeOptions = [
       entry.draft.layout = layoutSelect.value === 'writeup' ? 'writeup' : 'case-study';
       syncPanelActionButtons();
     } else if (target.matches('select[data-ps-gallery]') && gallerySelect instanceof HTMLSelectElement) {
-      window.__vcdGalleryPages?.set(panelSlug, { on: gallerySelect.value === 'shown' });
+      const entry = caches.get(panelSlug);
+      if (entry) window.__vcdGalleryPages?.set(panelSlug, { on: gallerySelect.value === 'shown' }, entry.grid);
     }
   });
 
@@ -2028,7 +2075,7 @@ const pageTypeOptions = [
     nodes.forEach((node) => {
       if (!(node instanceof HTMLElement)) return;
       for (const attr of [...node.attributes]) {
-        if (!attr.name.startsWith('data-dev-') && attr.name !== 'href') continue;
+        if (!attr.name.startsWith('data-dev-') && !['href', 'data-site-row', 'data-stage-slide'].includes(attr.name)) continue;
         if (attr.value === oldSlug) {
           node.setAttribute(attr.name, newSlug);
         } else if (attr.value === `/${oldSlug}`) {
@@ -2160,6 +2207,8 @@ const pageTypeOptions = [
           : String(savedSnapshot.slug || slug).trim();
         if (nextSlug && nextSlug !== slug) {
           rekeyProjectSlug(entry.item, slug, nextSlug);
+          document.querySelectorAll(`[data-site-row="${CSS.escape(slug)}"], [data-stage-slide="${CSS.escape(slug)}"]`)
+            .forEach((node) => rekeyProjectSlug(node, slug, nextSlug));
           caches.delete(slug);
           caches.set(nextSlug, entry);
           if (panelSlug === slug) panelSlug = nextSlug;

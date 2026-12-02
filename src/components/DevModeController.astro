@@ -498,12 +498,12 @@ import '../styles/site-annotation-editor.css';
 
       if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyN') {
         if (restrictedMobileEditor()) return;
-        const gridEl = document.querySelector('[data-dev-project-grid]');
+        const gridEl = document.querySelector<HTMLElement>('[data-dev-project-grid], [data-home-list]');
         if (!gridEl) return;
         if (isTypingTarget(event.target as HTMLElement | null)) return;
         event.preventDefault();
         window.dispatchEvent(new CustomEvent('vcd:dev-mode-request', { detail: { active: true } }));
-        const grid = gridEl.getAttribute('data-dev-project-grid') ?? 'home';
+        const grid = gridEl.dataset.devProjectGrid ?? gridEl.dataset.homeList ?? 'home';
         window.dispatchEvent(new CustomEvent('vcd:dev-new-project-open', { detail: { grid } }));
         return;
       }

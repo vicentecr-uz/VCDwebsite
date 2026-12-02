@@ -166,7 +166,7 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
       const h = overlay.offsetHeight;
       if (w <= 0 || h <= 0) return;
       const layoutEl =
-        trigger.closest('[data-dev-project-grid], .project-page__main, main, .styles-main')
+        trigger.closest('[data-site-stage], [data-dev-project-grid], .project-page__main, main, .styles-main')
         || document.querySelector('.project-page__main, main, [data-dev-project-grid], .styles-main')
         || document.documentElement;
       const layoutRect = layoutEl.getBoundingClientRect();
