@@ -193,7 +193,6 @@ const initialThemeColor = resolveToken('sys.color.srf');
       html[data-theme='dark'], html[data-theme='dark'] body { background: #1f1f1f; }
       :root { view-transition-name: none; }
       html[data-header-navigation] .site-header-slot { z-index: 110; }
-      html[data-header-navigation] [data-home-page] { z-index: auto; }
       @keyframes transition-overlay-reveal {
         to { opacity: 0; visibility: hidden; }
       }
@@ -385,11 +384,6 @@ const initialThemeColor = resolveToken('sys.color.srf');
           }
           return true;
         };
-        const readinessImages = (images) => {
-          const intro = document.querySelector('[data-home-intro-surface]');
-          if (!intro || intro.hidden || intro.dataset.state === 'dismissed') return images;
-          return images.filter((image) => intro.contains(image));
-        };
         overlay.dataset.vcdInitialReveal = 'running';
         overlay.dataset.loading = 'true';
         overlay.style.animation = 'none';
@@ -429,7 +423,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
         });
         const imageReady = introLayoutReady.then(() => {
           if (overlay.dataset.vcdInitialReveal !== 'running') return;
-          const images = readinessImages(Array.from(document.querySelectorAll('img')).filter(visible));
+          const images = Array.from(document.querySelectorAll('img')).filter(visible);
           const readinessRoots = Array.from(document.querySelectorAll('[data-page-reveal-ready]')).filter(visible);
           images.forEach((image) => { image.loading = 'eager'; });
           return Promise.all([
@@ -668,11 +662,6 @@ const initialThemeColor = resolveToken('sys.color.srf');
           cleanups.push(() => window.removeEventListener('vcd:intro-layout-ready', ready));
         });
         let thumbIndex = 0;
-        const readinessImagesFor = (images: HTMLImageElement[]) => {
-          const intro = document.querySelector<HTMLElement>('[data-home-intro-surface]');
-          if (!intro || intro.hidden || intro.dataset.state === 'dismissed') return images;
-          return images.filter((image) => intro.contains(image));
-        };
         void layoutReady.then(() => {
           if (signal.aborted || settled) return;
           document.body?.getBoundingClientRect();
@@ -685,7 +674,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
             emitTransitionMilestone('fonts-ready');
             window.dispatchEvent(new Event('vcd:intro-layout-sync'));
           }));
-          const readinessImages = readinessImagesFor(Array.from(document.querySelectorAll('img')).filter(isInViewport)).sort((a, b) => { const ar = a.getBoundingClientRect(); const br = b.getBoundingClientRect(); return ar.top - br.top || ar.left - br.left; });
+          const readinessImages = Array.from(document.querySelectorAll('img')).filter(isInViewport).sort((a, b) => { const ar = a.getBoundingClientRect(); const br = b.getBoundingClientRect(); return ar.top - br.top || ar.left - br.left; });
           for (const img of readinessImages) {
             img.loading = 'eager';
             const currentThumbIndex = thumbIndex++;

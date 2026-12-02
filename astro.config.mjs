@@ -67,7 +67,6 @@ import {
   applyTokenBlock,
 } from './scripts/build-tokens.mjs';
 import { canonicalizeProjectStackSpacing, isProjectStackSpacingPath } from './src/lib/projectStackSpacing.js';
-import { homeRevealConfigWriter } from './scripts/home-reveal-config-writer.mjs';
 import { awardBlockSizeWriter } from './scripts/award-block-size-writer.mjs';
 import { carouselDragTuningWriter } from './scripts/carousel-drag-tuning-writer.mjs';
 import { signupDevApi } from './scripts/signup-dev-api.mjs';
@@ -2815,7 +2814,6 @@ export default defineConfig({
       contentSectionDevWriter(),
       contentBatchDevWriter(),
       contentNavDevWriter(),
-      homeRevealConfigWriter(),
       awardBlockSizeWriter(),
       signupDevApi(),
       localCheckoutDevApi(),

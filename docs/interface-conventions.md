@@ -34,4 +34,3 @@ Read this before any site or dev-layer UI work. It holds the rules every UI task
 | Choosing or adding components, buttons, hit areas, page blocks, labels | [components](interface/components.md) |
 | Demo frames, embedded demos, Stageshow | [demo frames](interface/demo-frames.md) |
 | Figma | [figma](interface/figma.md) |
-| About page | [about page](interface/about-page.md) |

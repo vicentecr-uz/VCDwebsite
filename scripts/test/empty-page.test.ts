@@ -56,7 +56,7 @@ test('empty state follows actual roots and targets only the trailing sentinel pe
   const text = node(filled, '["sections",0,"spacing"]');
   node(filled, '["sections",1,"spacing"]', undefined, false);
   const sentinel = node(filled, '["sections",2,"spacing"]', '["trailingSpacing"]', false);
-  const hidden = new FakeZone('home-intro');
+  const hidden = new FakeZone('home-index');
   node(hidden, '["sections",0,"spacing"]', undefined, false);
   const hiddenSentinel = node(hidden, '["sections",0,"spacing"]', '["trailingSpacing"]', false);
   const states = [text, sentinel, hiddenSentinel].map((element) => ({

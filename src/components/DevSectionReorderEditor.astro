@@ -171,7 +171,7 @@ import '../styles/sectionReorderChrome.css';
     // Always rebuild sidebar from page order and fixed group boundaries,
     // including when order returns to baseline (otherwise the sidebar sticks
     // on the intermediate wrong state after a round-trip drag).
-    if (key !== 'home-intro') syncDevSectionOutlineSidebar();
+    syncDevSectionOutlineSidebar();
 
     if (ordersMatch(baseline, current)) {
       pendingReorderRoots.delete(key);
@@ -201,7 +201,7 @@ import '../styles/sectionReorderChrome.css';
         revert: () => {
           restoreDomOrder(structuredClone(baseline), zone);
           zone.classList.remove('is-section-order-dirty');
-          if (key !== 'home-intro') syncDevSectionOutlineSidebar();
+          syncDevSectionOutlineSidebar();
         },
       },
     }));

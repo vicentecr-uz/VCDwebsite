@@ -14,7 +14,7 @@ Tuned values live in code and config; this records what was chosen over what.
 
 **Carousel drag overscroll** gives at most 2.5 px; `tension` controls the diminishing give.
 
-**Home reveal.** Reduced motion keeps the spatial opacity wave and drops only movement and blur. Clones stay visible so WAAPI can reveal them while the semantic source stays hidden until cleanup.
+**Home reveal.** Superseded (2026-12-02): removed with the home intro veil when Home became the unified index. Reduced motion kept the spatial opacity wave and dropped only movement and blur. Clones stayed visible so WAAPI could reveal them while the semantic source stayed hidden until cleanup.
 
 **Panel collapse** animates only the bounded panel's box, so text and controls never scale, and holds the final geometry while the body fades.
 
@@ -22,4 +22,4 @@ Tuned values live in code and config; this records what was chosen over what.
 
 ## Where
 
-`src/lib/segmentedSlide.ts`; `src/lib/headerMenuDemo.ts`; `src/lib/imageLensInertia.ts`; `src/lib/carouselDragTuning.ts`; `src/lib/homeReveal.ts`; `src/lib/devPanelCollapse.ts`; `src/lib/sabi/demo.ts`
+`src/lib/segmentedSlide.ts`; `src/lib/headerMenuDemo.ts`; `src/lib/imageLensInertia.ts`; `src/lib/carouselDragTuning.ts`; `src/lib/devPanelCollapse.ts`; `src/lib/sabi/demo.ts`

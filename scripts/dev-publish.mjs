@@ -47,7 +47,6 @@ const RENDERING_PATHS = [
   'src/pages/index.astro',
   'src/components/home/',
   'src/components/site/',
-  'src/scripts/homeIntro.ts',
   'src/scripts/homeBio.ts',
   'src/scripts/homeStage.ts',
   'src/lib/siteIndex.ts',

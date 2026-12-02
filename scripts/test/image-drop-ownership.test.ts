@@ -248,8 +248,8 @@ function transactionSetup() {
     querySelectorAll() { return []; }
   }
   const home = new Element('home', true);
-  const veil = new Element('home-intro');
-  const zones = [home, veil];
+  const exposed = new Element('home-index');
+  const zones = [home, exposed];
   const env = {
     Element, HTMLElement: Element, fallbackDocumentKey: 'home', activeTransaction: null,
     document: { querySelectorAll: () => zones },
@@ -261,14 +261,14 @@ function transactionSetup() {
     ${between('  const isUsableZone =', '  const dropLabel =')}
     return { beginTransaction };
   }`)(env);
-  return { env, home, veil, beginTransaction: ownership.beginTransaction };
+  return { env, home, exposed, beginTransaction: ownership.beginTransaction };
 }
 
 test('transactions stay on the exposed zone and reject inactive or unknown documents', () => {
   const h = transactionSetup();
   expect(h.beginTransaction('home')).toBeNull();
   expect(h.beginTransaction('missing')).toBeNull();
-  expect(h.beginTransaction()).toEqual({ documentKey: 'home-intro', dropZone: h.veil });
+  expect(h.beginTransaction()).toEqual({ documentKey: 'home-index', dropZone: h.exposed });
 });
 
 test('insertSection keeps the captured document and index across async state changes', async () => {
@@ -306,7 +306,7 @@ test('insertSection keeps the captured document and index across async state cha
     ${between('  const insertSection =', '  const appendToCarousel =')}
     return insertSection;
   }`)(env);
-  const target = { documentKey: 'home-intro', dropZone: null, insertIndex: 1 };
+  const target = { documentKey: 'home-index', dropZone: null, insertIndex: 1 };
   await insertSection('image', ['intro.png'], [], target);
-  expect(calls).toEqual([{ document: 'home-intro', index: 1, type: 'image', filenames: ['intro.png'] }]);
+  expect(calls).toEqual([{ document: 'home-index', index: 1, type: 'image', filenames: ['intro.png'] }]);
 });

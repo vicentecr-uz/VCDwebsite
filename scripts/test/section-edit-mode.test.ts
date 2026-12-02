@@ -77,20 +77,20 @@ test('section reorder remaps carousel paths with the shared path list', () => {
 
 test('document scoped remapping preserves the other surface and ignores inactive zones', () => {
   const homePath = new MockElement({ 'data-dev-carousel-path': JSON.stringify(['sections', 1]) });
-  const introPath = new MockElement({ 'data-dev-carousel-path': JSON.stringify(['sections', 1]) });
+  const indexPath = new MockElement({ 'data-dev-carousel-path': JSON.stringify(['sections', 1]) });
   const hiddenPath = new MockElement({ 'data-dev-carousel-path': JSON.stringify(['sections', 1]) });
   const homeZone = new MockZone([homePath], 'home', false, true);
-  const introZone = new MockZone([introPath], 'home-intro');
+  const indexZone = new MockZone([indexPath], 'home-index');
   const hiddenZone = new MockZone([hiddenPath], 'hidden-doc', true);
-  globalThis.document = { querySelectorAll: () => [homeZone, introZone, hiddenZone] } as unknown as Document;
+  globalThis.document = { querySelectorAll: () => [homeZone, indexZone, hiddenZone] } as unknown as Document;
 
-  expect(getDropZone()).toBe(introZone);
-  remapSectionPaths({ 1: 0 }, 'home-intro');
-  expect(JSON.parse(introPath.getAttribute('data-dev-carousel-path')!)[1]).toBe(0);
+  expect(getDropZone()).toBe(indexZone);
+  remapSectionPaths({ 1: 0 }, 'home-index');
+  expect(JSON.parse(indexPath.getAttribute('data-dev-carousel-path')!)[1]).toBe(0);
   expect(JSON.parse(homePath.getAttribute('data-dev-carousel-path')!)[1]).toBe(1);
   expect(JSON.parse(hiddenPath.getAttribute('data-dev-carousel-path')!)[1]).toBe(1);
   remapSectionPaths({ 1: 0 }, 'missing-document');
-  expect(JSON.parse(introPath.getAttribute('data-dev-carousel-path')!)[1]).toBe(0);
+  expect(JSON.parse(indexPath.getAttribute('data-dev-carousel-path')!)[1]).toBe(0);
 });
 
 const editorSource = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
@@ -102,11 +102,11 @@ const reindexSource = new Bun.Transpiler({ loader: 'ts' }).transformSync(editorS
 test('section insertion and deletion keep carousel paths aligned with other section paths', () => {
   const spacing = new MockElement({ 'data-dev-spacing-path': JSON.stringify(['sections', 1, 'spacing']) });
   const carousel = new MockElement({ 'data-dev-carousel-path': JSON.stringify(['sections', 1]) });
-  const zone = new MockZone([spacing, carousel], 'home-intro');
+  const zone = new MockZone([spacing, carousel], 'home-index');
   const env = {
     DEV_PATH_ATTRS,
     document: { querySelectorAll: () => [zone] },
-    getDropZone: (documentKey?: string) => documentKey === 'home-intro' ? zone : null,
+    getDropZone: (documentKey?: string) => documentKey === 'home-index' ? zone : null,
     shiftSectionOrderIds: () => {},
     textStates: [],
     spacingStates: [],
@@ -116,38 +116,38 @@ test('section insertion and deletion keep carousel paths aligned with other sect
   };
   const reindexDevPaths = new Function('env', `with (env) { ${reindexSource}; return reindexDevPaths; }`)(env) as (fromIndex: number, delta: number, documentKey: string) => void;
 
-  reindexDevPaths(1, 1, 'home-intro');
+  reindexDevPaths(1, 1, 'home-index');
   expect(JSON.parse(spacing.getAttribute('data-dev-spacing-path')!)[1]).toBe(2);
   expect(JSON.parse(carousel.getAttribute('data-dev-carousel-path')!)[1]).toBe(2);
-  reindexDevPaths(1, -1, 'home-intro');
+  reindexDevPaths(1, -1, 'home-index');
   expect(JSON.parse(spacing.getAttribute('data-dev-spacing-path')!)[1]).toBe(1);
   expect(JSON.parse(carousel.getAttribute('data-dev-carousel-path')!)[1]).toBe(1);
 });
 
 test('section insertion remaps queued media paths by document without aliasing', () => {
-  const zone = new MockZone([], 'home-intro');
+  const zone = new MockZone([], 'home-index');
   const originalPath = ['sections', 1, 'images', 2] as Array<string | number>;
   const pending = {
-    id: 'crop:home-intro', kind: 'crop',
-    payload: { document: 'home-intro', path: originalPath },
+    id: 'crop:home-index', kind: 'crop',
+    payload: { document: 'home-index', path: originalPath },
   };
   const other = {
     id: 'caption:home', kind: 'caption',
     payload: { document: 'home', path: ['sections', 1, 'images', 0] },
   };
   const nonSection = {
-    id: 'caption:home-intro:global', kind: 'caption',
-    payload: { document: 'home-intro', path: ['gallery', 1, 'images', 0] },
+    id: 'caption:home-index:global', kind: 'caption',
+    payload: { document: 'home-index', path: ['gallery', 1, 'images', 0] },
   };
   const env = {
     DEV_PATH_ATTRS, document: { querySelectorAll: () => [zone] },
-    getDropZone: (documentKey?: string) => documentKey === 'home-intro' ? zone : null,
+    getDropZone: (documentKey?: string) => documentKey === 'home-index' ? zone : null,
     shiftSectionOrderIds: () => {}, textStates: [], spacingStates: [], pendingBlockConverts: [],
     pendingMedia: new Map([[pending.id, pending], [other.id, other], [nonSection.id, nonSection]]), pendingSectionDeletes: [],
   };
   const reindexDevPaths = new Function('env', `with (env) { ${reindexSource}; return reindexDevPaths; }`)(env) as (fromIndex: number, delta: number, documentKey: string) => void;
 
-  reindexDevPaths(1, 1, 'home-intro');
+  reindexDevPaths(1, 1, 'home-index');
   expect(pending.payload.path).toEqual(['sections', 2, 'images', 2]);
   expect(originalPath).toEqual(['sections', 1, 'images', 2]);
   expect(other.payload.path).toEqual(['sections', 1, 'images', 0]);

@@ -22,10 +22,10 @@ Details live in `docs/interface/`; this records the decisions the guard tests en
 
 **Block reordering.** Renumbering after a drop reads the full item list: `getItems()` excludes the drag item, which is still set while the drop resolves, and numbering from it skipped the dropped card. Edge-scroll speed eases cubically so target speed is G²-continuous at the dead-zone edge.
 
-**Tuning pages share module state.** `/dev/home-reveal` imports the same `headerMenuDemoConfig.json` instance as `headerMenuDemo.ts`, so edits apply on the next replay.
+**Tuning pages share module state.** Superseded (2026-12-02): `/dev/home-reveal` was removed with the home intro veil. It imported the same `headerMenuDemoConfig.json` instance as `headerMenuDemo.ts`, so edits applied on the next replay.
 
 **Video application page.** Only the video is centred; the Home row hangs above the column without taking part in its height, and the column is as wide as the 9:16 frame that fits with that row's height kept clear above and below.
 
 ## Where
 
-`scripts/test/dev-chrome-ownership.test.ts`; `scripts/test/top-layer-floating.test.ts`; `src/lib/floatingLayer.ts`; `src/pages/flat-iron-ranker.astro` → `syncOrderFromDom`; `src/pages/dev/scroll-hold.astro`; `src/pages/dev/home-reveal.astro`; `src/pages/the-bridge-1min-video-nov2026-application.astro`; `src/lib/siteDrawMode.ts`; `src/lib/codeTheme.ts`; `src/lib/icons.ts`; `src/lib/craftDemos.ts`
+`scripts/test/dev-chrome-ownership.test.ts`; `scripts/test/top-layer-floating.test.ts`; `src/lib/floatingLayer.ts`; `src/pages/flat-iron-ranker.astro` → `syncOrderFromDom`; `src/pages/dev/scroll-hold.astro`; `src/pages/the-bridge-1min-video-nov2026-application.astro`; `src/lib/siteDrawMode.ts`; `src/lib/codeTheme.ts`; `src/lib/icons.ts`; `src/lib/craftDemos.ts`

@@ -22,11 +22,6 @@ function visibleArea(rect: DOMRect): number {
   return Math.max(0, right - left) * Math.max(0, bottom - top);
 }
 
-function introVisible(): boolean {
-  const intro = document.querySelector<HTMLElement>('[data-home-intro-surface]');
-  return Boolean(intro && !intro.hidden && intro.dataset.state !== 'dismissed');
-}
-
 function candidateFor(item: HTMLElement): CoverCandidate | null {
   if (item.closest('[inert]')) return null;
   if (item.classList.contains('project-grid__item--new') || item.dataset.devProjectSlug === '__template__') return null;
@@ -118,7 +113,7 @@ export function bindMobileGalleryReveal(): () => void {
   };
 
   const reveal = (origin: HTMLElement | null, duringGesture = false) => {
-    if (disposed || (fingerDown && !duringGesture) || introVisible() || !mobileCapability() || document.hidden || document.documentElement.classList.contains('is-dev-mode')) return;
+    if (disposed || (fingerDown && !duringGesture) || !mobileCapability() || document.hidden || document.documentElement.classList.contains('is-dev-mode')) return;
     const next = rankedCandidate(origin);
     if (!next) return;
     if (active && active.cover !== next.cover && holds.get(active.cover) === undefined) {
@@ -147,7 +142,7 @@ export function bindMobileGalleryReveal(): () => void {
   };
 
   const onTouchStart = (event: TouchEvent) => {
-    if (!mobileCapability() || introVisible() || document.documentElement.classList.contains('is-dev-mode')) return;
+    if (!mobileCapability() || document.documentElement.classList.contains('is-dev-mode')) return;
 
     cancelPending();
     clickGuard = null;

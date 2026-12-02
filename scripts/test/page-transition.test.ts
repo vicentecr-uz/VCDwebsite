@@ -170,7 +170,7 @@ class ReadinessRoot extends Target {
 
 async function flush() { for (let i = 0; i < 20; i++) await Promise.resolve(); }
 
-function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessRoot[]; fonts?: Promise<void>; fontSetReady?: Promise<void>; fontFaces?: Array<{ status: string; loaded: Promise<void> }>; noOverlay?: boolean; initialController?: boolean; intro?: boolean; layoutPending?: boolean; deferNavigationModule?: boolean; homeIntro?: { state?: 'active' | 'dismissed'; images?: ImageFixture[] }; reduced?: boolean; visible?: boolean; failTween?: boolean; failUpgrade?: boolean; failNavigation?: boolean; deferAnimationReady?: boolean; failAnimation?: boolean } = {}) {
+function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessRoot[]; fonts?: Promise<void>; fontSetReady?: Promise<void>; fontFaces?: Array<{ status: string; loaded: Promise<void> }>; noOverlay?: boolean; initialController?: boolean; intro?: boolean; layoutPending?: boolean; deferNavigationModule?: boolean; reduced?: boolean; visible?: boolean; failTween?: boolean; failUpgrade?: boolean; failNavigation?: boolean; deferAnimationReady?: boolean; failAnimation?: boolean } = {}) {
   let now = 0;
   let nextId = 0;
   let bodyReads = 0;
@@ -221,8 +221,6 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
       return animation;
     },
   });
-  const homeIntro = options.homeIntro ? Object.assign(new ContainerFixture(), { hidden: options.homeIntro.state === 'dismissed', dataset: { state: options.homeIntro.state ?? 'active' } }) : null;
-  for (const image of options.homeIntro?.images ?? []) image.parentElement = homeIntro;
   const anchors = [new Anchor('/about/'), new Anchor('/play/')];
   const document = Object.assign(new Target(), {
     images: options.images ?? [],
@@ -240,8 +238,7 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
       removeAttribute(name: string) { if (name === 'data-header-navigation') delete (this.dataset as any).headerNavigation; },
     },
     getElementById: () => (options.noOverlay ? null : overlay),
-    querySelector: (selector: string) => selector === '.project-block--intro' && options.intro ? {}
-      : selector === '[data-home-intro-surface]' ? homeIntro : null,
+    querySelector: (selector: string) => selector === '.project-block--intro' && options.intro ? {} : null,
     querySelectorAll: (selector: string) => selector === '[data-page-reveal-ready]'
       ? options.readinessRoots ?? []
       : selector === 'img'
@@ -983,18 +980,6 @@ test('inline readiness ignores hidden and clipped thumbnails while eagerly loadi
   assert.equal(clipped.count('load') + clipped.count('error'), 0);
 });
 
-test('active Home intro reveals after layout and two paints without underlying image readiness', async () => {
-  const image = new ImageFixture();
-  const f = fixture({ initialController: true, intro: true, homeIntro: { state: 'active' }, images: [image] });
-  await f.paint();
-  f.window.emit('vcd:intro-layout-ready');
-  await f.paint();
-  assert.equal(f.overlay.dataset.vcdInitialReveal, 'running');
-  await f.advance(250);
-  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
-  assert.equal(image.decodeCalls, 0);
-});
-
 test('browser trace marks are emitted', async () => {
   const f = fixture();
   await f.paint();
@@ -1202,45 +1187,6 @@ for (const initialController of [false, true]) {
       await f.frame();
       assert.equal(f.animations[0].playState, 'running');
     }
-  });
-}
-
-for (const initialController of [false, true]) {
-  test(`${initialController ? 'inline' : 'deferred'} readiness ignores visible media behind an active home intro`, async () => {
-    const introImage = new ImageFixture();
-    const underlyingImage = new ImageFixture();
-    const f = fixture({ initialController, homeIntro: { images: [introImage] }, images: [introImage, underlyingImage] });
-    await f.paint();
-    assert.equal(introImage.count('load'), 1);
-    assert.equal(underlyingImage.count('load') + underlyingImage.count('error'), 0);
-    introImage.load();
-    introImage.decoded.resolve();
-    await f.paint();
-    await f.paint();
-    await f.advance(250);
-    assert.equal(f.upgrades, 1);
-  });
-
-  test(`${initialController ? 'inline' : 'deferred'} readiness still gates on images inside an active home intro`, async () => {
-    const introImage = new ImageFixture();
-    const f = fixture({ initialController, homeIntro: { images: [introImage] }, images: [introImage] });
-    await f.paint();
-    assert.equal(f.upgrades, 0);
-    introImage.load();
-    introImage.decoded.resolve();
-    await f.paint();
-    await f.paint();
-    await f.advance(250);
-    assert.equal(f.upgrades, 1);
-  });
-
-  test(`${initialController ? 'inline' : 'deferred'} readiness restores all media gates after intro dismissal`, async () => {
-    const introImage = new ImageFixture();
-    const underlyingImage = new ImageFixture();
-    const f = fixture({ initialController, homeIntro: { state: 'dismissed', images: [introImage] }, images: [introImage, underlyingImage] });
-    await f.paint();
-    assert.equal(introImage.count('load'), 1);
-    assert.equal(underlyingImage.count('load'), 1);
   });
 }
 

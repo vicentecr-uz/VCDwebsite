@@ -130,7 +130,6 @@ Every run takes a `wordmarkRunToken`. `data-header-title-pending` is the lock `o
 
 - **Image lightbox** (`ImageLightbox.astro`): a `session` token rises on open and dismiss, so stale loaders, timers and demo ticks are ignored. Gesture is `drag | pan | pinch | rotate | blocked | null`. Pagehide, opener removal and swaps all dismiss. Tests: `image-lightbox.test.ts`.
 - **Image preview upgrade** (`imagePreviewUpgrade.ts`): runs per image as Bound → Fetching → Loaded → Revealing → Upgraded, with 3 attempts and 1 s/2 s backoff. It is gated on the veil reveal.
-- **Home intro** (`homeIntro.ts`): explicit `pending | active | editing | dismissing | dismissed`. Copy this pattern for new machines.
 - **Carousel drag** (`projectImageCarousel.ts`): Idle → Pressed → Dragging → Settling. `endDrag` handles every pointer exit, and `settleGeneration` guards momentum.
 - **Press-quote ticker** (`ProjectPressQuoteTicker.astro`): Cruising, HoverPaused, Dragging, Coasting, Parked. A 1 s watchdog re-initialises any host whose beat is older than 1.6 s.
 

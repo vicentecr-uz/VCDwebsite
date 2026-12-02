@@ -33,17 +33,13 @@ export function installPersistentNavigation(hooks: Hooks) {
     }
     return true;
   };
-  const unseenIntro = (url: URL) => {
-    if (url.pathname !== '/') return false;
-    try { return sessionStorage.getItem('vcd:home-intro-seen') !== 'true'; } catch { return true; }
-  };
   const announceTitle = (title?: string, animateTitle = preserveTitleMotion) => {
     if (!document.querySelector('.site-header-slot')) return;
     const visible = document.querySelector('.header-trigger__wordmark[aria-hidden="false"]');
     document.dispatchEvent(new CustomEvent('header:navigation-start', {
       detail: { animateTitle, pending: { title: visible?.textContent?.trim(), targetTitle: title } },
     }));
-    if (!animateTitle || (navigation && unseenIntro(navigation.to))) document.documentElement.removeAttribute('data-header-navigation');
+    if (!animateTitle) document.documentElement.removeAttribute('data-header-navigation');
   };
   document.addEventListener('astro:before-preparation', ((event: TransitionBeforePreparationEvent) => {
     if (event.defaultPrevented) return;
@@ -130,7 +126,7 @@ export function installPersistentNavigation(hooks: Hooks) {
       if (safeVh) root.style.setProperty('--vh-safe', safeVh);
       for (const [name, value] of retained) root.setAttribute(name, value);
       root.dataset.siteFrom = event.from.pathname;
-      if (preserveTitleMotion && !unseenIntro(event.to)) root.dataset.headerNavigation = '';
+      if (preserveTitleMotion) root.dataset.headerNavigation = '';
       else root.removeAttribute('data-header-navigation');
       swapFunctions.swapHeadElements(event.newDocument);
       swapPageContent(document, event.newDocument);

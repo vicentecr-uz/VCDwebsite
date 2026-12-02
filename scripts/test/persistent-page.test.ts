@@ -28,7 +28,7 @@ function installNavigation(doc: any, win: Window, hooks: Record<string, unknown>
   const source = readFileSync(new URL('../../src/scripts/persistentNavigation.ts', import.meta.url), 'utf8');
   const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.replace(/^import .*;$/gm, '').replace('export function', 'function'));
   const scope: Record<string, unknown> = {
-    document: doc, sessionStorage: { getItem: () => 'true' }, CustomEvent: win.CustomEvent,
+    document: doc, CustomEvent: win.CustomEvent,
     persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent,
     swapFunctions: { deselectScripts() {}, swapRootAttributes() {}, swapHeadElements() {} },
     setIntroFoldOffsets() {}, prepareSiteTransition: async () => ({ arrive() {}, finish() {} }),
@@ -37,7 +37,7 @@ function installNavigation(doc: any, win: Window, hooks: Record<string, unknown>
   new Function(...Object.keys(scope), `${script}; installPersistentNavigation(hooks);`)(...Object.values(scope));
 }
 
-const html = (name: string) => `<body><div id="transition-overlay"></div><dialog data-image-lightbox>${name}</dialog><div id="site-wrapper" style="--page-header-width: ${name === 'Home' ? 40 : 50}em"><div data-page-shell class="${name}" ${name === 'Home' ? 'data-home-page' : ''}><div class="header-menu-backdrop"></div><div class="site-header-slot"><header><span class="live-letter" style="animation: title-in 1s both">${name}</span></header></div><main id="main-content">${name}</main><footer>${name}</footer></div><section data-home-intro>${name}</section></div><script data-page-script>${name}</script></body>`;
+const html = (name: string) => `<body><div id="transition-overlay"></div><dialog data-image-lightbox>${name}</dialog><div id="site-wrapper" style="--page-header-width: ${name === 'Home' ? 40 : 50}em"><div data-page-shell class="${name}" ${name === 'Home' ? 'data-site-page="home"' : ''}><div class="header-menu-backdrop"></div><div class="site-header-slot"><header><span class="live-letter" style="animation: title-in 1s both">${name}</span></header></div><main id="main-content">${name}</main><footer>${name}</footer></div></div><script data-page-script>${name}</script></body>`;
 
 test('swaps page and body siblings while header, letters and every ancestor remain continuously attached', () => {
   const win = fixture(); const doc = win.document;
@@ -56,7 +56,7 @@ test('swaps page and body siblings while header, letters and every ancestor rema
   expect(oldMain?.isConnected).toBe(false);
   expect(doc.getElementById('main-content')?.textContent).toBe('Home');
   expect(doc.querySelector('dialog')?.textContent).toBe('Home');
-  expect(doc.querySelector('[data-page-shell]')?.hasAttribute('data-home-page')).toBe(true);
+  expect(doc.querySelector('[data-page-shell]')?.getAttribute('data-site-page')).toBe('home');
   expect(doc.getElementById('site-wrapper')?.getAttribute('style')).toContain('40em');
   expect(doc.querySelectorAll('header').length).toBe(1);
   observer.disconnect();
@@ -244,33 +244,10 @@ test('EditorSelect islands navigate persistently while unsupported islands remai
   expect(supportsPersistentPage(shellDoc as any)).toBe(false);
 });
 
-test('unseen Home navigation covers the retained header with the outgoing veil before swapping', () => {
+test('navigation to Home completes the persistent swap and records the page being left', async () => {
   const win = fixture(); const doc = win.document;
   doc.head.innerHTML = '<meta name="astro-view-transitions-enabled" content="true">';
-  doc.body.innerHTML = '<div id="site-wrapper"><div data-page-shell><div class="site-header-slot"><header class="site-header"><span class="header-trigger__wordmark" aria-hidden="false">Project</span></header></div><div class="header-menu-backdrop"></div></div><main></main></div><div id="transition-overlay"></div>';
-  Object.defineProperty(doc.querySelector('.site-header'), 'getBoundingClientRect', { value: () => ({ width: 100, height: 48, top: 10, bottom: 58 }) });
-  let stored: string | null = null;
-  let storageThrows = false;
-  const covered: boolean[] = [];
-  doc.addEventListener('header:navigation-start', () => { doc.documentElement.dataset.headerNavigation = ''; });
-  installNavigation(doc, win, { cover: () => { covered.push(doc.documentElement.hasAttribute('data-header-navigation')); return Promise.resolve(); } }, {
-    sessionStorage: { getItem: () => { if (storageThrows) throw new Error('Unavailable'); return stored; } },
-  });
-  const prepare = (path: string) => {
-    const event = new win.Event('astro:before-preparation', { cancelable: true });
-    Object.assign(event, { to: new URL(path, 'https://vcd.test'), signal: new AbortController().signal, loader: async () => {}, sourceElement: { dataset: { headerNavigationTitle: 'Home' } } });
-    doc.dispatchEvent(event);
-  };
-  prepare('/'); expect(covered.at(-1)).toBe(false);
-  stored = 'true'; prepare('/'); expect(covered.at(-1)).toBe(true);
-  stored = null; prepare('/about'); expect(covered.at(-1)).toBe(true);
-  storageThrows = true; prepare('/'); expect(covered.at(-1)).toBe(false);
-});
-
-test('seen-session navigation to Home completes the persistent swap and records the page being left', async () => {
-  const win = fixture(); const doc = win.document;
-  doc.head.innerHTML = '<meta name="astro-view-transitions-enabled" content="true">';
-  doc.body.innerHTML = '<div id="site-wrapper"><div data-page-shell><div class="site-header-slot"><header class="site-header"><span class="header-trigger__wordmark" aria-hidden="false">Digital</span></header></div><div class="header-menu-backdrop"></div><main id="main-content">Digital</main><footer>Digital</footer></div><section data-home-intro>Digital</section></div><div id="transition-overlay"></div>';
+  doc.body.innerHTML = '<div id="site-wrapper"><div data-page-shell><div class="site-header-slot"><header class="site-header"><span class="header-trigger__wordmark" aria-hidden="false">Digital</span></header></div><div class="header-menu-backdrop"></div><main id="main-content">Digital</main><footer>Digital</footer></div></div><div id="transition-overlay"></div>';
   const header = doc.querySelector('.site-header')!;
   Object.defineProperty(header, 'getBoundingClientRect', { value: () => ({ width: 100, height: 48, top: 10, bottom: 58 }) });
   const incoming = new win.DOMParser().parseFromString(html('Home'), 'text/html');

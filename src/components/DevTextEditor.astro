@@ -784,7 +784,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         const pageBottom = isPageBottomSpacingBlock(element);
         const initial = cloneSpacing(raw);
         const docKey = element.dataset.devSpacingDocument || '';
-        const supportsIntro = docKey === 'home' || docKey === 'home-intro' || docKey === 'play' || docKey === 'about';
+        const supportsIntro = docKey === 'home' || docKey === 'play' || docKey === 'about';
         const introMenuItem = supportsIntro
           ? '<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="bodyText" data-dev-section-intro="true">Intro text</button><button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="sectionTitle" data-dev-section-intro="true">Intro heading</button>'
           : '';
@@ -2321,7 +2321,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     const ledgerPageHref = (key: unknown) => {
       const docs = sabiDocsPages.find((page) => page.key === key);
       if (docs) return `/sabi/${docs.slug}/`;
-      if (key === 'home' || key === 'home-intro') return '/';
+      if (key === 'home') return '/';
       if (typeof key === 'string' && (/^(about|styles|analytics|sabi|play|work|digital)$/.test(key)
         || ledgerProjectSlugs.has(key))) return `/${key}/`;
     };
@@ -3570,7 +3570,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const normal = state.control.querySelector<HTMLElement>('[data-dev-normal-section-menu]');
       const intro = state.control.querySelector<HTMLElement>('[data-dev-intro-section-menu]');
       if (normal) normal.hidden = boundary;
-      const supportsIntro = ['home', 'home-intro', 'play', 'about'].includes(state.document);
+      const supportsIntro = ['home', 'play', 'about'].includes(state.document);
       if (intro) intro.hidden = !supportsIntro || (hasIntro && !boundary);
     };
     const syncIntroRunControls = () => {
@@ -6804,9 +6804,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         ));
         for (const change of sectionOrderChanges) {
           const reorderedDocument = String(change.payload.document || '');
-          if (reorderedDocument !== 'home-intro') {
-            change.payload.outline = structuredClone(getDevSectionOutline());
-          }
+          change.payload.outline = structuredClone(getDevSectionOutline());
           let order = Array.isArray(change.payload.order)
             ? change.payload.order.map((value) => Number(value))
             : [];
