@@ -61,12 +61,18 @@ const { label, value = '#000000', id, disabled = false, class: className, ...res
       background: var(--sys-color-srf);
       color: var(--sys-color-on-srf);
       border: 0;
-      padding: 0;
+      padding: var(--dev-panel-pad);
       border-radius: calc(var(--dev-radius-panel) * var(--continuous-corner-scale, 1));
       corner-shape: var(--squircle-shape);
       box-shadow: var(--elevated-surface-shadow);
       font-family: var(--font-sans);
       overflow: hidden;
+    }
+
+    [part="dialog"][open] {
+      display: flex;
+      flex-direction: column;
+      gap: var(--dev-panel-gap);
     }
 
     [part="dialog"]::backdrop {
@@ -76,8 +82,11 @@ const { label, value = '#000000', id, disabled = false, class: className, ...res
 
     [part="header"] {
       background: var(--sys-color-srf);
-      padding: var(--dev-panel-pad) var(--dev-panel-pad) 0;
+      padding: 0 0 var(--dev-panel-spacing) 0;
+      align-items: flex-start;
+      justify-content: space-between;
       gap: 8px;
+      flex-shrink: 0;
       cursor: grab;
       user-select: none;
       -webkit-user-select: none;
@@ -89,74 +98,82 @@ const { label, value = '#000000', id, disabled = false, class: className, ...res
 
     [part="header"] h3 {
       font: var(--dev-text-panel-title);
-      color: var(--sys-color-on-srf);
+      color: var(--sys-color-on-srf-variant);
       margin: 0;
       padding: 0;
     }
 
     [part="cancel"] {
       position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex: 0 0 auto;
-      width: var(--dev-control-height);
-      height: var(--dev-control-height);
-      padding: 0;
-      border: 0;
       box-sizing: border-box;
-      border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
-      corner-shape: var(--squircle-shape);
+      display: grid;
+      place-items: center;
+      width: 15px;
+      height: 15px;
+      flex: 0 0 auto;
+      border: 0;
+      border-radius: 8px;
+      padding: 0;
+      margin: 0;
+      overflow: visible;
       background-image: none;
-      background-color: var(--comp-button-ghost-container);
-      color: var(--sys-color-on-srf-variant);
+      background-color: var(--comp-traffic-light-rest);
+      color: transparent;
       text-indent: 0;
       font-size: 0;
       line-height: 0;
       cursor: pointer;
-      touch-action: manipulation;
-      transition: background-color 0.2s ease, color 0.2s ease, transform var(--motion-press-duration) ease-out;
+      appearance: none;
+      -webkit-appearance: none;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
 
     [part="cancel"]::before {
       content: '';
       position: absolute;
-      inset: calc(-1 * var(--dev-hit-inset));
+      inset: calc(var(--dev-hit-inset) * -1);
     }
 
     [part="cancel"]::after {
       content: '';
-      width: 16px;
-      height: 16px;
+      width: 10px;
+      height: 10px;
       background: currentColor;
-      -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>') center / 16px 16px no-repeat;
-      mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>') center / 16px 16px no-repeat;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--icon-swap-dur) var(--icon-swap-ease);
+      -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>') center / 10px 10px no-repeat;
+      mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>') center / 10px 10px no-repeat;
     }
 
     @media (hover: hover) and (pointer: fine) {
       [part="cancel"]:hover {
-        background-color: var(--comp-button-ghost-container-hover);
-        color: var(--sys-color-on-srf);
+        background-color: var(--comp-traffic-light-hide-hover);
+        color: var(--comp-traffic-light-hide-icon);
+      }
+      [part="cancel"]:hover::after {
+        opacity: 1;
       }
     }
 
-    [part="cancel"]:active {
-      background-color: var(--comp-button-ghost-container-pressed);
-      transform: scale(var(--motion-press-scale));
+    [part="cancel"]:focus-visible {
+      background-color: var(--comp-traffic-light-hide-hover);
+      color: var(--comp-traffic-light-hide-icon);
+      outline: 2px solid var(--sys-color-outline);
+      outline-offset: 2px;
     }
 
-    [part="cancel"]:focus-visible {
-      outline: 2px solid var(--sys-color-outline);
-      outline-offset: -2px;
+    [part="cancel"]:focus-visible::after {
+      opacity: 1;
     }
 
     [part="wrapper"] {
-      padding: var(--dev-panel-pad);
+      padding: 0;
       gap: var(--dev-panel-content-gap);
       background: var(--sys-color-srf);
       color: var(--sys-color-on-srf);
       width: 20rem;
-      max-width: calc(100vw - 2rem);
+      max-width: calc(100vw - 2rem - 2 * var(--dev-panel-pad));
       display: grid;
       grid-template-columns: minmax(0, 1fr);
     }
@@ -187,7 +204,7 @@ const { label, value = '#000000', id, disabled = false, class: className, ...res
     }
 
     [part="sliders"] {
-      order: 2;
+      order: 3;
       gap: var(--dev-panel-spacing);
     }
 
@@ -201,7 +218,7 @@ const { label, value = '#000000', id, disabled = false, class: className, ...res
     }
 
     [part="slider"] input[type="number"] {
-      font: var(--dev-text-field-label);
+      font: var(--dev-text-status);
       font-variant-numeric: tabular-nums;
       color: var(--sys-color-on-srf);
       background: var(--comp-field-container);
@@ -281,7 +298,7 @@ const { label, value = '#000000', id, disabled = false, class: className, ...res
     }
 
     [part="hex"] {
-      order: 3;
+      order: 2;
       min-height: var(--dev-control-height);
       padding: 0 var(--dev-field-padding);
       border: 0;
