@@ -1,0 +1,1070 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import Footer from '../../../components/Footer.astro';
+import DevVariantPicker from '../../../components/DevVariantPicker.astro';
+import ProjectSections from '../../../components/project/ProjectSections.astro';
+import LegacyProjectSections from '../../../components/project/legacy/LegacyProjectSections.astro';
+import {
+  deriveNavFromOutline,
+  resolveProjectOutline,
+  resolveProjectSectionLinks,
+} from '../../../lib/projectOutline';
+import {
+  getProjectGridListings,
+  getProjectSlugsForBuild,
+  isWriteupProject,
+  loadProjectBySlug,
+} from '../../../lib/projects';
+import { projectStackClass } from '../../../lib/projectStack';
+import '../../../styles/project.css';
+
+export const prerender = import.meta.env.PROD;
+
+export function getStaticPaths() {
+  if (import.meta.env.PROD) return [];
+  return getProjectSlugsForBuild().map((slug) => ({ params: { slug } }));
+}
+
+if (!import.meta.env.DEV) {
+  return Astro.redirect('/404');
+}
+
+const slug = Astro.params.slug ?? '';
+const project = loadProjectBySlug(slug);
+
+if (!project) {
+  return Astro.redirect('/404');
+}
+
+const digitalMonthYearBySlug: Record<string, string> = {
+  'building-sabi': '11/26',
+  'low-res-image-loader': '09/26',
+  'on-page-image-crop': '10/26',
+  'draggable-block-system': '10/26',
+  'sabi-input': '11/26',
+};
+
+const physicalProjects = getProjectGridListings('home')
+  .filter((item) => item.status === 'published' && item.slug)
+  .map((item) => ({
+    id: item.slug!,
+    title: item.title,
+    dateLabel: item.subtitle || "'25",
+    group: 'physical' as const,
+  }));
+
+const digitalProjects = getProjectGridListings('play')
+  .filter((item) => item.status === 'published' && item.slug)
+  .map((item) => ({
+    id: item.slug!,
+    title: item.title,
+    dateLabel: digitalMonthYearBySlug[item.slug!] ?? '10/26',
+    group: 'digital' as const,
+  }));
+
+const allEntries = [...physicalProjects, ...digitalProjects];
+const currentEntry = allEntries.find((item) => item.id === slug);
+const isWriteup = isWriteupProject(project) || currentEntry?.group === 'digital';
+const groupList = isWriteup ? digitalProjects : physicalProjects;
+const groupIndex = groupList.findIndex((item) => item.id === slug);
+const nextEntry =
+  groupIndex >= 0 && groupList.length > 1
+    ? groupList[(groupIndex + 1) % groupList.length]
+    : allEntries.find((item) => item.id !== slug);
+
+const outline = resolveProjectOutline(project);
+const sectionLinks = deriveNavFromOutline(outline.length > 0 ? outline : resolveProjectSectionLinks(project));
+const derivedOutlineLinks = sectionLinks.flatMap((item) => [
+  { id: item.id, label: item.label, depth: 0 },
+  ...(item.children ?? []).map((child) => ({ id: child.id, label: child.label, depth: 1 })),
+]);
+
+const fallbackSectionLinks =
+  derivedOutlineLinks.length > 0
+    ? derivedOutlineLinks
+    : project.sections
+        .filter(
+          (section): section is { type: string; sectionId: string; title: string; level?: number } =>
+            section?.type === 'sectionTitle' &&
+            typeof section.sectionId === 'string' &&
+            section.sectionId.length > 0 &&
+            typeof section.title === 'string' &&
+            section.title.length > 0,
+        )
+        .map((section) => ({
+          id: section.sectionId,
+          label: section.title,
+          depth: section.level === 3 ? 1 : 0,
+        }));
+
+const hasOutline = fallbackSectionLinks.length > 0;
+
+const detailsSection = project.sections.find(
+  (section): section is { type: string; rows?: Array<{ label?: string; value?: string }> } =>
+    section?.type === 'projectDetails' && Array.isArray(section.rows),
+);
+
+const railMetaRows =
+  detailsSection?.rows
+    ?.filter((row): row is { label: string; value: string } => Boolean(row?.label && row?.value))
+    .slice(0, 4) ?? [];
+
+const firstSection = project.sections[0] as { type?: string; paragraphs?: string[] } | undefined;
+const firstParagraph = firstSection?.type === 'bodyText' ? (firstSection.paragraphs?.[0] ?? '') : '';
+const extractedWriteupDate = firstParagraph.match(/<span[^>]*class="text-subtle"[^>]*>([^<]+)<\/span>/i)?.[1]?.trim() ?? '';
+const hasInlineWriteupHeading = isWriteup && Boolean(extractedWriteupDate);
+
+const variants = [
+  { id: 'spine', label: 'Editorial spine' },
+  { id: 'stage', label: 'Wide rail + stage' },
+  { id: 'shelf', label: 'Monograph shelf' },
+  { id: 'bloom', label: 'Scroll reveal' },
+];
+const requestedVariantIdx = Number.parseInt(Astro.url.searchParams.get('v') ?? '', 10) - 1;
+const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
+
+const metaDate = extractedWriteupDate || currentEntry?.dateLabel || '';
+---
+
+<Layout title={`${project.title} — Structure prototype`} description={project.description} noindex>
+  <script is:inline>
+    if ('CSSViewTransitionRule' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.setAttribute('data-dev-transition', 'visible');
+    }
+  </script>
+  <div
+    data-page-shell
+    data-structure-detail
+    data-slug={slug}
+    data-variant={initialVariant}
+    data-project-kind={isWriteup ? 'writeup' : 'case-study'}
+    data-has-inline-writeup-heading={hasInlineWriteupHeading ? 'true' : 'false'}
+    data-has-outline={hasOutline ? 'true' : 'false'}
+    class="proto-detail flex flex-col min-h-dvh"
+  >
+    <script is:inline>
+      (() => {
+        const ids = ['spine', 'stage', 'shelf', 'bloom'];
+        const v = Number.parseInt(new URLSearchParams(location.search).get('v') || '', 10) - 1;
+        const el = document.currentScript?.parentElement;
+        if (el && v >= 0 && v < ids.length) el.dataset.variant = ids[v];
+      })();
+    </script>
+    <div class="proto-detail-shell">
+      <header class="proto-detail-topbar">
+        <a class="proto-detail-back" href="/lab/structure" data-proto-index-link>
+          <span class="proto-detail-arrow proto-detail-arrow--back" aria-hidden="true">←</span>
+          <span>Index</span>
+        </a>
+        <a class="proto-detail-wordmark" href="/lab/structure" data-proto-index-link>Vicente Cruz</a>
+      </header>
+
+      <div class="proto-detail-grid">
+        <aside class="proto-detail-rail" aria-label="Project navigation">
+          <div class="proto-detail-masthead" data-proto-vt-masthead>
+            <a class="proto-detail-masthead__name" href="/lab/structure" data-proto-index-link>Vicente Cruz</a>
+            <p class="proto-detail-masthead__role">Product Designer</p>
+          </div>
+
+          <div class="proto-detail-rail__sticky">
+            <div class="proto-detail-rail__body" data-proto-vt-rail-body>
+              <div class="proto-detail-rail__head">
+                <p class="proto-detail-rail__title" data-proto-vt-title-rail>{project.title}</p>
+                {metaDate && <p class="proto-detail-rail__date">{metaDate}</p>}
+                {project.description && (
+                  <p class="proto-detail-rail__desc">{project.description}</p>
+                )}
+              </div>
+
+              {railMetaRows.length > 0 && (
+                <dl class="proto-detail-rail__meta-list">
+                  {railMetaRows.map((row) => (
+                    <div class="proto-detail-rail__meta-row">
+                      <dt>{row.label}</dt>
+                      <dd>{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+
+              {hasOutline && (
+                <nav class="proto-detail-outline" aria-label="On this page" data-proto-outline>
+                  <p class="proto-detail-rail__label">On this page</p>
+                  <ul class="proto-detail-outline__list" role="list">
+                    {fallbackSectionLinks.map((item) => (
+                      <li class:list={['proto-detail-outline__item', item.depth > 0 && 'is-nested']}>
+                        <a
+                          class="proto-detail-outline__link"
+                          href={`#${item.id}`}
+                          data-outline-link={item.id}
+                        >
+                          {item.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+            </div>
+          </div>
+        </aside>
+
+        <div class="proto-detail-content">
+          {isWriteup ? (
+            <h1 class="sr-only">{project.title}</h1>
+          ) : (
+            <header class="proto-detail-header">
+              <h1 class="proto-detail-header__title" data-proto-vt-title-inline>{project.title}</h1>
+              {metaDate && <p class="proto-detail-header__meta">{metaDate}</p>}
+            </header>
+          )}
+
+          <main id="main-content" class="project-page__main proto-detail-main">
+            {project.stack === 'legacy' ? (
+              <LegacyProjectSections sections={project.sections} documentKey={slug} />
+            ) : (
+              <>
+                <ProjectSections
+                  documentKey={slug}
+                  sections={project.sections}
+                  scrollFinale={project.scrollFinale}
+                />
+                <div class:list={[projectStackClass(project.trailingSpacing ?? 'none')]} />
+              </>
+            )}
+          </main>
+
+          <nav class="proto-detail-pager" aria-label="Project pagination">
+            <a class="proto-detail-pager__link" href="/lab/structure" data-proto-index-link>
+              <span class="proto-detail-arrow proto-detail-arrow--back" aria-hidden="true">←</span>
+              <span>Index</span>
+            </a>
+            {nextEntry && (
+              <a
+                class="proto-detail-pager__link proto-detail-pager__link--next"
+                href={`/lab/structure/${nextEntry.id}`}
+                data-proto-project-link={nextEntry.id}
+                rel="next"
+              >
+                <span>{nextEntry.title}</span>
+                <span class="proto-detail-arrow proto-detail-arrow--next" aria-hidden="true">→</span>
+              </a>
+            )}
+          </nav>
+
+          <div class="proto-detail-footer">
+            <Footer />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <DevVariantPicker label="Structure" target="[data-structure-detail]" variants={variants} position="top" />
+</Layout>
+
+<style is:global>
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+      navigation: auto;
+    }
+  }
+
+  :root:has([data-structure-prototype], [data-structure-detail]) {
+    view-transition-name: root;
+  }
+
+  ::view-transition-old(root) {
+    animation: proto-vt-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+
+  ::view-transition-new(root) {
+    animation: proto-vt-in 280ms cubic-bezier(0, 0, 0.2, 1) 90ms both;
+  }
+
+  @keyframes proto-vt-out {
+    to { opacity: 0; }
+  }
+
+  @keyframes proto-vt-in {
+    from { opacity: 0; }
+  }
+
+  ::view-transition-group(proto-title) {
+    z-index: 4;
+    animation-duration: 440ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::view-transition-group(proto-masthead) {
+    z-index: 5;
+    animation: none;
+  }
+
+  ::view-transition-group(proto-rail-body) {
+    z-index: 3;
+    animation: none;
+  }
+
+  ::view-transition-old(proto-rail-body) {
+    animation: proto-vt-blur-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+
+  ::view-transition-new(proto-rail-body) {
+    animation: proto-vt-blur-in 300ms cubic-bezier(0, 0, 0.2, 1) 90ms both;
+  }
+
+  @keyframes proto-vt-blur-out {
+    to {
+      opacity: 0;
+      filter: blur(6px);
+    }
+  }
+
+  @keyframes proto-vt-blur-in {
+    from {
+      opacity: 0;
+      filter: blur(6px);
+    }
+  }
+
+  ::view-transition-group(proto-media) {
+    z-index: 2;
+    animation-duration: 480ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: clip;
+    border-radius: var(--radius-card-smooth);
+  }
+
+  html[data-vt-direction='back']::view-transition-group(proto-title) {
+    animation-duration: 360ms;
+  }
+
+  html[data-vt-direction='back']::view-transition-group(proto-media) {
+    animation-duration: 400ms;
+  }
+
+  ::view-transition-old(proto-title),
+  ::view-transition-old(proto-masthead) {
+    display: none;
+  }
+
+  ::view-transition-new(proto-title),
+  ::view-transition-new(proto-masthead) {
+    animation: none;
+  }
+
+  ::view-transition-old(proto-media),
+  ::view-transition-new(proto-media) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  html:has([data-structure-detail]) {
+    scroll-padding-top: 5.5rem;
+  }
+
+  #site-wrapper:has(> [data-structure-detail]) {
+    --page-max-width: 100%;
+    padding-inline: 0;
+  }
+
+  .proto-detail {
+    --proto-spine: 37.5rem;
+    --proto-gutter: max(var(--space-unit), 2rem);
+    --proto-ink-1: var(--sys-color-on-srf);
+    --proto-ink-2: var(--sys-color-on-srf-variant);
+    --proto-ink-3: var(--sys-color-on-srf-subtle);
+    --proto-ink-4: var(--sys-color-on-srf-faint);
+    --proto-hairline: oklch(0 0 0 / 0.06);
+    --proto-image-outline: oklch(0 0 0 / 0.08);
+    --page-gutter: 0px;
+    --page-max-width: 100%;
+    --page-media-max-width: var(--proto-spine);
+    --page-text-max-width: var(--proto-spine);
+    padding-top: var(--page-top-offset);
+    padding-bottom: 0;
+    color: var(--proto-ink-2);
+    font-family: var(--font-sans);
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+  }
+
+  [data-theme='dark'] .proto-detail {
+    --proto-hairline: oklch(1 0 0 / 0.08);
+    --proto-image-outline: oklch(1 0 0 / 0.1);
+  }
+
+  .proto-detail[data-project-kind='writeup'] {
+    --text-body-measure: 100%;
+  }
+
+  .proto-detail-shell {
+    width: 100%;
+    max-width: calc(var(--proto-spine) + 2 * var(--proto-gutter));
+    margin-inline: auto;
+    padding-inline: var(--proto-gutter);
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .proto-detail-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: var(--page-masthead-gap, 2.5rem);
+  }
+
+  .proto-detail-back,
+  .proto-detail-wordmark,
+  .proto-detail-pager__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.25rem;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    letter-spacing: var(--text-body-tracking);
+    color: var(--proto-ink-3);
+    text-decoration: none;
+    transition: color 150ms ease;
+  }
+
+  .proto-detail-wordmark {
+    color: var(--proto-ink-2);
+    font-weight: var(--text-body-emphasis-weight);
+    letter-spacing: var(--text-body-tracking);
+  }
+
+  .proto-detail-arrow {
+    display: inline-block;
+    transition: transform 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  @media (hover: hover) {
+    .proto-detail-back:hover,
+    .proto-detail-wordmark:hover,
+    .proto-detail-masthead__name:hover,
+    .proto-detail-pager__link:hover {
+      color: var(--proto-ink-1);
+    }
+
+    .proto-detail-back:hover .proto-detail-arrow--back,
+    .proto-detail-pager__link:hover .proto-detail-arrow--back {
+      transform: translateX(-2px);
+    }
+
+    .proto-detail-pager__link:hover .proto-detail-arrow--next {
+      transform: translateX(2px);
+    }
+  }
+
+  .proto-detail-grid {
+    display: block;
+    flex: 1 0 auto;
+  }
+
+  .proto-detail-rail {
+    display: none;
+  }
+
+  .proto-detail-content {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+
+  .proto-detail-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: var(--proto-spine);
+    margin-bottom: var(--space-group);
+  }
+
+  .proto-detail-header__title {
+    margin: 0;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    font-weight: var(--text-body-emphasis-weight);
+    letter-spacing: var(--text-body-tracking);
+    color: var(--proto-ink-2);
+    text-wrap: balance;
+  }
+
+  .proto-detail-header__meta {
+    margin: 0;
+    flex: 0 0 auto;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    color: var(--proto-ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .proto-detail-main {
+    padding-bottom: 0;
+  }
+
+  .proto-detail-main .page-container,
+  .proto-detail-main .section-block {
+    padding-inline: 0;
+    max-width: 100%;
+    margin-inline: 0;
+  }
+
+  .proto-detail-main .project-block--text {
+    max-width: var(--page-text-max-width);
+    margin-inline: 0 auto;
+  }
+
+  .proto-detail-main .project-block--centered,
+  .proto-detail-main .project-image-grid,
+  .proto-detail-main .project-image-carousel {
+    max-width: var(--page-media-max-width);
+    margin-inline: 0 auto;
+  }
+
+  .proto-detail-main .project-image,
+  .proto-detail-main .project-crop-clip {
+    position: relative;
+  }
+
+  .proto-detail-main .project-image::after,
+  .proto-detail-main .project-crop-clip::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--proto-image-outline);
+    pointer-events: none;
+  }
+
+  .proto-detail-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    max-width: var(--proto-spine);
+    margin-top: var(--space-section);
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--proto-hairline);
+  }
+
+  .proto-detail-pager__link--next {
+    color: var(--proto-ink-2);
+  }
+
+  .proto-detail-footer {
+    width: 100%;
+    max-width: var(--proto-spine);
+    margin-top: auto;
+    padding-top: var(--space-group);
+  }
+
+  .proto-detail-footer .site-footer {
+    padding-inline: 0;
+    max-width: none;
+  }
+
+  .proto-detail-rail__sticky {
+    position: sticky;
+    top: calc(var(--page-top-offset) + 3.25rem + var(--page-masthead-gap));
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--page-top-offset) - 5.5rem);
+    overflow-y: auto;
+    padding-inline-end: 0.75rem;
+    scrollbar-width: none;
+  }
+
+  .proto-detail-rail__sticky::-webkit-scrollbar {
+    display: none;
+  }
+
+  .proto-detail-masthead {
+    position: sticky;
+    top: var(--page-top-offset);
+    z-index: 110;
+    width: 100%;
+  }
+
+  .proto-detail-masthead__name {
+    display: inline-block;
+    margin: 0;
+    font-size: var(--text-body-size);
+    font-weight: var(--text-body-emphasis-weight);
+    line-height: var(--text-body-leading);
+    letter-spacing: var(--text-body-tracking);
+    color: var(--proto-ink-2);
+    text-decoration: none;
+    transition: color 150ms ease;
+  }
+
+  .proto-detail-masthead__role {
+    margin: 0;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    color: var(--proto-ink-3);
+  }
+
+  .proto-detail-rail__body {
+    margin-top: var(--page-masthead-gap);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-group);
+    transition: opacity 200ms ease, filter 200ms ease;
+  }
+
+  .proto-detail-rail__body.is-blur-exiting {
+    opacity: 0;
+    filter: blur(6px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .proto-detail-rail__body {
+      animation: proto-detail-rail-enter 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+  }
+
+  @keyframes proto-detail-rail-enter {
+    from {
+      opacity: 0;
+      filter: blur(6px);
+    }
+  }
+
+  .proto-detail-rail__head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .proto-detail-rail__title {
+    margin: 0;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    font-weight: var(--text-body-emphasis-weight);
+    letter-spacing: var(--text-body-tracking);
+    color: var(--proto-ink-1);
+    text-wrap: balance;
+  }
+
+  .proto-detail-rail__date {
+    margin: 0;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    color: var(--proto-ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .proto-detail-rail__desc {
+    margin: 0.5rem 0 0;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    color: var(--proto-ink-2);
+    text-wrap: pretty;
+  }
+
+  .proto-detail-rail__meta-list {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .proto-detail-rail__meta-row {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: baseline;
+    padding-block: 0.45rem;
+    border-bottom: 1px solid var(--proto-hairline);
+  }
+
+  .proto-detail-rail__meta-row:last-child {
+    border-bottom: none;
+  }
+
+  .proto-detail-rail__meta-row dt {
+    margin: 0;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    color: var(--proto-ink-3);
+  }
+
+  .proto-detail-rail__meta-row dd {
+    margin: 0;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    color: var(--proto-ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .proto-detail-outline {
+    padding-top: 0;
+  }
+
+  .proto-detail-rail__label {
+    margin: 0 0 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--proto-hairline);
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    font-weight: 400;
+    color: var(--proto-ink-3);
+  }
+
+  .proto-detail-outline__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    border-inline-start: 1px solid var(--proto-hairline);
+  }
+
+  .proto-detail-outline__item.is-nested .proto-detail-outline__link {
+    padding-inline-start: 1.25rem;
+  }
+
+  .proto-detail-outline__link {
+    display: block;
+    padding: 0.25rem 0 0.25rem 0.75rem;
+    margin-inline-start: -1px;
+    border-inline-start: 1.5px solid transparent;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    color: var(--proto-ink-3);
+    text-decoration: none;
+    transition: color 150ms ease, border-color 150ms ease;
+  }
+
+  .proto-detail-outline__link:hover {
+    color: var(--proto-ink-1);
+  }
+
+  .proto-detail-outline__link.is-active {
+    color: var(--proto-ink-2);
+    border-inline-start-color: var(--proto-ink-2);
+  }
+
+  [data-structure-detail][data-variant='spine'] .proto-detail-main .project-block,
+  [data-structure-detail][data-variant='spine'] .proto-detail-main .project-block--centered,
+  [data-structure-detail][data-variant='spine'] .proto-detail-main .project-image-grid,
+  [data-structure-detail][data-variant='spine'] .proto-detail-main .project-image-carousel {
+    max-width: var(--proto-spine);
+    margin-inline: auto;
+  }
+
+  [data-structure-detail][data-variant='shelf'] .proto-detail-shell {
+    max-width: calc(62rem + 2 * var(--proto-gutter));
+  }
+
+  [data-structure-detail][data-variant='shelf'] .proto-detail-topbar,
+  [data-structure-detail][data-variant='shelf'] .proto-detail-header,
+  [data-structure-detail][data-variant='shelf'] .proto-detail-pager,
+  [data-structure-detail][data-variant='shelf'] .proto-detail-footer {
+    max-width: var(--proto-spine);
+    margin-inline: auto;
+    width: 100%;
+  }
+
+  [data-structure-detail][data-variant='shelf'] .proto-detail-main .project-block--text {
+    max-width: var(--proto-spine);
+    margin-inline: auto;
+  }
+
+  [data-structure-detail][data-variant='shelf'][data-project-kind='case-study'] .proto-detail-main {
+    --page-media-max-width: 62rem;
+  }
+
+  [data-structure-detail][data-variant='shelf'][data-project-kind='case-study'] .proto-detail-main .project-block:not(.project-block--text),
+  [data-structure-detail][data-variant='shelf'][data-project-kind='case-study'] .proto-detail-main .project-block--centered,
+  [data-structure-detail][data-variant='shelf'][data-project-kind='case-study'] .proto-detail-main .project-image-grid,
+  [data-structure-detail][data-variant='shelf'][data-project-kind='case-study'] .proto-detail-main .project-image-carousel {
+    max-width: 62rem;
+    margin-inline: auto;
+  }
+
+  [data-structure-detail][data-variant='shelf'][data-project-kind='writeup'] .proto-detail-main .project-block,
+  [data-structure-detail][data-variant='shelf'][data-project-kind='writeup'] .proto-detail-main .project-image-grid,
+  [data-structure-detail][data-variant='shelf'][data-project-kind='writeup'] .proto-detail-main .project-image-carousel {
+    max-width: var(--proto-spine);
+    margin-inline: auto;
+  }
+
+  @media (min-width: 56em) {
+    [data-structure-detail][data-variant='stage'] .proto-detail-shell,
+    [data-structure-detail][data-variant='bloom'] .proto-detail-shell {
+      max-width: calc(86rem + 2 * var(--proto-gutter));
+    }
+
+    [data-structure-detail][data-variant='stage'] .proto-detail-topbar,
+    [data-structure-detail][data-variant='bloom'] .proto-detail-topbar {
+      display: none;
+    }
+
+    [data-structure-detail][data-variant='stage'] .proto-detail-grid,
+    [data-structure-detail][data-variant='bloom'] .proto-detail-grid {
+      display: grid;
+      grid-template-columns: minmax(19.5rem, 23.5rem) minmax(0, 1fr);
+      column-gap: clamp(2.5rem, 5vw, 5.5rem);
+      align-items: start;
+    }
+
+    [data-structure-detail][data-variant='stage'] .proto-detail-rail,
+    [data-structure-detail][data-variant='bloom'] .proto-detail-rail {
+      display: block;
+    }
+
+    [data-structure-detail][data-variant='stage'] .proto-detail-content,
+    [data-structure-detail][data-variant='bloom'] .proto-detail-content {
+      max-width: 54rem;
+    }
+
+    [data-structure-detail][data-variant='stage'] .proto-detail-header,
+    [data-structure-detail][data-variant='bloom'] .proto-detail-header {
+      display: none;
+    }
+
+    [data-structure-detail][data-variant='stage'][data-has-inline-writeup-heading='true'] .proto-detail-main > .project-block--text:first-child,
+    [data-structure-detail][data-variant='bloom'][data-has-inline-writeup-heading='true'] .proto-detail-main > .project-block--text:first-child {
+      display: none;
+    }
+
+    [data-structure-detail][data-variant='stage'][data-has-inline-writeup-heading='true'] .proto-detail-main > :nth-child(2),
+    [data-structure-detail][data-variant='bloom'][data-has-inline-writeup-heading='true'] .proto-detail-main > :nth-child(2) {
+      margin-top: 0;
+    }
+
+    [data-structure-detail][data-variant='stage'][data-project-kind='case-study'] .proto-detail-main,
+    [data-structure-detail][data-variant='bloom'][data-project-kind='case-study'] .proto-detail-main {
+      --page-media-max-width: 54rem;
+      --page-text-max-width: var(--proto-spine);
+    }
+
+    [data-structure-detail][data-variant='stage'][data-project-kind='writeup'] .proto-detail-main,
+    [data-structure-detail][data-variant='bloom'][data-project-kind='writeup'] .proto-detail-main {
+      --page-media-max-width: var(--proto-spine);
+      --page-text-max-width: var(--proto-spine);
+    }
+
+    [data-structure-detail][data-variant='stage'][data-project-kind='case-study'] .proto-detail-pager,
+    [data-structure-detail][data-variant='bloom'][data-project-kind='case-study'] .proto-detail-pager,
+    [data-structure-detail][data-variant='stage'][data-project-kind='case-study'] .proto-detail-footer,
+    [data-structure-detail][data-variant='bloom'][data-project-kind='case-study'] .proto-detail-footer {
+      max-width: 54rem;
+    }
+  }
+
+  @media (max-width: 40em) {
+    .proto-detail {
+      --proto-gutter: 2rem;
+    }
+
+    .proto-detail-back,
+    .proto-detail-wordmark,
+    .proto-detail-pager__link {
+      min-height: 2.75rem;
+    }
+
+    .proto-detail-main .project-image,
+    .proto-detail-main .project-image-grid,
+    .proto-detail-main .project-image-carousel,
+    .proto-detail-main .project-media:not(.project-media--max-vh) {
+      width: 100%;
+      margin-inline: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .proto-detail-arrow,
+    .proto-detail-back,
+    .proto-detail-wordmark,
+    .proto-detail-masthead__name,
+    .proto-detail-pager__link,
+    .proto-detail-outline__link {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { onPageLoad } from '../../../lib/pageLifecycle';
+
+  const variantIds = ['spine', 'stage', 'shelf', 'bloom'];
+
+  onPageLoad(() => {
+    const root = document.querySelector<HTMLElement>('[data-structure-detail]');
+    if (!root) return;
+
+    const indexLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-proto-index-link]'));
+    const projectLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-proto-project-link]'));
+    const supportsCrossDocVT = () =>
+      'CSSViewTransitionRule' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const syncLinks = () => {
+      const variant = root.dataset.variant ?? 'spine';
+      const idx = variantIds.indexOf(variant);
+      const query = idx >= 0 ? `?v=${idx + 1}` : '';
+      const vtParam = supportsCrossDocVT() ? (query ? '&dev-transition=visible' : '?dev-transition=visible') : '';
+      indexLinks.forEach((link) => {
+        link.href = `/lab/structure${query}${vtParam}`;
+      });
+      projectLinks.forEach((link) => {
+        const id = link.dataset.protoProjectLink;
+        if (id) link.href = `/lab/structure/${id}${query}${vtParam}`;
+      });
+    };
+
+    syncLinks();
+    const variantObserver = new MutationObserver(syncLinks);
+    variantObserver.observe(root, { attributes: true, attributeFilter: ['data-variant'] });
+
+    const isIndexUrl = (urlStr?: string | null) => {
+      if (!urlStr) return false;
+      try {
+        const parsed = new URL(urlStr, location.origin);
+        return parsed.pathname === '/lab/structure' || parsed.pathname === '/lab/structure/';
+      } catch {
+        return false;
+      }
+    };
+
+    const clearVtNames = () => {
+      document.querySelectorAll<HTMLElement>('[data-vt-assigned]').forEach((el) => {
+        el.style.viewTransitionName = '';
+        el.removeAttribute('data-vt-assigned');
+      });
+    };
+
+    const assignVt = (el: HTMLElement | null | undefined, name: string) => {
+      if (!el) return;
+      el.style.viewTransitionName = name;
+      el.setAttribute('data-vt-assigned', '1');
+    };
+
+    const getHeroMediaInViewport = () => {
+      if (root.dataset.projectKind !== 'case-study') return null;
+      const firstBlock = root.querySelector<HTMLElement>('.proto-detail-main .project-block');
+      const media = firstBlock?.querySelector<HTMLElement>('.project-image, .project-crop-clip') ?? null;
+      if (!media) return null;
+      const rect = media.getBoundingClientRect();
+      return rect.bottom > 40 && rect.top < window.innerHeight ? media : null;
+    };
+
+    const onPageSwap = (event: Event) => {
+      const vtEvent = event as Event & {
+        viewTransition?: { finished: Promise<void> };
+        activation?: { entry?: { url?: string } };
+      };
+      if (!vtEvent.viewTransition) return;
+      const goingToIndex = isIndexUrl(vtEvent.activation?.entry?.url);
+      const isDesktop = window.innerWidth >= 896;
+      const isSplit = root.dataset.variant === 'bloom' || root.dataset.variant === 'stage';
+      if (isDesktop && isSplit) {
+        assignVt(root.querySelector<HTMLElement>('[data-proto-vt-masthead]'), 'proto-masthead');
+        assignVt(root.querySelector<HTMLElement>('[data-proto-vt-rail-body]'), 'proto-rail-body');
+      }
+      if (goingToIndex) {
+        document.documentElement.dataset.vtDirection = 'back';
+        const titleTarget =
+          isDesktop && isSplit
+            ? root.querySelector<HTMLElement>('[data-proto-vt-title-rail]')
+            : root.querySelector<HTMLElement>('[data-proto-vt-title-inline]');
+        assignVt(titleTarget, 'proto-title');
+        if (isDesktop && isSplit) {
+          assignVt(getHeroMediaInViewport(), 'proto-media');
+        }
+      }
+      void vtEvent.viewTransition.finished.finally(() => {
+        clearVtNames();
+        delete document.documentElement.dataset.vtDirection;
+      });
+    };
+
+    const onPageReveal = (event: Event) => {
+      const vtEvent = event as Event & { viewTransition?: { finished: Promise<void> } };
+      if (!vtEvent.viewTransition) return;
+      const nav = (window as unknown as { navigation?: { activation?: { from?: { url?: string } } } }).navigation;
+      const fromIndex = isIndexUrl(nav?.activation?.from?.url);
+      const isDesktop = window.innerWidth >= 896;
+      const isSplit = root.dataset.variant === 'bloom' || root.dataset.variant === 'stage';
+      if (isDesktop && isSplit) {
+        assignVt(root.querySelector<HTMLElement>('[data-proto-vt-masthead]'), 'proto-masthead');
+        assignVt(root.querySelector<HTMLElement>('[data-proto-vt-rail-body]'), 'proto-rail-body');
+      }
+      if (fromIndex) {
+        const titleTarget =
+          isDesktop && isSplit
+            ? root.querySelector<HTMLElement>('[data-proto-vt-title-rail]')
+            : root.querySelector<HTMLElement>('[data-proto-vt-title-inline]');
+        assignVt(titleTarget, 'proto-title');
+        if (isDesktop && isSplit) {
+          assignVt(getHeroMediaInViewport(), 'proto-media');
+        }
+      }
+      void vtEvent.viewTransition.finished.finally(clearVtNames);
+    };
+
+    const railBodyEl = root.querySelector<HTMLElement>('[data-proto-vt-rail-body]');
+    const onNavClick = (event: MouseEvent) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      const anchor = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('[data-proto-index-link], [data-proto-project-link]');
+      if (!anchor) return;
+      railBodyEl?.classList.add('is-blur-exiting');
+    };
+    root.addEventListener('click', onNavClick, { capture: true });
+
+    window.addEventListener('pageswap', onPageSwap);
+    window.addEventListener('pagereveal', onPageReveal);
+
+    const outlineLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-outline-link]'));
+    let sectionObserver: IntersectionObserver | null = null;
+    if (outlineLinks.length > 0) {
+      const targets = outlineLinks
+        .map((link) => {
+          const id = link.dataset.outlineLink;
+          return id ? document.getElementById(id) : null;
+        })
+        .filter((el): el is HTMLElement => Boolean(el));
+
+      const setActive = (id: string) => {
+        outlineLinks.forEach((link) => {
+          link.classList.toggle('is-active', link.dataset.outlineLink === id);
+        });
+      };
+
+      if (targets.length > 0) {
+        setActive(targets[0].id);
+        sectionObserver = new IntersectionObserver(
+          (entries) => {
+            const visible = entries
+              .filter((entry) => entry.isIntersecting)
+              .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+            if (visible[0]?.target.id) {
+              setActive(visible[0].target.id);
+            }
+          },
+          { rootMargin: '-12% 0px -70% 0px', threshold: 0 },
+        );
+        targets.forEach((el) => sectionObserver?.observe(el));
+      }
+    }
+
+    return () => {
+      variantObserver.disconnect();
+      sectionObserver?.disconnect();
+      root.removeEventListener('click', onNavClick, { capture: true });
+      window.removeEventListener('pageswap', onPageSwap);
+      window.removeEventListener('pagereveal', onPageReveal);
+    };
+  });
+</script>

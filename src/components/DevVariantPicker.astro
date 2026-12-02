@@ -31,6 +31,20 @@ const { label, target, variants, position = 'bottom' } = Astro.props;
     const target = picker && document.querySelector<HTMLElement>(picker.dataset.variantPicker!);
     if (!picker || !target) return;
     const scope = createPageScope();
+    const hostDoc = window.name === 'vcd-canvas' && window.parent !== window ? window.parent.document : null;
+    const hostLayer = hostDoc?.querySelector<HTMLElement>('[data-canvas-chrome]') ?? null;
+    if (hostLayer) {
+      hostLayer.querySelectorAll('[data-variant-picker]').forEach((node) => node.remove());
+      const placeholder = document.createComment('variant picker');
+      picker.before(placeholder);
+      picker.dataset.position = 'top';
+      hostLayer.append(picker);
+      scope.listen(window, 'pagehide', () => picker.remove());
+      scope.add(() => {
+        if (placeholder.isConnected) placeholder.replaceWith(picker);
+        else picker.remove();
+      });
+    }
     const options = [...picker.querySelectorAll<HTMLButtonElement>('[data-variant-option]')];
     let current = 0;
 
@@ -40,6 +54,7 @@ const { label, target, variants, position = 'bottom' } = Astro.props;
         option.classList.toggle('is-active', i === index);
         option.setAttribute('aria-pressed', String(i === index));
       });
+      options[index]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
       target.dataset.variant = options[index].dataset.variantOption;
       const url = new URL(location.href);
       url.searchParams.set('v', String(index + 1));
@@ -50,12 +65,15 @@ const { label, target, variants, position = 'bottom' } = Astro.props;
       }
     };
     // Keys go through the segment's own click, so the selection slides as it does for a pointer.
-    const choose = (index: number) => options[index]?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    const choose = (index: number) => {
+      const view = picker.ownerDocument.defaultView ?? window;
+      options[index]?.dispatchEvent(new view.MouseEvent('click', { bubbles: true, detail: 1 }));
+    };
 
     options.forEach((option, index) => scope.listen(option, 'click', () => apply(index)));
-    scope.listen(document, 'keydown', (event: KeyboardEvent) => {
-      const element = event.target instanceof HTMLElement ? event.target : null;
-      if (element?.isContentEditable || element?.closest('input, textarea, select')) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const element = event.target as HTMLElement | null;
+      if (element?.isContentEditable || element?.closest?.('input, textarea, select')) return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const number = Number.parseInt(event.key, 10);
       if (number >= 1 && number <= options.length) choose(number - 1);
@@ -63,7 +81,9 @@ const { label, target, variants, position = 'bottom' } = Astro.props;
       else if (event.key === 'ArrowLeft') choose((current - 1 + options.length) % options.length);
       else return;
       event.preventDefault();
-    });
+    };
+    scope.listen(document, 'keydown', onKeyDown);
+    if (hostDoc) scope.listen(hostDoc, 'keydown', onKeyDown);
 
     const requested = Number.parseInt(new URLSearchParams(location.search).get('v') ?? '', 10) - 1;
     apply(requested >= 0 && requested < options.length ? requested : 0);

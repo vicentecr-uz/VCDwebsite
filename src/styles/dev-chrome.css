@@ -683,10 +683,12 @@
   bottom: max(12px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 6px;
+  overflow: hidden;
   border-radius: calc((var(--dev-radius-control) + 6px) * var(--continuous-corner-scale, 1));
   corner-shape: var(--squircle-shape);
 }
@@ -698,10 +700,26 @@
 
 .dev-picker-bar .dev-segmented {
   width: auto;
+  max-width: 100%;
   padding: 0;
   gap: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
+  corner-shape: var(--squircle-shape);
   background: transparent;
   --dev-segmented-selected-fill: var(--comp-segmentedcontrol-bg);
+}
+
+.dev-picker-bar .dev-segmented::-webkit-scrollbar {
+  display: none;
+}
+
+.dev-picker-bar .dev-segmented .dev-btn {
+  flex: 0 0 auto;
+  width: auto;
+  white-space: nowrap;
 }
 
 .dev-picker-bar .dev-segmented[tabindex='-1']:focus {

@@ -60,6 +60,58 @@ export function devAuthoringState() {
           send(400, { error: 'Invalid JSON.' });
         }
       });
+
+      server.middlewares.use('/api/dev-panel-state', async (req, res, next) => {
+        const send = (status, payload) => {
+          res.statusCode = status;
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify(payload));
+        };
+        const dir = path.join(process.cwd(), '.dev-session', 'dev-panels');
+        const resolveFile = (id) => (/^[a-z0-9-]{1,64}$/.test(id) ? path.join(dir, `${id}.json`) : null);
+        if (req.method === 'GET') {
+          const url = new URL(req.url || '/', 'http://localhost');
+          const id = String(url.searchParams.get('id') || '').trim();
+          const file = resolveFile(id);
+          if (!file) {
+            send(400, { error: 'Invalid panel id.' });
+            return;
+          }
+          try {
+            const raw = await readFile(file, 'utf8');
+            send(200, JSON.parse(raw));
+          } catch {
+            send(200, { id, values: {}, dismissed: false });
+          }
+          return;
+        }
+        if (req.method !== 'POST') {
+          next();
+          return;
+        }
+        try {
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+          const id = String(body.id || '').trim();
+          const file = resolveFile(id);
+          if (!file || typeof body.values !== 'object' || body.values === null || Array.isArray(body.values)) {
+            send(400, { error: 'Invalid panel payload.' });
+            return;
+          }
+          await mkdir(dir, { recursive: true });
+          const nextState = {
+            id,
+            values: body.values,
+            dismissed: Boolean(body.dismissed),
+            updatedAt: new Date().toISOString(),
+          };
+          await writeAtomicJson(file, nextState);
+          send(200, nextState);
+        } catch {
+          send(400, { error: 'Invalid JSON.' });
+        }
+      });
     },
   };
 }

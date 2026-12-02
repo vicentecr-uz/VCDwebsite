@@ -34,10 +34,22 @@ const DragBehavior = draggable ? (await import('./DevPanelDrag.astro')).default 
 
 <style>
   .dev-panel[data-dev-panel-draggable] [data-drag-handle] {
-    min-height: 44px;
+    position: relative;
     touch-action: none;
     user-select: none;
     cursor: grab;
+  }
+
+  .dev-panel[data-dev-panel-draggable] [data-drag-handle]::before {
+    content: '';
+    position: absolute;
+    inset: -12px -12px -8px;
+    z-index: 0;
+  }
+
+  .dev-panel[data-dev-panel-draggable] [data-drag-handle] > * {
+    position: relative;
+    z-index: 1;
   }
 
   .dev-panel[data-dev-panel-draggable].is-dragging [data-drag-handle] {
