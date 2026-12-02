@@ -1,0 +1,578 @@
+---
+import Button from './ui/Button.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import xIcon from 'lucide-static/icons/x.svg?raw';
+import { sizeIcon } from '../lib/icons';
+
+const closeSvg = sizeIcon(xIcon, 14);
+---
+
+<div class="dev-keeps-banner dev-surface" data-keeps-banner hidden>
+  <div class="dev-keeps-banner__meta">
+    <span class="dev-keeps-banner__badge" data-keeps-banner-status></span>
+    <span class="dev-keeps-banner__title" data-keeps-banner-title></span>
+    <span class="dev-keeps-banner__why" data-keeps-banner-why></span>
+  </div>
+  <div class="dev-keeps-banner__actions">
+    <Button emphasis="ghost" label="Drawer" data-keeps-reopen />
+    <Button emphasis="filled" label="Live page" data-keeps-exit />
+  </div>
+</div>
+
+<div class="dev-keeps-demo" data-keeps-demo hidden>
+  <video class="dev-keeps-demo__video" data-keeps-demo-video controls autoplay loop playsinline></video>
+</div>
+
+<div
+  class="dev-keeps-drawer dev-surface"
+  popover="manual"
+  role="dialog"
+  aria-label="Keeps"
+  data-keeps-drawer
+>
+  <div class="dev-keeps-drawer__head">
+    <div class="dev-keeps-drawer__title-group">
+      <span class="dev-keeps-drawer__title">Keeps</span>
+      <span class="dev-keeps-drawer__count" data-keeps-count></span>
+    </div>
+    <div class="dev-keeps-drawer__filters">
+      <SegmentedControl label="Scope" data-slide-selection data-keeps-scope>
+        <Button emphasis="ghost" label="This route" selected data-keeps-scope-btn="route" />
+        <Button emphasis="ghost" label="All" data-keeps-scope-btn="all" />
+      </SegmentedControl>
+      <SegmentedControl label="Status" data-slide-selection data-keeps-status>
+        <Button emphasis="ghost" label="All" selected data-keeps-status-btn="all" />
+        <Button emphasis="ghost" label="Back-pocket" data-keeps-status-btn="back-pocket" />
+        <Button emphasis="ghost" label="Shipped" data-keeps-status-btn="shipped" />
+        <Button emphasis="ghost" label="Rejected" data-keeps-status-btn="rejected" />
+      </SegmentedControl>
+      <Button emphasis="ghost" label="" aria-label="Close Keeps" data-keeps-close>
+        <Fragment slot="icon" set:html={closeSvg} />
+      </Button>
+    </div>
+  </div>
+  <div class="dev-keeps-drawer__rail" data-keeps-rail></div>
+  <div class="dev-keeps-drawer__empty" data-keeps-empty hidden></div>
+</div>
+
+<script>
+  import { createPageScope } from '../lib/pageLifecycle';
+
+  type KeepEntry = {
+    id: string;
+    title: string;
+    project: string;
+    surface: string;
+    kind: string;
+    status: 'shipped' | 'back-pocket' | 'rejected';
+    date: string;
+    why: string;
+    route?: string;
+    hasLive?: boolean;
+    hasDemo?: boolean;
+    demoFile?: string;
+    hasThumb?: boolean;
+  };
+
+  const scope = createPageScope();
+  const drawer = document.querySelector<HTMLElement>('[data-keeps-drawer]');
+  const rail = document.querySelector<HTMLElement>('[data-keeps-rail]');
+  const empty = document.querySelector<HTMLElement>('[data-keeps-empty]');
+  const count = document.querySelector<HTMLElement>('[data-keeps-count]');
+  const banner = document.querySelector<HTMLElement>('[data-keeps-banner]');
+  const bannerTitle = document.querySelector<HTMLElement>('[data-keeps-banner-title]');
+  const bannerStatus = document.querySelector<HTMLElement>('[data-keeps-banner-status]');
+  const bannerWhy = document.querySelector<HTMLElement>('[data-keeps-banner-why]');
+  const demoStage = document.querySelector<HTMLElement>('[data-keeps-demo]');
+  const demoVideo = document.querySelector<HTMLVideoElement>('[data-keeps-demo-video]');
+  const frame = document.querySelector<HTMLIFrameElement>('[data-canvas-frame]');
+
+  if (drawer && rail && empty && count && banner && bannerTitle && bannerStatus && bannerWhy && demoStage && demoVideo && frame) {
+    let entries: KeepEntry[] = [];
+    let available = true;
+    let open = false;
+    let scopeMode: 'route' | 'all' = 'route';
+    let statusFilter: 'all' | 'back-pocket' | 'shipped' | 'rejected' = 'all';
+    let activeKeep: KeepEntry | null = null;
+    let liveHref = location.href;
+
+    const currentRoute = () => new URL(liveHref, location.origin).pathname;
+
+    const updateSegmented = (containerSelector: string, attr: string, activeValue: string) => {
+      drawer.querySelectorAll<HTMLButtonElement>(`${containerSelector} [${attr}]`).forEach((btn) => {
+        const selected = btn.getAttribute(attr) === activeValue;
+        btn.classList.toggle('is-selected', selected);
+        btn.setAttribute('aria-pressed', String(selected));
+      });
+    };
+
+    const filteredEntries = () => {
+      const route = currentRoute();
+      return entries.filter((entry) => {
+        if (scopeMode === 'route') {
+          const matchesProject = entry.project.toLowerCase() === 'vcdwebsite';
+          const matchesRoute = !entry.route || entry.route === route;
+          if (!matchesProject || !matchesRoute) return false;
+        }
+        if (statusFilter !== 'all' && entry.status !== statusFilter) return false;
+        return true;
+      });
+    };
+
+    const renderList = () => {
+      const list = filteredEntries();
+      count.textContent = `${list.length}`;
+      rail.innerHTML = '';
+
+      if (!available) {
+        empty.textContent = 'Keeps archive not found at ~/Developer/keeps.';
+        empty.hidden = false;
+        return;
+      }
+      if (!list.length) {
+        empty.textContent = scopeMode === 'route' ? 'No Keeps for this route.' : 'No Keeps match this filter.';
+        empty.hidden = false;
+        return;
+      }
+      empty.hidden = true;
+
+      for (const entry of list) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'dev-keeps-card';
+        card.dataset.keepId = entry.id;
+        if (activeKeep?.id === entry.id) card.classList.add('is-active');
+
+        const thumb = document.createElement('div');
+        thumb.className = 'dev-keeps-card__thumb';
+        if (entry.hasThumb) {
+          const img = document.createElement('img');
+          img.src = `/dev/keeps/entries/${entry.id}/thumb.png`;
+          img.alt = entry.title;
+          img.loading = 'lazy';
+          thumb.append(img);
+        }
+
+        const pill = document.createElement('span');
+        pill.className = 'dev-keeps-card__status';
+        pill.dataset.status = entry.status;
+        pill.textContent = entry.status;
+        thumb.append(pill);
+
+        const body = document.createElement('div');
+        body.className = 'dev-keeps-card__body';
+
+        const head = document.createElement('div');
+        head.className = 'dev-keeps-card__head';
+        const title = document.createElement('span');
+        title.className = 'dev-keeps-card__title';
+        title.textContent = entry.title;
+        const meta = document.createElement('span');
+        meta.className = 'dev-keeps-card__meta';
+        meta.textContent = `${entry.project} · ${entry.date}`;
+        head.append(title, meta);
+
+        const why = document.createElement('p');
+        why.className = 'dev-keeps-card__why';
+        why.textContent = entry.why;
+
+        body.append(head, why);
+        card.append(thumb, body);
+        card.addEventListener('click', () => openKeep(entry));
+        rail.append(card);
+      }
+    };
+
+    const loadIndex = async () => {
+      try {
+        const res = await fetch('/dev/keeps/index.json', { cache: 'no-store' });
+        const data = await res.json();
+        available = data.available !== false;
+        entries = Array.isArray(data.entries) ? data.entries : [];
+        if (scopeMode === 'route' && !filteredEntries().length && entries.length > 0) {
+          scopeMode = 'all';
+          updateSegmented('[data-keeps-scope]', 'data-keeps-scope-btn', 'all');
+        }
+      } catch {
+        available = false;
+        entries = [];
+      }
+      renderList();
+    };
+
+    const showDrawer = async () => {
+      if (!activeKeep) liveHref = location.href;
+      open = true;
+      await loadIndex();
+      if (open && !drawer.matches(':popover-open')) drawer.showPopover();
+    };
+
+    const hideDrawer = () => {
+      open = false;
+      if (drawer.matches(':popover-open')) drawer.hidePopover();
+    };
+
+    const toggleDrawer = () => {
+      if (open) hideDrawer();
+      else void showDrawer();
+    };
+
+    const openKeep = (entry: KeepEntry) => {
+      if (!activeKeep) liveHref = location.href;
+      activeKeep = entry;
+      bannerTitle.textContent = entry.title;
+      bannerStatus.textContent = entry.status;
+      bannerStatus.dataset.status = entry.status;
+      bannerWhy.textContent = entry.why;
+      banner.hidden = false;
+
+      if (entry.hasLive) {
+        demoStage.hidden = true;
+        demoVideo.pause();
+        demoVideo.removeAttribute('src');
+        frame.src = `/dev/keeps/entries/${entry.id}/live/index.html`;
+      } else if (entry.hasDemo && entry.demoFile) {
+        demoVideo.src = `/dev/keeps/entries/${entry.id}/${entry.demoFile}`;
+        demoStage.hidden = false;
+      }
+
+      document.documentElement.setAttribute('data-keeps-active', entry.id);
+      renderList();
+      hideDrawer();
+    };
+
+    const exitKeep = () => {
+      if (!activeKeep) return;
+      activeKeep = null;
+      banner.hidden = true;
+      demoStage.hidden = true;
+      demoVideo.pause();
+      demoVideo.removeAttribute('src');
+      document.documentElement.removeAttribute('data-keeps-active');
+      frame.src = liveHref;
+      renderList();
+    };
+
+    scope.listen(drawer, 'click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const scopeBtn = target?.closest<HTMLButtonElement>('[data-keeps-scope-btn]');
+      if (scopeBtn) {
+        const next = scopeBtn.dataset.keepsScopeBtn;
+        if (next === 'route' || next === 'all') {
+          scopeMode = next;
+          updateSegmented('[data-keeps-scope]', 'data-keeps-scope-btn', next);
+          renderList();
+        }
+        return;
+      }
+      const statusBtn = target?.closest<HTMLButtonElement>('[data-keeps-status-btn]');
+      if (statusBtn) {
+        const next = statusBtn.dataset.keepsStatusBtn;
+        if (next === 'all' || next === 'back-pocket' || next === 'shipped' || next === 'rejected') {
+          statusFilter = next;
+          updateSegmented('[data-keeps-status]', 'data-keeps-status-btn', next);
+          renderList();
+        }
+        return;
+      }
+      if (target?.closest('[data-keeps-close]')) {
+        hideDrawer();
+      }
+    });
+
+    scope.listen(banner, 'click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('[data-keeps-reopen]')) void showDrawer();
+      if (target?.closest('[data-keeps-exit]')) exitKeep();
+    });
+
+    scope.listen(window, 'vcd:keeps-toggle', () => toggleDrawer());
+
+    const handleKeepKeydown = (event: KeyboardEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.isContentEditable || target?.closest('input, textarea, select')) return;
+      if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyK') {
+        event.preventDefault();
+        toggleDrawer();
+        return;
+      }
+      if (event.key === 'Escape') {
+        if (open) {
+          event.preventDefault();
+          hideDrawer();
+        } else if (activeKeep) {
+          event.preventDefault();
+          exitKeep();
+        }
+      }
+    };
+
+    scope.listen(frame, 'load', () => {
+      if (!activeKeep) return;
+      try {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        doc.addEventListener('keydown', handleKeepKeydown, true);
+      } catch {}
+    });
+
+    scope.listen(document, 'keydown', (event) => {
+      if (event.defaultPrevented) return;
+      if (event.key === 'Escape') {
+        if (open) {
+          event.preventDefault();
+          hideDrawer();
+        } else if (activeKeep) {
+          event.preventDefault();
+          exitKeep();
+        }
+      }
+    });
+
+    import.meta.hot?.dispose(() => scope.destroy());
+  }
+</script>
+
+<style>
+  .dev-keeps-drawer {
+    position: fixed;
+    inset: auto 16px 16px 16px;
+    margin: 0 auto;
+    width: min(1120px, calc(100vw - 32px));
+    max-height: min(360px, 52vh);
+    border-radius: calc(var(--dev-radius-panel) * var(--continuous-corner-scale, 1));
+    corner-shape: var(--squircle-shape);
+    padding: var(--dev-panel-pad);
+    display: flex;
+    flex-direction: column;
+    gap: var(--dev-panel-gap);
+    color: var(--sys-color-on-srf);
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 160ms ease, transform 160ms ease;
+  }
+
+  .dev-keeps-drawer:popover-open {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .dev-keeps-drawer:not(:popover-open) {
+    display: none;
+  }
+
+  .dev-keeps-drawer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .dev-keeps-drawer__title-group {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .dev-keeps-drawer__title {
+    font: var(--dev-text-title);
+    color: var(--sys-color-on-srf);
+  }
+
+  .dev-keeps-drawer__count {
+    font: var(--dev-text-label);
+    color: var(--sys-color-on-srf-variant);
+  }
+
+  .dev-keeps-drawer__filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .dev-keeps-drawer__rail {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+  }
+
+  .dev-keeps-drawer__empty {
+    font: var(--dev-text-label);
+    color: var(--sys-color-on-srf-variant);
+    padding: 20px 8px;
+    text-align: center;
+  }
+
+  .dev-keeps-drawer__rail :global(.dev-keeps-card) {
+    flex: 0 0 248px;
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    background: var(--sys-color-srf-container-low);
+    border: 1px solid var(--sys-color-outline-subtle);
+    border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
+    overflow: hidden;
+    padding: 0;
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+    transition: border-color 140ms ease;
+  }
+
+  .dev-keeps-drawer__rail :global(.dev-keeps-card:hover),
+  .dev-keeps-drawer__rail :global(.dev-keeps-card.is-active) {
+    border-color: var(--sys-color-on-srf);
+  }
+
+  .dev-keeps-drawer__rail :global(.dev-keeps-card__thumb) {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    background: var(--sys-color-srf-container);
+    overflow: hidden;
+  }
+
+  .dev-keeps-drawer__rail :global(.dev-keeps-card__thumb img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+  }
+
+  .dev-keeps-drawer__rail :global(.dev-keeps-card__status),
+  .dev-keeps-banner__badge {
+    font: var(--dev-text-label);
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--sys-color-srf);
+    color: var(--sys-color-on-srf-variant);
+    border: 1px solid var(--sys-color-outline-subtle);
+  }
+
+  .dev-keeps-drawer__rail :global(.dev-keeps-card__status) {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+  }
+
+  .dev-keeps-drawer__rail :global(.dev-keeps-card__body) {
+    padding: 8px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .dev-keeps-drawer__rail :global(.dev-keeps-card__head) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .dev-keeps-drawer__rail :global(.dev-keeps-card__title) {
+    font: var(--dev-text-label);
+    font-weight: 500;
+    color: var(--sys-color-on-srf);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dev-keeps-drawer__rail :global(.dev-keeps-card__meta) {
+    font: var(--dev-text-label);
+    font-size: 11px;
+    color: var(--sys-color-on-srf-variant);
+    white-space: nowrap;
+  }
+
+  .dev-keeps-drawer__rail :global(.dev-keeps-card__why) {
+    margin: 0;
+    font: var(--dev-text-label);
+    font-size: 11px;
+    color: var(--sys-color-on-srf-variant);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .dev-keeps-banner {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 40;
+    max-width: min(920px, calc(100vw - 24px));
+    border-radius: calc(var(--dev-radius-panel) * var(--continuous-corner-scale, 1));
+    corner-shape: var(--squircle-shape);
+    padding: 6px 8px 6px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--sys-color-on-srf);
+  }
+
+  .dev-keeps-banner[hidden] {
+    display: none;
+  }
+
+  .dev-keeps-banner__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .dev-keeps-banner__title {
+    font: var(--dev-text-label);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .dev-keeps-banner__why {
+    font: var(--dev-text-label);
+    color: var(--sys-color-on-srf-variant);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dev-keeps-banner__actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .dev-keeps-demo {
+    position: fixed;
+    inset: 64px 24px 24px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--sys-color-srf-container);
+    border-radius: calc(var(--dev-radius-panel) * var(--continuous-corner-scale, 1));
+  }
+
+  .dev-keeps-demo[hidden] {
+    display: none;
+  }
+
+  .dev-keeps-demo__video {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dev-keeps-drawer {
+      transform: none;
+    }
+  }
+</style>

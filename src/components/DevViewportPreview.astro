@@ -60,6 +60,11 @@ import { sizeIcon } from '../lib/icons';
       scope.listen(window, 'vcd:dev-mode-change', reportDevMode);
       scope.listen(document, 'keydown', (event) => {
         if (isTypingTarget(event.target) || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.code === 'KeyK') {
+          event.preventDefault();
+          post({ type: 'vcd-canvas-toggle-keeps' });
+          return;
+        }
         const requested = event.code === 'Digit1' ? 'desktop' : event.code === 'Digit2' ? 'tablet' : event.code === 'Digit3' ? 'mobile' : undefined;
         if (!requested) return;
         event.preventDefault();

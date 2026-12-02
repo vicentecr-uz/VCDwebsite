@@ -11,6 +11,7 @@ const authoringComponents = new Set([
   'DevGalleryReorder.astro',
   'DevImageDrop.astro',
   'DevImageDescriptions.astro',
+  'DevKeepsDrawer.astro',
   'DevLogIssue.astro',
   'DevModeController.astro',
   'DevNewProject.astro',

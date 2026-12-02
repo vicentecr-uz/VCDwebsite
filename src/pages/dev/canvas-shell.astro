@@ -1,5 +1,6 @@
 ---
 import ViewportSelector from '../../components/ui/ViewportSelector.astro';
+import DevKeepsDrawer from '../../components/DevKeepsDrawer.astro';
 import '../../styles/global.css';
 import '../../styles/dev-chrome.css';
 
@@ -34,6 +35,7 @@ if (!import.meta.env.DEV) return Astro.redirect('/404');
     <div class="dev-viewport-preview__controls dev-picker-bar dev-surface" data-canvas-controls>
       <ViewportSelector dataAttr="data-viewport-preset" label="Viewport" tabindex="-1" />
     </div>
+    <DevKeepsDrawer />
   </body>
 </html>
 
@@ -302,6 +304,7 @@ if (!import.meta.env.DEV) return Astro.redirect('/404');
     if (event.data?.type === 'vcd-canvas-location') {
       const href = event.data.href;
       if (typeof href !== 'string' || new URL(href, location.href).origin !== location.origin) return;
+      if (new URL(href, location.href).pathname.startsWith('/dev/keeps/')) return;
       history.replaceState(history.state, '', href);
       document.title = event.data.title;
       const icons = frame.contentDocument?.head.querySelectorAll<HTMLLinkElement>('link[rel="icon"]');
@@ -316,6 +319,7 @@ if (!import.meta.env.DEV) return Astro.redirect('/404');
       postPreset();
     }
     if (event.data?.type === 'vcd-canvas-request-preset' && isPreset(event.data.preset)) choose(event.data.preset);
+    if (event.data?.type === 'vcd-canvas-toggle-keeps') window.dispatchEvent(new CustomEvent('vcd:keeps-toggle'));
     if (event.data?.type === 'vcd-canvas-request-width' && Number.isFinite(event.data.width)) {
       window.cancelAnimationFrame(raf);
       revision += 1;
@@ -335,10 +339,16 @@ if (!import.meta.env.DEV) return Astro.redirect('/404');
   scope.listen(backdrop, 'click', focusFrame);
 
   const forwardKey = (event: KeyboardEvent) => {
+    if (event.defaultPrevented) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
     if (event.composedPath().some((node) => node instanceof Element && node.hasAttribute('data-canvas-chrome'))) return;
     if (target?.isContentEditable || target?.closest('input, textarea, select')) return;
     if (event.type === 'keydown') {
+      if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyK') {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent('vcd:keeps-toggle'));
+        return;
+      }
       const next = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
         ? event.code === 'Digit1' ? 'desktop' : event.code === 'Digit2' ? 'tablet' : event.code === 'Digit3' ? 'mobile' : undefined
         : undefined;
