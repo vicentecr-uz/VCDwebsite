@@ -38,22 +38,6 @@ html[data-site-transition-hold]::view-transition-new(*) {
   }
 }
 
-@keyframes site-rail-out {
-  45%,
-  to {
-    opacity: 0;
-    filter: blur(6px);
-  }
-}
-
-@keyframes site-rail-in {
-  from,
-  20% {
-    opacity: 0;
-    filter: blur(6px);
-  }
-}
-
 @keyframes site-stage-out {
   to {
     opacity: 0;
@@ -69,21 +53,21 @@ html[data-site-transition-hold]::view-transition-new(*) {
 }
 
 html:is([data-site-transition='fade'], [data-site-transition='quiet'])::view-transition-old(root) {
-  animation: site-fade-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: site-fade-out 150ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 html:is([data-site-transition='fade'], [data-site-transition='quiet'])::view-transition-new(root) {
-  animation: site-fade-in 300ms cubic-bezier(0, 0, 0.2, 1) 200ms both;
+  animation: site-fade-in 300ms cubic-bezier(0, 0, 0.2, 1) 150ms both;
 }
 
 html[data-site-transition='quiet']::view-transition-group(site-masthead) {
   z-index: 5;
-  animation-duration: 560ms;
+  animation-duration: 480ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html[data-site-transition='quiet'][data-site-direction='back']::view-transition-group(site-masthead) {
-  animation-duration: 480ms;
+  animation-duration: 400ms;
 }
 
 html[data-site-transition='quiet']::view-transition-old(site-masthead),
@@ -94,43 +78,43 @@ html[data-site-transition='quiet']::view-transition-new(site-masthead) {
 }
 
 html[data-site-transition='quiet']::view-transition-old(site-masthead) {
-  animation: site-blur-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: site-blur-out 180ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
 }
 
 html[data-site-transition='quiet']::view-transition-new(site-masthead) {
-  animation: site-blur-in 340ms cubic-bezier(0, 0, 0.2, 1) 140ms both;
+  animation: site-blur-in 300ms cubic-bezier(0, 0, 0.2, 1) 120ms both;
 }
 
 html[data-site-transition='quiet']::view-transition-old(site-rail) {
-  animation: site-rail-out 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: site-blur-out 200ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
 }
 
 html[data-site-transition='quiet']::view-transition-new(site-rail) {
-  animation: site-rail-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  animation: site-blur-in 360ms cubic-bezier(0, 0, 0.2, 1) 140ms both;
 }
 
 html[data-site-transition='quiet']::view-transition-old(site-stage) {
-  animation: site-stage-out 320ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: site-stage-out 200ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
 }
 
 html[data-site-transition='quiet']::view-transition-new(site-stage) {
-  animation: site-stage-in 460ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+  animation: site-stage-in 400ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
 }
 
 html[data-site-transition='quiet']::view-transition-old(site-aside) {
-  animation: site-blur-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: site-blur-out 150ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 html[data-site-transition='quiet']::view-transition-new(site-aside) {
-  animation: site-blur-in 360ms cubic-bezier(0, 0, 0.2, 1) 280ms both;
+  animation: site-blur-in 300ms cubic-bezier(0, 0, 0.2, 1) 220ms both;
 }
 
 html[data-site-transition='quiet']::view-transition-old(site-content) {
-  animation: site-fade-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: site-fade-out 150ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 html[data-site-transition='quiet']::view-transition-new(site-content) {
-  animation: site-fade-in 380ms cubic-bezier(0, 0, 0.2, 1) 220ms both;
+  animation: site-fade-in 320ms cubic-bezier(0, 0, 0.2, 1) 160ms both;
 }
 
 html[data-site-transition='pinned']::view-transition-old(root) {
@@ -162,7 +146,7 @@ html[data-site-transition='pinned']::view-transition-new(site-title) {
 }
 
 html[data-site-transition='pinned']::view-transition-old(site-rail) {
-  animation: site-blur-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: site-blur-out 180ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
 }
 
 html[data-site-transition='pinned']::view-transition-new(site-rail) {

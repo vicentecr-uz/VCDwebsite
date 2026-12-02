@@ -8,12 +8,12 @@ const windows: Window[] = [];
 const cleanups: Array<() => void> = [];
 let originals: Map<string, PropertyDescriptor | undefined> | undefined;
 
-function fixture(options: { url?: string; desktop?: boolean; from?: string } = {}) {
+function fixture(options: { url?: string; desktop?: boolean; from?: string; reduced?: boolean } = {}) {
   originals = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const win = new Window({ url: options.url ?? 'https://vcd.test/' });
   windows.push(win);
   win.matchMedia = ((query: string) => ({
-    matches: query.includes('min-width') ? options.desktop !== false : false,
+    matches: query.includes('min-width') ? options.desktop !== false : query.includes('reduced-motion') ? options.reduced === true : false,
     addEventListener() {},
     removeEventListener() {},
   })) as never;
@@ -153,6 +153,22 @@ test('crossfades on a rising layer, holds the outgoing slide, then buries it whe
   expect([slide('tapico'), slide('knife')].map((element) => [element.hasAttribute('data-leaving'), element.style.zIndex])).toEqual([[false, ''], [false, '']]);
   expect(leave.cancelled && leaveInner.cancelled && enter.cancelled).toBe(true);
   expect(of(slide('loader'))[0].cancelled).toBe(false);
+});
+
+test('reduced motion crossfades opacity only and keeps instant switches instant', () => {
+  const { root, animations } = fixture({ reduced: true });
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  const slide = (slug: string) => root.querySelector<HTMLElement>(`[data-stage-slide="${slug}"]`)!;
+  stage.activate('knife');
+  expect(animations.map((entry) => [entry.target, entry.keyframes, entry.options])).toEqual([
+    [slide('tapico'), [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' }],
+    [slide('knife'), [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' }],
+  ]);
+  animations.splice(0);
+  stage.activate('loader', { instant: true });
+  expect(animations).toEqual([]);
+  expect(slide('knife').hasAttribute('data-leaving')).toBe(false);
 });
 
 test('keyboard focus follows the row until an editor pins the stage', () => {

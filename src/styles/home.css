@@ -7,10 +7,6 @@
   --home-stage-enter-filter: blur(12px) brightness(0.74) contrast(1.22);
 }
 
-.home-shell :is(a, button) {
-  touch-action: manipulation;
-}
-
 .home-frame {
   display: flex;
   flex: 1 0 auto;
@@ -97,7 +93,7 @@
 .home-bio__toggle::before {
   content: '';
   position: absolute;
-  inset: -10px -16px;
+  inset: -10px calc(var(--space-unit) * -1.25);
 }
 
 .home-bio__toggle:focus-visible {
@@ -145,8 +141,14 @@ html:not(.is-dev-mode) [data-site-row][data-dev-hidden] {
   transition: opacity 150ms ease;
 }
 
-[data-site-row]:is(:hover, :focus-within) .home-list__settings {
+[data-site-row]:focus-within .home-list__settings {
   opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-site-row]:hover .home-list__settings {
+    opacity: 1;
+  }
 }
 
 @media (hover: none) {
@@ -313,7 +315,7 @@ html:not(.is-dev-mode) [data-site-row][data-dev-hidden] {
   .home-stage-rest > div {
     height: max(
       0px,
-      calc(var(--vh-safe, 1svh) * 100 - var(--page-top-offset) - min(75cqw, var(--vh-safe, 1svh) * 78))
+      calc(var(--vh-safe, 1svh) * 100 - var(--page-top-offset) - env(safe-area-inset-bottom, 0px) - min(75cqw, var(--vh-safe, 1svh) * 78))
     );
   }
 

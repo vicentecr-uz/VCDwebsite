@@ -26,7 +26,7 @@ const {
 <header class="project-rail">
   <SiteMasthead href="/" />
   <div class="site-rail-body project-rail__body" data-site-rail-body>
-    <div class="project-rail__scroll">
+    <div class="project-rail__scroll site-scroll-fade">
       <div class="project-rail__summary">
         <h1 class="project-rail__title" data-site-title {...titleAttrs}>{title}</h1>
         {dateLabel && <p class="project-rail__date">{dateLabel}</p>}
@@ -76,6 +76,7 @@ const {
 <script>
   import { onPageLoad } from '../../lib/pageLifecycle';
   import { mountSectionOutline } from '../../scripts/sectionOutline';
+  import '../../scripts/siteScrollFade';
 
   onPageLoad(() => {
     const outline = document.querySelector<HTMLElement>('.project-rail [data-site-outline]');
@@ -130,6 +131,7 @@ const {
 
   .project-rail__title {
     margin: 0;
+    text-wrap: balance;
     font-size: var(--text-body-size);
     font-weight: var(--text-body-emphasis-weight);
     line-height: var(--text-body-leading);

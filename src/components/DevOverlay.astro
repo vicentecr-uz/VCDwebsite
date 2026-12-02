@@ -176,9 +176,10 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
       const x = clientX ?? (trig.left + trig.right) / 2;
       const y = clientY ?? (trig.top + trig.bottom) / 2;
       const block = trigger.closest<HTMLElement>(
-        '.project-block, .project-image-grid, .project-image-carousel, [data-dev-project-grid], .project-grid__item',
+        '.project-block, .project-image-grid, .project-image-carousel, [data-dev-project-grid], .project-grid__item, [data-site-stage]',
       );
       const blockRect = block?.getBoundingClientRect();
+      const clearsBlock = Boolean(block) && (overlay.dataset.devPanelKey === 'image' || block?.matches('[data-site-stage]'));
       const imageTarget = trigger.closest<HTMLElement>('[data-dev-image-target]')
         ?? trigger.closest('.project-grid__item')?.querySelector<HTMLElement>('[data-dev-image-target]');
       const imageRect = imageTarget?.getBoundingClientRect();
@@ -220,9 +221,9 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
         left = (preferRight ? fitsRight : !fitsLeft) && fitsRight ? besideRight
           : fitsLeft ? besideLeft
           : clamp(x - w / 2, VIEW_INSET, maxLeft);
-      } else if (block && overlay.dataset.devPanelKey === 'image' && clearRight + w <= vw - VIEW_INSET) {
+      } else if (clearsBlock && clearRight + w <= vw - VIEW_INSET) {
         left = clearRight;
-      } else if (block && overlay.dataset.devPanelKey === 'image' && clearLeft >= VIEW_INSET) {
+      } else if (clearsBlock && clearLeft >= VIEW_INSET) {
         left = clearLeft;
       } else if (block) {
         left = clamp(x < layoutMid ? clearLeft : clearRight, VIEW_INSET, maxLeft);

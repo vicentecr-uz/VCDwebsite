@@ -16,6 +16,7 @@
   flex-direction: column;
   min-height: calc(var(--vh-safe, 1svh) * 100);
   padding-top: var(--page-top-offset);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   font-size: var(--text-body-size);
   line-height: var(--text-body-leading);
   letter-spacing: var(--text-body-tracking);
@@ -33,11 +34,15 @@
   }
 }
 
+.site-shell :is(a, button) {
+  touch-action: manipulation;
+}
+
 .site-frame {
   width: 100%;
   max-width: calc(var(--site-frame-max) + 2 * var(--site-gutter));
   margin-inline: auto;
-  padding-inline: var(--site-gutter);
+  padding-inline: max(var(--site-gutter), env(safe-area-inset-left, 0px)) max(var(--site-gutter), env(safe-area-inset-right, 0px));
 }
 
 @media (min-width: 56em) {
@@ -76,9 +81,16 @@
 }
 
 .site-masthead__name a {
+  position: relative;
   color: inherit;
   text-decoration: none;
   transition: color 150ms ease;
+}
+
+.site-masthead__name a::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--space-unit) * -0.5) calc(var(--space-unit) * -0.75);
 }
 
 .site-masthead__name a:focus-visible {
@@ -115,6 +127,14 @@
   transition: color 150ms ease;
 }
 
+@media (pointer: coarse) {
+  .site-outline__link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 .site-outline__link[aria-current] {
   color: var(--sys-color-on-srf-variant);
 }
@@ -127,5 +147,61 @@
 @media (hover: hover) and (pointer: fine) {
   .site-outline__link:hover {
     color: var(--sys-color-on-srf);
+  }
+}
+
+@property --site-scroll-fade-size {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --site-scroll-fade-top {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --site-scroll-fade-bottom {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes site-scroll-fade-top {
+  from { --site-scroll-fade-top: 0; }
+  to { --site-scroll-fade-top: 1; }
+}
+
+@keyframes site-scroll-fade-bottom {
+  from { --site-scroll-fade-bottom: 1; }
+  to { --site-scroll-fade-bottom: 0; }
+}
+
+.site-scroll-fade {
+  --site-scroll-fade-size: calc(var(--space-unit) * 2);
+  --site-scroll-fade-mask: linear-gradient(
+    to bottom,
+    transparent 0,
+    rgb(0 0 0 / 0.22) calc(var(--site-scroll-fade-size) * var(--site-scroll-fade-top) * 0.25),
+    rgb(0 0 0 / 0.54) calc(var(--site-scroll-fade-size) * var(--site-scroll-fade-top) * 0.5),
+    rgb(0 0 0 / 0.82) calc(var(--site-scroll-fade-size) * var(--site-scroll-fade-top) * 0.75),
+    #000 calc(var(--site-scroll-fade-size) * var(--site-scroll-fade-top)),
+    #000 calc(100% - var(--site-scroll-fade-size) * var(--site-scroll-fade-bottom)),
+    rgb(0 0 0 / 0.82) calc(100% - var(--site-scroll-fade-size) * var(--site-scroll-fade-bottom) * 0.75),
+    rgb(0 0 0 / 0.54) calc(100% - var(--site-scroll-fade-size) * var(--site-scroll-fade-bottom) * 0.5),
+    rgb(0 0 0 / 0.22) calc(100% - var(--site-scroll-fade-size) * var(--site-scroll-fade-bottom) * 0.25),
+    transparent 100%
+  );
+  scroll-padding-block: var(--site-scroll-fade-size);
+  -webkit-mask-image: var(--site-scroll-fade-mask);
+  mask-image: var(--site-scroll-fade-mask);
+}
+
+@supports (animation-timeline: scroll(self)) {
+  .site-scroll-fade {
+    animation: site-scroll-fade-top linear both, site-scroll-fade-bottom linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0 var(--site-scroll-fade-size), calc(100% - var(--site-scroll-fade-size)) 100%;
   }
 }

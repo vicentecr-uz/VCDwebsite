@@ -21,6 +21,7 @@ type StageMedia = { mode: 'image' | 'video' | 'sequence'; video: string; delay: 
 
 const CROSSFADE_MS = 520;
 const CROSSFADE_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const REDUCED_FADE_MS = 200;
 const ENTER_FILTER = 'blur(12px) brightness(1.18) contrast(0.86)';
 const DECODE_WAIT_MS = 400;
 const AUTO_ADVANCE_MS = 5000;
@@ -97,10 +98,11 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const token = layer;
     slides().forEach((slide) => slide.toggleAttribute('data-active', slide === target));
 
-    if (instant || reducedMotion.matches || typeof target.animate !== 'function') {
+    if (instant || typeof target.animate !== 'function') {
       slides().forEach(rest);
       return;
     }
+    const reduced = reducedMotion.matches;
 
     rest(target);
     target.style.zIndex = String(token);
@@ -108,11 +110,13 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const outgoing = previous && previous !== slug ? slideFor(previous) : undefined;
     if (outgoing) {
       outgoing.setAttribute('data-leaving', '');
-      const leaving = [outgoing.animate(
-        [{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.45 }, { opacity: 0, offset: 1 }],
-        { duration: Math.round(CROSSFADE_MS * 0.9), easing: 'ease-out', fill: 'forwards' },
-      )];
-      const outgoingInner = innerOf(outgoing);
+      const leaving = [reduced
+        ? outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REDUCED_FADE_MS, easing: 'ease-out', fill: 'forwards' })
+        : outgoing.animate(
+          [{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.45 }, { opacity: 0, offset: 1 }],
+          { duration: Math.round(CROSSFADE_MS * 0.9), easing: 'ease-out', fill: 'forwards' },
+        )];
+      const outgoingInner = reduced ? null : innerOf(outgoing);
       if (outgoingInner) {
         leaving.push(outgoingInner.animate(
           [{ transform: 'scale(1)', filter: 'blur(0px)' }, { transform: 'scale(0.985)', filter: 'blur(8px)' }],
@@ -122,12 +126,11 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       animations.set(outgoing, [...(animations.get(outgoing) ?? []), ...leaving]);
     }
 
-    const fade = target.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: Math.round(CROSSFADE_MS * 0.85),
-      easing: CROSSFADE_EASING,
-    });
+    const fade = target.animate([{ opacity: 0 }, { opacity: 1 }], reduced
+      ? { duration: REDUCED_FADE_MS, easing: 'ease-out' }
+      : { duration: Math.round(CROSSFADE_MS * 0.85), easing: CROSSFADE_EASING });
     const entering = [fade];
-    const targetInner = innerOf(target);
+    const targetInner = reduced ? null : innerOf(target);
     if (targetInner) {
       const enterFilter = getComputedStyle(target).getPropertyValue('--home-stage-enter-filter').trim() || ENTER_FILTER;
       entering.push(targetInner.animate(
