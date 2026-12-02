@@ -333,8 +333,7 @@
   opacity: var(--dev-opacity-disabled);
 }
 
-.dev-field:has(:disabled, [aria-disabled='true']),
-.dev-field:has(:disabled, [aria-disabled='true']) :where(.dev-field__value, .dev-field__value *, .dev-field__label, .dev-field__label *) {
+.dev-field:has(:disabled, [aria-disabled='true']) :where(.dev-field__value, .dev-field__value *) {
   cursor: not-allowed;
 }
 
