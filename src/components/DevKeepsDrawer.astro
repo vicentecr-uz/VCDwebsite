@@ -389,7 +389,12 @@ const closeSvg = sizeIcon(xIcon, 14);
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+  }
+
+  .dev-keeps-drawer__filters :global(.dev-segmented) {
+    width: auto;
+    flex: 0 0 auto;
   }
 
   .dev-keeps-drawer__rail {
