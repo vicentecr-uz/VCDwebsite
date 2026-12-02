@@ -21,6 +21,80 @@ const { label, value, placeholder, disabled = false, rows = 3, maxRows, class: c
     disabled={disabled}
     class="dev-field__input dev-field__input--area"
     style={`--rows: ${rows}${maxRows ? `; --max-rows: ${maxRows}` : ''}`}
+    data-dev-text-area
     {...rest}
   >{value}</textarea>
+  {!disabled && <span class="dev-text-area__resize" aria-hidden="true" data-text-area-resize></span>}
 </Field>
+
+<script>
+  import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
+
+  const bindResize = (handle: HTMLElement, textarea: HTMLTextAreaElement, scope: ReturnType<typeof createPageScope>) => {
+    let drag: { id: number; startY: number; startHeight: number; minHeight: number } | undefined;
+
+    const stop = () => {
+      if (!drag) return;
+      const { id } = drag;
+      drag = undefined;
+      try {
+        if (handle.hasPointerCapture?.(id)) handle.releasePointerCapture?.(id);
+      } catch {}
+    };
+
+    scope.listen(handle, 'pointerdown', (event) => {
+      if (event.button !== 0 || textarea.disabled) return;
+      event.preventDefault();
+      const win = textarea.ownerDocument.defaultView ?? window;
+      drag = {
+        id: event.pointerId,
+        startY: event.clientY,
+        startHeight: textarea.getBoundingClientRect().height,
+        minHeight: Number.parseFloat(win.getComputedStyle(textarea).minHeight) || 40,
+      };
+      try {
+        handle.setPointerCapture?.(event.pointerId);
+      } catch {}
+    });
+
+    scope.listen(handle, 'pointermove', (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const nextHeight = Math.max(drag.minHeight, Math.round(drag.startHeight + (event.clientY - drag.startY)));
+      textarea.style.height = `${nextHeight}px`;
+      textarea.style.maxHeight = 'none';
+    });
+
+    const release = (event: PointerEvent) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      stop();
+    };
+
+    scope.listen(handle, 'pointerup', release);
+    scope.listen(handle, 'pointercancel', release);
+    scope.listen(handle, 'lostpointercapture', release);
+    scope.add(stop);
+  };
+
+  const dispose = onPageLoad(() => {
+    const scope = createPageScope();
+    document.querySelectorAll<HTMLElement>('.dev-field__value [data-text-area-resize]').forEach((handle) => {
+      const textarea = handle.parentElement?.querySelector<HTMLTextAreaElement>('textarea[data-dev-text-area]');
+      if (textarea) bindResize(handle, textarea, scope);
+    });
+    return () => scope.destroy();
+  });
+  import.meta.hot?.dispose(dispose);
+</script>
+
+<style>
+  .dev-text-area__resize {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-end: 0;
+    width: 14px;
+    height: 14px;
+    cursor: ns-resize;
+    touch-action: none;
+    z-index: 1;
+  }
+</style>
