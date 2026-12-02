@@ -136,6 +136,9 @@ const { label, value = '#000000', id, disabled = false, class: className, ...res
 
     [part="cancel"]::after {
       content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
       width: 10px;
       height: 10px;
       background: currentColor;
