@@ -9,13 +9,16 @@ variable for a reason CSS won't let us work around.
 
 | Knob | Value | What it caps |
 | --- | --- | --- |
-| `--page-text-max-width` | `37.5em` | Body text, section titles |
+| `--page-text-max-width` | `37.5em` | Body text, section titles, write-up column |
 | `--page-media-max-width` | `50em` | Everything else — images, grids, carousels, video, press ticker, Reddit board, project grid |
 | `--page-max-width` | *derived* `max(text, media)` = `50em` | The **outer** column: wrapper gutter, header fill feather, sidebar nav offset |
 
 All three live in one place: the `html { }` block in `src/styles/global.css`.
 `--page-max-width` is **derived, never set by hand** — it is what page chrome
 reads so the chrome always tracks the true column edge whichever side is wider.
+Write-up pages (`WriteupLayout.astro`) opt into a single `37.5em` column by
+setting `--page-media-max-width` and `--page-max-width` to
+`var(--page-text-max-width)` on `#site-wrapper`.
 
 ## To change a width
 
@@ -24,86 +27,48 @@ Edit `--page-text-max-width` and/or `--page-media-max-width` in
 moves** (i.e. unless you change whichever of the two is larger) — in which case
 see *The derived breakpoint* below, which is the part that bites.
 
-There is also a live A/B: turn on dev mode and use the **Page width** panel
-(`src/components/DevPageWidthToggle.astro`, floating, draggable). It writes the
-two custom properties on `documentElement` so you can try numbers in the
-browser before committing to them. It is temporary — delete it once the widths
-are settled. It rewrites the breakpoint below at runtime too, so the preview is
-honest; the shipped CSS is not updated for you.
-
 ## Which blocks are text
 
 `src/styles/project.css`, just after `.project-block`:
 
 ```css
-.project-block,
+.project-block { margin-inline: 0 auto; max-width: var(--page-media-max-width); }
+
+.project-block--centered,
 .project-image-grid,
 .project-image-carousel { margin-inline: auto; max-width: var(--page-media-max-width); }
 
 .project-block--text     { max-width: var(--page-text-max-width); }
 ```
 
-Media is the **default**; text opts down. Only two components add
-`project-block--text`: `ProjectBodyText.astro` and `ProjectSectionTitle.astro`.
-A new text-ish section type needs that class or it will size as media.
+Media is the **default**; text-width blocks opt down via `project-block--text`
+(for example `ProjectBodyText.astro`, `ProjectSectionTitle.astro`,
+`ProjectQuote.astro`, `ProjectDetails.astro`, `ProjectSignup.astro`, and
+`ProjectDivider.astro`). A new text-width section type needs that class or it
+will size as media.
 
 `.project-image-grid` and `.project-image-carousel` are named explicitly
 because those two roots do **not** carry `.project-block`. Check any new media
 component: if its root lacks `.project-block`, add it to that selector list.
 
-Both groups are centred (`margin-inline: auto`), so a narrower text block sits
-symmetric inside a wider media column rather than sharing its left edge. That
-was a deliberate call — changing it is a one-line edit here, nothing else.
+Blocks align to the column's leading edge (`margin-inline: 0 auto`); centered
+blocks, grids, and carousels opt into centering (`margin-inline: auto`).
 
-## The page column adapts to its own content
+## Case-study sidebar column width
 
-A page doesn't always need the full media column. `pageColumnStyle()`
-(`src/lib/pageColumn.ts`) walks a page's sections and returns the column that
-page actually needs, as an inline style for `#site-wrapper`:
+On a case study with a sidebar (`ProjectLayout.astro`), `pageColumnStyle()`
+(`src/lib/pageColumn.ts`) walks the page's sections and sets `--page-max-width`
+on `.project-layout[data-adaptive-sidebar]`:
 
 ```
 column = max(text cap, widest media block on the page)
 ```
 
-`ProjectLayout` and the `index` / `work` / `play` templates pass it through to
-`Layout`. **The header sits inside `#site-wrapper`, so it inherits this** —
-there is no header-specific width logic, and there should not be.
-
-- No media at all, or every media block set to **Match text** → the column is
-  `--page-text-max-width`, and the header narrows with it.
-- Any media block at full width → no override is written at all; the page keeps
-  the default column.
+- No media at all, or every media block set to **Match text** → `--page-text-max-width`.
+- Any media block at full width → no override is written; the sidebar layout keeps the site-wide `50em` column.
 - Anything in between → `max(text, media × widest fraction)`.
 
-### The header row follows its content context
-
-`pageColumnStyle()` emits the initial `--page-header-width` from the page's
-**first** section, so the pre-JS header already lines up with an intro or hero.
-After that, `Header.astro` may widen the row for the block beneath its docked
-footprint — but commits a change only while the header is fully off-screen. Its
-next fade-in therefore reveals it already correct. Width is one-way during a
-page visit: once media widens the header, later text never narrows it again. A
-wide header over narrow text reads fine; a narrow header over wider imagery is
-the mismatch this machinery prevents. Do not add a width transition: visible
-resizing calls attention to chrome that is meant to feel stable.
-
-**Only `.site-header__row` narrows.** The header box, its `.site-header-slot`
-and `.site-header__bg` all stay at the column width. That is deliberate and
-load-bearing in two places:
-
-- The fill breaks out via `left/right: calc(-1 * var(--page-gutter))`. Narrow
-  the header box and the fill stops short of the viewport edge instead of
-  spanning it.
-- The dock/ride scroll machinery measures the header box, and pins `left: 0`
-  against the slot while riding. Narrowing either would move the docked header
-  off its flow position.
-
-So: change the row, never the box.
-
-The homepage role line reads the same `--page-header-width`. Its source is the
-top-level `home.subtitle` field (editable at `['subtitle']`), not a section: it
-follows the header visually without participating in the page-column resolver
-as a text block of its own.
+The header and footer always keep the site-wide `#site-wrapper` column.
 
 **This is only safe because a block's width does not depend on its column.**
 Percentages measure against `--page-media-max-width`, a fixed baseline. If they
@@ -113,16 +78,11 @@ that determined it, and the two would chase each other. Do not "simplify"
 this. Every non-100 width stays wrapped in `min(100%, …)`: `calc(50em * 0.8)` is
 an absolute length that would overflow a narrow phone, where a plain `80%` never did.
 
-Only the widest block matters, so a single full-width image keeps the whole page
-wide — that is intended. Unknown section types are treated as **text**, on
-purpose: `MEDIA_SECTION_TYPES` is an explicit allowlist, because defaulting an
-unrecognised type to media would silently widen a page that should have stayed
-narrow. Add new media section types to that set.
-
-Note that on current content **no page narrows**: `home`, `work` and `play` each
-end in a full-width `projectGrid`, and project pages carry full-width imagery.
-The path is live, not dead — it just needs a page whose media is constrained (or
-absent) before it does anything visible.
+Only the widest block matters, so a single full-width image keeps the whole
+sidebar layout wide — that is intended. Unknown section types are treated as
+**text**, on purpose: `MEDIA_SECTION_TYPES` is an explicit allowlist, because
+defaulting an unrecognised type to media would silently widen a page that should
+have stayed narrow. Add new media section types to that set.
 
 ## The derived breakpoint — the part that bites
 
@@ -150,9 +110,8 @@ step-down) is also independent.
 
 ## Things that are not the column cap
 
-- **`.project-body-text` is `width: min(100%, 65ch)`** — a typographic measure
-  cap, roughly 39em at `1.2rem`. It is *tighter* than the 40em text column, so
-  body copy is bound by the measure and the text width mostly controls where
-  the paragraph sits, not how wide it runs. Deliberate; don't "fix" it.
+- **`.project-body-text` uses `width: min(100%, var(--text-body-measure))`**
+  (`60ch` at `1.0625rem` on desktop; `100%` on write-ups) — a typographic
+  measure cap inside the `37.5em` text column. Deliberate; don't "fix" it.
 - The header, footer and page gutter read the **outer** `--page-max-width`, not
   the media cap. They are chrome and belong on the page's true edge.

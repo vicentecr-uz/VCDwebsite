@@ -55,7 +55,7 @@ const PageLayout = isWriteup ? WriteupLayout : ProjectLayout;
   sectionNavLabel={`${project.title} sections`}
   sectionNavDocument={slug}
   ogImage={ogImage}
-  columnStyle={pageColumnStyle(sections)}
+  columnStyle={isWriteup ? undefined : pageColumnStyle(sections)}
 >
   <TeaserGate slug={slug} status={project.status}>
     <div data-dev-project-drop-zone>

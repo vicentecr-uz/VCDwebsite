@@ -15,7 +15,6 @@ const authoringComponents = new Set([
   'DevModeController.astro',
   'DevNewProject.astro',
   'DevPageColumn.astro',
-  'DevPageWidthToggle.astro',
   'DevProjectGridEditor.astro',
   'DevRedditBoardHeight.astro',
   'DevSectionReorderEditor.astro',

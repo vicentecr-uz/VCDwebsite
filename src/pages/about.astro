@@ -6,12 +6,11 @@ import ProjectSections from '../components/project/ProjectSections.astro';
 import DevImageDrop from '../components/DevImageDrop.astro';
 import '../styles/project.css';
 import { loadPageDocument } from '../lib/projects';
-import { pageColumnStyle } from '../lib/pageColumn';
 import { projectStackClass, spacingDevAttrs } from '../lib/projectStack';
 
 const aboutPage = loadPageDocument('about');
 ---
-<Layout persistentNavigation title="About — Vicente Cruz" columnStyle={pageColumnStyle(aboutPage.sections)}>
+<Layout persistentNavigation title="About — Vicente Cruz">
   <div data-page-shell class="flex flex-col min-h-dvh">
     <Header title="About" />
 

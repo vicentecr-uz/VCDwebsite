@@ -6,14 +6,13 @@ import ProjectSections from '../components/project/ProjectSections.astro';
 import DevImageDrop from '../components/DevImageDrop.astro';
 import HomeIntroController from '../components/home/HomeIntroController.astro';
 import { loadPageDocument } from '../lib/projects';
-import { pageColumnStyle } from '../lib/pageColumn';
 import { projectStackClass, spacingDevAttrs } from '../lib/projectStack';
 
 const homePage = loadPageDocument('home');
 const homeIntroPage = loadPageDocument('home-intro');
 ---
 
-<Layout persistentNavigation title="Vicente Cruz" columnStyle={pageColumnStyle(homePage.sections)}>
+<Layout persistentNavigation title="Vicente Cruz">
   <div data-page-shell class="flex flex-col min-h-dvh">
     <Header navMenu wordmarkAsH1 />
 

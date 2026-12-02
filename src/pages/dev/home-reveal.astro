@@ -5,13 +5,11 @@ import ProjectSections from '../../components/project/ProjectSections.astro';
 import Footer from '../../components/Footer.astro';
 import HomeIntroController from '../../components/home/HomeIntroController.astro';
 import { loadPageDocument } from '../../lib/projects';
-import { pageColumnStyle } from '../../lib/pageColumn';
 import { projectStackClass, spacingDevAttrs } from '../../lib/projectStack';
 import { CUBIC_EASING_PRESETS, SPRING_EASING_PRESETS, presetEasing, springDurationMs } from '../../lib/easingDevPresets';
 if (!import.meta.env.DEV) return Astro.redirect('/404');
 const home = loadPageDocument('home');
 const homeIntro = loadPageDocument('home-intro');
-const pageStyle = pageColumnStyle(home.sections);
 const fields = [
   ['entrance.durationMs', 'Entrance duration', 150, 1300, 10, 'ms'], ['entrance.totalStaggerMs', 'Total stagger', 0, 1500, 10, 'ms'],
   ['entrance.headerLeadMs', 'Header lead', 0, 600, 10, 'ms'], ['entrance.blurPx', 'Blur', 0, 40, 2, 'px'],
@@ -20,7 +18,7 @@ const fields = [
   ['menuDemo.cursorOffset', 'Cursor fade-in delay', -800, 800, 25, 'ms'],
 ];
 ---
-<Layout title="Home reveal tuner (dev)" columnStyle={pageStyle}>
+<Layout title="Home reveal tuner (dev)">
   <div class="home-page flex min-h-dvh flex-col" data-home-page>
     <Header navMenu wordmarkAsH1 />
     <main id="main-content" class="listing-main" style="flex: 1;">
