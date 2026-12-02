@@ -26,7 +26,7 @@
   "src/components/ProjectLayout.astro": 6,
   "src/components/RemoteEditorEntry.astro": 1,
   "src/components/SectionSidebarNav.astro": 53,
-  "src/components/StyleColorTokenEditor.astro": 2,
+  "src/components/StyleColorTokenEditor.astro": 1,
   "src/components/StylesDocumentation.astro": 2,
   "src/components/TeaserGate.astro": 2,
   "src/components/VideoSideClip.astro": 24,

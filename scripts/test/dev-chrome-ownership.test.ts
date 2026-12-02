@@ -13,7 +13,9 @@ const OWNED: Array<{ component: string; classes: string[]; props: RegExp }> = [
   { component: 'Menu', classes: ['dev-menu', 'dev-menu__item'], props: SPACING },
   { component: 'DevOverlay', classes: ['dev-overlay', 'dev-overlay__head', 'dev-overlay__body'], props: SPACING },
   { component: 'DevPanel', classes: ['dev-panel', 'dev-panel__header', 'dev-panel__body'], props: SPACING },
-  { component: 'Field', classes: ['dev-field', 'dev-field__label-row', 'dev-field__value', 'dev-field__input', 'dev-text-field', 'dev-range-field'], props: SPACING },
+  { component: 'Field', classes: ['dev-field', 'dev-field__label-row', 'dev-field__value', 'dev-field__input', 'dev-text-field', 'dev-range-field', 'dev-color-field__trail', 'dev-color-field__swatch', 'dev-image-field__trigger', 'dev-image-field__grid', 'dev-image-field__option'], props: SPACING },
+  { component: 'FieldGroup', classes: ['dev-field-group', 'dev-field-group__body'], props: SPACING },
+  { component: 'VersionMenu', classes: ['dev-version-menu', 'dev-version-menu__list'], props: SPACING },
   { component: 'PanelActions', classes: ['dev-panel-actions'], props: SPACING },
   { component: 'SegmentedControl', classes: ['dev-segmented'], props: SPACING },
   { component: 'Hairline', classes: ['dev-hairline'], props: SPACING_AND_MARGIN },
@@ -26,7 +28,8 @@ const OWNED: Array<{ component: string; classes: string[]; props: RegExp }> = [
 
 const TAG_OWNER: Record<string, string> = {
   Menu: 'Menu', DevOverlay: 'DevOverlay', DevOverlayFrame: 'DevOverlay', DevPanel: 'DevPanel',
-  Field: 'Field', RangeField: 'Field', TextField: 'Field', TextArea: 'Field', EditorSelectField: 'Field', SelectField: 'Field',
+  Field: 'Field', RangeField: 'Field', TextField: 'Field', TextArea: 'Field', EditorSelectField: 'Field', SelectField: 'Field', ColorField: 'Field', ImageField: 'Field',
+  FieldGroup: 'FieldGroup', VersionMenu: 'VersionMenu',
   PanelActions: 'PanelActions', SegmentedControl: 'SegmentedControl', ViewportSelector: 'SegmentedControl',
   Hairline: 'Hairline', ToggleRow: 'ToggleRow', SaveBar: 'SaveBar', Button: 'Button', Badge: 'Badge', Keycap: 'Keycap',
 };

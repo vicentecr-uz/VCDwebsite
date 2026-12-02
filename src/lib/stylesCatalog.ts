@@ -20,18 +20,24 @@ type PreviewKey =
   | 'video'
   | 'ui-button'
   | 'ui-menu'
+  | 'ui-version-menu'
   | 'ui-segmented-control'
   | 'ui-dev-panel'
   | 'ui-dev-panel-title'
   | 'ui-field'
+  | 'ui-range-field'
   | 'ui-filmstrip'
   | 'ui-text-field'
+  | 'ui-color-field'
   | 'ui-text-area'
   | 'ui-select-field'
   | 'ui-toggle-row'
+  | 'ui-image-field'
   | 'ui-panel-actions'
   | 'ui-badge'
+  | 'ui-keycap'
   | 'ui-hairline'
+  | 'ui-field-group'
   | 'ui-viewport-selector'
   | 'project-award'
   | 'project-details';
@@ -259,6 +265,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     preview: 'ui-menu',
   },
   {
+    id: 'component-ui-version-menu',
+    name: 'VersionMenu',
+    category: 'ui-primitives',
+    purpose: 'Switches between named versions of a panel, and saves, renames and deletes them.',
+    classRef: '.dev-version-menu',
+    source: 'src/components/ui/VersionMenu.astro',
+    props: 'versions[] ({ id, name }), value?, label? (default Version)',
+    usedOn: ['/styles'],
+    preview: 'ui-version-menu',
+  },
+  {
     id: 'component-ui-segmented-control',
     name: 'SegmentedControl',
     category: 'ui-primitives',
@@ -314,6 +331,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     preview: 'ui-field',
   },
   {
+    id: 'component-ui-range-field',
+    name: 'RangeField',
+    category: 'ui-primitives',
+    purpose: 'Slider with the value printed in the track. Click the value or press Enter to type one.',
+    classRef: '.dev-field--range / .dev-range-field',
+    source: 'src/components/ui/RangeField.astro',
+    props: 'label, id, unit?, variant? (default | compact), shortcut?, min, max, step, value',
+    usedOn: ['/styles'],
+    preview: 'ui-range-field',
+  },
+  {
     id: 'component-ui-filmstrip',
     name: 'Filmstrip',
     category: 'ui-primitives',
@@ -336,13 +364,24 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     preview: 'ui-text-field',
   },
   {
+    id: 'component-ui-color-field',
+    name: 'ColorField',
+    category: 'ui-primitives',
+    purpose: 'CSS colour as text, with a swatch that opens the picker.',
+    classRef: '.dev-field--color / .dev-color-field__swatch',
+    source: 'src/components/ui/ColorField.astro',
+    props: 'label, value? (any CSS colour), id?, disabled?',
+    usedOn: ['/styles'],
+    preview: 'ui-color-field',
+  },
+  {
     id: 'component-ui-text-area',
     name: 'TextArea',
     category: 'ui-primitives',
     purpose: 'Multi-line text input composed on Field — auto-resizes to typed content, with a native vertical drag handle.',
     classRef: '.dev-field / .dev-field__input--area',
     source: 'src/components/ui/TextArea.astro',
-    props: 'label, value?, placeholder?, disabled?, rows? (default 3), ...rest',
+    props: 'label, value?, placeholder?, disabled?, rows? (default 3), maxRows?, ...rest',
     usedOn: ['Not yet adopted — Stage 1 primitive'],
     preview: 'ui-text-area',
   },
@@ -369,6 +408,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     preview: 'ui-toggle-row',
   },
   {
+    id: 'component-ui-image-field',
+    name: 'ImageField',
+    category: 'ui-primitives',
+    purpose: 'Picks an image from a set of options, or uploads one from disk.',
+    classRef: '.dev-field--image / .dev-image-field__trigger',
+    source: 'src/components/ui/ImageField.astro',
+    props: 'label, options[] ({ src, label }), value?, id?, disabled?',
+    usedOn: ['/styles'],
+    preview: 'ui-image-field',
+  },
+  {
     id: 'component-ui-panel-actions',
     name: 'PanelActions',
     category: 'ui-primitives',
@@ -391,6 +441,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     preview: 'ui-badge',
   },
   {
+    id: 'component-ui-keycap',
+    name: 'Keycap',
+    category: 'ui-primitives',
+    purpose: 'A keyboard key beside the control it drives.',
+    classRef: '.dev-keycap',
+    source: 'src/components/ui/Keycap.astro',
+    props: '(slot)',
+    usedOn: ['/styles'],
+    preview: 'ui-keycap',
+  },
+  {
     id: 'component-ui-hairline',
     name: 'Hairline',
     category: 'ui-primitives',
@@ -400,6 +461,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'orientation, ...rest',
     usedOn: ['Not yet adopted — Stage 1 primitive'],
     preview: 'ui-hairline',
+  },
+  {
+    id: 'component-ui-field-group',
+    name: 'FieldGroup',
+    category: 'ui-primitives',
+    purpose: 'Collapsible group of fields inside a dev panel. Nests.',
+    classRef: '.dev-field-group',
+    source: 'src/components/ui/FieldGroup.astro',
+    props: 'label, open? (default true)',
+    usedOn: ['/styles'],
+    preview: 'ui-field-group',
   },
   ];
 }

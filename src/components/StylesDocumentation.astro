@@ -17,15 +17,21 @@ import ViewportSelector from './ui/ViewportSelector.astro';
 import DevOverlay from './DevOverlay.astro';
 import DevPanelTitle from './ui/DevPanelTitle.astro';
 import Field from './ui/Field.astro';
+import RangeField from './ui/RangeField.astro';
 import Filmstrip from './ui/Filmstrip.astro';
 import TextField from './ui/TextField.astro';
+import ColorField from './ui/ColorField.astro';
 import TextArea from './ui/TextArea.astro';
 import EditorSelectField from './ui/EditorSelectField.astro';
 import ToggleRow from './ui/ToggleRow.astro';
+import ImageField from './ui/ImageField.astro';
 import PanelActions from './ui/PanelActions.astro';
 import Badge from './ui/Badge.astro';
+import Keycap from './ui/Keycap.astro';
 import Hairline from './ui/Hairline.astro';
+import FieldGroup from './ui/FieldGroup.astro';
 import Menu from './ui/Menu.astro';
+import VersionMenu from './ui/VersionMenu.astro';
 import { loadPageDocument } from '../lib/projects';
 import '../styles/project.css';
 import '../styles/demoFrame.css';
@@ -44,6 +50,10 @@ const previewDetail = examples.detail;
 
 const previewPressQuotes = examples.pressQuotes;
 const previewRedditComments = examples.redditComments;
+const imageFieldOptions = [['Dusk', '#a78bfa', '#312e81'], ['Moss', '#86efac', '#14532d'], ['Clay', '#fdba74', '#7c2d12'], ['Slate', '#cbd5e1', '#0f172a']].map(([label, from, to]) => ({
+  label,
+  src: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="48" height="48" fill="url(#g)"/></svg>`)}`,
+}));
 
 const typographyScale = [
   { role: 'body', label: 'Text', spec: '400 · 1.0625rem/1.6 · 0 · 60ch · 1u · on-srf (1rem/1.6 phone)', sample: 'Used for narrative sections. Measure capped at 60ch.', note: 'Long-form description text (.project-body-text)' },
@@ -296,6 +306,11 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                           </Menu>
                         </div>
                       )}
+                      {component.preview === 'ui-version-menu' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em;">
+                          <VersionMenu versions={[{ id: 'default', name: 'Default' }, { id: 'snappy', name: 'Snappy' }, { id: 'slow', name: 'Slow and soft' }]} value="snappy" />
+                        </div>
+                      )}
                       {component.preview === 'ui-segmented-control' && (
                         <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: 1.5em;">
                           <SegmentedControl data-slide-selection label="Viewport">
@@ -347,6 +362,15 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                           <Field label="Label">Value</Field>
                         </div>
                       )}
+                      {component.preview === 'ui-range-field' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: var(--dev-panel-content-gap); max-width: 22em;">
+                          <RangeField label="Opacity" id="styles-range-opacity" min="0" max="100" step="1" value="60" unit="%" />
+                          <RangeField label="Width" id="styles-range-width" variant="compact" min="320" max="1440" step="10" value="960" unit="px" />
+                          <RangeField label="Bounce" id="styles-range-bounce" shortcut="b" min="0" max="1" step="0.01" value="0.2" />
+                          <RangeField label="Blur" id="styles-range-blur" variant="compact" shortcut="u" min="0" max="40" step="1" value="8" unit="px" />
+                          <RangeField label="Disabled" id="styles-range-disabled" min="0" max="100" value="30" disabled />
+                        </div>
+                      )}
                       {component.preview === 'ui-filmstrip' && (
                         <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em;">
                           <Field label="Frame"><Filmstrip label="Frame" /></Field>
@@ -358,12 +382,21 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                           <TextField label="Prefixed" prefix="example.com/" placeholder="project-name" />
                         </div>
                       )}
+                      {component.preview === 'ui-color-field' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: var(--dev-panel-content-gap); max-width: 22em;">
+                          <ColorField label="Fill" value="#a78bfa" />
+                          <ColorField label="Overlay" value="#00000080" />
+                          <ColorField label="Accent" value="oklch(0.7 0.15 250)" />
+                          <ColorField label="Disabled" value="#cccccc" disabled />
+                        </div>
+                      )}
                       {component.preview === 'ui-text-area' && (
-                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em;">
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: var(--dev-panel-content-gap);">
                           <TextArea
                             label="Notes"
                             value={'First line of notes.\nSecond line with a bit more detail.\nThird line.'}
                           />
+                          <TextArea label="Capped at five rows" rows={1} maxRows={5} value="Grows as you type." />
                         </div>
                       )}
                       {component.preview === 'ui-select-field' && (
@@ -384,6 +417,12 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                           <ToggleRow label="Checked" checked />
                         </div>
                       )}
+                      {component.preview === 'ui-image-field' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: var(--dev-panel-content-gap); max-width: 22em;">
+                          <ImageField label="Texture" options={imageFieldOptions} value={imageFieldOptions[1].src} />
+                          <ImageField label="Disabled" options={imageFieldOptions} disabled />
+                        </div>
+                      )}
                       {component.preview === 'ui-panel-actions' && (
                         <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em;">
                           <PanelActions>
@@ -402,6 +441,14 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                           </div>
                         </>
                       )}
+                      {component.preview === 'ui-keycap' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-wrap: wrap; gap: 0.5em;">
+                          <Keycap>⌥</Keycap>
+                          <Keycap>E</Keycap>
+                          <Keycap>Esc</Keycap>
+                          <Keycap data-pressed>B</Keycap>
+                        </div>
+                      )}
                       {component.preview === 'ui-hairline' && (
                         <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: 0.75em; max-width: 20em;">
                           <p class="preview-note">Line above</p>
@@ -412,6 +459,20 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                             <Hairline orientation="vertical" />
                             <p class="preview-note" style="margin: 0;">Right</p>
                           </div>
+                        </div>
+                      )}
+                      {component.preview === 'ui-field-group' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: var(--dev-panel-content-gap); max-width: 22em;">
+                          <FieldGroup label="Layout">
+                            <TextField label="Class" placeholder="project-block" />
+                            <ToggleRow label="Wrap" checked />
+                          </FieldGroup>
+                          <FieldGroup label="Advanced" open={false}>
+                            <TextField label="Selector" placeholder="[data-block]" />
+                            <FieldGroup label="Nested">
+                              <ToggleRow label="Inherit" />
+                            </FieldGroup>
+                          </FieldGroup>
                         </div>
                       )}
                     </div>

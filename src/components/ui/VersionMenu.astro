@@ -1,0 +1,390 @@
+---
+import Button from './Button.astro';
+import Hairline from './Hairline.astro';
+import Menu from './Menu.astro';
+
+interface Version {
+  id: string;
+  name: string;
+}
+
+interface Props {
+  label?: string;
+  versions: Version[];
+  value?: string;
+  class?: string;
+  [key: string]: any;
+}
+
+const { label = 'Version', versions = [], value, class: className, ...rest } = Astro.props;
+const current = versions.find((version) => version.id === value) ?? versions[0] ?? { id: '', name: '' };
+---
+
+<div class:list={['dev-version-menu', className]} data-dev-version-menu data-versions={JSON.stringify(versions)} data-value={current.id} {...rest}>
+  <Button emphasis="soft" label={current.name} aria-haspopup="menu" aria-expanded="false" aria-label={`${label}: ${current.name}`} data-version-trigger>
+    <span data-version-name>{current.name}</span>
+    <svg class="dev-version-menu__chevron" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.667" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4" /></svg>
+  </Button>
+  <Menu role="menu" aria-label={label} popover="manual" data-version-popover>
+    <div class="dev-version-menu__list" data-version-list>
+      {versions.map((version) => (
+        <Button emphasis="ghost" align="start" width="fill" class="dev-menu__item" label={version.name} role="menuitemradio" aria-checked={version.id === current.id ? 'true' : 'false'} selected={version.id === current.id} data-version-id={version.id} />
+      ))}
+    </div>
+    <Hairline />
+    <Button emphasis="ghost" align="start" width="fill" class="dev-menu__item" label="Save as new" role="menuitem" data-version-action="save" />
+    <Button emphasis="ghost" align="start" width="fill" class="dev-menu__item" label="Rename" role="menuitem" data-version-action="rename" />
+    <Button emphasis="ghost" align="start" width="fill" class="dev-menu__item dev-version-menu__delete" label="Delete" role="menuitem" disabled={versions.length <= 1} data-version-action="delete" />
+  </Menu>
+</div>
+
+<script>
+  import { placeBeside } from '../../lib/floatingLayer';
+  import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
+
+  type Version = { id: string; name: string };
+
+  const parseVersions = (raw: string | undefined): Version[] => {
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((item): item is Version => Boolean(item && typeof item.id === 'string' && typeof item.name === 'string'))
+        : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const resolveValue = (versions: Version[], wanted: string | undefined) =>
+    versions.some((version) => version.id === wanted) ? wanted! : (versions[0]?.id ?? '');
+
+  const bindVersionMenu = (root: HTMLElement, scope: ReturnType<typeof createPageScope>) => {
+    const trigger = root.querySelector<HTMLButtonElement>('[data-version-trigger]');
+    const triggerName = root.querySelector<HTMLElement>('[data-version-name]');
+    const popover = root.querySelector<HTMLElement>('[data-version-popover]');
+    const list = root.querySelector<HTMLElement>('[data-version-list]');
+    const saveAction = root.querySelector<HTMLButtonElement>('[data-version-action="save"]');
+    const renameAction = root.querySelector<HTMLButtonElement>('[data-version-action="rename"]');
+    const deleteAction = root.querySelector<HTMLButtonElement>('[data-version-action="delete"]');
+    if (!trigger || !triggerName || !popover || !list || !saveAction || !renameAction || !deleteAction) return;
+
+    const doc = root.ownerDocument;
+    const win = doc.defaultView ?? window;
+    const label = popover.getAttribute('aria-label') || 'Version';
+
+    let versions = parseVersions(root.dataset.versions);
+    let value = resolveValue(versions, root.dataset.value);
+    let activeRename: { input: HTMLInputElement; cancel: (restoreFocus: boolean) => void } | undefined;
+
+    const emit = (type: string, detail: Record<string, string>) => {
+      root.dispatchEvent(new win.CustomEvent(type, { bubbles: true, detail }));
+    };
+
+    const currentRow = () =>
+      [...list.querySelectorAll<HTMLButtonElement>('[data-version-id]')].find((button) => button.dataset.versionId === value)
+      ?? list.querySelector<HTMLButtonElement>('[data-version-id]');
+
+    const enabledItems = () =>
+      [...popover.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled), [role="menuitem"]:not(:disabled)')];
+
+    const isOpen = () => trigger.getAttribute('aria-expanded') === 'true';
+
+    const position = () => {
+      popover.style.minWidth = `${trigger.offsetWidth}px`;
+      placeBeside(popover, trigger, 'bottom');
+    };
+
+    const renderList = () => {
+      root.dataset.versions = JSON.stringify(versions);
+      root.dataset.value = value;
+      const fragment = doc.createDocumentFragment();
+      for (const version of versions) {
+        const selected = version.id === value;
+        const button = doc.createElement('button');
+        button.type = 'button';
+        button.className = selected
+          ? 'dev-btn dev-btn--ghost dev-btn--align-start dev-btn--fill dev-menu__item is-selected'
+          : 'dev-btn dev-btn--ghost dev-btn--align-start dev-btn--fill dev-menu__item';
+        button.setAttribute('role', 'menuitemradio');
+        button.setAttribute('aria-checked', selected ? 'true' : 'false');
+        if (selected) button.setAttribute('aria-pressed', 'true');
+        button.dataset.versionId = version.id;
+        button.textContent = version.name;
+        fragment.append(button);
+      }
+      list.replaceChildren(fragment);
+      const current = versions.find((version) => version.id === value) ?? versions[0];
+      const name = current?.name ?? '';
+      triggerName.textContent = name;
+      trigger.setAttribute('aria-label', `${label}: ${name}`);
+      deleteAction.disabled = versions.length <= 1;
+      renameAction.disabled = versions.length === 0;
+    };
+
+    const open = () => {
+      if (isOpen()) return;
+      trigger.setAttribute('aria-expanded', 'true');
+      popover.showPopover();
+      position();
+    };
+
+    const close = (returnFocus: boolean) => {
+      activeRename?.cancel(false);
+      if (!isOpen()) return;
+      trigger.setAttribute('aria-expanded', 'false');
+      popover.hidePopover();
+      if (returnFocus) trigger.focus();
+    };
+
+    const startRename = () => {
+      activeRename?.cancel(false);
+      const current = versions.find((version) => version.id === value);
+      const row = currentRow();
+      if (!current || !row) return;
+
+      const lockedWidth = popover.offsetWidth;
+      popover.style.minWidth = `${Math.max(trigger.offsetWidth, lockedWidth)}px`;
+
+      const input = doc.createElement('input');
+      input.type = 'text';
+      input.size = 1;
+      input.className = 'dev-version-menu__rename';
+      input.setAttribute('aria-label', 'Version name');
+      input.setAttribute('data-native-text-field', '');
+      input.value = current.name;
+
+      const renameController = new AbortController();
+      let settled = false;
+
+      const finish = (commit: boolean, restoreFocus: boolean) => {
+        if (settled) return;
+        settled = true;
+        renameController.abort();
+        activeRename = undefined;
+        let renamed: Version | undefined;
+        if (commit) {
+          const trimmed = input.value.trim();
+          if (trimmed && trimmed !== current.name) {
+            versions = versions.map((version) => (version.id === current.id ? { ...version, name: trimmed } : version));
+            renamed = { id: current.id, name: trimmed };
+          }
+        }
+        renderList();
+        popover.style.minWidth = `${trigger.offsetWidth}px`;
+        if (isOpen()) position();
+        if (renamed) emit('vcd:version-rename', renamed);
+        if (restoreFocus) currentRow()?.focus();
+      };
+
+      activeRename = {
+        input,
+        cancel: (restoreFocus) => finish(false, restoreFocus),
+      };
+
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          event.stopPropagation();
+          finish(true, true);
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          finish(false, true);
+        }
+      }, { signal: renameController.signal });
+
+      input.addEventListener('blur', () => {
+        finish(true, false);
+      }, { signal: renameController.signal });
+
+      row.replaceWith(input);
+      input.focus();
+      input.select();
+    };
+
+    scope.listen(trigger, 'click', (event) => {
+      if (isOpen()) {
+        close(false);
+        return;
+      }
+      open();
+      if (event.detail === 0) currentRow()?.focus();
+    });
+
+    scope.listen(trigger, 'keydown', (event) => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      event.preventDefault();
+      open();
+      currentRow()?.focus();
+    });
+
+    scope.listen(popover, 'keydown', (event) => {
+      const target = event.target as HTMLElement | null;
+      const inRename = Boolean(activeRename && target === activeRename.input);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close(true);
+        return;
+      }
+      if (event.key === 'Tab') {
+        close(false);
+        return;
+      }
+      if (inRename) return;
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+      const items = enabledItems();
+      if (!items.length) return;
+      event.preventDefault();
+      const index = items.indexOf(target as HTMLButtonElement);
+      if (event.key === 'Home') {
+        items[0].focus();
+      } else if (event.key === 'End') {
+        items[items.length - 1].focus();
+      } else if (event.key === 'ArrowDown') {
+        items[index === -1 ? 0 : (index + 1) % items.length].focus();
+      } else {
+        items[index === -1 ? items.length - 1 : (index - 1 + items.length) % items.length].focus();
+      }
+    });
+
+    scope.listen(doc, 'pointerdown', (event) => {
+      if (!isOpen()) return;
+      const target = event.target as Node | null;
+      if (target && (root.contains(target) || popover.contains(target))) return;
+      close(false);
+    });
+
+    scope.listen(win, 'resize', () => {
+      if (isOpen()) position();
+    });
+
+    scope.listen(win, 'scroll', () => {
+      if (isOpen()) position();
+    }, true);
+
+    scope.listen(list, 'click', (event) => {
+      const button = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-version-id]');
+      const id = button?.dataset.versionId;
+      if (!id) return;
+      if (id !== value) {
+        value = id;
+        renderList();
+        emit('vcd:version-select', { id });
+      }
+      close(true);
+    });
+
+    scope.listen(saveAction, 'click', () => {
+      const used = new Set(versions.map((version) => version.name));
+      let nextNumber = 2;
+      while (used.has(`Version ${nextNumber}`)) nextNumber += 1;
+      const name = `Version ${nextNumber}`;
+      let stamp = Date.now();
+      let id = `v${stamp.toString(36)}`;
+      while (versions.some((version) => version.id === id)) {
+        stamp += 1;
+        id = `v${stamp.toString(36)}`;
+      }
+      versions = [...versions, { id, name }];
+      value = id;
+      renderList();
+      if (isOpen()) position();
+      emit('vcd:version-save', { id, name });
+      currentRow()?.focus();
+    });
+
+    scope.listen(renameAction, 'click', () => {
+      startRename();
+    });
+
+    scope.listen(deleteAction, 'click', () => {
+      if (versions.length <= 1) return;
+      const index = versions.findIndex((version) => version.id === value);
+      if (index === -1) return;
+      const deletedId = versions[index].id;
+      versions = versions.filter((version) => version.id !== deletedId);
+      const nextIndex = Math.max(0, index - 1);
+      value = versions[nextIndex]?.id ?? versions[0]?.id ?? '';
+      renderList();
+      if (isOpen()) position();
+      emit('vcd:version-delete', { id: deletedId, value });
+      currentRow()?.focus();
+    });
+
+    scope.listen(root, 'vcd:version-refresh', () => {
+      activeRename?.cancel(false);
+      versions = parseVersions(root.dataset.versions);
+      value = resolveValue(versions, root.dataset.value);
+      renderList();
+    });
+
+    scope.add(() => close(false));
+    renderList();
+  };
+
+  const dispose = onPageLoad(() => {
+    const scope = createPageScope();
+    document.querySelectorAll<HTMLElement>('[data-dev-version-menu]').forEach((root) => {
+      bindVersionMenu(root, scope);
+    });
+    return () => scope.destroy();
+  });
+  import.meta.hot?.dispose(dispose);
+</script>
+
+<style>
+  .dev-version-menu {
+    display: inline-flex;
+  }
+
+  .dev-version-menu__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dev-menu-gap);
+  }
+
+  .dev-version-menu__chevron {
+    flex: none;
+    color: var(--sys-color-on-srf-variant);
+  }
+
+  .dev-version-menu :global(.dev-version-menu__rename) {
+    min-height: var(--dev-control-height);
+    field-sizing: content;
+    min-width: 100%;
+    width: auto;
+    max-width: 18em;
+    box-sizing: border-box;
+    border: 0;
+    outline: 0;
+    font: var(--dev-text-menu-item);
+    color: inherit;
+    background: var(--comp-field-container);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
+    padding-inline: var(--dev-field-padding);
+    border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
+    corner-shape: var(--squircle-shape);
+  }
+
+  .dev-version-menu :global(.dev-version-menu__rename:focus-visible) {
+    outline: 2px solid var(--sys-color-outline);
+    outline-offset: -2px;
+  }
+
+  .dev-version-menu :global(.dev-version-menu__delete) {
+    color: var(--sys-color-error);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .dev-version-menu :global(.dev-version-menu__delete:hover:not(:disabled)) {
+      background: var(--comp-button-danger-container);
+      color: var(--comp-button-danger-label);
+    }
+  }
+
+  .dev-version-menu :global(.dev-version-menu__delete:active:not(:disabled)) {
+    background: var(--comp-button-danger-container-hover);
+    color: var(--comp-button-danger-label);
+  }
+</style>

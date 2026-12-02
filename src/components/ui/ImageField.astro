@@ -1,0 +1,320 @@
+---
+import Field from './Field.astro';
+import Menu from './Menu.astro';
+import Button from './Button.astro';
+import Hairline from './Hairline.astro';
+
+interface ImageOption {
+  src: string;
+  label: string;
+}
+
+interface Props {
+  label: string;
+  id?: string;
+  options: Array<ImageOption>;
+  value?: string;
+  disabled?: boolean;
+  class?: string;
+  [key: string]: any;
+}
+
+const { label, id, options, value, disabled = false, class: className, ...rest } = Astro.props;
+const fieldId = typeof id === 'string' && id.trim() ? id : `image-field-${Math.random().toString(36).slice(2, 8)}`;
+const current = (value !== undefined ? options.find((option) => option.src === value) : undefined) ?? options[0];
+---
+
+<div class:list={['dev-image-field', className]} data-dev-image-field data-value={current?.src} {...rest}>
+  <Field label={label} labelId={`${fieldId}-label`} class="dev-field--image">
+    <button type="button" class="dev-image-field__trigger" id={fieldId} aria-haspopup="dialog" aria-expanded="false" aria-labelledby={`${fieldId}-label ${fieldId}-name`} disabled={disabled} data-image-trigger>
+      <img class="dev-image-field__thumb" src={current?.src} alt="" width="16" height="16" data-image-thumb />
+      <span class="dev-image-field__name" id={`${fieldId}-name`} data-image-name>{current?.label}</span>
+    </button>
+  </Field>
+  <Menu popover="manual" role="group" aria-label={label} class="dev-image-field__popover" data-image-popover>
+    <div class="dev-image-field__grid" data-image-grid>
+      {options.map((option) => (
+        <button type="button" class="dev-image-field__option" aria-label={option.label} aria-pressed={option.src === current?.src ? 'true' : 'false'} data-image-src={option.src} data-image-label={option.label}>
+          <img src={option.src} alt="" loading="lazy" />
+        </button>
+      ))}
+    </div>
+    <Hairline />
+    <Button emphasis="ghost" align="start" width="fill" class="dev-menu__item" label="Upload" data-image-upload />
+    <input type="file" accept="image/*" hidden data-image-file />
+  </Menu>
+</div>
+
+<script>
+  import { placeBeside } from '../../lib/floatingLayer';
+  import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
+
+  const bind = (root: HTMLElement, scope: ReturnType<typeof createPageScope>) => {
+    const trigger = root.querySelector<HTMLButtonElement>('[data-image-trigger]');
+    const thumb = root.querySelector<HTMLImageElement>('[data-image-thumb]');
+    const nameEl = root.querySelector<HTMLElement>('[data-image-name]');
+    const popover = root.querySelector<HTMLElement>('[data-image-popover]');
+    const grid = root.querySelector<HTMLElement>('[data-image-grid]');
+    const upload = root.querySelector<HTMLButtonElement>('[data-image-upload]');
+    const fileInput = root.querySelector<HTMLInputElement>('[data-image-file]');
+    if (!trigger || !thumb || !nameEl || !popover || !grid || !upload || !fileInput) return;
+
+    const options = () => [...grid.querySelectorAll<HTMLButtonElement>('[data-image-src]')];
+    const isOpen = () => trigger.getAttribute('aria-expanded') === 'true';
+    const place = () => placeBeside(popover, trigger.closest('.dev-field__value') ?? trigger, 'bottom');
+
+    const select = (src: string, label: string, emit: boolean) => {
+      root.dataset.value = src;
+      thumb.src = src;
+      nameEl.textContent = label;
+      for (const option of options()) option.setAttribute('aria-pressed', String(option.dataset.imageSrc === src));
+      if (emit) {
+        const View = root.ownerDocument.defaultView ?? window;
+        root.dispatchEvent(new View.CustomEvent('vcd:image-change', { bubbles: true, detail: { value: src, label } }));
+      }
+    };
+
+    const open = () => {
+      if (trigger.disabled || isOpen()) return;
+      trigger.setAttribute('aria-expanded', 'true');
+      popover.showPopover();
+      place();
+      const list = options();
+      const selected = list.find((option) => option.getAttribute('aria-pressed') === 'true') ?? list[0];
+      selected?.focus();
+    };
+
+    const close = (returnFocus: boolean) => {
+      if (!isOpen()) return;
+      trigger.setAttribute('aria-expanded', 'false');
+      if (popover.matches(':popover-open')) popover.hidePopover();
+      if (returnFocus) trigger.focus();
+    };
+
+    scope.add(() => { if (isOpen()) close(false); });
+
+    scope.listen(trigger, 'click', () => {
+      if (isOpen()) close(false);
+      else open();
+    });
+
+    scope.listen(trigger, 'keydown', (event) => {
+      if (event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      open();
+    });
+
+    scope.listen(grid, 'click', (event) => {
+      const option = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-image-src]');
+      if (!option || !grid.contains(option)) return;
+      const src = option.dataset.imageSrc ?? '';
+      const label = option.dataset.imageLabel ?? '';
+      if (src !== root.dataset.value) select(src, label, true);
+      close(true);
+    });
+
+    scope.listen(grid, 'keydown', (event) => {
+      const option = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-image-src]');
+      const list = options();
+      const index = option ? list.indexOf(option) : -1;
+      if (index === -1) return;
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        list[Math.max(0, index - 1)]?.focus();
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        list[Math.min(list.length - 1, index + 1)]?.focus();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        list[Math.max(0, index - 4)]?.focus();
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        const row = Math.floor(index / 4);
+        const lastRow = Math.floor((list.length - 1) / 4);
+        if (row === lastRow) upload.focus();
+        else list[Math.min(list.length - 1, index + 4)]?.focus();
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        list[0]?.focus();
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        list[list.length - 1]?.focus();
+      }
+    });
+
+    scope.listen(popover, 'keydown', (event) => {
+      if (event.key !== 'Escape' || !isOpen()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    });
+
+    scope.listen(popover, 'focusout', (event) => {
+      if (!isOpen()) return;
+      const next = event.relatedTarget;
+      if (next instanceof Node && !popover.contains(next) && !trigger.contains(next)) close(false);
+    });
+
+    scope.listen(document, 'pointerdown', (event) => {
+      if (!isOpen()) return;
+      const target = event.target as Node | null;
+      if (target && (root.contains(target) || popover.contains(target))) return;
+      close(false);
+    });
+
+    scope.listen(window, 'resize', () => { if (isOpen()) place(); });
+    scope.listen(window, 'scroll', () => { if (isOpen()) place(); }, true);
+
+    scope.listen(upload, 'click', () => fileInput.click());
+
+    scope.listen(fileInput, 'change', () => {
+      const file = fileInput.files?.[0];
+      if (!file || !file.type.startsWith('image/')) return;
+      const name = file.name.replace(/\.[^.]+$/, '') || file.name;
+      const reader = new FileReader();
+      scope.listen(reader, 'load', () => {
+        if (typeof reader.result !== 'string') return;
+        const dataUrl = reader.result;
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'dev-image-field__option';
+        option.setAttribute('aria-label', name);
+        option.setAttribute('aria-pressed', 'false');
+        option.dataset.imageSrc = dataUrl;
+        option.dataset.imageLabel = name;
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.alt = '';
+        img.loading = 'lazy';
+        option.append(img);
+        grid.append(option);
+        select(dataUrl, name, true);
+        fileInput.value = '';
+        close(true);
+      }, { once: true });
+      reader.readAsDataURL(file);
+    });
+
+    scope.listen(root, 'vcd:image-refresh', () => {
+      const value = root.dataset.value;
+      if (!value) return;
+      const match = options().find((option) => option.dataset.imageSrc === value);
+      if (match) select(value, match.dataset.imageLabel ?? '', false);
+    });
+  };
+
+  const dispose = onPageLoad(() => {
+    const scope = createPageScope();
+    document.querySelectorAll<HTMLElement>('[data-dev-image-field]').forEach((root) => bind(root, scope));
+    return () => scope.destroy();
+  });
+  import.meta.hot?.dispose(dispose);
+</script>
+
+<style>
+  .dev-image-field {
+    width: 100%;
+  }
+
+  .dev-image-field__trigger {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+    position: relative;
+  }
+
+  .dev-image-field__trigger::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--dev-field-padding));
+  }
+
+  .dev-image-field__trigger:focus-visible {
+    outline: 0;
+  }
+
+  .dev-image-field__trigger:disabled {
+    opacity: var(--dev-opacity-disabled);
+    cursor: not-allowed;
+  }
+
+  .dev-image-field__thumb {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    object-fit: cover;
+    border-radius: calc(var(--dev-radius-checkbox) * var(--continuous-corner-scale, 1));
+    corner-shape: var(--squircle-shape);
+    outline: var(--image-outline);
+    outline-offset: -1px;
+  }
+
+  .dev-image-field__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dev-image-field__grid {
+    display: grid;
+    grid-template-columns: repeat(4, 48px);
+    gap: var(--dev-menu-gap);
+    max-height: 212px;
+    overflow-y: auto;
+  }
+
+  .dev-image-field__grid :global(.dev-image-field__option) {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
+    corner-shape: var(--squircle-shape);
+    background: var(--comp-field-container);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .dev-image-field__grid :global(.dev-image-field__option::after) {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    corner-shape: inherit;
+    outline: var(--image-outline);
+    outline-offset: -1px;
+    pointer-events: none;
+  }
+
+  .dev-image-field__grid :global(.dev-image-field__option img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .dev-image-field__grid :global(.dev-image-field__option[aria-pressed='true']::after) {
+    outline: 2px solid var(--sys-color-inverse-srf);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 3px var(--sys-color-srf);
+  }
+
+  .dev-image-field__grid :global(.dev-image-field__option:focus-visible) {
+    outline: 2px solid var(--sys-color-outline);
+    outline-offset: 2px;
+  }
+</style>

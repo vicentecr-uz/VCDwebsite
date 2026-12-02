@@ -1,5 +1,6 @@
 ---
 import DevOverlay from './DevOverlay.astro';
+import ColorField from './ui/ColorField.astro';
 ---
 
 <DevOverlay
@@ -13,50 +14,17 @@ import DevOverlay from './DevOverlay.astro';
       <p class="color-token-editor__name" data-token-name>Choose a colour token</p>
     </div>
 
-    <div class="color-token-editor__hex-row">
-      <label class="color-token-editor__field dev-field">
-        <span class="dev-field__label">Hex</span>
-        <div class="dev-field__value">
-          <input
-            type="text"
-            class="color-token-editor__input dev-field__input"
-            inputmode="text"
-            maxlength="7"
-            autocomplete="off"
-            spellcheck="false"
-            data-token-hex
-          />
-        </div>
-      </label>
-      <button
-        type="button"
-        class="color-token-editor__swatch"
-        aria-label="Open colour picker"
-        data-token-swatch
-      ></button>
-    </div>
+    <ColorField label="Hex" value="#000000" maxlength="7" data-token-hex />
 
     <div class="color-token-editor__actions dev-panel-actions">
       <button type="button" class="dev-btn dev-btn--ghost" data-token-cancel>Cancel</button>
       <button type="button" class="dev-btn dev-btn--ghost" data-token-revert>Revert changes</button>
       <button type="button" class="dev-btn dev-btn--filled" data-token-done>Done</button>
     </div>
-
-    <color-picker
-      data-token-picker
-      label-title="Colour"
-      label-hue="Hue"
-      label-saturation="Saturation"
-      label-lightness="Lightness"
-      label-opacity="Opacity"
-      label-ok="Done"
-    ></color-picker>
   </div>
 </DevOverlay>
 
 <script>
-  import 'color-dialog-box';
-
   type ColorPickerElement = HTMLElement & {
     getAttribute(name: string): string | null;
     setAttribute(name: string, value: string): void;
@@ -69,13 +37,13 @@ import DevOverlay from './DevOverlay.astro';
 
     const name = editor.querySelector<HTMLElement>('[data-token-name]');
     const hexInput = editor.querySelector<HTMLInputElement>('[data-token-hex]');
-    const swatch = editor.querySelector<HTMLButtonElement>('[data-token-swatch]');
-    const picker = editor.querySelector<ColorPickerElement>('[data-token-picker]');
+    const colorField = hexInput?.closest<HTMLElement>('.dev-field') ?? null;
+    const picker = editor.querySelector<ColorPickerElement>('[data-color-picker]');
     const doneButton = editor.querySelector<HTMLButtonElement>('[data-token-done]');
     const cancelButton = editor.querySelector<HTMLButtonElement>('[data-token-cancel]');
     const revertButton = editor.querySelector<HTMLButtonElement>('[data-token-revert]');
     const panel = editor.closest<HTMLElement>('[data-dev-overlay]');
-    if (!name || !hexInput || !swatch || !picker || !doneButton || !cancelButton || !revertButton) {
+    if (!name || !hexInput || !colorField || !picker || !doneButton || !cancelButton || !revertButton) {
       return;
     }
 
@@ -97,12 +65,10 @@ import DevOverlay from './DevOverlay.astro';
       return long ? `#${long[1].toLowerCase()}` : null;
     };
 
-    const toPickerHex = (hex: string) => `${hex}ff`;
-
     const syncHexField = (value: string) => {
       syncingField = true;
       hexInput.value = value;
-      swatch.style.background = value;
+      colorField.dispatchEvent(new CustomEvent('vcd:color-refresh'));
       syncingField = false;
     };
 
@@ -134,7 +100,6 @@ import DevOverlay from './DevOverlay.astro';
             if (activeToken === token) {
               savedValue = baseline;
               syncHexField(baseline);
-              picker.setAttribute('hex', toPickerHex(baseline));
             }
           },
         },
@@ -145,17 +110,8 @@ import DevOverlay from './DevOverlay.astro';
     const preview = (value: string, rewriteField = true) => {
       if (!activeToken) return;
       applyPreview(activeToken, value);
-      swatch.style.background = value;
       if (rewriteField) syncHexField(value);
       syncPending(activeToken, value, savedValue);
-    };
-
-    const openPicker = (hex: string) => {
-      picker.setAttribute('hex', toPickerHex(hex));
-      if (picker.getAttribute('open') === 'true') {
-        picker.removeAttribute('open');
-      }
-      picker.setAttribute('open', 'true');
     };
 
     window.addEventListener('vcd:dev-edit-open', ((event: CustomEvent) => {
@@ -173,7 +129,6 @@ import DevOverlay from './DevOverlay.astro';
       savedValue = fallback;
       name.textContent = token;
       syncHexField(current);
-      picker.setAttribute('hex', toPickerHex(current));
       if (current !== savedValue) syncPending(token, current, savedValue);
     }) as EventListener);
 
@@ -192,32 +147,11 @@ import DevOverlay from './DevOverlay.astro';
 
     hexInput.addEventListener('focus', () => hexInput.select());
 
-    hexInput.addEventListener('input', () => {
+    colorField.addEventListener('vcd:color-input', ((event: CustomEvent<{ value?: string }>) => {
       if (syncingField) return;
-      const value = normalizeHex(hexInput.value);
+      const value = normalizeHex(event.detail?.value || '');
       if (!value) return;
-      // Don't rewrite the input while typing — that resets the caret.
       preview(value, false);
-      picker.setAttribute('hex', toPickerHex(value));
-    });
-
-    hexInput.addEventListener('blur', () => {
-      const value = normalizeHex(hexInput.value);
-      if (!value) return;
-      syncHexField(value);
-      picker.setAttribute('hex', toPickerHex(value));
-    });
-
-    swatch.addEventListener('click', () => {
-      const value = normalizeHex(hexInput.value) || savedValue;
-      if (!value) return;
-      openPicker(value);
-    });
-
-    picker.addEventListener('update-color', ((event: CustomEvent<{ hex?: string }>) => {
-      const value = normalizeHex(event.detail?.hex || '');
-      if (!value) return;
-      preview(value);
     }) as EventListener);
 
     const closePanel = () => {
@@ -240,7 +174,6 @@ import DevOverlay from './DevOverlay.astro';
           detail: { id: pendingIdFor(activeToken) },
         }));
       }
-      picker.setAttribute('hex', toPickerHex(savedValue));
       syncHexField(savedValue);
     };
 
@@ -289,51 +222,8 @@ import DevOverlay from './DevOverlay.astro';
     word-break: break-all;
   }
 
-  .color-token-editor__hex-row {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-  }
-
-  .color-token-editor__field {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .color-token-editor__input {
-    font-family: ui-monospace, monospace;
-  }
-
-  .color-token-editor__swatch {
-    width: 33px;
-    height: 33px;
-    border: 1px solid var(--sys-color-outline);
-    border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
-    corner-shape: var(--squircle-shape);
-    padding: 0;
-    flex: 0 0 auto;
-    cursor: pointer;
-  }
-
   .color-token-editor__actions button:disabled {
     cursor: wait;
     opacity: var(--dev-opacity-disabled);
-  }
-
-  color-picker[data-token-picker] {
-    position: absolute;
-    width: 0;
-    height: 0;
-    overflow: visible;
-  }
-
-  color-picker {
-    --font: var(--font-sans);
-    --bg-primary: var(--sys-color-srf);
-    --bg-secondary: var(--sys-color-srf-container-low);
-    --bg-header: var(--sys-color-srf-container-high);
-    --border-color-primary: var(--sys-color-outline-variant);
-    --border-color-secondary: var(--sys-color-on-srf);
-    --txt-color-primary: var(--sys-color-on-srf);
   }
 </style>

@@ -1,5 +1,6 @@
 ---
 import Field from './Field.astro';
+import Keycap from './Keycap.astro';
 
 interface Props {
   label: string;
@@ -7,18 +8,20 @@ interface Props {
   unit?: string;
   /** compact: the label sits inside the track and the value is right-aligned; no label row. */
   variant?: 'default' | 'compact';
+  shortcut?: string;
   [key: string]: any;
 }
 
-const { label, id, unit = '', variant = 'default', class: className, ...rest } = Astro.props;
+const { label, id, unit = '', variant = 'default', shortcut, class: className, ...rest } = Astro.props;
 const compact = variant === 'compact';
+const shortcutKey = typeof shortcut === 'string' && shortcut.length === 1 ? shortcut.toLowerCase() : undefined;
 const labelId = `${id}-label`;
 ---
 
 <Field label={label} labelId={labelId} labelFor={id} class:list={['dev-field--range', compact && 'dev-field--no-label', className]}>
-  <Fragment slot="labelAccessory"><slot name="labelAccessory" /></Fragment>
+  <Fragment slot="labelAccessory">{!compact && shortcutKey && <Keycap data-range-keycap>{shortcutKey.toUpperCase()}</Keycap>}<slot name="labelAccessory" /></Fragment>
   <div class:list={['dev-range-field', compact && 'dev-range-field--compact']} data-dev-range-field>
-    {compact && <span class="dev-range-field__label" aria-hidden="true">{label}</span>}
+    {compact && <span class="dev-range-field__label" aria-hidden="true">{label}{shortcutKey && <Keycap data-range-keycap>{shortcutKey.toUpperCase()}</Keycap>}</span>}
     <output class="dev-range-field__output" for={id} data-range-output>{unit}</output>
     <input
       {...rest}
@@ -27,6 +30,8 @@ const labelId = `${id}-label`;
       type="range"
       aria-labelledby={labelId}
       data-range-unit={unit}
+      data-range-shortcut={shortcutKey}
+      aria-keyshortcuts={shortcutKey?.toUpperCase()}
     />
     <span class="dev-range-field__edit" data-range-edit>
       <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label={`${label} value`} data-native-text-field />
@@ -40,6 +45,11 @@ const labelId = `${id}-label`;
 
   // The thumb and fill ease onto the value without overshooting; momentum comes from the grip, not from here.
   const springs = new WeakMap<HTMLElement, { at: number; speed: number; target: number; frame: number; last: number }>();
+  const grips = new WeakMap<HTMLInputElement, { place: (raw: number) => boolean; perPixel: () => number; step: () => number; emit: (type: string) => void }>();
+  const roundStep = (value: number, stepAttr: string) => {
+    const dot = stepAttr.indexOf('.');
+    return dot === -1 ? value : Number(value.toFixed(stepAttr.length - dot - 1));
+  };
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const moveTo = (field: HTMLElement, target: number) => {
     let spring = springs.get(field);
@@ -99,12 +109,13 @@ const labelId = `${id}-label`;
     const perPixel = () => { const { min, max } = limits(); return (max - min) / Math.max(1, input.getBoundingClientRect().width - 16); };
     const place = (raw: number) => {
       const { min, max, step } = limits();
-      const next = String(Math.min(max, Math.max(min, min + Math.round((raw - min) / step) * step)));
+      const next = String(roundStep(Math.min(max, Math.max(min, min + Math.round((raw - min) / step) * step)), input.step));
       if (next === input.value) return false;
       input.value = next;
       emit('input');
       return true;
     };
+    grips.set(input, { place, perPixel, step: () => limits().step, emit });
     const stopCoast = () => { cancelAnimationFrame(coast); coast = 0; };
     scope.add(stopCoast);
     // The native control would jump the thumb to the pointer.
@@ -122,7 +133,14 @@ const labelId = `${id}-label`;
     });
     const keyboardFocus = () => input.parentElement?.removeAttribute('data-pointer-focus');
     scope.listen(input, 'blur', keyboardFocus);
-    scope.listen(input, 'keydown', () => { keyboardFocus(); if (coast) { stopCoast(); emit('change'); } });
+    scope.listen(input, 'keydown', (event) => {
+      keyboardFocus();
+      if (coast) { stopCoast(); emit('change'); }
+      if (!event.shiftKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      const direction = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : -1;
+      if (place(Number(input.value) + direction * limits().step * 10)) emit('change');
+    });
     scope.listen(input, 'pointermove', (event) => {
       if (!grip || event.pointerId !== grip.id) return;
       grip.trail.push([event.timeStamp, event.clientX]);
@@ -166,7 +184,8 @@ const labelId = `${id}-label`;
     const edit = wrap?.querySelector<HTMLInputElement>('input');
     if (!field || !wrap || !edit) return;
     let stopKeys: (() => void) | undefined;
-    const finish = (commit: boolean) => {
+    let openedByKey = false;
+    const finish = (commit: boolean, refocus = false) => {
       if (!field.classList.contains('is-editing')) return;
       field.classList.remove('is-editing');
       stopKeys?.();
@@ -176,7 +195,7 @@ const labelId = `${id}-label`;
         const min = Number(input.min || 0);
         const max = Number(input.max || 100);
         const step = Number(input.step) || 1;
-        const next = String(Math.min(max, Math.max(min, min + Math.round((typed - min) / step) * step)));
+        const next = String(roundStep(Math.min(max, Math.max(min, min + Math.round((typed - min) / step) * step)), input.step));
         if (next !== input.value) {
           const View = input.ownerDocument.defaultView ?? window;
           input.value = next;
@@ -186,10 +205,17 @@ const labelId = `${id}-label`;
       }
       format(input);
       if (edit.ownerDocument.activeElement === edit) edit.blur();
+      if (refocus) input.focus({ preventScroll: true });
     };
     scope.listen(wrap, 'pointerdown', (event) => {
       if (event.target === edit || input.disabled) return;
       event.preventDefault();
+      edit.focus();
+    });
+    scope.listen(input, 'keydown', (event) => {
+      if (event.key !== 'Enter' || input.disabled) return;
+      event.preventDefault();
+      openedByKey = true;
       edit.focus();
     });
     scope.listen(edit, 'focus', () => {
@@ -202,13 +228,14 @@ const labelId = `${id}-label`;
         if (event.key !== 'Enter' && event.key !== 'Escape') return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        finish(event.key === 'Enter');
+        finish(event.key === 'Enter', openedByKey);
+        openedByKey = false;
       };
       view.addEventListener('keydown', onKey, true);
       stopKeys = () => view.removeEventListener('keydown', onKey, true);
     });
     scope.listen(edit, 'input', () => { edit.style.width = `${Math.max(1, edit.value.length)}ch`; });
-    scope.listen(edit, 'blur', () => finish(true));
+    scope.listen(edit, 'blur', () => { openedByKey = false; finish(true); });
     scope.add(() => stopKeys?.());
   };
 
@@ -222,6 +249,56 @@ const labelId = `${id}-label`;
       bindEdit(input, scope);
       format(input);
     });
+
+    let held: { key: string; input: HTMLInputElement; raw: number; changed: boolean } | undefined;
+
+    const typing = (target: EventTarget | null) => target instanceof Element
+      && Boolean(target.closest('input:not([type="range"]), textarea, select, [contenteditable=""], [contenteditable="true"]'));
+
+    const release = () => {
+      if (!held) return;
+      const { input, changed } = held;
+      held = undefined;
+      input.parentElement?.classList.remove('is-gripped');
+      input.closest('.dev-field')?.querySelector('[data-range-keycap]')?.removeAttribute('data-pressed');
+      if (changed) grips.get(input)?.emit('change');
+    };
+
+    scope.listen(window, 'keydown', (event) => {
+      if (held || event.repeat || event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
+      const key = event.key.toLowerCase();
+      const input = [...document.querySelectorAll<HTMLInputElement>('input[data-range-shortcut]')]
+        .find((candidate) => candidate.dataset.rangeShortcut === key && !candidate.disabled && candidate.checkVisibility());
+      if (!input || !grips.has(input)) return;
+      held = { key, input, raw: Number(input.value), changed: false };
+      input.parentElement?.classList.add('is-gripped');
+      input.closest('.dev-field')?.querySelector('[data-range-keycap]')?.setAttribute('data-pressed', '');
+    });
+
+    scope.listen(window, 'keyup', (event) => { if (held && event.key.toLowerCase() === held.key) release(); });
+    scope.listen(window, 'blur', release);
+
+    scope.listen(window, 'wheel', (event) => {
+      if (!held) return;
+      event.preventDefault();
+      const grip = grips.get(held.input)!;
+      const delta = event.deltaY || event.deltaX;
+      if (!delta) return;
+      held.raw = Number(held.input.value) - Math.sign(delta) * grip.step() * (event.shiftKey ? 10 : 1);
+      if (grip.place(held.raw)) held.changed = true;
+    }, { passive: false });
+
+    scope.listen(window, 'pointermove', (event) => {
+      if (!held || !event.movementX) return;
+      const grip = grips.get(held.input)!;
+      const min = Number(held.input.min || 0);
+      const max = Number(held.input.max || 100);
+      held.raw = Math.min(max, Math.max(min, held.raw + event.movementX * grip.perPixel()));
+      if (grip.place(held.raw)) held.changed = true;
+    });
+
+    scope.add(release);
+
     return () => scope.destroy();
   });
   import.meta.hot?.dispose(dispose);
@@ -237,7 +314,7 @@ const labelId = `${id}-label`;
   }
 
   .dev-range-field {
-    --range-thumb-width: 4px;
+    --range-thumb-width: 3px;
     --range-track-inset: 8px;
     --range-fill-color: var(--sys-color-srf-container-high);
     position: relative;
@@ -250,7 +327,7 @@ const labelId = `${id}-label`;
     corner-shape: inherit;
     /* Track and fill are one painted shape, so no second rounded edge shows the track through at the
        corners. The fill runs one inset past the thumb and meets the far edge at the maximum. */
-    --range-fill-end: calc(2 * var(--range-track-inset) + (100% - 2 * var(--range-track-inset)) * var(--range-progress, 0));
+    --range-fill-end: calc(100% * var(--range-progress, 0));
     background: linear-gradient(to right, var(--range-fill-color) var(--range-fill-end), var(--comp-field-container) var(--range-fill-end));
   }
 
@@ -259,16 +336,16 @@ const labelId = `${id}-label`;
     position: absolute;
     pointer-events: none;
     top: 50%;
-    left: calc(var(--range-track-inset) + (100% - 2 * var(--range-track-inset)) * var(--range-progress, 0));
+    left: max(var(--range-track-inset), calc(var(--range-fill-end) - var(--range-track-inset)));
     width: var(--range-thumb-width);
-    height: 20px;
+    height: 16px;
     translate: -50% -50%;
     transition: height 160ms cubic-bezier(0.23, 1, 0.32, 1), width 160ms cubic-bezier(0.23, 1, 0.32, 1);
     border-radius: 999px;
     background: color-mix(in oklab, var(--sys-color-on-srf-subtle) 70%, var(--range-fill-color));
   }
 
-  .dev-range-field.is-gripped::after { width: calc(var(--range-thumb-width) + 1px); height: 24px; }
+  .dev-range-field.is-gripped::after { width: calc(var(--range-thumb-width) + 1px); height: 20px; }
 
   @media (prefers-reduced-motion: reduce) {
     .dev-range-field::after { transition: none; }
@@ -287,6 +364,9 @@ const labelId = `${id}-label`;
     inset-inline-start: 14px;
     z-index: 1;
     pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font: var(--dev-text-field-label);
     color: var(--sys-color-on-srf-variant);
   }
@@ -329,8 +409,10 @@ const labelId = `${id}-label`;
     font: inherit;
     font-variant-numeric: inherit;
     color: inherit;
-    text-align: end;
+    text-align: start;
   }
+
+  .dev-range-field--compact .dev-range-field__edit input { text-align: end; }
 
   .dev-range-field:has(.dev-range-field__input:disabled) .dev-range-field__edit { pointer-events: none; }
 
@@ -360,5 +442,5 @@ const labelId = `${id}-label`;
   /* Drawn inside the field: a ring outside it is clipped by the panel body. */
   .dev-range-field:has(.dev-range-field__input:focus-visible):not([data-pointer-focus]) { outline: 2px solid var(--sys-color-on-srf); outline-offset: -2px; }
   .dev-range-field:has(.dev-range-field__input:disabled) { opacity: var(--dev-opacity-disabled); }
-  .dev-range-field__input:disabled { cursor: default; }
+  .dev-range-field__input:disabled { cursor: not-allowed; }
 </style>

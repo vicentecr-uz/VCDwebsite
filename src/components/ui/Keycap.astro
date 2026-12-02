@@ -27,4 +27,9 @@ const { class: className, ...rest } = Astro.props;
     font: 500 11px/1 var(--font-sans);
     white-space: nowrap;
   }
+
+  .dev-keycap[data-pressed] {
+    background: var(--sys-color-srf-container-high);
+    box-shadow: none;
+  }
 </style>
