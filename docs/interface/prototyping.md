@@ -18,7 +18,8 @@ Follow the `emil-prototype` skill's workflow when the harness has it: scope one 
 
 - **Wiring:** the picker writes the chosen `id` to `data-variant` on `target`; each variant is CSS or script keyed on that attribute. Give `target` the first variant's id in its markup so the page renders correctly before the picker runs.
 - **Dev only:** render it behind `import.meta.env.DEV`. Production must fall back to one variant without the picker.
-- **Placement:** bottom centre, like the Viewport bar. Pass `position="top"` when the variants themselves sit at the bottom of the screen. One picker per page.
+- **Canvas & editor tools:** mount prototypes on a canvas-enabled route (not `/preview/` or `/reports/prototypes/`, which `scripts/dev-canvas-shell.mjs` excludes) so `⌥1`–`⌥3` viewport switching and existing editor tools work out of the box. Pass `position="top"` on `DevVariantPicker` when inside the canvas so it does not collide with the bottom Viewport bar.
+- **Placement:** bottom centre, like the Viewport bar. Pass `position="top"` when the variants themselves sit at the bottom of the screen or when mounted inside the Dev Canvas. One picker per page.
 - **Keys:** `1`–`N` choose, `←`/`→` step; ignored while typing or with a modifier held. The choice persists in `?v=N`.
 - **Labels** name each direction ("Collapse", "Index only"), never "Option A".
 - **In place or isolated:** prefer the real page when the variant depends on its context (scroll position, real content, neighbours); keep each variant's code clearly fenced so the losers can be deleted in one pass.
