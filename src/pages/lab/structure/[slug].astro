@@ -1,7 +1,6 @@
 ---
 import Layout from '../../../layouts/Layout.astro';
 import Footer from '../../../components/Footer.astro';
-import DevVariantPicker from '../../../components/DevVariantPicker.astro';
 import ProjectSections from '../../../components/project/ProjectSections.astro';
 import LegacyProjectSections from '../../../components/project/legacy/LegacyProjectSections.astro';
 import {
@@ -114,15 +113,6 @@ const firstParagraph = firstSection?.type === 'bodyText' ? (firstSection.paragra
 const extractedWriteupDate = firstParagraph.match(/<span[^>]*class="text-subtle"[^>]*>([^<]+)<\/span>/i)?.[1]?.trim() ?? '';
 const hasInlineWriteupHeading = isWriteup && Boolean(extractedWriteupDate);
 
-const variants = [
-  { id: 'spine', label: 'Editorial spine' },
-  { id: 'stage', label: 'Wide rail + stage' },
-  { id: 'shelf', label: 'Monograph shelf' },
-  { id: 'bloom', label: 'Scroll reveal' },
-];
-const requestedVariantIdx = Number.parseInt(Astro.url.searchParams.get('v') ?? '', 10) - 1;
-const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
-
 const metaDate = extractedWriteupDate || currentEntry?.dateLabel || '';
 ---
 
@@ -136,20 +126,11 @@ const metaDate = extractedWriteupDate || currentEntry?.dateLabel || '';
     data-page-shell
     data-structure-detail
     data-slug={slug}
-    data-variant={initialVariant}
     data-project-kind={isWriteup ? 'writeup' : 'case-study'}
     data-has-inline-writeup-heading={hasInlineWriteupHeading ? 'true' : 'false'}
     data-has-outline={hasOutline ? 'true' : 'false'}
     class="proto-detail flex flex-col min-h-dvh"
   >
-    <script is:inline>
-      (() => {
-        const ids = ['spine', 'stage', 'shelf', 'bloom'];
-        const v = Number.parseInt(new URLSearchParams(location.search).get('v') || '', 10) - 1;
-        const el = document.currentScript?.parentElement;
-        if (el && v >= 0 && v < ids.length) el.dataset.variant = ids[v];
-      })();
-    </script>
     <div class="proto-detail-shell">
       <header class="proto-detail-topbar">
         <a class="proto-detail-back" href="/lab/structure" data-proto-index-link>
@@ -259,8 +240,6 @@ const metaDate = extractedWriteupDate || currentEntry?.dateLabel || '';
       </div>
     </div>
   </div>
-
-  <DevVariantPicker label="Structure" target="[data-structure-detail]" variants={variants} position="top" />
 </Layout>
 
 <style is:global>
@@ -755,111 +734,54 @@ const metaDate = extractedWriteupDate || currentEntry?.dateLabel || '';
     border-inline-start-color: var(--proto-ink-2);
   }
 
-  [data-structure-detail][data-variant='spine'] .proto-detail-main .project-block,
-  [data-structure-detail][data-variant='spine'] .proto-detail-main .project-block--centered,
-  [data-structure-detail][data-variant='spine'] .proto-detail-main .project-image-grid,
-  [data-structure-detail][data-variant='spine'] .proto-detail-main .project-image-carousel {
-    max-width: var(--proto-spine);
-    margin-inline: auto;
-  }
-
-  [data-structure-detail][data-variant='shelf'] .proto-detail-shell {
-    max-width: calc(62rem + 2 * var(--proto-gutter));
-  }
-
-  [data-structure-detail][data-variant='shelf'] .proto-detail-topbar,
-  [data-structure-detail][data-variant='shelf'] .proto-detail-header,
-  [data-structure-detail][data-variant='shelf'] .proto-detail-pager,
-  [data-structure-detail][data-variant='shelf'] .proto-detail-footer {
-    max-width: var(--proto-spine);
-    margin-inline: auto;
-    width: 100%;
-  }
-
-  [data-structure-detail][data-variant='shelf'] .proto-detail-main .project-block--text {
-    max-width: var(--proto-spine);
-    margin-inline: auto;
-  }
-
-  [data-structure-detail][data-variant='shelf'][data-project-kind='case-study'] .proto-detail-main {
-    --page-media-max-width: 62rem;
-  }
-
-  [data-structure-detail][data-variant='shelf'][data-project-kind='case-study'] .proto-detail-main .project-block:not(.project-block--text),
-  [data-structure-detail][data-variant='shelf'][data-project-kind='case-study'] .proto-detail-main .project-block--centered,
-  [data-structure-detail][data-variant='shelf'][data-project-kind='case-study'] .proto-detail-main .project-image-grid,
-  [data-structure-detail][data-variant='shelf'][data-project-kind='case-study'] .proto-detail-main .project-image-carousel {
-    max-width: 62rem;
-    margin-inline: auto;
-  }
-
-  [data-structure-detail][data-variant='shelf'][data-project-kind='writeup'] .proto-detail-main .project-block,
-  [data-structure-detail][data-variant='shelf'][data-project-kind='writeup'] .proto-detail-main .project-image-grid,
-  [data-structure-detail][data-variant='shelf'][data-project-kind='writeup'] .proto-detail-main .project-image-carousel {
-    max-width: var(--proto-spine);
-    margin-inline: auto;
-  }
-
   @media (min-width: 56em) {
-    [data-structure-detail][data-variant='stage'] .proto-detail-shell,
-    [data-structure-detail][data-variant='bloom'] .proto-detail-shell {
+    .proto-detail-shell {
       max-width: calc(86rem + 2 * var(--proto-gutter));
     }
 
-    [data-structure-detail][data-variant='stage'] .proto-detail-topbar,
-    [data-structure-detail][data-variant='bloom'] .proto-detail-topbar {
+    .proto-detail-topbar {
       display: none;
     }
 
-    [data-structure-detail][data-variant='stage'] .proto-detail-grid,
-    [data-structure-detail][data-variant='bloom'] .proto-detail-grid {
+    .proto-detail-grid {
       display: grid;
       grid-template-columns: minmax(19.5rem, 23.5rem) minmax(0, 1fr);
       column-gap: clamp(2.5rem, 5vw, 5.5rem);
       align-items: start;
     }
 
-    [data-structure-detail][data-variant='stage'] .proto-detail-rail,
-    [data-structure-detail][data-variant='bloom'] .proto-detail-rail {
+    .proto-detail-rail {
       display: block;
     }
 
-    [data-structure-detail][data-variant='stage'] .proto-detail-content,
-    [data-structure-detail][data-variant='bloom'] .proto-detail-content {
+    .proto-detail-content {
       max-width: 54rem;
     }
 
-    [data-structure-detail][data-variant='stage'] .proto-detail-header,
-    [data-structure-detail][data-variant='bloom'] .proto-detail-header {
+    .proto-detail-header {
       display: none;
     }
 
-    [data-structure-detail][data-variant='stage'][data-has-inline-writeup-heading='true'] .proto-detail-main > .project-block--text:first-child,
-    [data-structure-detail][data-variant='bloom'][data-has-inline-writeup-heading='true'] .proto-detail-main > .project-block--text:first-child {
+    [data-structure-detail][data-has-inline-writeup-heading='true'] .proto-detail-main > .project-block--text:first-child {
       display: none;
     }
 
-    [data-structure-detail][data-variant='stage'][data-has-inline-writeup-heading='true'] .proto-detail-main > :nth-child(2),
-    [data-structure-detail][data-variant='bloom'][data-has-inline-writeup-heading='true'] .proto-detail-main > :nth-child(2) {
+    [data-structure-detail][data-has-inline-writeup-heading='true'] .proto-detail-main > :nth-child(2) {
       margin-top: 0;
     }
 
-    [data-structure-detail][data-variant='stage'][data-project-kind='case-study'] .proto-detail-main,
-    [data-structure-detail][data-variant='bloom'][data-project-kind='case-study'] .proto-detail-main {
+    [data-structure-detail][data-project-kind='case-study'] .proto-detail-main {
       --page-media-max-width: 54rem;
       --page-text-max-width: var(--proto-spine);
     }
 
-    [data-structure-detail][data-variant='stage'][data-project-kind='writeup'] .proto-detail-main,
-    [data-structure-detail][data-variant='bloom'][data-project-kind='writeup'] .proto-detail-main {
+    [data-structure-detail][data-project-kind='writeup'] .proto-detail-main {
       --page-media-max-width: var(--proto-spine);
       --page-text-max-width: var(--proto-spine);
     }
 
-    [data-structure-detail][data-variant='stage'][data-project-kind='case-study'] .proto-detail-pager,
-    [data-structure-detail][data-variant='bloom'][data-project-kind='case-study'] .proto-detail-pager,
-    [data-structure-detail][data-variant='stage'][data-project-kind='case-study'] .proto-detail-footer,
-    [data-structure-detail][data-variant='bloom'][data-project-kind='case-study'] .proto-detail-footer {
+    [data-structure-detail][data-project-kind='case-study'] .proto-detail-pager,
+    [data-structure-detail][data-project-kind='case-study'] .proto-detail-footer {
       max-width: 54rem;
     }
   }
@@ -899,8 +821,6 @@ const metaDate = extractedWriteupDate || currentEntry?.dateLabel || '';
 <script>
   import { onPageLoad } from '../../../lib/pageLifecycle';
 
-  const variantIds = ['spine', 'stage', 'shelf', 'bloom'];
-
   onPageLoad(() => {
     const root = document.querySelector<HTMLElement>('[data-structure-detail]');
     if (!root) return;
@@ -910,23 +830,14 @@ const metaDate = extractedWriteupDate || currentEntry?.dateLabel || '';
     const supportsCrossDocVT = () =>
       'CSSViewTransitionRule' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const syncLinks = () => {
-      const variant = root.dataset.variant ?? 'spine';
-      const idx = variantIds.indexOf(variant);
-      const query = idx >= 0 ? `?v=${idx + 1}` : '';
-      const vtParam = supportsCrossDocVT() ? (query ? '&dev-transition=visible' : '?dev-transition=visible') : '';
-      indexLinks.forEach((link) => {
-        link.href = `/lab/structure${query}${vtParam}`;
-      });
-      projectLinks.forEach((link) => {
-        const id = link.dataset.protoProjectLink;
-        if (id) link.href = `/lab/structure/${id}${query}${vtParam}`;
-      });
-    };
-
-    syncLinks();
-    const variantObserver = new MutationObserver(syncLinks);
-    variantObserver.observe(root, { attributes: true, attributeFilter: ['data-variant'] });
+    const vtParam = supportsCrossDocVT() ? '?dev-transition=visible' : '';
+    indexLinks.forEach((link) => {
+      link.href = `/lab/structure${vtParam}`;
+    });
+    projectLinks.forEach((link) => {
+      const id = link.dataset.protoProjectLink;
+      if (id) link.href = `/lab/structure/${id}${vtParam}`;
+    });
 
     const isIndexUrl = (urlStr?: string | null) => {
       if (!urlStr) return false;
@@ -968,19 +879,17 @@ const metaDate = extractedWriteupDate || currentEntry?.dateLabel || '';
       if (!vtEvent.viewTransition) return;
       const goingToIndex = isIndexUrl(vtEvent.activation?.entry?.url);
       const isDesktop = window.innerWidth >= 896;
-      const isSplit = root.dataset.variant === 'bloom' || root.dataset.variant === 'stage';
-      if (isDesktop && isSplit) {
+      if (isDesktop) {
         assignVt(root.querySelector<HTMLElement>('[data-proto-vt-masthead]'), 'proto-masthead');
         assignVt(root.querySelector<HTMLElement>('[data-proto-vt-rail-body]'), 'proto-rail-body');
       }
       if (goingToIndex) {
         document.documentElement.dataset.vtDirection = 'back';
-        const titleTarget =
-          isDesktop && isSplit
-            ? root.querySelector<HTMLElement>('[data-proto-vt-title-rail]')
-            : root.querySelector<HTMLElement>('[data-proto-vt-title-inline]');
+        const titleTarget = isDesktop
+          ? root.querySelector<HTMLElement>('[data-proto-vt-title-rail]')
+          : root.querySelector<HTMLElement>('[data-proto-vt-title-inline]');
         assignVt(titleTarget, 'proto-title');
-        if (isDesktop && isSplit) {
+        if (isDesktop) {
           assignVt(getHeroMediaInViewport(), 'proto-media');
         }
       }
@@ -996,18 +905,16 @@ const metaDate = extractedWriteupDate || currentEntry?.dateLabel || '';
       const nav = (window as unknown as { navigation?: { activation?: { from?: { url?: string } } } }).navigation;
       const fromIndex = isIndexUrl(nav?.activation?.from?.url);
       const isDesktop = window.innerWidth >= 896;
-      const isSplit = root.dataset.variant === 'bloom' || root.dataset.variant === 'stage';
-      if (isDesktop && isSplit) {
+      if (isDesktop) {
         assignVt(root.querySelector<HTMLElement>('[data-proto-vt-masthead]'), 'proto-masthead');
         assignVt(root.querySelector<HTMLElement>('[data-proto-vt-rail-body]'), 'proto-rail-body');
       }
       if (fromIndex) {
-        const titleTarget =
-          isDesktop && isSplit
-            ? root.querySelector<HTMLElement>('[data-proto-vt-title-rail]')
-            : root.querySelector<HTMLElement>('[data-proto-vt-title-inline]');
+        const titleTarget = isDesktop
+          ? root.querySelector<HTMLElement>('[data-proto-vt-title-rail]')
+          : root.querySelector<HTMLElement>('[data-proto-vt-title-inline]');
         assignVt(titleTarget, 'proto-title');
-        if (isDesktop && isSplit) {
+        if (isDesktop) {
           assignVt(getHeroMediaInViewport(), 'proto-media');
         }
       }
@@ -1060,7 +967,6 @@ const metaDate = extractedWriteupDate || currentEntry?.dateLabel || '';
     }
 
     return () => {
-      variantObserver.disconnect();
       sectionObserver?.disconnect();
       root.removeEventListener('click', onNavClick, { capture: true });
       window.removeEventListener('pageswap', onPageSwap);

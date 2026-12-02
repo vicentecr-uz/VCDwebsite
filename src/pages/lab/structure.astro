@@ -1,7 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import Footer from '../../components/Footer.astro';
-import DevVariantPicker from '../../components/DevVariantPicker.astro';
 import DevPanel from '../../components/ui/DevPanel.astro';
 import PanelActions from '../../components/ui/PanelActions.astro';
 import RangeField from '../../components/ui/RangeField.astro';
@@ -85,32 +84,15 @@ const initialStageProject = allProjects.find((item) => item.image) ?? allProject
 const minimizeSvg = sizeIcon(minusIcon, 10);
 const expandSvg = sizeIcon(plusIcon, 10);
 const closeSvg = sizeIcon(xIcon, 10);
-
-const variants = [
-  { id: 'spine', label: 'Editorial spine' },
-  { id: 'stage', label: 'Wide rail + stage' },
-  { id: 'shelf', label: 'Monograph shelf' },
-  { id: 'bloom', label: 'Scroll reveal' },
-];
-const requestedVariantIdx = Number.parseInt(Astro.url.searchParams.get('v') ?? '', 10) - 1;
-const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
 ---
 
-<Layout title="Structure prototypes — Vicente Cruz" noindex>
+<Layout title="Structure prototype — Vicente Cruz" noindex>
   <script is:inline>
     if ('CSSViewTransitionRule' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       document.documentElement.setAttribute('data-dev-transition', 'visible');
     }
   </script>
-  <div data-page-shell data-structure-prototype data-variant={initialVariant} class="proto-root flex flex-col min-h-dvh">
-    <script is:inline>
-      (() => {
-        const ids = ['spine', 'stage', 'shelf', 'bloom'];
-        const v = Number.parseInt(new URLSearchParams(location.search).get('v') || '', 10) - 1;
-        const el = document.currentScript?.parentElement;
-        if (el && v >= 0 && v < ids.length) el.dataset.variant = ids[v];
-      })();
-    </script>
+  <div data-page-shell data-structure-prototype class="proto-root flex flex-col min-h-dvh">
     <div class="proto-shell">
       <div class="proto-layout">
         <div class="proto-left">
@@ -159,40 +141,43 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
             </div>
           </header>
 
+          <div class="proto-mobile-stage-sentinel" aria-hidden="true" data-mobile-stage-sentinel></div>
           <div class="proto-mobile-stage" aria-hidden="true" data-proto-mobile-stage>
             <div class="proto-mobile-stage__frame">
-              {allProjects.map((project) => (
-                <div
-                  class:list={[
-                    'proto-stage__slide',
-                    project.id === initialStageProject?.id && 'is-active',
-                    !project.image && 'proto-stage__slide--typographic',
-                  ]}
-                  data-mobile-stage-slide={project.id}
-                >
-                  {project.image ? (
-                    <div
-                      class:list={['proto-stage__media', project.hasCrop && 'project-cropped project-responsive-image']}
-                      style={project.mediaStyle}
-                    >
-                      {project.hasCrop ? (
-                        <div class="project-crop-clip proto-stage__media-inner">
-                          <img src={project.image} alt="" loading="eager" decoding="async" />
-                        </div>
-                      ) : (
-                        <div class="proto-stage__media-inner proto-stage__media-inner--cover">
-                          <img src={project.image} alt="" loading="eager" decoding="async" />
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div class="proto-stage__specimen">
-                      <span class="proto-stage__specimen-meta">{project.dateLabel}</span>
-                      <span class="proto-stage__specimen-title">{project.title}</span>
-                    </div>
-                  )}
-                </div>
-              ))}
+              <div class="proto-stage__stack">
+                {allProjects.map((project) => (
+                  <div
+                    class:list={[
+                      'proto-stage__slide',
+                      project.id === initialStageProject?.id && 'is-active',
+                      !project.image && 'proto-stage__slide--typographic',
+                    ]}
+                    data-mobile-stage-slide={project.id}
+                  >
+                    {project.image ? (
+                      <div
+                        class:list={['proto-stage__media', project.hasCrop && 'project-cropped project-responsive-image']}
+                        style={project.mediaStyle}
+                      >
+                        {project.hasCrop ? (
+                          <div class="project-crop-clip proto-stage__media-inner">
+                            <img src={project.image} alt="" loading="eager" decoding="async" />
+                          </div>
+                        ) : (
+                          <div class="proto-stage__media-inner proto-stage__media-inner--cover">
+                            <img src={project.image} alt="" loading="eager" decoding="async" />
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div class="proto-stage__specimen">
+                        <span class="proto-stage__specimen-meta">{project.dateLabel}</span>
+                        <span class="proto-stage__specimen-title">{project.title}</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -200,59 +185,25 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
             <section class="proto-section proto-section--physical" aria-labelledby="proto-physical-heading">
               <div class="proto-section__head">
                 <h2 id="proto-physical-heading" class="proto-section__label">Physical</h2>
-                <div class="proto-shelf-controls">
-                  <button type="button" class="proto-shelf-btn" data-shelf-step="-1" aria-label="Previous physical project">←</button>
-                  <button type="button" class="proto-shelf-btn" data-shelf-step="1" aria-label="Next physical project">→</button>
-                </div>
               </div>
 
-              <div class="proto-shelf-viewport" data-shelf-viewport>
-                <ul class="proto-physical-list" role="list">
-                  {physicalProjects.map((project, index) => (
-                    <li
-                      class:list={['proto-item', 'proto-card', index === 0 && 'is-focal']}
-                      data-proto-item
-                      data-project-id={project.id}
-                      data-has-media={project.image ? 'true' : 'false'}
-                    >
-                      <a class="proto-card__link" href={`/lab/structure/${project.id}`} data-proto-project-link={project.id}>
-                        <div class="proto-card__row">
-                          <span class="proto-card__title">{project.title}</span>
-                          <span class="proto-row-date">{project.dateLabel}</span>
-                        </div>
-                        {project.image && (
-                          <div class="proto-card__media-wrap">
-                            <div
-                              class:list={['proto-card__media', project.hasCrop && 'project-cropped project-responsive-image']}
-                              style={project.mediaStyle}
-                            >
-                              {project.hasCrop ? (
-                                <div class="project-crop-clip proto-card__media-inner">
-                                  <img
-                                    src={project.image}
-                                    alt={project.title}
-                                    loading={index === 0 ? 'eager' : 'lazy'}
-                                    decoding="async"
-                                  />
-                                </div>
-                              ) : (
-                                <div class="proto-card__media-inner proto-card__media-inner--cover">
-                                  <img
-                                    src={project.image}
-                                    alt={project.title}
-                                    loading={index === 0 ? 'eager' : 'lazy'}
-                                    decoding="async"
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <ul class="proto-physical-list" role="list">
+                {physicalProjects.map((project, index) => (
+                  <li
+                    class:list={['proto-item', 'proto-card', index === 0 && 'is-focal']}
+                    data-proto-item
+                    data-project-id={project.id}
+                    data-has-media={project.image ? 'true' : 'false'}
+                  >
+                    <a class="proto-card__link" href={`/lab/structure/${project.id}`} data-proto-project-link={project.id}>
+                      <div class="proto-card__row">
+                        <span class="proto-card__title">{project.title}</span>
+                        <span class="proto-row-date">{project.dateLabel}</span>
+                      </div>
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </section>
 
             <section class="proto-section proto-section--digital" aria-labelledby="proto-digital-heading">
@@ -293,60 +244,62 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
                 Edit
               </button>
             )}
-            {allProjects.map((project) => (
-              <div
-                class:list={[
-                  'proto-stage__slide',
-                  project.id === initialStageProject?.id && 'is-active',
-                  !project.image && 'proto-stage__slide--typographic',
-                ]}
-                data-stage-slide={project.id}
-                data-project-title={project.title}
-                data-default-image={project.image}
-              >
-                {project.image ? (
-                  <div
-                    class:list={['proto-stage__media', project.hasCrop && 'project-cropped project-responsive-image']}
-                    style={project.mediaStyle}
-                  >
-                    {project.hasCrop ? (
-                      <div class="project-crop-clip proto-stage__media-inner">
-                        <img src={project.image} alt="" loading="eager" decoding="async" data-stage-img />
-                      </div>
-                    ) : (
-                      <div class="proto-stage__media-inner proto-stage__media-inner--cover">
-                        <img src={project.image} alt="" loading="eager" decoding="async" data-stage-img />
-                      </div>
-                    )}
-                    <video
-                      class="proto-stage__video"
-                      muted
-                      loop
-                      playsinline
-                      preload="metadata"
-                      data-stage-video
-                      hidden
-                    />
-                  </div>
-                ) : (
-                  <div class="proto-stage__media proto-stage__media--specimen">
-                    <div class="proto-stage__specimen">
-                      <span class="proto-stage__specimen-meta">{project.dateLabel}</span>
-                      <span class="proto-stage__specimen-title">{project.title}</span>
+            <div class="proto-stage__stack">
+              {allProjects.map((project) => (
+                <div
+                  class:list={[
+                    'proto-stage__slide',
+                    project.id === initialStageProject?.id && 'is-active',
+                    !project.image && 'proto-stage__slide--typographic',
+                  ]}
+                  data-stage-slide={project.id}
+                  data-project-title={project.title}
+                  data-default-image={project.image}
+                >
+                  {project.image ? (
+                    <div
+                      class:list={['proto-stage__media', project.hasCrop && 'project-cropped project-responsive-image']}
+                      style={project.mediaStyle}
+                    >
+                      {project.hasCrop ? (
+                        <div class="project-crop-clip proto-stage__media-inner">
+                          <img src={project.image} alt="" loading="eager" decoding="async" data-stage-img />
+                        </div>
+                      ) : (
+                        <div class="proto-stage__media-inner proto-stage__media-inner--cover">
+                          <img src={project.image} alt="" loading="eager" decoding="async" data-stage-img />
+                        </div>
+                      )}
+                      <video
+                        class="proto-stage__video"
+                        muted
+                        loop
+                        playsinline
+                        preload="metadata"
+                        data-stage-video
+                        hidden
+                      />
                     </div>
-                    <video
-                      class="proto-stage__video"
-                      muted
-                      loop
-                      playsinline
-                      preload="metadata"
-                      data-stage-video
-                      hidden
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
+                  ) : (
+                    <div class="proto-stage__media proto-stage__media--specimen">
+                      <div class="proto-stage__specimen">
+                        <span class="proto-stage__specimen-meta">{project.dateLabel}</span>
+                        <span class="proto-stage__specimen-title">{project.title}</span>
+                      </div>
+                      <video
+                        class="proto-stage__video"
+                        muted
+                        loop
+                        playsinline
+                        preload="metadata"
+                        data-stage-video
+                        hidden
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         </aside>
       </div>
@@ -356,15 +309,6 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
       </div>
     </div>
   </div>
-
-  {import.meta.env.DEV && (
-    <DevVariantPicker
-      label="Structure"
-      target="[data-structure-prototype]"
-      variants={variants}
-      position="top"
-    />
-  )}
 
   {import.meta.env.DEV && (
     <div
@@ -914,22 +858,135 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
       if (event.pointerType === 'touch') lastTouchUp = performance.now();
     }, { passive: true });
 
+    let stageLayerZ = 1;
+    const activeSlideAnims = new WeakMap<HTMLElement, Animation[]>();
     let onProjectActivated: ((id: string) => void) | null = null;
+
+    const revealSlideInStack = (
+      slidesMap: Map<string, HTMLElement>,
+      id: string,
+      prevId: string,
+      layerZ: number,
+      instant: boolean,
+    ) => {
+      const target = slidesMap.get(id);
+      if (!target) return;
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const skipMotion = instant || reduced;
+      const prevAnims = activeSlideAnims.get(target);
+      prevAnims?.forEach((anim) => anim.cancel());
+
+      if (skipMotion) {
+        slidesMap.forEach((slide, key) => {
+          activeSlideAnims.get(slide)?.forEach((anim) => anim.cancel());
+          const match = key === id;
+          slide.classList.toggle('is-active', match);
+          slide.style.zIndex = match ? String(layerZ) : '0';
+          slide.style.opacity = match ? '1' : '0';
+          slide.style.visibility = match ? 'visible' : 'hidden';
+          const inner = slide.querySelector<HTMLElement>('.proto-stage__media-inner');
+          if (inner) {
+            inner.style.transform = 'scale(1)';
+            inner.style.filter = 'none';
+          }
+        });
+        return;
+      }
+
+      const durMs = Number.parseFloat(getComputedStyle(root).getPropertyValue('--proto-crossfade-dur')) || 520;
+      const enterFilter = getComputedStyle(root).getPropertyValue('--proto-image-enter-filter').trim() || 'blur(12px) brightness(1.18) contrast(0.86)';
+      const easing = 'cubic-bezier(0.16, 1, 0.3, 1)';
+
+      if (prevId && prevId !== id) {
+        const outgoing = slidesMap.get(prevId);
+        const outInner = outgoing?.querySelector<HTMLElement>('.proto-stage__media-inner');
+        if (outgoing) {
+          const outFade = outgoing.animate(
+            [
+              { opacity: 1, offset: 0 },
+              { opacity: 1, offset: 0.45 },
+              { opacity: 0, offset: 1 },
+            ],
+            { duration: Math.round(durMs * 0.9), easing: 'ease-out', fill: 'forwards' },
+          );
+          const outAnims: Animation[] = [outFade];
+          if (outInner) {
+            outAnims.push(
+              outInner.animate(
+                [
+                  { transform: 'scale(1)', filter: 'blur(0px)' },
+                  { transform: 'scale(0.985)', filter: 'blur(8px)' },
+                ],
+                { duration: Math.round(durMs * 0.85), easing, fill: 'forwards' },
+              ),
+            );
+          }
+          const existing = activeSlideAnims.get(outgoing) ?? [];
+          activeSlideAnims.set(outgoing, [...existing, ...outAnims]);
+        }
+      }
+
+      slidesMap.forEach((slide, key) => {
+        slide.classList.toggle('is-active', key === id);
+      });
+      target.style.zIndex = String(layerZ);
+      target.style.visibility = 'visible';
+      target.style.opacity = '1';
+
+      const opacityAnim = target.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: Math.round(durMs * 0.85),
+        easing,
+        fill: 'none',
+      });
+      const anims: Animation[] = [opacityAnim];
+      const inner = target.querySelector<HTMLElement>('.proto-stage__media-inner');
+      if (inner) {
+        inner.style.transform = 'scale(1)';
+        inner.style.filter = 'none';
+        anims.push(
+          inner.animate(
+            [
+              { transform: 'scale(1.03)', filter: enterFilter },
+              { transform: 'scale(1)', filter: 'blur(0px) brightness(1) contrast(1)' },
+            ],
+            { duration: Math.round(durMs), easing, fill: 'none' },
+          ),
+        );
+      }
+      activeSlideAnims.set(target, anims);
+
+      opacityAnim.onfinish = () => {
+        if (activeId !== id || stageLayerZ !== layerZ) return;
+        slidesMap.forEach((slide, key) => {
+          if (key === id) return;
+          activeSlideAnims.get(slide)?.forEach((anim) => anim.cancel());
+          slide.style.opacity = '0';
+          slide.style.visibility = 'hidden';
+          slide.style.zIndex = '0';
+          const buriedInner = slide.querySelector<HTMLElement>('.proto-stage__media-inner');
+          if (buriedInner) {
+            buriedInner.style.transform = 'scale(1)';
+            buriedInner.style.filter = 'none';
+          }
+        });
+      };
+    };
+
     const setActiveProject = (id: string, instant = false) => {
       if (!id) return;
+      const same = id === activeId && !instant && stageLayerZ > 1;
+      if (same) return;
+      const prevId = activeId;
       activeId = id;
-      root.toggleAttribute('data-stage-instant', instant);
-      desktopSlides.forEach((slide, key) => slide.classList.toggle('is-active', key === id));
-      mobileSlides.forEach((slide, key) => slide.classList.toggle('is-active', key === id));
+      stageLayerZ += 1;
+      revealSlideInStack(desktopSlides, id, prevId, stageLayerZ, instant);
+      revealSlideInStack(mobileSlides, id, prevId, stageLayerZ, instant);
       items.forEach((item) => {
         const match = item.dataset.projectId === id;
         item.classList.toggle('is-active', match);
         item.classList.toggle('is-focal', match);
       });
       onProjectActivated?.(id);
-      if (instant) {
-        requestAnimationFrame(() => root.removeAttribute('data-stage-instant'));
-      }
     };
 
     const scheduleHover = (id: string, item: HTMLElement) => {
@@ -1019,22 +1076,123 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
       syncShelfFocus();
     }
 
+    const mobileStageFrame = root.querySelector<HTMLElement>('.proto-mobile-stage__frame');
     const syncScrollFocal = () => {
       const isCompact = window.innerWidth < 896;
-      const variant = root.dataset.variant;
-      if (!isCompact || (variant !== 'stage' && variant !== 'bloom') || !items.length) return;
-      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      const progress = maxScroll > 0 ? Math.max(0, Math.min(1, window.scrollY / maxScroll)) : 0;
-      const idx = Math.min(items.length - 1, Math.floor(progress * items.length));
-      const nextId = items[idx]?.dataset.projectId ?? '';
+      if (!isCompact || !items.length) return;
+      const frameBottom = mobileStageFrame
+        ? mobileStageFrame.getBoundingClientRect().bottom
+        : (mobileStage ? mobileStage.getBoundingClientRect().bottom : window.innerHeight * 0.32);
+      const handoffY = frameBottom + 16;
+      const firstVisible =
+        items.find((item) => {
+          const rect = item.getBoundingClientRect();
+          return rect.top + rect.height / 2 > handoffY;
+        }) ?? items[items.length - 1];
+      const nextId = firstVisible?.dataset.projectId ?? '';
       if (nextId && nextId !== activeId) {
         setActiveProject(nextId, false);
+      }
+    };
+
+    const mobileStageSentinel = root.querySelector<HTMLElement>('[data-mobile-stage-sentinel]');
+    let springY = 0;
+    let springV = 0;
+    let springRaf = 0;
+    let springLastTime = 0;
+    let prevScrollY = window.scrollY;
+    let prevScrollTime = performance.now();
+    let smoothedScrollVel = 0;
+
+    const setStageOffset = (px: number) => {
+      if (!mobileStageFrame) return;
+      if (Math.abs(px) < 0.05) {
+        mobileStageFrame.style.transform = '';
+      } else {
+        mobileStageFrame.style.transform = `translate3d(0, ${px.toFixed(2)}px, 0)`;
+      }
+    };
+
+    const stopCatchSpring = () => {
+      if (springRaf) {
+        cancelAnimationFrame(springRaf);
+        springRaf = 0;
+      }
+      springY = 0;
+      springV = 0;
+      setStageOffset(0);
+    };
+
+    const stepCatchSpring = (now: number) => {
+      const dt = Math.min(0.032, Math.max(0.001, (now - springLastTime) / 1000));
+      springLastTime = now;
+      const stiffness = 115;
+      const damping = 21.5;
+      const force = -stiffness * springY - damping * springV;
+      springV += force * dt;
+      springY += springV * dt;
+      if (Math.abs(springY) < 0.08 && Math.abs(springV) < 0.5) {
+        springRaf = 0;
+        springY = 0;
+        springV = 0;
+        setStageOffset(0);
+        return;
+      }
+      setStageOffset(springY);
+      springRaf = requestAnimationFrame(stepCatchSpring);
+    };
+
+    const startCatchSpring = () => {
+      if (springRaf) return;
+      springLastTime = performance.now();
+      springRaf = requestAnimationFrame(stepCatchSpring);
+    };
+
+    const syncStageCatch = () => {
+      const now = performance.now();
+      const y = window.scrollY;
+      const dy = y - prevScrollY;
+      const dtMs = Math.max(1, now - prevScrollTime);
+      const effectiveDt = Math.min(dtMs, 50);
+      const instVel = (dy / effectiveDt) * 1000;
+      smoothedScrollVel = dtMs > 140 ? instVel : smoothedScrollVel * 0.35 + instVel * 0.65;
+      const wasY = prevScrollY;
+      prevScrollY = y;
+      prevScrollTime = now;
+
+      if (window.innerWidth >= 896 || !mobileStageSentinel || !mobileStage || !mobileStageFrame) {
+        stopCatchSpring();
+        return;
+      }
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        stopCatchSpring();
+        return;
+      }
+
+      const stageMarginTop = Number.parseFloat(getComputedStyle(mobileStage).marginTop) || 0;
+      const stickY = Math.max(0, mobileStageSentinel.getBoundingClientRect().top + y + stageMarginTop);
+
+      const crossedDown = wasY < stickY && y >= stickY && dy > 0;
+      const crossedUp = wasY >= stickY && y < stickY && dy < 0;
+
+      if (crossedDown) {
+        const speed = Math.min(2600, Math.max(120, Math.abs(smoothedScrollVel)));
+        springV -= Math.min(220, Math.max(40, speed * 0.12));
+        startCatchSpring();
+      } else if (crossedUp) {
+        const speed = Math.min(2600, Math.max(120, Math.abs(smoothedScrollVel)));
+        const carry = Math.min(14, Math.max(0, stickY - y));
+        springY -= carry;
+        springV -= Math.min(170, Math.max(35, speed * 0.1));
+        setStageOffset(springY);
+        startCatchSpring();
       }
     };
 
     let scrollRaf = 0;
     const onScroll = () => {
       lastScrollTime = performance.now();
+      syncStageCatch();
       if (scrollRaf) return;
       scrollRaf = requestAnimationFrame(() => {
         scrollRaf = 0;
@@ -1043,20 +1201,18 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
     };
     scope.listen(window, 'scroll', onScroll, { passive: true });
     scope.listen(window, 'resize', () => {
-      syncShelfFocus();
+      stopCatchSpring();
       syncScrollFocal();
     }, { passive: true });
 
-    const variantIndexById: Record<string, string> = { spine: '1', stage: '2', shelf: '3', bloom: '4' };
     const projectLinks = [...root.querySelectorAll<HTMLAnchorElement>('[data-proto-project-link]')];
     const supportsCrossDocVT = () =>
       'CSSViewTransitionRule' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const syncProjectLinks = () => {
-      const v = variantIndexById[root.dataset.variant ?? 'spine'] ?? '1';
-      const vtParam = supportsCrossDocVT() ? '&dev-transition=visible' : '';
+      const vtParam = supportsCrossDocVT() ? '?dev-transition=visible' : '';
       for (const link of projectLinks) {
         const slug = link.dataset.protoProjectLink;
-        if (slug) link.href = `/lab/structure/${slug}?v=${v}${vtParam}`;
+        if (slug) link.href = `/lab/structure/${slug}${vtParam}`;
       }
     };
 
@@ -1143,8 +1299,7 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
       }
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       autoplayTimer = window.setInterval(() => {
-        const variant = root.dataset.variant;
-        if ((variant !== 'bloom' && variant !== 'stage') || window.innerWidth < 896) return;
+        if (window.innerWidth < 896) return;
         if (document.hidden || isPointerInList || isPointerInStage || isStageEditorOpen) return;
         if (mediaProjectIds.length < 2) return;
         const currentIdx = mediaProjectIds.indexOf(activeId);
@@ -1480,8 +1635,7 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
       const toSlug = extractSlug(vtEvent.activation?.entry?.url);
       if (!toSlug) return;
       const isDesktop = window.innerWidth >= 896;
-      const isSplit = root.dataset.variant === 'bloom' || root.dataset.variant === 'stage';
-      if (isDesktop && isSplit) {
+      if (isDesktop) {
         assignVt(root.querySelector<HTMLElement>('[data-proto-vt-masthead]'), 'proto-masthead');
         assignVt(root.querySelector<HTMLElement>('[data-proto-vt-rail-body]'), 'proto-rail-body');
       }
@@ -1490,7 +1644,7 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
       assignVt(titleEl, 'proto-title');
       const slide = desktopSlides.get(toSlug);
       const isTypographic = slide?.classList.contains('proto-stage__slide--typographic');
-      if (isDesktop && isSplit && activeId === toSlug && !isTypographic) {
+      if (isDesktop && activeId === toSlug && !isTypographic) {
         assignVt(root.querySelector<HTMLElement>('[data-proto-stage-frame]'), 'proto-media');
       }
       void vtEvent.viewTransition.finished.finally(clearVtNames);
@@ -1505,8 +1659,7 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
       if (!vtEvent.viewTransition) return;
       document.documentElement.dataset.vtDirection = 'back';
       const isDesktop = window.innerWidth >= 896;
-      const isSplit = root.dataset.variant === 'bloom' || root.dataset.variant === 'stage';
-      if (isDesktop && isSplit) {
+      if (isDesktop) {
         assignVt(root.querySelector<HTMLElement>('[data-proto-vt-masthead]'), 'proto-masthead');
         assignVt(root.querySelector<HTMLElement>('[data-proto-vt-rail-body]'), 'proto-rail-body');
       }
@@ -1515,7 +1668,7 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
       assignVt(titleEl, 'proto-title');
       const slide = desktopSlides.get(fromSlug);
       const isTypographic = slide?.classList.contains('proto-stage__slide--typographic');
-      if (isDesktop && isSplit && !isTypographic) {
+      if (isDesktop && !isTypographic) {
         assignVt(root.querySelector<HTMLElement>('[data-proto-stage-frame]'), 'proto-media');
       }
       void vtEvent.viewTransition.finished.finally(() => {
@@ -1533,15 +1686,6 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
     };
     scope.listen(root, 'click', onProtoLinkClick, { capture: true });
 
-    const observer = new MutationObserver(() => {
-      syncShelfFocus();
-      syncScrollFocal();
-      syncProjectLinks();
-      activateWithMedia(activeId, true);
-    });
-    observer.observe(root, { attributes: true, attributeFilter: ['data-variant'] });
-    scope.add(() => observer.disconnect());
-
     syncProjectLinks();
     activateWithMedia(activeId, true);
     syncScrollFocal();
@@ -1549,6 +1693,7 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
 
     return () => {
       if (scrollRaf) cancelAnimationFrame(scrollRaf);
+      if (springRaf) cancelAnimationFrame(springRaf);
       if (bioAnimFrame) cancelAnimationFrame(bioAnimFrame);
       if (hoverIntentTimer) window.clearTimeout(hoverIntentTimer);
       if (autoplayTimer) window.clearInterval(autoplayTimer);
@@ -1909,6 +2054,11 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
     transform: scale(1);
   }
 
+  .proto-mobile-stage-sentinel {
+    height: 0;
+    pointer-events: none;
+  }
+
   .proto-mobile-stage {
     display: none;
   }
@@ -2083,57 +2233,33 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
     transition: opacity 160ms ease;
   }
 
-  @media (hover: hover) and (pointer: fine) {
-    .proto-root[data-variant='spine'] .proto-index:hover .proto-index__link,
-    .proto-root[data-variant='shelf'] .proto-index:hover .proto-index__link {
-      opacity: 0.42;
-    }
-
-    .proto-root[data-variant='spine'] .proto-index .proto-index__link:hover,
-    .proto-root[data-variant='shelf'] .proto-index .proto-index__link:hover {
-      opacity: 1;
-    }
-  }
-
   .proto-stage {
     display: none;
   }
 
   @media (min-width: 56em) {
-    .proto-root[data-variant='stage'] .proto-layout,
-    .proto-root[data-variant='stage'] .proto-footer-wrap,
-    .proto-root[data-variant='bloom'] .proto-layout,
-    .proto-root[data-variant='bloom'] .proto-footer-wrap {
+    .proto-layout,
+    .proto-footer-wrap {
       max-width: 86rem;
     }
 
-    .proto-root[data-variant='stage'] .proto-layout,
-    .proto-root[data-variant='bloom'] .proto-layout {
+    .proto-layout {
       display: grid;
       grid-template-columns: minmax(19.5rem, 23.5rem) minmax(0, 1fr);
       gap: clamp(2.5rem, 5vw, 5.5rem);
       align-items: start;
     }
 
-    .proto-root[data-variant='stage'] .proto-masthead {
-      position: sticky;
-      top: var(--page-top-offset);
-      z-index: 110;
-    }
-
-    .proto-root[data-variant='stage'] .proto-stream,
-    .proto-root[data-variant='bloom'] .proto-stream {
+    .proto-stream {
       margin-top: var(--space-group);
       gap: var(--space-group);
     }
 
-    .proto-root[data-variant='stage'] .proto-physical-list,
-    .proto-root[data-variant='bloom'] .proto-physical-list {
+    .proto-physical-list {
       gap: 0;
     }
 
-    .proto-root[data-variant='stage'] .proto-card__link,
-    .proto-root[data-variant='bloom'] .proto-card__link {
+    .proto-card__link {
       flex-direction: row;
       align-items: center;
       min-height: 44px;
@@ -2142,41 +2268,30 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
       transition: opacity 160ms ease;
     }
 
-    .proto-root[data-variant='stage'] .proto-card__media-wrap,
-    .proto-root[data-variant='bloom'] .proto-card__media-wrap {
-      display: none;
-    }
-
-    .proto-root[data-variant='stage'] .proto-stage,
-    .proto-root[data-variant='bloom'] .proto-stage {
+    .proto-stage {
       display: block;
       position: sticky;
       top: var(--page-top-offset);
     }
 
-    .proto-root[data-variant='stage'] .proto-stage__sticky,
-    .proto-root[data-variant='bloom'] .proto-stage__sticky {
+    .proto-stage__sticky {
       position: relative;
       width: 100%;
       aspect-ratio: 4 / 3;
       max-height: calc(var(--vh-safe, 1svh) * 78);
     }
 
-    .proto-root[data-variant='stage'] .proto-left [data-proto-item] a,
-    .proto-root[data-variant='bloom'] .proto-left [data-proto-item] a {
+    .proto-left [data-proto-item] a {
       opacity: 1;
       transition: opacity 180ms ease, color 150ms ease;
     }
 
-    .proto-root[data-variant='stage'] .proto-stream:has([data-proto-item]:is(:hover, :focus-within)) [data-proto-item]:not(.is-active) a,
-    .proto-root[data-variant='bloom'] .proto-stream:has([data-proto-item]:is(:hover, :focus-within)) [data-proto-item]:not(.is-active) a {
+    .proto-stream:has([data-proto-item]:is(:hover, :focus-within)) [data-proto-item]:not(.is-active) a {
       opacity: 0.42;
     }
 
-    .proto-root[data-variant='stage'] .proto-stream:has([data-proto-item]:is(:hover, :focus-within)) [data-proto-item].is-active .proto-card__title,
-    .proto-root[data-variant='stage'] .proto-stream:has([data-proto-item]:is(:hover, :focus-within)) [data-proto-item].is-active .proto-index__title,
-    .proto-root[data-variant='bloom'] .proto-stream:has([data-proto-item]:is(:hover, :focus-within)) [data-proto-item].is-active .proto-card__title,
-    .proto-root[data-variant='bloom'] .proto-stream:has([data-proto-item]:is(:hover, :focus-within)) [data-proto-item].is-active .proto-index__title {
+    .proto-stream:has([data-proto-item]:is(:hover, :focus-within)) [data-proto-item].is-active .proto-card__title,
+    .proto-stream:has([data-proto-item]:is(:hover, :focus-within)) [data-proto-item].is-active .proto-index__title {
       color: var(--proto-ink-1);
     }
   }
@@ -2293,8 +2408,12 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
   .proto-mobile-stage__frame {
     position: relative;
     overflow: hidden;
-    border-radius: var(--radius-card-smooth);
-    corner-shape: var(--squircle-shape);
+  }
+
+  .proto-stage__stack {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
   }
 
   .proto-stage__sticky::after,
@@ -2302,35 +2421,27 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
     content: '';
     position: absolute;
     inset: 0;
-    z-index: 2;
-    border-radius: inherit;
-    corner-shape: inherit;
-    box-shadow: inset 0 0 0 1px var(--proto-image-outline);
+    z-index: 3;
+    border-radius: var(--radius-card-smooth);
+    corner-shape: var(--squircle-shape);
+    box-shadow:
+      0 0 0 24px var(--sys-color-srf),
+      inset 0 0 0 1px var(--proto-image-outline);
     pointer-events: none;
   }
 
   .proto-stage__slide {
     position: absolute;
     inset: 0;
+    z-index: 0;
     opacity: 0;
     visibility: hidden;
-    transition:
-      opacity calc(var(--proto-crossfade-dur) * 0.78) cubic-bezier(0.16, 1, 0.3, 1),
-      visibility 0s linear calc(var(--proto-crossfade-dur) * 0.78);
     pointer-events: none;
   }
 
   .proto-stage__slide.is-active {
     opacity: 1;
     visibility: visible;
-    transition:
-      opacity calc(var(--proto-crossfade-dur) * 0.85) cubic-bezier(0.16, 1, 0.3, 1),
-      visibility 0s linear 0s;
-  }
-
-  .proto-root[data-stage-instant] .proto-stage__slide,
-  .proto-root[data-stage-instant] .proto-stage__media-inner {
-    transition-duration: 0ms;
   }
 
   .proto-stage__media {
@@ -2344,22 +2455,12 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
   .proto-stage__media-inner {
     position: absolute;
     inset: 0;
-    transform: scale(1.03);
-    filter: var(--proto-image-enter-filter);
-    transition:
-      transform var(--proto-crossfade-dur) cubic-bezier(0.16, 1, 0.3, 1),
-      filter var(--proto-crossfade-dur) cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .proto-stage__media-inner--cover img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-  }
-
-  .proto-stage__slide.is-active .proto-stage__media-inner {
-    transform: scale(1);
-    filter: blur(0px) brightness(1) contrast(1);
   }
 
   .proto-stage__specimen {
@@ -2386,22 +2487,21 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
   }
 
   @media (max-width: 55.999em) {
-    .proto-root[data-variant='stage'] .proto-mobile-stage,
-    .proto-root[data-variant='bloom'] .proto-mobile-stage {
+    .proto-mobile-stage {
       display: block;
       position: sticky;
       top: 0;
       z-index: 4;
       margin-top: calc(var(--space-group) - var(--proto-gutter));
       padding-top: max(var(--proto-gutter), env(safe-area-inset-top));
-      padding-bottom: calc(var(--space-unit) * 1.25);
+      padding-bottom: 28px;
       background: linear-gradient(
         to bottom,
         var(--sys-color-srf) 0%,
-        var(--sys-color-srf) 82%,
-        color-mix(in srgb, var(--sys-color-srf) 82%, transparent) 87%,
-        color-mix(in srgb, var(--sys-color-srf) 54%, transparent) 92%,
-        color-mix(in srgb, var(--sys-color-srf) 22%, transparent) 96%,
+        var(--sys-color-srf) calc(100% - 26px),
+        color-mix(in srgb, var(--sys-color-srf) 82%, transparent) calc(100% - 20px),
+        color-mix(in srgb, var(--sys-color-srf) 54%, transparent) calc(100% - 13px),
+        color-mix(in srgb, var(--sys-color-srf) 22%, transparent) calc(100% - 6px),
         transparent 100%
       );
     }
@@ -2411,20 +2511,17 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
       aspect-ratio: 16 / 10;
     }
 
-    .proto-root[data-variant='stage'] .proto-stream,
-    .proto-root[data-variant='bloom'] .proto-stream {
+    .proto-stream {
       margin-top: calc(var(--space-unit) * 0.75);
       gap: var(--space-group);
-      padding-bottom: 24vh;
+      padding-bottom: 52vh;
     }
 
-    .proto-root[data-variant='stage'] .proto-physical-list,
-    .proto-root[data-variant='bloom'] .proto-physical-list {
+    .proto-physical-list {
       gap: 0;
     }
 
-    .proto-root[data-variant='stage'] .proto-card__link,
-    .proto-root[data-variant='bloom'] .proto-card__link {
+    .proto-card__link {
       flex-direction: row;
       align-items: center;
       min-height: 44px;
@@ -2432,23 +2529,14 @@ const initialVariant = variants[requestedVariantIdx]?.id ?? 'spine';
       padding-block: 6px;
     }
 
-    .proto-root[data-variant='stage'] .proto-card__media-wrap,
-    .proto-root[data-variant='bloom'] .proto-card__media-wrap {
-      display: none;
-    }
-
-    .proto-root[data-variant='stage'] [data-proto-item]:not(.is-focal) .proto-card__row,
-    .proto-root[data-variant='stage'] [data-proto-item]:not(.is-focal) .proto-index__row,
-    .proto-root[data-variant='bloom'] [data-proto-item]:not(.is-focal) .proto-card__row,
-    .proto-root[data-variant='bloom'] [data-proto-item]:not(.is-focal) .proto-index__row {
+    [data-proto-item]:not(.is-focal) .proto-card__row,
+    [data-proto-item]:not(.is-focal) .proto-index__row {
       opacity: 0.42;
       transition: opacity 220ms ease;
     }
 
-    .proto-root[data-variant='stage'] [data-proto-item].is-focal .proto-card__row,
-    .proto-root[data-variant='stage'] [data-proto-item].is-focal .proto-index__row,
-    .proto-root[data-variant='bloom'] [data-proto-item].is-focal .proto-card__row,
-    .proto-root[data-variant='bloom'] [data-proto-item].is-focal .proto-index__row {
+    [data-proto-item].is-focal .proto-card__row,
+    [data-proto-item].is-focal .proto-index__row {
       opacity: 1;
     }
   }
