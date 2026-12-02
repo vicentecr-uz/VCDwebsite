@@ -1,0 +1,411 @@
+import { afterEach, expect, test } from 'bun:test';
+import { Window } from 'happy-dom';
+import { readFileSync } from 'node:fs';
+import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../../src/lib/persistentPageSwap';
+import { prepareSiteTransition } from '../../src/scripts/siteTransitions';
+
+const windows: Window[] = [];
+const globals = ['window', 'document', 'history', 'Element', 'Node', 'HTMLElement', 'Event', 'CustomEvent', 'getComputedStyle', 'requestAnimationFrame'];
+let originals: Map<string, PropertyDescriptor | undefined>;
+let media: Record<string, boolean>;
+
+function fixture(markup: string) {
+  originals = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const win = new Window({ url: 'https://vcd.test/', width: 1440, height: 900 }); windows.push(win);
+  for (const key of globals) {
+    const value = key === 'window' ? win : (win as any)[key];
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: typeof value === 'function' && !value.prototype ? value.bind(win) : value });
+  }
+  media = { '(min-width: 56em)': true, '(prefers-reduced-motion: reduce)': false };
+  win.matchMedia = ((query: string) => ({ matches: media[query] })) as any;
+  win.HTMLElement.prototype.getClientRects = function () { return this.hasAttribute('hidden') ? [] : [{}]; } as any;
+  win.HTMLElement.prototype.getBoundingClientRect = function () {
+    const top = Number(this.getAttribute('data-top') ?? 0);
+    return { top, bottom: top + 100, left: 0, right: 100, width: 100, height: 100 };
+  } as any;
+  win.HTMLImageElement.prototype.decode = () => Promise.resolve();
+  win.document.write(markup);
+  return win;
+}
+
+afterEach(async () => {
+  await Promise.all(windows.splice(0).map((win) => win.happyDOM.close()));
+  for (const [key, descriptor] of originals ?? []) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
+
+const page = (kind: string, body: string) => `<head><meta name="astro-view-transitions-enabled" content="true"></head><body><div id="transition-overlay"></div><div id="site-wrapper"><div data-page-shell data-site-page="${kind}" class="site-shell">${body}</div></div></body>`;
+const masthead = '<div class="site-masthead" data-site-masthead>Vicente Cruz</div>';
+const home = (active = 'tapico') => page('home', `${masthead}<div data-site-rail-body><main id="main-content"><ul>
+  <li data-site-row="tapico"><a href="/tapico"><span data-site-row-title>Tapico</span></a></li>
+  <li data-site-row="building-sabi"><a href="/building-sabi"><span data-site-row-title>Building Sabi</span></a></li>
+</ul></main></div><div data-site-stage><div data-stage-slide="tapico" data-stage-kind="cover" ${active === 'tapico' ? 'data-active' : ''}><img src="/tapico.webp" loading="lazy"></div><div data-stage-slide="knife" data-stage-kind="cover" ${active === 'knife' ? 'data-active' : ''}></div><div data-stage-slide="building-sabi" data-stage-kind="specimen"></div></div>`);
+const caseStudy = (heroTop = 0) => page('case-study', `${masthead}<div data-site-rail-body><p data-site-title>Tapico</p></div><div data-site-content><h1 data-site-title hidden>Tapico</h1><main id="main-content"><div class="project-image" data-top="${heroTop}"><div class="project-crop-clip"><img src="/hero.webp" loading="lazy"></div></div><div class="project-block"><div class="project-crop-clip"></div></div></main></div>`);
+const writeup = page('writeup', '<aside data-site-aside><a href="/">Index</a></aside><article data-site-content><main id="main-content"><div class="project-block" data-site-title><h1>Building Sabi</h1><p>11/26</p></div><p>With <em>emphasis</em> and <code>code</code>.</p></main></article>');
+
+const parse = (win: Window, markup: string) => new win.DOMParser().parseFromString(markup, 'text/html') as unknown as Document;
+const names = (doc: any) => Object.fromEntries([...doc.querySelectorAll('[style]')]
+  .filter((element: any) => element.style.getPropertyValue('view-transition-name'))
+  .map((element: any) => [element.style.getPropertyValue('view-transition-name'), element]));
+const navigation = (win: Window, from: string, to: string, incoming: Document, extra: Record<string, unknown> = {}) => ({
+  from: new URL(from, 'https://vcd.test'), to: new URL(to, 'https://vcd.test'), newDocument: incoming,
+  direction: 'forward', navigationType: 'push', signal: new AbortController().signal, ...extra,
+}) as any;
+const swap = (win: Window, incoming: Document) => swapPageContent(win.document as any, incoming);
+
+test('home to case study pins the masthead and morphs the clicked title and the shown stage image', async () => {
+  const win = fixture(home()); const doc = win.document as any;
+  const incoming = parse(win, caseStudy());
+  const transition = await prepareSiteTransition(navigation(win, '/', '/tapico', incoming));
+  expect(doc.documentElement.dataset.siteTransition).toBe('pinned');
+  expect(doc.documentElement.hasAttribute('data-site-direction')).toBe(false);
+  const outgoing = names(doc);
+  expect(Object.keys(outgoing).sort()).toEqual(['site-masthead', 'site-media', 'site-rail', 'site-title']);
+  expect(outgoing['site-title'].textContent).toBe('Tapico');
+  expect(outgoing['site-media'].hasAttribute('data-site-stage')).toBe(true);
+  expect(incoming.querySelector('.project-image img')?.getAttribute('loading')).toBe('eager');
+  swap(win, incoming);
+  transition.arrive();
+  const arrived = names(doc);
+  expect(Object.keys(arrived).sort()).toEqual(['site-masthead', 'site-media', 'site-rail', 'site-title']);
+  expect(arrived['site-title'].tagName).toBe('P');
+  expect(arrived['site-media'].classList.contains('project-image')).toBe(true);
+  expect(Object.values(outgoing).some((element: any) => element.hasAttribute('style'))).toBe(false);
+  transition.finish();
+  expect(names(doc)).toEqual({});
+  expect(doc.querySelectorAll('[style]').length).toBe(0);
+  expect(doc.documentElement.hasAttribute('data-site-transition')).toBe(false);
+});
+
+test('the stage morph needs the stage to show the project and the hero to be on screen', async () => {
+  const other = fixture(home('knife'));
+  await prepareSiteTransition(navigation(other, '/', '/tapico', parse(other, caseStudy())));
+  expect(Object.keys(names(other.document)).sort()).toEqual(['site-masthead', 'site-rail', 'site-title']);
+
+  const scrolled = fixture(caseStudy(-400));
+  const back = await prepareSiteTransition(navigation(scrolled, '/tapico', '/', parse(scrolled, home())));
+  expect(scrolled.document.documentElement.dataset.siteDirection).toBe('back');
+  expect(Object.keys(names(scrolled.document)).sort()).toEqual(['site-masthead', 'site-rail', 'site-title']);
+  back.finish();
+
+  const restored = fixture(home());
+  restored.history.replaceState({ index: 1, scrollX: 0, scrollY: 640 }, '');
+  await prepareSiteTransition(navigation(restored, '/', '/tapico', parse(restored, caseStudy()), { navigationType: 'traverse' }));
+  expect(Object.keys(names(restored.document)).sort()).toEqual(['site-masthead', 'site-rail', 'site-title']);
+});
+
+test('case study back to home morphs the visible hero into the stage and the title into its row', async () => {
+  const win = fixture(caseStudy()); const doc = win.document as any;
+  const incoming = parse(win, home('knife'));
+  const transition = await prepareSiteTransition(navigation(win, '/tapico/', '/', incoming, { direction: 'back', navigationType: 'traverse' }));
+  expect(doc.documentElement.dataset.siteDirection).toBe('back');
+  expect(names(doc)['site-title'].tagName).toBe('P');
+  expect(names(doc)['site-media'].classList.contains('project-image')).toBe(true);
+  swap(win, incoming);
+  transition.arrive();
+  expect(names(doc)['site-title'].textContent).toBe('Tapico');
+  expect(names(doc)['site-media'].hasAttribute('data-site-stage')).toBe(true);
+  expect(doc.documentElement.dataset.siteTransition).toBe('pinned');
+});
+
+test('returning home shows the project being left on the incoming stage before the swap', async () => {
+  const win = fixture(caseStudy());
+  const incoming = parse(win, home('knife'));
+  await prepareSiteTransition(navigation(win, '/tapico', '/', incoming, { direction: 'back' }));
+  expect([...incoming.querySelectorAll('[data-stage-slide][data-active]')].map((slide: any) => slide.dataset.stageSlide)).toEqual(['tapico']);
+
+  const unlisted = parse(win, home('knife'));
+  await prepareSiteTransition(navigation(win, '/elsewhere', '/', unlisted));
+  expect([...unlisted.querySelectorAll('[data-stage-slide][data-active]')].map((slide: any) => slide.dataset.stageSlide)).toEqual(['knife']);
+});
+
+test('project to project keeps the masthead pinned without a title or media morph', async () => {
+  const win = fixture(caseStudy());
+  const incoming = parse(win, caseStudy());
+  const transition = await prepareSiteTransition(navigation(win, '/tapico', '/knife', incoming));
+  expect(Object.keys(names(win.document)).sort()).toEqual(['site-masthead', 'site-rail']);
+  swap(win, incoming);
+  transition.arrive();
+  expect(Object.keys(names(win.document)).sort()).toEqual(['site-masthead', 'site-rail']);
+});
+
+test('home and write-up share the masthead group and fade everything else in place', async () => {
+  const win = fixture(home()); const doc = win.document as any;
+  const incoming = parse(win, writeup);
+  const transition = await prepareSiteTransition(navigation(win, '/', '/building-sabi', incoming));
+  expect(doc.documentElement.dataset.siteTransition).toBe('quiet');
+  expect(Object.keys(names(doc)).sort()).toEqual(['site-masthead', 'site-rail', 'site-stage']);
+  expect(names(doc)['site-masthead'].hasAttribute('data-site-masthead')).toBe(true);
+  swap(win, incoming);
+  transition.arrive();
+  expect(Object.keys(names(doc)).sort()).toEqual(['site-aside', 'site-content', 'site-masthead']);
+  expect(names(doc)['site-masthead'].hasAttribute('data-site-title')).toBe(true);
+  transition.finish();
+
+  const back = await prepareSiteTransition(navigation(win, '/building-sabi', '/', parse(win, home())));
+  expect(doc.documentElement.dataset.siteTransition).toBe('quiet');
+  expect(doc.documentElement.dataset.siteDirection).toBe('back');
+  back.finish();
+  expect(doc.documentElement.hasAttribute('data-site-direction')).toBe(false);
+});
+
+for (const query of ['(min-width: 56em)', '(prefers-reduced-motion: reduce)']) {
+  test(`fade without named groups when ${query} flips`, async () => {
+    const win = fixture(home());
+    media[query] = !media[query];
+    const incoming = parse(win, caseStudy());
+    const transition = await prepareSiteTransition(navigation(win, '/', '/tapico', incoming));
+    expect(win.document.documentElement.dataset.siteTransition).toBe('fade');
+    expect(names(win.document)).toEqual({});
+    swap(win, incoming);
+    transition.arrive();
+    expect(win.document.documentElement.dataset.siteTransition).toBe('fade');
+    expect(names(win.document)).toEqual({});
+  });
+}
+
+test('a newer transition owns the names and flags; the superseded one cannot clear or assign them', async () => {
+  const win = fixture(home()); const doc = win.document as any;
+  const first = await prepareSiteTransition(navigation(win, '/', '/tapico', parse(win, caseStudy())));
+  const second = await prepareSiteTransition(navigation(win, '/', '/building-sabi', parse(win, writeup)));
+  expect(doc.documentElement.dataset.siteTransition).toBe('quiet');
+  first.finish();
+  first.arrive();
+  expect(doc.documentElement.dataset.siteTransition).toBe('quiet');
+  expect(Object.keys(names(doc)).sort()).toEqual(['site-masthead', 'site-rail', 'site-stage']);
+  second.finish();
+  expect(names(doc)).toEqual({});
+});
+
+test('the transition holds its first frame until it settles, and releases the hold by itself if nothing settles it', async () => {
+  const win = fixture(home()); const doc = win.document as any;
+  const timers: Array<() => void> = [];
+  win.setTimeout = ((callback: () => void) => timers.push(callback)) as any;
+  const incoming = parse(win, caseStudy());
+  const transition = await prepareSiteTransition(navigation(win, '/', '/tapico', incoming));
+  expect(doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(true);
+  swap(win, incoming);
+  transition.arrive();
+  expect(doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(true);
+  timers.at(-1)!();
+  expect(doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(false);
+  expect(doc.documentElement.dataset.siteTransition).toBe('pinned');
+  transition.finish();
+  const next = await prepareSiteTransition(navigation(win, '/tapico', '/', parse(win, home())));
+  expect(doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(true);
+  next.finish();
+  expect(doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(false);
+});
+
+test('an aborted navigation assigns nothing', async () => {
+  const win = fixture(home());
+  const controller = new AbortController();
+  controller.abort();
+  const transition = await prepareSiteTransition(navigation(win, '/', '/tapico', parse(win, caseStudy()), { signal: controller.signal }));
+  expect(names(win.document)).toEqual({});
+  expect(win.document.documentElement.hasAttribute('data-site-transition')).toBe(false);
+  transition.arrive();
+  expect(names(win.document)).toEqual({});
+});
+
+test('destination fonts are requested for the styles the incoming page uses', async () => {
+  const win = fixture(home());
+  const requested: string[] = [];
+  Object.defineProperty(win.document, 'fonts', { configurable: true, value: { load: (font: string, sample: string) => { requested.push(`${font}|${sample}`); return Promise.resolve([]); } } });
+  win.document.documentElement.style.setProperty('--font-sans', 'Sans');
+  win.document.documentElement.style.setProperty('--font-mono', 'Mono');
+  await prepareSiteTransition(navigation(win, '/', '/building-sabi', parse(win, writeup)));
+  expect(requested.some((entry) => entry.startsWith('1em Sans|'))).toBe(true);
+  expect(requested).toContain('italic 1em Sans|emphasis');
+  expect(requested).toContain('1em Mono|code');
+});
+
+function installNavigation(win: Window, hooks: Record<string, unknown>, overrides: Record<string, unknown> = {}) {
+  const source = readFileSync(new URL('../../src/scripts/persistentNavigation.ts', import.meta.url), 'utf8');
+  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.replace(/^import .*;$/gm, '').replace('export function', 'function'));
+  const scope: Record<string, unknown> = {
+    document: win.document, sessionStorage: { getItem: () => 'true' }, CustomEvent: win.CustomEvent,
+    persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent,
+    swapFunctions: { deselectScripts() {}, swapRootAttributes() {}, swapHeadElements() {} },
+    setIntroFoldOffsets() {}, prepareSiteTransition, hooks, ...overrides,
+  };
+  new Function(...Object.keys(scope), `${script}; installPersistentNavigation(hooks);`)(...Object.values(scope));
+}
+
+function navigationFixture(outgoing: string, options: { viewTransitions?: boolean; overrides?: Record<string, unknown> } = {}) {
+  const win = fixture(outgoing); const doc = win.document as any;
+  if (options.viewTransitions !== false) doc.startViewTransition = () => {};
+  const log: string[] = [];
+  const hooks = {
+    cover: () => { log.push('cover'); return Promise.resolve(); },
+    reveal: (silent: boolean) => log.push(silent ? 'reveal:silent' : 'reveal'),
+    cancel: (silent: boolean) => log.push(silent ? 'cancel:silent' : 'cancel'),
+    beforeSwap: () => log.push('before-swap'),
+  };
+  installNavigation(win, hooks, options.overrides);
+  const navigate = (from: string, to: string, markup: string, load: (event: any) => void = () => {}) => {
+    const incoming = parse(win, markup);
+    const controller = new AbortController();
+    const preparation = new win.Event('astro:before-preparation', { cancelable: true }) as any;
+    Object.assign(preparation, navigation(win, from, to, incoming, { signal: controller.signal, loader: async () => load(preparation) }));
+    doc.dispatchEvent(preparation);
+    let finish!: () => void;
+    const viewTransition = { ready: Promise.resolve(), finished: new Promise<void>((resolve) => { finish = resolve; }), skipTransition: () => log.push('skip') };
+    return { preparation, controller, finish, async swap() {
+      const event = new win.Event('astro:before-swap') as any;
+      Object.assign(event, { from: preparation.from, to: preparation.to, newDocument: incoming, viewTransition });
+      doc.dispatchEvent(event); event.swap();
+      doc.dispatchEvent(new win.Event('astro:after-swap'));
+      doc.dispatchEvent(new win.Event('astro:page-load'));
+      await Promise.resolve();
+    } };
+  };
+  return { win, doc, log, navigate };
+}
+
+test('unified pages swap inside the view transition with no veil, record the page left and clean up when it finishes', async () => {
+  const f = navigationFixture(home());
+  f.doc.documentElement.dataset.siteFrom = '/earlier';
+  const link = f.doc.querySelector('a[href="/tapico"]');
+  link.focus();
+  const nav = f.navigate('/', '/tapico', caseStudy());
+  expect(f.doc.documentElement.hasAttribute('data-site-from')).toBe(false);
+  await nav.preparation.loader();
+  expect(nav.preparation.defaultPrevented).toBe(false);
+  expect(f.doc.documentElement.dataset.siteTransition).toBe('pinned');
+  await nav.swap();
+  expect(f.log).toEqual(['before-swap', 'reveal:silent']);
+  expect(f.doc.documentElement.dataset.siteFrom).toBe('/');
+  expect(f.doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(true);
+  await new Promise((resolve) => f.win.requestAnimationFrame(() => f.win.requestAnimationFrame(() => resolve(undefined))));
+  expect(f.doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(false);
+  expect(f.doc.documentElement.dataset.siteTransition).toBe('pinned');
+  expect(f.doc.querySelector('[data-page-shell]').dataset.sitePage).toBe('case-study');
+  expect(link.isConnected).toBe(false);
+  expect(f.doc.activeElement).toBe(f.doc.body);
+  expect(Object.keys(names(f.doc)).sort()).toEqual(['site-masthead', 'site-media', 'site-rail', 'site-title']);
+  nav.finish();
+  await Promise.resolve();
+  expect(names(f.doc)).toEqual({});
+  expect(f.doc.documentElement.hasAttribute('data-site-transition')).toBe(false);
+  expect(f.doc.documentElement.dataset.siteFrom).toBe('/');
+});
+
+test('browsers without view transitions keep the veil and hold the masthead above it only when both pages have one', async () => {
+  const f = navigationFixture(home(), { viewTransitions: false });
+  const pinned = f.navigate('/', '/tapico', caseStudy());
+  await pinned.preparation.loader();
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(false);
+  expect(f.doc.documentElement.hasAttribute('data-site-transition')).toBe(false);
+  await pinned.swap();
+  expect(f.log).toEqual(['cover', 'skip', 'before-swap', 'reveal']);
+  const leaving = f.navigate('/tapico', '/building-sabi', writeup);
+  await leaving.preparation.loader();
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
+});
+
+test('a superseded unified navigation releases its names and the newest one owns the transition', async () => {
+  const f = navigationFixture(home());
+  const first = f.navigate('/', '/tapico', caseStudy());
+  await first.preparation.loader();
+  expect(f.doc.documentElement.dataset.siteTransition).toBe('pinned');
+  const second = f.navigate('/', '/building-sabi', writeup);
+  first.controller.abort();
+  expect(names(f.doc)).toEqual({});
+  await second.preparation.loader();
+  await Promise.resolve();
+  expect(f.doc.documentElement.dataset.siteTransition).toBe('quiet');
+  expect(f.log).toEqual([]);
+  await second.swap();
+  expect(f.log).toEqual(['before-swap', 'reveal:silent']);
+});
+
+test('a navigation superseded after its view transition started keeps its names until that transition ends', async () => {
+  const f = navigationFixture(home());
+  const first = f.navigate('/', '/tapico', caseStudy());
+  await first.preparation.loader();
+  await first.swap();
+  f.navigate('/tapico', '/', home());
+  first.controller.abort();
+  await Promise.resolve();
+  expect(f.doc.documentElement.dataset.siteTransition).toBe('pinned');
+  expect(Object.keys(names(f.doc)).length).toBeGreaterThan(0);
+  first.finish();
+  await Promise.resolve();
+  expect(names(f.doc)).toEqual({});
+  expect(f.doc.documentElement.hasAttribute('data-site-transition')).toBe(false);
+});
+
+test('an abort with no newer navigation cancels without the veil and releases the transition', async () => {
+  const f = navigationFixture(home());
+  const nav = f.navigate('/', '/tapico', caseStudy());
+  await nav.preparation.loader();
+  nav.controller.abort();
+  await Promise.resolve();
+  expect(f.log).toEqual(['cancel:silent']);
+  expect(names(f.doc)).toEqual({});
+  expect(f.doc.documentElement.hasAttribute('data-site-transition')).toBe(false);
+});
+
+test('unified and documentation pages swap behind the veil with the masthead under it', async () => {
+  const docs = '<head><meta name="astro-view-transitions-enabled" content="true"></head><body><div id="transition-overlay"></div><div id="site-wrapper"><div data-page-shell data-documentation-page><main id="main-content">Docs</main></div></div></body>';
+  const f = navigationFixture(home());
+  const nav = f.navigate('/', '/styles', docs);
+  await nav.preparation.loader();
+  expect(nav.preparation.defaultPrevented).toBe(false);
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
+  await nav.swap();
+  expect(f.log).toEqual(['cover', 'skip', 'before-swap', 'reveal']);
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
+  const back = f.navigate('/styles', '/', home());
+  await back.preparation.loader();
+  await back.swap();
+  expect(f.log.slice(4)).toEqual(['cover', 'skip', 'before-swap', 'reveal']);
+});
+
+test('a redirected fetch is handed to the browser behind the veil so the redirect fragment survives', async () => {
+  const f = navigationFixture(home());
+  const nav = f.navigate('/', '/about', home(), (event) => { event.to = new URL('https://vcd.test/'); });
+  await nav.preparation.loader();
+  expect(nav.preparation.defaultPrevented).toBe(true);
+  expect(f.log).toEqual(['cover']);
+  const slash = f.navigate('/', '/tapico', caseStudy(), (event) => { event.to = new URL('https://vcd.test/tapico/'); });
+  await slash.preparation.loader();
+  expect(slash.preparation.defaultPrevented).toBe(false);
+});
+
+test('pages with unsupported markup fall back to a covered full-document navigation', async () => {
+  const f = navigationFixture(home());
+  const nav = f.navigate('/', '/tapico', caseStudy().replace('<main', '<template shadowrootmode="open"></template><main'));
+  await nav.preparation.loader();
+  expect(nav.preparation.defaultPrevented).toBe(true);
+  expect(f.log).toEqual(['cover']);
+});
+
+test('the visible-transition diagnostic survives the root attribute swap', async () => {
+  const f = navigationFixture(home(), { overrides: {
+    swapFunctions: { deselectScripts() {}, swapHeadElements() {}, swapRootAttributes() {
+      for (const { name } of [...f.doc.documentElement.attributes]) f.doc.documentElement.removeAttribute(name);
+    } },
+  } });
+  f.doc.documentElement.dataset.devTransition = 'visible';
+  const nav = f.navigate('/', '/tapico', caseStudy());
+  expect(nav.preparation.to.searchParams.get('dev-transition')).toBe('visible');
+  await nav.preparation.loader();
+  await nav.swap();
+  expect(f.doc.documentElement.dataset.devTransition).toBe('visible');
+  expect(f.doc.documentElement.dataset.siteTransition).toBe('pinned');
+  expect(f.doc.documentElement.dataset.siteFrom).toBe('/');
+});
+
+test('unified pages accept any island; other shells keep the editor allow-list', () => {
+  const win = fixture(home());
+  const unified = parse(win, caseStudy().replace('<main', '<astro-island component-url="/src/components/Unknown.tsx"></astro-island><main'));
+  expect(sitePageKind(unified)).toBe('case-study');
+  expect(supportsPersistentPage(unified)).toBe(true);
+  const docs = parse(win, '<body><div id="transition-overlay"></div><div id="site-wrapper"><div data-page-shell data-documentation-page><astro-island component-url="/src/components/Unknown.tsx"></astro-island></div></div></body>');
+  expect(sitePageKind(docs)).toBeUndefined();
+  expect(supportsPersistentPage(docs)).toBe(false);
+});

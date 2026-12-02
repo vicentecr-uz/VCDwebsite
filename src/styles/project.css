@@ -1,17 +1,5 @@
 /* ── Project case study pages (Webflow parity) ─────────────── */
 
-.project-layout {
-  position: relative;
-}
-
-@media (width > 991px) {
-  .project-layout[data-adaptive-sidebar] {
-    width: 100%;
-    max-width: var(--page-max-width);
-    margin-inline: auto;
-  }
-}
-
 .project-page__main {
   display: flex;
   flex-direction: column;
@@ -20,6 +8,28 @@
 
 .project-page__main .section-block[id] {
   scroll-margin-top: 9.5em;
+}
+
+.site-shell .project-page__main {
+  font-size: 1rem;
+  line-height: 1.5;
+  letter-spacing: normal;
+  color: var(--sys-color-on-srf);
+}
+
+.site-shell .project-page__main .section-block[id] {
+  scroll-margin-top: var(--page-top-offset);
+}
+
+.site-shell .project-page__main :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1px solid var(--site-image-outline);
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
 }
 
 /* One-sided stack: spacing lives between siblings, not as padding on each block */
@@ -32,12 +42,10 @@
 /* Header wordmark baseline already contributes one spacing unit before the first stack block. */
 :is(
   .site-header-slot ~ .project-page__main,
-  .site-header-slot ~ .project-layout > .project-page__main,
   .site-header-slot ~ .listing-main
 ) > :first-child[class*='project-stack--'],
 :is(
   .site-header-slot ~ .project-page__main,
-  .site-header-slot ~ .project-layout > .project-page__main,
   .site-header-slot ~ .listing-main
 ) > [data-dev-project-drop-zone] > :first-child[class*='project-stack--'] {
   margin-top: max(0px, calc(var(--project-stack-margin, 0px) - var(--space-unit)));
@@ -2837,28 +2845,20 @@ h3.project-section-title {
   color: var(--sys-color-on-srf);
 }
 
-/*
-  In-page section title visibility by breakpoint.
-  Desktop follows the sidebar gutter. Case studies update the 78.5em
-  fallback at runtime; tablet and mobile retain their 48em split.
-*/
-@media (min-width: 78.5em) {
-  .project-section-title--hide-desktop .project-section-title,
-  .project-section-title--hide-when-sidebar .project-section-title {
+@media (min-width: 56em) {
+  .project-section-title--hide-desktop .project-section-title {
     display: none;
   }
-  html:not(.show-section-nav-editor.is-dev-mode) .project-section-title--hide-desktop + *,
-  html:not(.show-section-nav-editor.is-dev-mode) .project-section-title--hide-when-sidebar + * {
+  html:not(.show-section-nav-editor.is-dev-mode) .project-section-title--hide-desktop + * {
     margin-top: 0 !important;
   }
-  html.show-section-nav-editor.is-dev-mode .project-section-title--hide-desktop .project-section-title,
-  html.show-section-nav-editor.is-dev-mode .project-section-title--hide-when-sidebar .project-section-title {
+  html.show-section-nav-editor.is-dev-mode .project-section-title--hide-desktop .project-section-title {
     display: block;
     opacity: 0.5;
   }
 }
 
-@media (min-width: 48em) and (max-width: 78.4375em) {
+@media (min-width: 48em) and (max-width: 55.9375em) {
   .project-section-title--hide-tablet .project-section-title {
     display: none;
   }

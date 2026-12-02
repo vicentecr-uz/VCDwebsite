@@ -1,0 +1,54 @@
+export const BIO_REVEAL_DURATION = 560;
+export const BIO_MASK_FADE = 28;
+
+const SUMMARY_WINDOW = 0.28;
+const LINE_WINDOW = 0.34;
+const CUSHION_STIFFNESS = 115;
+const CUSHION_DAMPING = 21.5;
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+export const easeOutCubic = (t: number) => 1 - (1 - clamp(t, 0, 1)) ** 3;
+
+export const bioMaskFade = (t: number) => Math.sin(Math.PI * clamp(t, 0, 1)) * BIO_MASK_FADE;
+
+export const bioSummaryAlpha = (progress: number) => clamp(1 - clamp(progress, 0, 1) / SUMMARY_WINDOW, 0, 1);
+
+export function bioLineAlpha(progress: number, index: number, count: number): number {
+  const start = count > 1 ? (index / (count - 1)) * (1 - LINE_WINDOW) : 0;
+  return clamp((clamp(progress, 0, 1) - start) / LINE_WINDOW, 0, 1);
+}
+
+export type RowBox = { top: number; height: number };
+
+export function focalRowIndex(rows: RowBox[], handoffY: number): number {
+  const index = rows.findIndex((row) => row.top + row.height / 2 > handoffY);
+  return index < 0 ? rows.length - 1 : index;
+}
+
+export type CushionState = { y: number; v: number };
+
+export function stepCushionSpring(state: CushionState, elapsedMs: number): CushionState & { settled: boolean } {
+  const dt = clamp(elapsedMs / 1000, 0.001, 0.032);
+  const v = state.v + (-CUSHION_STIFFNESS * state.y - CUSHION_DAMPING * state.v) * dt;
+  const y = state.y + v * dt;
+  return Math.abs(y) < 0.08 && Math.abs(v) < 0.5 ? { y: 0, v: 0, settled: true } : { y, v, settled: false };
+}
+
+export function smoothScrollVelocity(previous: number, deltaY: number, elapsedMs: number): number {
+  const elapsed = Math.max(1, elapsedMs);
+  const instant = (deltaY / Math.min(elapsed, 50)) * 1000;
+  return elapsed > 140 ? instant : previous * 0.35 + instant * 0.65;
+}
+
+export function kickCushionSpring(
+  state: CushionState,
+  direction: 'down' | 'up',
+  velocity: number,
+  released = 0,
+): CushionState {
+  const speed = clamp(Math.abs(velocity), 120, 2600);
+  return direction === 'down'
+    ? { y: state.y, v: state.v - clamp(speed * 0.12, 40, 220) }
+    : { y: state.y - clamp(released, 0, 14), v: state.v - clamp(speed * 0.1, 35, 170) };
+}

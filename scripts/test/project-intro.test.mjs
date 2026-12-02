@@ -11,7 +11,6 @@ import {
   reorderProjectStackSpacingSeams,
   shouldKeepLeadingSpacingSeam,
 } from '../../src/lib/projectStack.ts';
-import { pageColumnStyle } from '../../src/lib/pageColumn.ts';
 import { createScrollDriver, EDGE_SCROLL, resolveGapLaneSide } from '../../src/scripts/sectionReorder.ts';
 import { resolveProjectOutline } from '../../src/lib/projectOutline.ts';
 import { validateProjectOutlineTargets } from '../dev-api-plugins.mjs';
@@ -129,18 +128,6 @@ assert.match(projectCss, /\.project-block\s*\{[^}]*margin-inline: 0 auto;/);
 assert.match(projectCss, /\.project-block--text\s*\{[^}]*max-width: var\(--page-text-max-width\);/);
 assert.match(projectBodyText, /'project-block--text'/);
 assert.match(projectSectionTitle, /'project-block--text'/);
-assert.equal(
-  pageColumnStyle([{ type: 'bodyText' }]),
-  '--page-max-width: var(--page-text-max-width)',
-);
-for (const type of ['projectGrid', 'interactiveDemo', 'codeBlock', 'sabiExample', 'productHero']) {
-  assert.equal(pageColumnStyle([{ type }]), undefined, `${type} uses the media column`);
-}
-assert.equal(
-  pageColumnStyle([{ type: 'imageGrid', constrained: { desktop: 50, tablet: 50, mobile: 50 } }]),
-  '--page-max-width: max(var(--page-text-max-width), calc(var(--page-media-max-width) * 0.5))',
-);
-
 assert.equal(resolveGapLaneSide(100, 200, 124, 1, 'before'), 'before');
 assert.equal(resolveGapLaneSide(100, 200, 125, 1, 'before'), 'after');
 assert.equal(resolveGapLaneSide(100, 200, 176, -1, 'after'), 'after');

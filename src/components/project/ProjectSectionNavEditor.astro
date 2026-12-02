@@ -54,8 +54,8 @@ import SelectField from '../ui/EditorSelectField.astro';
           <button type="button" class="dev-btn dev-btn--ghost dev-btn--fill" data-title-bp="tablet" aria-pressed="true">Tablet</button>
           <button type="button" class="dev-btn dev-btn--ghost dev-btn--fill" data-title-bp="mobile" aria-pressed="true">Mobile</button>
         </div>
-        <button type="button" class="section-nav-editor__preset dev-btn dev-btn--ghost dev-btn--fill" data-nav-hide-sidebar>
-          Hide when sidebar shows
+        <button type="button" class="section-nav-editor__preset dev-btn dev-btn--ghost dev-btn--fill" data-nav-hide-with-outline>
+          Hide when outline shows
         </button>
       </div>
 
@@ -122,7 +122,7 @@ import SelectField from '../ui/EditorSelectField.astro';
     const titleVis = panel.querySelector<HTMLElement>('[data-nav-title-vis]')!;
     const undoButton = panel.querySelector<HTMLButtonElement>('[data-nav-undo]')!;
     const redoButton = panel.querySelector<HTMLButtonElement>('[data-nav-redo]')!;
-    const sidebar = document.querySelector<HTMLElement>('[data-section-sidebar-list]');
+    const outlineList = document.querySelector<HTMLElement>('[data-site-outline-list]');
     const main = document.querySelector<HTMLElement>('[data-section-nav-main]');
     const pendingId = `section-nav:${documentKey}`;
     const touched = new Map<HTMLElement, BlockState>();
@@ -139,7 +139,7 @@ import SelectField from '../ui/EditorSelectField.astro';
     const isActive = () => document.documentElement.classList.contains('show-section-nav-editor')
       && document.documentElement.classList.contains('is-dev-mode');
     const ownsHistoryTarget = (target: Element | null) => isActive()
-      && Boolean(target?.closest('[data-section-nav-block]') || sidebar?.contains(target));
+      && Boolean(target?.closest('[data-section-nav-block]') || outlineList?.contains(target));
     const closePanel = () => {
       panel.hidden = true;
       window.dispatchEvent(new CustomEvent('vcd:dev-edit-close', { detail: { panel } }));
@@ -216,7 +216,6 @@ import SelectField from '../ui/EditorSelectField.astro';
       for (const bp of ['desktop', 'tablet', 'mobile'] as const) {
         block.classList.toggle(`project-section-title--hide-${bp}`, !value[bp]);
       }
-      block.classList.toggle('project-section-title--hide-when-sidebar', !value.desktop);
       block.dataset.devShowTitle = JSON.stringify(value);
     };
     const capture = (block: HTMLElement): BlockState => ({
@@ -324,12 +323,12 @@ import SelectField from '../ui/EditorSelectField.astro';
       const owned = activeBlock ? owningOutlineSection(
         getDevSectionOutline(), activeBlock.id || blockKey(activeBlock), order.map((block) => block.id || blockKey(block)),
       ) : null;
-      sidebar?.querySelectorAll<HTMLElement>('[data-outline-id]').forEach((row) => {
+      outlineList?.querySelectorAll<HTMLElement>('[data-outline-id]').forEach((row) => {
         const selected = isActive() && (row.dataset.outlineKind === 'group'
           ? row.dataset.outlineId === (group || owned?.group)?.id
           : row.dataset.outlineId === (section || owned?.section)?.id);
         row.classList.toggle('is-section-nav-selected', selected);
-        const control = row.matches('[data-section-nav-group]') ? row.querySelector('summary') : row.querySelector('a');
+        const control = row.querySelector(':scope > a');
         if (isActive()) {
           if (selected) control?.setAttribute('aria-current', 'true');
           else control?.removeAttribute('aria-current');
@@ -455,12 +454,12 @@ import SelectField from '../ui/EditorSelectField.astro';
       }, { signal });
     }
     titleVis.addEventListener('click', (event) => {
-      const button = (event.target as Element).closest<HTMLElement>('[data-title-bp], [data-nav-hide-sidebar]');
+      const button = (event.target as Element).closest<HTMLElement>('[data-title-bp], [data-nav-hide-with-outline]');
       if (!button || !activeBlock) return;
       const visibility = readVisibility(activeBlock);
       if (!visibility) return;
       remember(activeBlock);
-      if (button.hasAttribute('data-nav-hide-sidebar')) Object.assign(visibility, { desktop: false, tablet: true, mobile: true });
+      if (button.hasAttribute('data-nav-hide-with-outline')) Object.assign(visibility, { desktop: false, tablet: true, mobile: true });
       else {
         const bp = button.dataset.titleBp as keyof ShowTitle;
         visibility[bp] = !visibility[bp];
@@ -472,7 +471,7 @@ import SelectField from '../ui/EditorSelectField.astro';
     undoButton.addEventListener('click', undo, { signal });
     redoButton.addEventListener('click', () => { void historyScope?.redo().catch(reportHistoryError); }, { signal });
     panel.querySelector('[data-nav-done]')!.addEventListener('click', closePanel, { signal });
-    sidebar?.addEventListener('click', (event) => {
+    outlineList?.addEventListener('click', (event) => {
       if (!isActive()) return;
       const target = event.target as Element;
       const row = target.closest<HTMLElement>('[data-outline-id]');
@@ -494,7 +493,7 @@ import SelectField from '../ui/EditorSelectField.astro';
     document.addEventListener('click', (event) => {
       if (!isActive()) return;
       const target = event.target as Element;
-      if (target.closest('[data-dev-overlay], .section-sidebar-nav, .site-header, .dev-text-actions')) return;
+      if (target.closest('[data-dev-overlay], .dev-text-actions')) return;
       const block = target.closest<HTMLElement>('[data-section-nav-block]');
       if (!block || !blocks().includes(block)) return;
       event.preventDefault();

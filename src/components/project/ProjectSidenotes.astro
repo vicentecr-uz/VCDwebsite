@@ -152,15 +152,15 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     color: var(--sys-color-on-srf-variant);
   }
   @media (min-width: 69.5em) {
-    :global(.sidenotes:not(.documentation-page *, .writeup-page:has(.writeup-contents) *)) .sidenotes__row {
+    :global(.sidenotes:not(.documentation-page *)) .sidenotes__row {
       display: grid;
       grid-template-columns: min(100%, var(--page-text-max-width)) 13rem;
       align-items: start;
       gap: 2rem;
     }
-    :global(.sidenotes:not(.documentation-page *, .writeup-page:has(.writeup-contents) *)) .sidenotes__marker--reference { display: inline-block; }
-    :global(.sidenotes:not(.documentation-page *, .writeup-page:has(.writeup-contents) *)) .sidenotes__marker--toggle { display: none; }
-    :global(.sidenotes:not(.documentation-page *, .writeup-page:has(.writeup-contents) *)) .sidenotes__note {
+    :global(.sidenotes:not(.documentation-page *)) .sidenotes__marker--reference { display: inline-block; }
+    :global(.sidenotes:not(.documentation-page *)) .sidenotes__marker--toggle { display: none; }
+    :global(.sidenotes:not(.documentation-page *)) .sidenotes__note {
       grid-template-rows: 1fr;
       margin-top: 0.25em;
       visibility: visible;

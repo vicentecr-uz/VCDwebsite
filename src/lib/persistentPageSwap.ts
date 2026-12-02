@@ -41,6 +41,10 @@ function syncDocumentationSidebar(current: Element, incoming: Element) {
   }
 }
 
+export function sitePageKind(doc: Document) {
+  return doc.querySelector<HTMLElement>('#site-wrapper > [data-page-shell][data-site-page]')?.dataset.sitePage;
+}
+
 export function persistentPageParts(doc: Document) {
   const wrapper = doc.getElementById('site-wrapper');
   const page = wrapper?.querySelector<HTMLElement>(':scope > [data-page-shell]');
@@ -48,11 +52,13 @@ export function persistentPageParts(doc: Document) {
   const backdrop = page?.querySelector<HTMLElement>(':scope > .header-menu-backdrop');
   const sidebar = page?.querySelector<HTMLElement>(':scope > .documentation-sidebar');
   const overlay = doc.getElementById('transition-overlay');
-  return wrapper && page && overlay && ((header && backdrop) || page.hasAttribute('data-documentation-page')) ? { wrapper, page, header, backdrop, sidebar, overlay } : null;
+  const shell = (header && backdrop) || page?.hasAttribute('data-documentation-page') || page?.hasAttribute('data-site-page');
+  return wrapper && page && overlay && shell ? { wrapper, page, header, backdrop, sidebar, overlay } : null;
 }
 
 export function supportsPersistentPage(doc: Document) {
   if (!persistentPageParts(doc) || doc.querySelector('template[shadowrootmode]')) return false;
+  if (sitePageKind(doc)) return true;
   return [...doc.querySelectorAll('astro-island')].every((island) =>
     /^(?:\/src\/components\/base-ui\/EditorSelect\.tsx|\/_astro\/EditorSelect\.[A-Za-z0-9_-]+\.js)(?:\?.*)?$/.test(island.getAttribute('component-url') ?? ''),
   );

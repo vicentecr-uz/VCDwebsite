@@ -1,0 +1,240 @@
+import { afterEach, expect, test } from 'bun:test';
+import { Window } from 'happy-dom';
+import { mountHomeBio } from '../../src/scripts/homeBio';
+import { currentHomeStage, mountHomeStage } from '../../src/scripts/homeStage';
+
+const globals = ['window', 'document', 'Element', 'Node', 'HTMLElement', 'Event', 'CustomEvent', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle'];
+const windows: Window[] = [];
+const cleanups: Array<() => void> = [];
+let originals: Map<string, PropertyDescriptor | undefined> | undefined;
+
+function fixture(options: { url?: string; desktop?: boolean; from?: string } = {}) {
+  originals = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const win = new Window({ url: options.url ?? 'https://vcd.test/' });
+  windows.push(win);
+  win.matchMedia = ((query: string) => ({
+    matches: query.includes('min-width') ? options.desktop !== false : false,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as never;
+  const animations = recordAnimations(win);
+  for (const key of ['window', 'document', 'Element', 'Node', 'HTMLElement', 'Event', 'CustomEvent']) {
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: key === 'window' ? win : (win as never)[key] });
+  }
+  Object.assign(globalThis, {
+    requestAnimationFrame: win.requestAnimationFrame.bind(win),
+    cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
+    getComputedStyle: win.getComputedStyle.bind(win),
+  });
+  const slugs = ['tapico', 'knife', 'sabi-input', 'loader'];
+  const hrefs: Record<string, string> = { 'sabi-input': '/sabi' };
+  win.document.body.innerHTML = `
+    <div data-site-page="home">
+      <main id="main-content" data-site-rail-body>
+        <section id="bio" data-home-bio data-expanded="false">
+          <div data-bio-stage>
+            <div data-bio-summary><div data-bio-text><p>Summary.</p></div><button data-bio-toggle aria-label="Show more">+</button></div>
+            <div data-bio-full inert><div data-bio-text><p>One.</p><p>Two.</p></div><button data-bio-toggle aria-label="Show less">−</button></div>
+          </div>
+        </section>
+        <ul>${slugs.map((slug) => `<li data-site-row="${slug}"><a href="${hrefs[slug] ?? `/${slug}`}">${slug}</a></li>`).join('')}</ul>
+      </main>
+      <div data-home-stage><div data-site-stage>
+        ${slugs.map((slug, index) => `<div data-stage-slide="${slug}" data-stage-kind="${slug === 'sabi-input' ? 'specimen' : 'cover'}" data-stage-mode="image"${index === 0 ? ' data-active' : ''}><div data-stage-inner></div></div>`).join('')}
+      </div></div>
+    </div>`;
+  if (options.from) win.document.documentElement.dataset.siteFrom = options.from;
+  const root = win.document.querySelector('[data-site-page="home"]') as unknown as HTMLElement;
+  const rows = [...root.querySelectorAll<HTMLElement>('[data-site-row]')];
+  rows.forEach((row, index) => {
+    row.getBoundingClientRect = () => ({ top: 300 + index * 44, height: 44 }) as DOMRect;
+  });
+  const frame = root.querySelector<HTMLElement>('[data-site-stage]')!;
+  frame.getBoundingClientRect = () => ({ top: 32, bottom: 236 }) as DOMRect;
+  const active = (attribute: string) => [...root.querySelectorAll<HTMLElement>(`[${attribute}][data-active]`)]
+    .map((element) => element.getAttribute(attribute));
+  return { win, root, rows, frame, active, animations };
+}
+
+afterEach(async () => {
+  cleanups.splice(0).forEach((cleanup) => cleanup());
+  await Promise.all(windows.splice(0).map((win) => win.happyDOM.close()));
+  for (const [key, descriptor] of originals ?? []) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+type Recorded = { target: HTMLElement; keyframes: Keyframe[]; options: KeyframeAnimationOptions; cancelled: boolean; onfinish: (() => void) | null };
+
+function recordAnimations(win: Window) {
+  const recorded: Recorded[] = [];
+  (win.HTMLElement.prototype as unknown as { animate: unknown }).animate = function animate(
+    this: HTMLElement,
+    keyframes: Keyframe[],
+    options: KeyframeAnimationOptions,
+  ) {
+    const entry: Recorded = { target: this, keyframes, options, cancelled: false, onfinish: null };
+    recorded.push(entry);
+    return {
+      cancel() { entry.cancelled = true; },
+      set onfinish(handler: (() => void) | null) { entry.onfinish = handler; },
+    };
+  };
+  return recorded;
+}
+
+test('mounts on the server-rendered slide and exposes the controller to other modules', () => {
+  const { root, active } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  expect(currentHomeStage()).toBe(stage);
+  expect(stage.activeSlug).toBe('tapico');
+  expect(active('data-site-row')).toEqual(['tapico']);
+  expect(active('data-stage-slide')).toEqual(['tapico']);
+  stage.destroy();
+  expect(currentHomeStage()).toBeNull();
+});
+
+test('activate switches the row and the slide together and ignores unknown projects', () => {
+  const { root, active } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  stage.activate('knife');
+  expect(stage.activeSlug).toBe('knife');
+  expect(active('data-site-row')).toEqual(['knife']);
+  expect(active('data-stage-slide')).toEqual(['knife']);
+  stage.activate('missing');
+  expect(stage.activeSlug).toBe('knife');
+});
+
+test('returning from a project page shows that project straight away', () => {
+  const { root, active, animations } = fixture({ from: '/sabi/' });
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  expect(stage.activeSlug).toBe('sabi-input');
+  expect(active('data-stage-slide')).toEqual(['sabi-input']);
+  expect(animations).toEqual([]);
+});
+
+test('crossfades on a rising layer, holds the outgoing slide, then buries it when the incoming fade ends', () => {
+  const { root, animations } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  const slide = (slug: string) => root.querySelector<HTMLElement>(`[data-stage-slide="${slug}"]`)!;
+  stage.activate('knife');
+
+  const of = (target: HTMLElement) => animations.filter((entry) => entry.target === target);
+  const [leave] = of(slide('tapico'));
+  const [leaveInner] = of(slide('tapico').firstElementChild as HTMLElement);
+  const [enter] = of(slide('knife'));
+  const [enterInner] = of(slide('knife').firstElementChild as HTMLElement);
+  expect(leave.keyframes).toEqual([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.45 }, { opacity: 0, offset: 1 }]);
+  expect(leave.options).toEqual({ duration: 468, easing: 'ease-out', fill: 'forwards' });
+  expect(leaveInner.keyframes).toEqual([{ transform: 'scale(1)', filter: 'blur(0px)' }, { transform: 'scale(0.985)', filter: 'blur(8px)' }]);
+  expect(enter.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+  expect(enter.options).toEqual({ duration: 442, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  expect(enterInner.keyframes).toEqual([
+    { transform: 'scale(1.03)', filter: 'blur(12px) brightness(1.18) contrast(0.86)' },
+    { transform: 'scale(1)', filter: 'blur(0px) brightness(1) contrast(1)' },
+  ]);
+  expect(enterInner.options).toEqual({ duration: 520, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  expect(slide('tapico').hasAttribute('data-leaving')).toBe(true);
+  const firstLayer = Number(slide('knife').style.zIndex);
+
+  stage.activate('loader');
+  expect(Number(slide('loader').style.zIndex)).toBeGreaterThan(firstLayer);
+  enter.onfinish?.();
+  expect(slide('tapico').hasAttribute('data-leaving')).toBe(true);
+
+  of(slide('loader'))[0].onfinish?.();
+  expect([slide('tapico'), slide('knife')].map((element) => [element.hasAttribute('data-leaving'), element.style.zIndex])).toEqual([[false, ''], [false, '']]);
+  expect(leave.cancelled && leaveInner.cancelled && enter.cancelled).toBe(true);
+  expect(of(slide('loader'))[0].cancelled).toBe(false);
+});
+
+test('keyboard focus follows the row until an editor pins the stage', () => {
+  const { win, root, rows } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  const focus = (index: number) => rows[index].querySelector('a')!.dispatchEvent(new win.Event('focusin', { bubbles: true }) as never);
+  focus(1);
+  expect(stage.activeSlug).toBe('knife');
+  stage.pin('loader');
+  expect(stage.activeSlug).toBe('loader');
+  focus(0);
+  expect(stage.activeSlug).toBe('loader');
+  stage.pin(null);
+  focus(0);
+  expect(stage.activeSlug).toBe('tapico');
+});
+
+test('mouse hover waits for intent, then regroups instantly, and yields while the bio moves the layout', async () => {
+  const { win, root, rows } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  const over = (index: number) => {
+    const event = new win.Event('pointerover', { bubbles: true });
+    Object.assign(event, { pointerType: 'mouse' });
+    rows[index].querySelector('a')!.dispatchEvent(event as never);
+  };
+  over(1);
+  expect(stage.activeSlug).toBe('tapico');
+  await wait(110);
+  expect(stage.activeSlug).toBe('knife');
+  over(3);
+  expect(stage.activeSlug).toBe('loader');
+
+  const bio = root.querySelector<HTMLElement>('[data-home-bio]')!;
+  cleanups.push(mountHomeBio(bio));
+  bio.querySelector<HTMLElement>('[data-bio-toggle]')!.dispatchEvent(new win.Event('click', { bubbles: true }) as never);
+  over(0);
+  await wait(110);
+  expect(stage.activeSlug).toBe('loader');
+});
+
+test('below the desktop breakpoint the row under the stage drives it', () => {
+  const { win, root, rows } = fixture({ desktop: false });
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  expect(stage.activeSlug).toBe('tapico');
+  rows.forEach((row, index) => {
+    row.getBoundingClientRect = () => ({ top: 150 + index * 44, height: 44 }) as DOMRect;
+  });
+  win.dispatchEvent(new win.Event('resize') as never);
+  expect(stage.activeSlug).toBe('sabi-input');
+});
+
+test('refresh re-reads the stage media of the active slide', () => {
+  const { root } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  const slide = root.querySelector<HTMLElement>('[data-stage-slide="tapico"]')!;
+  slide.dataset.stageMode = 'video';
+  slide.dataset.stageVideo = '/images/clip.mp4';
+  stage.refresh('tapico');
+  const video = slide.querySelector('video')!;
+  expect(video.getAttribute('src')).toBe('/images/clip.mp4');
+  expect(video.muted && video.loop && video.hasAttribute('playsinline')).toBe(true);
+  expect(video.parentElement?.hasAttribute('data-stage-inner')).toBe(true);
+  slide.dataset.stageMode = 'image';
+  stage.refresh('tapico');
+  expect(slide.querySelector('video')).toBeNull();
+});
+
+test('the bio opens from its hash with the collapsed pane inert, and toggles back', () => {
+  const { win, root } = fixture({ url: 'https://vcd.test/#bio' });
+  const bio = root.querySelector<HTMLElement>('[data-home-bio]')!;
+  cleanups.push(mountHomeBio(bio));
+  const summary = bio.querySelector<HTMLElement>('[data-bio-summary]')!;
+  const full = bio.querySelector<HTMLElement>('[data-bio-full]')!;
+  expect(bio.dataset.expanded).toBe('true');
+  expect(bio.dataset.animating).toBeUndefined();
+  expect([summary.inert, full.inert]).toEqual([true, false]);
+  full.querySelector<HTMLElement>('[data-bio-toggle]')!.dispatchEvent(new win.Event('click', { bubbles: true }) as never);
+  expect(bio.dataset.expanded).toBe('false');
+  expect(bio.dataset.animating).toBe('true');
+  expect([summary.inert, full.inert]).toEqual([false, true]);
+});

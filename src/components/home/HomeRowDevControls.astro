@@ -1,0 +1,33 @@
+---
+import Badge from '../ui/Badge.astro';
+import Button from '../ui/Button.astro';
+import settingsIcon from 'lucide-static/icons/settings.svg?raw';
+import { sizeIcon } from '../../lib/icons';
+import type { ProjectStatus } from '../../lib/projects';
+
+interface Props {
+  control: 'status' | 'settings';
+  slug: string;
+  title: string;
+  status: ProjectStatus;
+}
+
+const { control, slug, title, status } = Astro.props;
+const statusLabels: Partial<Record<ProjectStatus, string>> = { draft: 'Draft', teaser: 'Teaser', image: 'Image' };
+const statusLabel = statusLabels[status] ?? '';
+---
+
+{control === 'status' ? (
+  <Badge class="home-list__status" label={statusLabel} data-dev-row-status hidden={!statusLabel} />
+) : (
+  <Button
+    emphasis="ghost"
+    label=""
+    class="home-list__settings"
+    aria-label={`Page settings for ${title}`}
+    aria-haspopup="dialog"
+    data-dev-project-settings={slug}
+    data-dev-mode-only
+    hidden
+  ><span slot="icon" set:html={sizeIcon(settingsIcon, 14)} /></Button>
+)}

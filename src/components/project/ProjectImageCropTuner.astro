@@ -1147,7 +1147,10 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       };
     };
 
+    let hostHome: { parent: Node; next: Node | null } | null = null;
+
     const closePanel = () => {
+      if (hostHome) return;
       const panel = tuner.closest<HTMLElement>('[data-dev-panel-key]');
       if (!panel || panel.hidden) return;
       panel.hidden = true;
@@ -1257,7 +1260,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
           delete target.dataset.devCoverEmpty;
         }
         const item = target.closest('[data-dev-project-slug]');
-        const slug = item?.getAttribute('data-dev-project-slug');
+        const slug = item?.getAttribute('data-dev-project-slug') ?? target.dataset.devListingSlug;
         if (slug) {
           window.dispatchEvent(new CustomEvent('vcd:dev-listing-src', {
             detail: {
@@ -2736,6 +2739,34 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         ?? trigger?.closest('.project-grid__item')?.querySelector<HTMLElement>('[data-dev-image-target]')
         ?? null;
       if (target) selectTarget(target, true);
+    }) as EventListener);
+
+    pageScope.listen(window, 'vcd:dev-crop-host', ((event: CustomEvent<{ target?: HTMLElement; host?: HTMLElement }>) => {
+      const { target, host } = event.detail ?? {};
+      if (host && target) {
+        if (editingSession) teardownEditSession();
+        hostHome ??= { parent: tuner.parentNode!, next: tuner.nextSibling };
+        host.append(tuner);
+        selectTarget(target, true);
+        return;
+      }
+      if (!hostHome) return;
+      teardownEditSession();
+      hostHome.parent.insertBefore(tuner, hostHome.next);
+      hostHome = null;
+    }) as EventListener);
+
+    pageScope.listen(window, 'vcd:dev-crop-hosted', ((event: CustomEvent<{ action?: 'commit' | 'revert' | 'undo' | 'redo' | 'dirty'; dirty?: boolean; blocked?: boolean }>) => {
+      const detail = event.detail;
+      if (!hostHome || !editingSession || !detail) return;
+      if (detail.action === 'undo') undoLocal();
+      else if (detail.action === 'redo') redoLocal();
+      else if (detail.action === 'revert') revertButton.click();
+      else {
+        syncDraftDirty();
+        detail.dirty = draftDirty || replacementPending;
+        if (detail.action === 'commit' && detail.dirty) detail.blocked = saveDraft() !== true;
+      }
     }) as EventListener);
 
     pageScope.listen(window, 'vcd:dev-image-replace', ((event: CustomEvent<{

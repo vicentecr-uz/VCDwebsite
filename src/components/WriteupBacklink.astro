@@ -1,11 +1,7 @@
 ---
-import cornerUpLeftIcon from 'lucide-static/icons/corner-up-left.svg?raw';
-import arrowRightIcon from 'lucide-static/icons/arrow-right.svg?raw';
-
 interface Props {
   href: string;
   label: string;
-  /** `back` leads with the return arrow; `next` trails a forward arrow. */
   direction?: 'back' | 'next';
   [key: string]: any;
 }
@@ -13,41 +9,52 @@ interface Props {
 const { href, label, direction = 'back', ...rest } = Astro.props;
 ---
 
-<a href={href} class="writeup-backlink" {...rest}>
-  {direction === 'back' && <span class="writeup-backlink__icon" aria-hidden="true" set:html={cornerUpLeftIcon} />}
+<a href={href} class:list={['writeup-backlink', `writeup-backlink--${direction}`]} {...rest}>
+  {direction === 'back' && <span class="writeup-backlink__arrow" aria-hidden="true">←</span>}
   <span class="writeup-backlink__label">{label}</span>
-  {direction === 'next' && <span class="writeup-backlink__icon" aria-hidden="true" set:html={arrowRightIcon} />}
+  {direction === 'next' && <span class="writeup-backlink__arrow" aria-hidden="true">→</span>}
 </a>
 
 <style>
   .writeup-backlink {
     position: relative;
     display: inline-flex;
-    align-items: center;
-    gap: calc(var(--space-unit) * 0.5);
+    align-items: baseline;
+    gap: 0.45em;
     color: var(--sys-color-on-srf-subtle);
     text-decoration: none;
     transition: color 150ms ease;
   }
 
+  .writeup-backlink--next {
+    color: var(--sys-color-on-srf-variant);
+    text-align: end;
+  }
+
   .writeup-backlink::before {
     content: '';
     position: absolute;
-    inset: -8px;
+    inset: -0.625rem -0.5rem;
   }
 
-  .writeup-backlink__icon {
-    display: inline-flex;
-  }
-
-  :global(.writeup-backlink__icon svg) {
-    width: 1em;
-    height: 1em;
+  .writeup-backlink__arrow {
+    flex: none;
+    transition: transform 150ms cubic-bezier(0.2, 0, 0, 1);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .writeup-backlink:hover {
       color: var(--sys-color-on-srf);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .writeup-backlink--back:hover .writeup-backlink__arrow {
+      transform: translateX(-2px);
+    }
+
+    .writeup-backlink--next:hover .writeup-backlink__arrow {
+      transform: translateX(2px);
     }
   }
 

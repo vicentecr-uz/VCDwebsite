@@ -1,0 +1,32 @@
+---
+import WriteupBacklink from '../WriteupBacklink.astro';
+
+interface Props {
+  indexHref?: string;
+  indexLabel?: string;
+  next?: { href: string; title: string };
+  label?: string;
+}
+
+const { indexHref = '/', indexLabel = 'Index', next, label = 'Projects' } = Astro.props;
+---
+
+<nav class="project-pager" aria-label={label}>
+  <WriteupBacklink href={indexHref} label={indexLabel} data-index-link />
+  {next && <WriteupBacklink href={next.href} label={next.title} direction="next" rel="next" />}
+</nav>
+
+<style>
+  .project-pager {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: calc(var(--space-unit) * 2);
+    margin-top: var(--space-section);
+    padding-top: var(--space-unit);
+    border-top: 1px solid var(--site-hairline);
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    letter-spacing: var(--text-body-tracking);
+  }
+</style>

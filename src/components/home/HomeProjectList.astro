@@ -1,0 +1,68 @@
+---
+import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
+import { siteIndexEntries, type SiteIndexGrid } from '../../lib/siteIndex';
+import SiteAnnotationLayer from '../project/SiteAnnotationLayer.astro';
+import HomeRowDevControls from './HomeRowDevControls.astro';
+import '../../styles/project.css';
+import '../../styles/site.css';
+import '../../styles/home.css';
+
+interface Props {
+  title: string;
+  grid: SiteIndexGrid;
+  documentKey?: string;
+  sectionPath?: Array<string | number>;
+  spacing?: ProjectStackSpacing;
+  contentId?: string;
+  annotations?: unknown;
+}
+
+const { title, grid, documentKey, sectionPath, spacing = 'group', contentId, annotations } = Astro.props;
+const editable = import.meta.env.DEV && documentKey && sectionPath;
+const entries = siteIndexEntries(grid);
+const headingId = `home-list-${contentId ?? grid}`;
+const dev = import.meta.env.DEV;
+---
+
+<section
+  class:list={['project-block', 'project-block--text', 'home-list', projectStackClass(spacing)]}
+  data-home-list={grid}
+  data-dev-listing-grid={dev ? grid : undefined}
+  aria-labelledby={headingId}
+  {...(spacingDevAttrs(documentKey, sectionPath, spacing, { contentId }) ?? {})}
+  data-dev-section-deletable={editable ? 'projectList' : undefined}
+  data-site-annotation-section-id={contentId}
+  data-site-annotation-document={import.meta.env.DEV ? documentKey : undefined}
+>
+  <h2
+    id={headingId}
+    class="site-heading"
+    data-dev-text-document={editable ? documentKey : undefined}
+    data-dev-text-path={editable ? JSON.stringify([...sectionPath, 'title']) : undefined}
+    data-dev-text-kind={editable ? 'text' : undefined}
+  >{title}</h2>
+  <ul class="home-list__rows" role="list">
+    {entries.map((entry) => (
+      <li data-site-row={entry.slug} data-status={entry.listing.status} data-dev-project-slug={dev ? entry.slug : undefined}>
+        <a class="home-list__link" href={entry.href}>
+          <span class="home-list__row">
+            <span
+              class="home-list__title"
+              data-site-row-title
+              data-dev-project-title={dev ? '' : undefined}
+              data-placeholder={dev ? 'Title' : undefined}
+            >{entry.title}</span>
+            {dev && <HomeRowDevControls control="status" slug={entry.slug} title={entry.title} status={entry.listing.status} />}
+            <span
+              class="home-list__date"
+              data-dev-project-subtitle={dev ? '' : undefined}
+              data-placeholder={dev ? (grid === 'play' ? 'Meta' : 'Year') : undefined}
+            >{entry.dateLabel}</span>
+          </span>
+        </a>
+        {dev && <HomeRowDevControls control="settings" slug={entry.slug} title={entry.title} status={entry.listing.status} />}
+      </li>
+    ))}
+  </ul>
+  {contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}
+</section>

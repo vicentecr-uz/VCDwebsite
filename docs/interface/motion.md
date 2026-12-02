@@ -14,4 +14,20 @@ Room an animation needs (a rise, an overshoot, a shadow) lives inside the animat
 
 ## Page transitions
 
-Page navigation starts with `#transition-overlay` opaque. On initial load, a small inline controller fades it out over `0.25s` after fonts and viewport-visible LQIP/thumb images are ready and one painted frame has elapsed, with a four-second fallback; the deferred transition module adopts that state without re-covering the page. Preview upgrades begin as the fade starts. There is no minimum hold. Outgoing navigation fades in over `0.25s`, and the CSS five-second safety reveal remains if JavaScript fails. In dev, `?dev-transition=visible` keeps the page visible while preserving the readiness boundary. Internal links carry the query forward. A production build honors the no-veil query only on loopback hosts for local performance capture; deployed hosts ignore it. Passive `vcd:` User Timing marks align readiness and fade events with browser Performance traces.
+Unified pages (home, case study, write-up) move between each other with same-document view transitions, not the veil; the decision table, names and lifecycle are in [state machines](../state-machines.md#site-transitions). Desktop uses **Quiet** toward or from a write-up and **Pinned** between home and case studies; below `56em` and under reduced motion every pair uses **Fade**.
+
+| Part | Out | In |
+|---|---|---|
+| Root (Quiet, Fade) | fade 200ms `cubic-bezier(0.4, 0, 1, 1)` | fade 300ms `cubic-bezier(0, 0, 0.2, 1)` after 200ms |
+| Root (Pinned) | fade 160ms | fade 280ms after 90ms |
+| Masthead group (Quiet) | moves 560ms forward, 480ms back, `cubic-bezier(0.22, 1, 0.36, 1)`; old image blur-fades out 220ms `cubic-bezier(0.4, 0, 1, 1)`, new in 340ms `cubic-bezier(0, 0, 0.2, 1)` after 140ms; snapshots `width: auto; height: auto; mix-blend-mode: normal` | |
+| Rail (Quiet) | 6px blur-fade, gone by 45% of 560ms | 6px blur-fade over the last 80% of 480ms after 120ms |
+| Stage (Quiet) | 10px blur-fade 320ms | 10px blur-fade 460ms after 220ms |
+| Aside (Quiet) | 6px blur-fade 180ms | 6px blur-fade 360ms after 280ms |
+| Article (Quiet) | fade 200ms | fade 380ms after 220ms |
+| Masthead and rail (Pinned) | stay; rail content blur-fades 200ms | rail content blur-fades in 300ms after 90ms |
+| Title and media morph (Pinned) | 440ms / 480ms forward, 360ms / 400ms back, `cubic-bezier(0.22, 1, 0.36, 1)` | |
+
+Nothing translates in place; only the masthead group and the Pinned morphs move. Reduced motion removes those and the blurs and keeps the root fade.
+
+Every other navigation uses the page veil. Page navigation starts with `#transition-overlay` opaque. On initial load, a small inline controller fades it out over `0.25s` after fonts and viewport-visible LQIP/thumb images are ready and one painted frame has elapsed, with a four-second fallback; the deferred transition module adopts that state without re-covering the page. Preview upgrades begin as the fade starts. There is no minimum hold. Outgoing navigation fades in over `0.25s`, and the CSS five-second safety reveal remains if JavaScript fails. On unified pages the masthead stays above the veil whenever both pages have one. In dev, `?dev-transition=visible` keeps the page visible while preserving the readiness boundary. Internal links carry the query forward. A production build honors the no-veil query only on loopback hosts for local performance capture; deployed hosts ignore it. Passive `vcd:` User Timing marks align readiness and fade events with browser Performance traces.

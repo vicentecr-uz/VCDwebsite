@@ -1,7 +1,8 @@
 import { swapFunctions } from 'astro:transitions/client';
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from 'astro:transitions/client';
-import { persistentPageParts, supportsPersistentPage, swapPageContent } from '../lib/persistentPageSwap';
+import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../lib/persistentPageSwap';
 import { setIntroFoldOffsets } from '../lib/safeVh';
+import { prepareSiteTransition } from './siteTransitions';
 
 type Hooks = {
   cover: () => Promise<void>;
@@ -16,6 +17,9 @@ export function installPersistentNavigation(hooks: Hooks) {
   let swapped = false;
   let skipVeil = false;
   let preserveTitleMotion = false;
+  let siteTransition: Awaited<ReturnType<typeof prepareSiteTransition>> | undefined;
+  let viewing: typeof siteTransition;
+  const root = document.documentElement;
   const headerVisibleForTitleMotion = () => {
     const header = document.querySelector<HTMLElement>('.site-header');
     if (!header || header.classList.contains('is-scrolled-hidden')) return false;
@@ -30,7 +34,7 @@ export function installPersistentNavigation(hooks: Hooks) {
     return true;
   };
   const unseenIntro = (url: URL) => {
-    if (!/^\/(?:digital\/?)?$/.test(url.pathname)) return false;
+    if (url.pathname !== '/') return false;
     try { return sessionStorage.getItem('vcd:home-intro-seen') !== 'true'; } catch { return true; }
   };
   const announceTitle = (title?: string, animateTitle = preserveTitleMotion) => {
@@ -45,6 +49,8 @@ export function installPersistentNavigation(hooks: Hooks) {
     if (event.defaultPrevented) return;
     navigation = event;
     swapped = false;
+    siteTransition = undefined;
+    delete root.dataset.siteFrom;
     const fadeHeader = event.sourceElement instanceof HTMLElement && event.sourceElement.hasAttribute('data-header-navigation-fade');
     const preserveTitleMotionForNavigation = !fadeHeader && headerVisibleForTitleMotion();
     preserveTitleMotion = preserveTitleMotionForNavigation;
@@ -55,34 +61,47 @@ export function installPersistentNavigation(hooks: Hooks) {
     const title = (event.sourceElement as HTMLElement | undefined)?.dataset.headerNavigationTitle;
     announceTitle(title, preserveTitleMotionForNavigation);
     const outgoingDocs = Boolean(document.querySelector('[data-page-shell][data-documentation-page]'));
-    // Unannotated links need destination markup before deciding whether the header persists.
     let covered = outgoingDocs || (!title && !fadeHeader) ? undefined : hooks.cover();
-    const cancel = () => hooks.cancel(!covered);
+    const cancel = () => {
+      siteTransition?.finish();
+      siteTransition = undefined;
+      hooks.cancel(!covered);
+    };
     queueMicrotask(() => {
       if (event.defaultPrevented && navigation === event) cancel();
     });
     const loader = event.loader;
+    const route = (url: URL) => url.pathname.replace(/\/+$/, '') + url.search;
+    const requested = route(event.to);
     event.loader = async () => {
       try {
         await loader();
         if (event.signal.aborted) return;
-        // Astro cancels routing after loading a page without ClientRouter; cover before its full-page fallback.
-        const loadedWithoutRouter = event.newDocument !== document && !event.newDocument.querySelector('[name="astro-view-transitions-enabled"]');
-        if (event.defaultPrevented && !loadedWithoutRouter) return;
+        const redirected = route(event.to) !== requested;
+        if (redirected) event.preventDefault();
+        const fullDocument = redirected || (event.newDocument !== document && !event.newDocument.querySelector('[name="astro-view-transitions-enabled"]'));
+        if (event.defaultPrevented && !fullDocument) return;
         if (!event.newDocument.querySelector('.site-header-slot')) {
           preserveTitleMotion = false;
           announceTitle(undefined, false);
         }
+        const persistent = !fullDocument && supportsPersistentPage(document) && supportsPersistentPage(event.newDocument);
+        if (persistent && sitePageKind(document) && sitePageKind(event.newDocument) && 'startViewTransition' in document) {
+          const transition = await prepareSiteTransition(event);
+          if (event.signal.aborted || event.defaultPrevented || navigation !== event) { transition.finish(); return; }
+          siteTransition = transition;
+          event.signal.addEventListener('abort', () => { if (viewing !== transition) transition.finish(); }, { once: true });
+          skipVeil = true;
+          return;
+        }
+        root.toggleAttribute('data-site-masthead-veiled', Boolean(document.querySelector('[data-site-masthead]')) !== Boolean(event.newDocument.querySelector('[data-site-masthead]')));
         const incomingDocs = Boolean(event.newDocument.querySelector('[data-page-shell][data-documentation-page]'));
         if ((!outgoingDocs || !incomingDocs) && !covered) covered = hooks.cover();
         if (covered) await covered;
         if (event.signal.aborted || event.defaultPrevented) return;
-        const parts = persistentPageParts(event.newDocument);
-        // Only lifecycle-supported editor islands join the retained public shell.
-        if (!parts || !supportsPersistentPage(document) || !supportsPersistentPage(event.newDocument)) {
-          event.preventDefault(); return;
-        }
-        if (!title && parts.header) announceTitle(parts.header.querySelector('.header-trigger__wordmark--page')?.textContent?.trim(), preserveTitleMotionForNavigation);
+        if (!persistent) { event.preventDefault(); return; }
+        const header = persistentPageParts(event.newDocument)!.header;
+        if (!title && header) announceTitle(header.querySelector('.header-trigger__wordmark--page')?.textContent?.trim(), preserveTitleMotionForNavigation);
         skipVeil = outgoingDocs && incomingDocs;
       } catch (error) {
         if (!event.signal.aborted) { cancel(); event.preventDefault(); }
@@ -95,24 +114,32 @@ export function installPersistentNavigation(hooks: Hooks) {
 
   document.addEventListener('astro:before-swap', ((event: TransitionBeforeSwapEvent) => {
     void event.viewTransition.ready.catch(() => {});
-    event.viewTransition.skipTransition();
+    const transition = siteTransition;
+    viewing = transition;
+    if (transition) void event.viewTransition.finished.then(transition.finish, transition.finish);
+    else event.viewTransition.skipTransition();
     event.swap = () => {
       const nextHeader = persistentPageParts(event.newDocument)!.header;
       hooks.beforeSwap();
       const active = document.activeElement;
       if (active instanceof HTMLElement && active.closest('.site-header')) active.blur();
       swapFunctions.deselectScripts(event.newDocument);
-      const safeVh = document.documentElement.style.getPropertyValue('--vh-safe');
+      const safeVh = root.style.getPropertyValue('--vh-safe');
+      const retained = ['data-dev-transition', 'data-site-masthead-veiled'].filter((name) => root.hasAttribute(name)).map((name) => [name, root.getAttribute(name)!]);
       swapFunctions.swapRootAttributes(event.newDocument);
-      if (safeVh) document.documentElement.style.setProperty('--vh-safe', safeVh);
-      if (preserveTitleMotion && !unseenIntro(event.to)) document.documentElement.dataset.headerNavigation = '';
-      else document.documentElement.removeAttribute('data-header-navigation');
+      if (safeVh) root.style.setProperty('--vh-safe', safeVh);
+      for (const [name, value] of retained) root.setAttribute(name, value);
+      root.dataset.siteFrom = event.from.pathname;
+      if (preserveTitleMotion && !unseenIntro(event.to)) root.dataset.headerNavigation = '';
+      else root.removeAttribute('data-header-navigation');
       swapFunctions.swapHeadElements(event.newDocument);
       swapPageContent(document, event.newDocument);
+      if (transition) setIntroFoldOffsets();
       if (nextHeader) document.dispatchEvent(new CustomEvent('header:navigation-commit', { detail: { header: nextHeader, url: event.to } }));
       swapped = true;
     };
   }) as EventListener);
+  document.addEventListener('astro:after-swap', () => siteTransition?.arrive());
   document.addEventListener('astro:page-load', () => {
     if (!swapped) return;
     swapped = false;
@@ -122,6 +149,8 @@ export function installPersistentNavigation(hooks: Hooks) {
     window.dispatchEvent(new Event('vcd:intro-layout-ready'));
     const silent = skipVeil;
     skipVeil = false;
+    const transition = siteTransition;
+    if (transition) requestAnimationFrame(() => requestAnimationFrame(transition.settle));
     queueMicrotask(() => hooks.reveal(silent));
   });
 }

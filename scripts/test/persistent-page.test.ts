@@ -1,9 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
-import { persistentPageParts, swapPageContent, supportsPersistentPage } from '../../src/lib/persistentPageSwap';
+import { persistentPageParts, sitePageKind, swapPageContent, supportsPersistentPage } from '../../src/lib/persistentPageSwap';
 import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
-import { activeSectionId } from '../../src/lib/activeSection';
 
 const windows: Window[] = [];
 const globals = ['window', 'document', 'Element', 'Node', 'HTMLElement', 'HTMLDetailsElement', 'HTMLInputElement', 'HTMLFormElement', 'Event', 'CustomEvent', 'AbortController', 'MutationObserver', 'ResizeObserver', 'requestAnimationFrame', 'cancelAnimationFrame', 'matchMedia', 'getComputedStyle'];
@@ -24,6 +23,19 @@ afterEach(async () => {
     else Reflect.deleteProperty(globalThis, key);
   }
 });
+
+function installNavigation(doc: any, win: Window, hooks: Record<string, unknown>, overrides: Record<string, unknown> = {}) {
+  const source = readFileSync(new URL('../../src/scripts/persistentNavigation.ts', import.meta.url), 'utf8');
+  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.replace(/^import .*;$/gm, '').replace('export function', 'function'));
+  const scope: Record<string, unknown> = {
+    document: doc, sessionStorage: { getItem: () => 'true' }, CustomEvent: win.CustomEvent,
+    persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent,
+    swapFunctions: { deselectScripts() {}, swapRootAttributes() {}, swapHeadElements() {} },
+    setIntroFoldOffsets() {}, prepareSiteTransition: async () => ({ arrive() {}, finish() {} }),
+    hooks, ...overrides,
+  };
+  new Function(...Object.keys(scope), `${script}; installPersistentNavigation(hooks);`)(...Object.values(scope));
+}
 
 const html = (name: string) => `<body><div id="transition-overlay"></div><dialog data-image-lightbox>${name}</dialog><div id="site-wrapper" style="--page-header-width: ${name === 'Home' ? 40 : 50}em"><div data-page-shell class="${name}" ${name === 'Home' ? 'data-home-page' : ''}><div class="header-menu-backdrop"></div><div class="site-header-slot"><header><span class="live-letter" style="animation: title-in 1s both">${name}</span></header></div><main id="main-content">${name}</main><footer>${name}</footer></div><section data-home-intro>${name}</section></div><script data-page-script>${name}</script></body>`;
 
@@ -83,28 +95,6 @@ function componentScript(path: string) {
   const script = source.match(/<script>\s*([\s\S]*?)<\/script>/)![1];
   return new Bun.Transpiler({ loader: 'ts' }).transformSync(script.replace(/^\s*import .*?;\s*$/gm, '').replaceAll('import.meta.hot', 'undefined').replaceAll('import.meta.env.DEV', 'false'));
 }
-
-test('sidebar teardown removes window listeners and remounts the new sidebar once', () => {
-  const win = fixture(); const doc = win.document;
-  const errors: unknown[] = [];
-  win.addEventListener('error', event => errors.push(event.error));
-  const markup = '<main id="main-content"><section id="first" class="section-block"></section></main><nav class="section-sidebar-nav"><div data-section-sidebar-scroll><ul data-section-sidebar-list><li><a href="#first" class="section-sidebar-nav__link">First</a></li></ul></div></nav>';
-  doc.body.innerHTML = markup;
-  let reads = 0;
-  const oldNav = doc.querySelector('.section-sidebar-nav')!;
-  const original = oldNav.querySelectorAll.bind(oldNav);
-  oldNav.querySelectorAll = ((selector: string) => { reads++; return original(selector); }) as any;
-  new Function('activeSectionId', 'createPageScope', 'onPageLoad', componentScript('SectionSidebarNav'))(activeSectionId, createPageScope, onPageLoad);
-  expect(oldNav.getAttribute('data-initialized')).toBe('true');
-  doc.dispatchEvent(new win.Event('astro:before-swap'));
-  const afterDispose = reads;
-  doc.body.innerHTML = markup;
-  win.dispatchEvent(new win.Event('scroll')); win.dispatchEvent(new win.Event('resize'));
-  expect(reads).toBe(afterDispose);
-  doc.dispatchEvent(new win.Event('astro:page-load'));
-  expect(doc.querySelector('.section-sidebar-nav')?.getAttribute('data-initialized')).toBe('true');
-  expect(errors).toEqual([]);
-});
 
 test('signup aborts an in-flight request on removal, detaches old form handler, and initializes the destination form', async () => {
   const win = fixture(); const doc = win.document;
@@ -259,16 +249,13 @@ test('unseen Home navigation covers the retained header with the outgoing veil b
   doc.head.innerHTML = '<meta name="astro-view-transitions-enabled" content="true">';
   doc.body.innerHTML = '<div id="site-wrapper"><div data-page-shell><div class="site-header-slot"><header class="site-header"><span class="header-trigger__wordmark" aria-hidden="false">Project</span></header></div><div class="header-menu-backdrop"></div></div><main></main></div><div id="transition-overlay"></div>';
   Object.defineProperty(doc.querySelector('.site-header'), 'getBoundingClientRect', { value: () => ({ width: 100, height: 48, top: 10, bottom: 58 }) });
-  const source = readFileSync(new URL('../../src/scripts/persistentNavigation.ts', import.meta.url), 'utf8');
-  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.replace(/^import .*;$/gm, '').replace('export function', 'function'));
   let stored: string | null = null;
   let storageThrows = false;
   const covered: boolean[] = [];
   doc.addEventListener('header:navigation-start', () => { doc.documentElement.dataset.headerNavigation = ''; });
-  new Function('document', 'sessionStorage', 'CustomEvent', 'hooks', `${script}; installPersistentNavigation(hooks);`)(
-    doc, { getItem: () => { if (storageThrows) throw new Error('Unavailable'); return stored; } }, win.CustomEvent,
-    { cover: () => { covered.push(doc.documentElement.hasAttribute('data-header-navigation')); return Promise.resolve(); } },
-  );
+  installNavigation(doc, win, { cover: () => { covered.push(doc.documentElement.hasAttribute('data-header-navigation')); return Promise.resolve(); } }, {
+    sessionStorage: { getItem: () => { if (storageThrows) throw new Error('Unavailable'); return stored; } },
+  });
   const prepare = (path: string) => {
     const event = new win.Event('astro:before-preparation', { cancelable: true });
     Object.assign(event, { to: new URL(path, 'https://vcd.test'), signal: new AbortController().signal, loader: async () => {}, sourceElement: { dataset: { headerNavigationTitle: 'Home' } } });
@@ -280,24 +267,15 @@ test('unseen Home navigation covers the retained header with the outgoing veil b
   storageThrows = true; prepare('/'); expect(covered.at(-1)).toBe(false);
 });
 
-test('seen-session Digital to Home navigation completes the persistent swap', async () => {
+test('seen-session navigation to Home completes the persistent swap and records the page being left', async () => {
   const win = fixture(); const doc = win.document;
   doc.head.innerHTML = '<meta name="astro-view-transitions-enabled" content="true">';
   doc.body.innerHTML = '<div id="site-wrapper"><div data-page-shell><div class="site-header-slot"><header class="site-header"><span class="header-trigger__wordmark" aria-hidden="false">Digital</span></header></div><div class="header-menu-backdrop"></div><main id="main-content">Digital</main><footer>Digital</footer></div><section data-home-intro>Digital</section></div><div id="transition-overlay"></div>';
   const header = doc.querySelector('.site-header')!;
   Object.defineProperty(header, 'getBoundingClientRect', { value: () => ({ width: 100, height: 48, top: 10, bottom: 58 }) });
   const incoming = new win.DOMParser().parseFromString(html('Home'), 'text/html');
-  const source = readFileSync(new URL('../../src/scripts/persistentNavigation.ts', import.meta.url), 'utf8');
-  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.replace(/^import .*;$/gm, '').replace('export function', 'function'));
   const reveals: number[] = [];
-  const swapFunctions = {
-    deselectScripts() {}, swapRootAttributes() {}, swapHeadElements() {},
-  };
-  const sessionStorage = { getItem: () => 'true' };
-  const hooks = { cover: () => Promise.resolve(), reveal: () => reveals.push(1), cancel() {}, beforeSwap() {} };
-  new Function('document', 'sessionStorage', 'CustomEvent', 'persistentPageParts', 'supportsPersistentPage', 'swapFunctions', 'swapPageContent', 'setIntroFoldOffsets', 'hooks', `${script}; installPersistentNavigation(hooks);`)(
-    doc, sessionStorage, win.CustomEvent, persistentPageParts, supportsPersistentPage, swapFunctions, swapPageContent, () => {}, hooks,
-  );
+  installNavigation(doc, win, { cover: () => Promise.resolve(), reveal: () => reveals.push(1), cancel() {}, beforeSwap() {} });
   const preparation = new win.Event('astro:before-preparation', { cancelable: true }) as any;
   Object.assign(preparation, {
     to: new URL('https://vcd.test/'), newDocument: incoming, signal: new AbortController().signal,
@@ -306,12 +284,13 @@ test('seen-session Digital to Home navigation completes the persistent swap', as
   doc.dispatchEvent(preparation);
   await preparation.loader();
   const beforeSwap = new win.Event('astro:before-swap') as any;
-  Object.assign(beforeSwap, { to: preparation.to, newDocument: incoming, viewTransition: { ready: Promise.resolve(), skipTransition() {} } });
+  Object.assign(beforeSwap, { from: new URL('https://vcd.test/tapico'), to: preparation.to, newDocument: incoming, viewTransition: { ready: Promise.resolve(), finished: Promise.resolve(), skipTransition() {} } });
   doc.dispatchEvent(beforeSwap);
   expect(() => beforeSwap.swap()).not.toThrow();
   doc.dispatchEvent(new win.Event('astro:page-load'));
   await Promise.resolve();
   expect(doc.getElementById('main-content')?.textContent).toBe('Home');
+  expect(doc.documentElement.dataset.siteFrom).toBe('/tapico');
   expect(reveals).toEqual([1]);
 });
 
@@ -324,15 +303,9 @@ function navigationVisibilityFixture({ rect = { width: 100, height: 48, top: 10,
   Object.defineProperty(header, 'getBoundingClientRect', { value: () => rect, configurable: true });
   if (hiddenClass) header.classList.add('is-scrolled-hidden');
   wrapper.style.opacity = ancestorOpacity;
-  const source = readFileSync(new URL('../../src/scripts/persistentNavigation.ts', import.meta.url), 'utf8');
-  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.replace(/^import .*;$/gm, '').replace('export function', 'function'));
   const starts: Array<{ animateTitle?: boolean }> = [];
   doc.addEventListener('header:navigation-start', (event) => starts.push((event as CustomEvent).detail));
-  const stored = { getItem: () => 'true' };
-  new Function('document', 'sessionStorage', 'CustomEvent', 'persistentPageParts', 'supportsPersistentPage', 'hooks', `${script}; installPersistentNavigation(hooks);`)(
-    doc, stored, win.CustomEvent, persistentPageParts, supportsPersistentPage,
-    { cover: () => cover(doc), reveal() {}, cancel() {}, beforeSwap() {} },
-  );
+  installNavigation(doc, win, { cover: () => cover(doc), reveal() {}, cancel() {}, beforeSwap() {} });
   const prepare = (path: string, sourceTitle?: string, load = async (_event: any) => {}) => {
     const event = new win.Event('astro:before-preparation', { cancelable: true }) as any;
     Object.assign(event, {
@@ -427,16 +400,12 @@ function docsNavigationFixture(outgoing = docsHtml('Getting started')) {
   const win = fixture(); const doc = win.document;
   doc.write(outgoing);
   doc.head.insertAdjacentHTML('beforeend', '<meta name="astro-view-transitions-enabled" content="true">');
-  const source = readFileSync(new URL('../../src/scripts/persistentNavigation.ts', import.meta.url), 'utf8');
-  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.replace(/^import .*;$/gm, '').replace('export function', 'function'));
   const covers: number[] = [], reveals: boolean[] = [], cancels: boolean[] = [], titles: string[] = [];
   for (const type of ['header:navigation-start', 'header:navigation-commit']) doc.addEventListener(type, () => titles.push(type));
   const hooks = { cover: () => { covers.push(1); return Promise.resolve(); }, reveal: (skip: boolean) => reveals.push(skip), cancel: (skip: boolean) => cancels.push(skip), beforeSwap() {} };
-  const swapFunctions = {
-    deselectScripts() {}, swapRootAttributes() {},
-    swapHeadElements(incoming: Document) { doc.head.innerHTML = incoming.head.innerHTML; },
-  };
-  new Function('document', 'sessionStorage', 'CustomEvent', 'persistentPageParts', 'supportsPersistentPage', 'swapFunctions', 'swapPageContent', 'setIntroFoldOffsets', 'hooks', `${script}; installPersistentNavigation(hooks);`)(doc, { getItem: () => 'true' }, win.CustomEvent, persistentPageParts, supportsPersistentPage, swapFunctions, swapPageContent, () => {}, hooks);
+  installNavigation(doc, win, hooks, {
+    swapFunctions: { deselectScripts() {}, swapRootAttributes() {}, swapHeadElements(incoming: Document) { doc.head.innerHTML = incoming.head.innerHTML; } },
+  });
   const prepare = (markup: string, loader = async () => {}) => {
     const incoming = new win.DOMParser().parseFromString(markup, 'text/html');
     const controller = new AbortController();
@@ -445,7 +414,7 @@ function docsNavigationFixture(outgoing = docsHtml('Getting started')) {
     doc.dispatchEvent(preparation);
     return { preparation, controller, swap() {
       const event = new win.Event('astro:before-swap') as any;
-      Object.assign(event, { to: preparation.to, newDocument: incoming, viewTransition: { ready: Promise.resolve(), skipTransition() {} } });
+      Object.assign(event, { from: new URL('https://vcd.test/previous'), to: preparation.to, newDocument: incoming, viewTransition: { ready: Promise.resolve(), finished: Promise.resolve(), skipTransition() {} } });
       doc.dispatchEvent(event); event.swap(); doc.dispatchEvent(new win.Event('astro:page-load'));
     } };
   };

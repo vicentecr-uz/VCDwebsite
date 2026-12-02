@@ -36,6 +36,7 @@ const galleryOptions = [
   { value: 'shown', label: 'Shown', icon: eyeIcon },
   { value: 'hidden', label: 'Hidden', icon: eyeOffIcon },
 ];
+const rowStatusLabels = Object.fromEntries(visibilityOptions.filter((option) => option.value !== 'published').map((option) => [option.value, option.label]));
 const pageTypeOptions = [
   { value: 'case-study', label: 'Case study', icon: layoutPanelTopIcon },
   { value: 'writeup', label: 'Write-up', icon: fileTextIcon },
@@ -214,7 +215,7 @@ const pageTypeOptions = [
   };
 </script>
 
-<script define:vars={{ teaserPassword, statusIcons, openPageIconSvg, placeholderCover: PLACEHOLDER_COVER, emptyCoverFill: EMPTY_COVER_FILL }} data-astro-rerun>
+<script define:vars={{ teaserPassword, statusIcons, openPageIconSvg, rowStatusLabels, placeholderCover: PLACEHOLDER_COVER, emptyCoverFill: EMPTY_COVER_FILL }} data-astro-rerun>
   const mountProjectGridEditor = () => {
   window.__vcdProjectGridCleanup?.();
   const scope = window.__vcdProjectGridPageScope();
@@ -434,7 +435,9 @@ const pageTypeOptions = [
   };
 
   const gridForItem = (item) =>
-    item.closest('[data-dev-project-grid]')?.getAttribute('data-dev-project-grid') ?? 'home';
+    item.closest('[data-dev-project-grid]')?.getAttribute('data-dev-project-grid')
+    ?? item.closest('[data-dev-listing-grid]')?.getAttribute('data-dev-listing-grid')
+    ?? 'home';
 
   const gridItemForSlug = (slug) =>
     document.querySelector(`[data-dev-project-slug="${CSS.escape(slug)}"]`);
@@ -560,6 +563,7 @@ const pageTypeOptions = [
       base.hoverImage = hoverImage;
       if (typeof listing.hoverDark === 'boolean') base.hoverDark = listing.hoverDark;
     }
+    base.stage = listing.stage ?? null;
     if (grid === 'play') {
       return { ...base, meta: String(listing.subtitle || '') };
     }
@@ -640,7 +644,18 @@ const pageTypeOptions = [
       delete item.dataset.devHoverDark;
     }
 
-    item.classList.toggle('project-grid__item--full', Boolean(listing.full));
+    if (item.classList.contains('project-grid__item')) item.classList.toggle('project-grid__item--full', Boolean(listing.full));
+    if (item.hasAttribute('data-site-row')) {
+      item.dataset.status = snapshot.status;
+      const badge = item.querySelector('[data-dev-row-status]');
+      if (badge instanceof HTMLElement) {
+        badge.textContent = rowStatusLabels[snapshot.status] ?? '';
+        badge.hidden = !rowStatusLabels[snapshot.status];
+      }
+    }
+    window.dispatchEvent(new CustomEvent('vcd:dev-listing-preview', {
+      detail: { slug, grid, status: snapshot.status, bg: listing.bg, stage: listing.stage ?? null },
+    }));
     if (cover instanceof HTMLElement) {
       const background = listing.bg || '#efefef';
       cover.style.setProperty('--project-grid-background', background);
@@ -895,6 +910,29 @@ const pageTypeOptions = [
   };
 
   window.__vcdSyncStatusChip = syncStatusChip;
+  window.__vcdListingStage = {
+    async read(slug, grid) {
+      const found = gridItemForSlug(slug);
+      const entry = await ensureLoaded(slug, found instanceof HTMLElement ? found : null, grid);
+      return structuredClone(entry.draft.listing.stage ?? null);
+    },
+    write(slug, grid, stage) {
+      const apply = (entry) => {
+        const before = structuredClone(entry.draft);
+        entry.draft.listing.stage = stage ?? undefined;
+        syncPendingFor(slug);
+        pushEntryHistory(entry, before, structuredClone(entry.draft), 'Edit stage media');
+      };
+      const cached = caches.get(slug);
+      if (cached) {
+        apply(cached);
+        return Promise.resolve();
+      }
+      const found = gridItemForSlug(slug);
+      return ensureLoaded(slug, found instanceof HTMLElement ? found : null, grid).then(apply);
+    },
+  };
+  scope.add(() => { delete window.__vcdListingStage; });
   window.__vcdEnableCardEditing = enableCardEditing;
 
   const readInlineIntoDraft = (entry) => {
@@ -1004,6 +1042,7 @@ const pageTypeOptions = [
         dark: listing.dark ?? item?.dataset.devDark === 'true',
         full: listing.full ?? Boolean(item?.classList.contains('project-grid__item--full')),
         subtitle: (grid === 'play' ? listing.meta : listing.year) ?? '',
+        stage: listing.stage ?? undefined,
       },
       teaser: {
         label: payload.teaser?.label ?? '',
@@ -2090,12 +2129,7 @@ const pageTypeOptions = [
       window.alert(payload.error || 'Could not delete the project.');
       return;
     }
-    const gridItem = caches.get(panelSlug)?.item;
-    const grid =
-      (gridItem ? gridForItem(gridItem) : null)
-      ?? document.querySelector('[data-dev-project-grid]')?.getAttribute('data-dev-project-grid')
-      ?? 'home';
-    navigateAway(grid === 'home' ? '/' : '/digital');
+    navigateAway('/');
   });
 
   disarmDelete();

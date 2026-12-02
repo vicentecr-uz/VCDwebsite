@@ -1,100 +1,218 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import Header from './Header.astro';
 import Footer from './Footer.astro';
-import SectionSidebarNav from './SectionSidebarNav.astro';
-import DevPageColumn from './DevPageColumn.astro';
+import WriteupBacklink from './WriteupBacklink.astro';
+import ProjectRail from './project/ProjectRail.astro';
+import ProjectPager from './project/ProjectPager.astro';
 import ProjectImageGridTuner from './project/ProjectImageGridTuner.astro';
 import ProjectImageCarouselTuner from './project/ProjectImageCarouselTuner.astro';
 import ProjectImageCaptionTuner from './project/ProjectImageCaptionTuner.astro';
 import ProjectSectionNavEditor from './project/ProjectSectionNavEditor.astro';
-import {
-  deriveNavFromOutline,
-  resolveProjectOutline,
-  type OutlineEntry,
-  type SectionNavItem,
-} from '../lib/projectOutline';
+import { deriveNavFromOutline, type OutlineEntry } from '../lib/projectOutline';
+import { siteIdentity } from '../lib/siteIdentity';
+import '../styles/site.css';
 import '../styles/project.css';
 
 interface Props {
   title: string;
   description: string;
-  /** @deprecated Not shown on Webflow-style pages; kept for other project stubs */
-  year?: string;
-  tags?: string[];
-  /**
-   * Flat Obsidian-style outline (preferred). Sidebar tree is derived.
-   * Falls back to `sectionLinks` when omitted.
-   */
+  documentKey?: string;
+  dateLabel?: string;
+  details?: Array<{ label: string; value: string }>;
   outline?: OutlineEntry[];
-  /** Derived or legacy nested sidebar tree. Prefer `outline`. */
-  sectionLinks?: SectionNavItem[];
-  /** Narrowed page column from `pageColumnStyle()`; see src/lib/pageColumn.ts. */
-  columnStyle?: string;
-  sectionNavLabel?: string;
-  /** Project JSON document key for DEV section-nav editing. */
-  sectionNavDocument?: string;
-  /** Share-card image, root-relative. Falls back to the site default. */
+  next?: { href: string; title: string };
   ogImage?: string;
 }
 
 const {
   title,
   description,
-  outline: outlineProp,
-  sectionLinks: sectionLinksProp,
-  sectionNavLabel = 'Project sections',
-  sectionNavDocument,
+  documentKey,
+  dateLabel,
+  details = [],
+  outline = [],
+  next,
   ogImage,
-  columnStyle,
 } = Astro.props;
 
-const outline = resolveProjectOutline({
-  outline: outlineProp,
-  nav: sectionLinksProp,
-});
+const siteName = siteIdentity().name;
 const sectionLinks = deriveNavFromOutline(outline);
-
 const showDevTools = import.meta.env.DEV;
-const hasSidebar = Array.isArray(sectionLinks) && sectionLinks.length > 0;
-const navDocument = sectionNavDocument ?? '';
-const hasOutlineEditor = showDevTools && Boolean(navDocument);
-const hasOutlineSurface = hasSidebar || hasOutlineEditor;
+const hasOutlineEditor = showDevTools && Boolean(documentKey);
+const hasOutline = sectionLinks.length > 0 || hasOutlineEditor;
+const titleEditAttrs = showDevTools && documentKey
+  ? {
+      'data-dev-text-document': documentKey,
+      'data-dev-text-path': JSON.stringify(['title']),
+      'data-dev-text-kind': 'text',
+    }
+  : undefined;
 ---
 
-<Layout persistentNavigation title={`${title} — Vicente Cruz`} description={description} ogImage={ogImage}>
+<Layout persistentNavigation title={`${title} — ${siteName}`} description={description} ogImage={ogImage}>
   <div
     data-page-shell
-    class="project-page flex flex-col min-h-dvh"
-    data-section-nav-root={hasOutlineSurface ? '' : undefined}
-    data-section-nav-document={hasOutlineSurface && navDocument ? navDocument : undefined}
-    data-section-nav={hasOutlineSurface ? JSON.stringify(sectionLinks) : undefined}
-    data-section-outline={hasOutlineSurface ? JSON.stringify(outline) : undefined}
+    data-site-page="case-study"
+    class="site-shell"
+    data-section-nav-root={hasOutline ? '' : undefined}
+    data-section-nav-document={hasOutline && documentKey ? documentKey : undefined}
+    data-section-nav={hasOutline ? JSON.stringify(sectionLinks) : undefined}
+    data-section-outline={hasOutline ? JSON.stringify(outline) : undefined}
   >
-    <Header title={title} wordmarkAsH1 titleDocument={navDocument || undefined} />
+    <div class="site-frame case-study">
+      <header class="case-study__bar">
+        <WriteupBacklink href="/" label="Index" />
+        <a class="case-study__wordmark" href="/">{siteName}</a>
+      </header>
 
-    {hasOutlineSurface ? (
-      <div class="project-layout flex-1" data-adaptive-sidebar={hasSidebar ? '' : undefined} style={hasSidebar ? columnStyle : undefined}>
-        <SectionSidebarNav
-          sectionLinks={sectionLinks}
-          ariaLabel={sectionNavLabel}
-          desktopOnly
+      <div class="site-columns case-study__columns">
+        <ProjectRail
+          title={title}
+          titleAttrs={titleEditAttrs}
+          dateLabel={dateLabel}
+          description={description}
+          details={details}
+          outline={sectionLinks}
+          editableOutline={hasOutlineEditor}
         />
-        <main id="main-content" class="project-page__main" data-section-nav-main>
-          <slot />
-        </main>
-      </div>
-    ) : (
-      <main id="main-content" class="project-page__main flex-1">
-        <slot />
-      </main>
-    )}
 
-    <Footer />
+        <div class="case-study__content" data-site-content>
+          <div class="case-study__heading">
+            <h1 class="case-study__title" data-site-title {...titleEditAttrs}>{title}</h1>
+            {dateLabel && <p class="case-study__date">{dateLabel}</p>}
+          </div>
+
+          <main id="main-content" class="project-page__main" data-section-nav-main={hasOutline ? '' : undefined}>
+            <slot />
+          </main>
+
+          <ProjectPager next={next} />
+
+          <div class="case-study__footer">
+            <Footer />
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
-  {showDevTools && hasSidebar && <DevPageColumn />}
   {showDevTools && <ProjectImageGridTuner />}
   {showDevTools && <ProjectImageCarouselTuner />}
   {showDevTools && <ProjectImageCaptionTuner />}
   {hasOutlineEditor && <ProjectSectionNavEditor />}
 </Layout>
+
+<style>
+  .case-study {
+    --case-study-column: 37.5rem;
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    max-width: calc(var(--case-study-column) + 2 * var(--site-gutter));
+  }
+
+  .case-study__bar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: calc(var(--space-unit) * 2);
+    margin-bottom: var(--page-masthead-gap);
+  }
+
+  .case-study__wordmark {
+    position: relative;
+    font-weight: var(--text-body-emphasis-weight);
+    color: var(--sys-color-on-srf-variant);
+    text-decoration: none;
+    transition: color 150ms ease;
+  }
+
+  .case-study__wordmark::before {
+    content: '';
+    position: absolute;
+    inset: -0.625rem -0.5rem;
+  }
+
+  .case-study__wordmark:focus-visible {
+    color: var(--sys-color-on-srf);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .case-study__wordmark:hover {
+      color: var(--sys-color-on-srf);
+    }
+  }
+
+  .case-study__columns {
+    flex: 1 0 auto;
+  }
+
+  @media (width < 56em) {
+    .case-study__columns {
+      display: flex;
+      flex-direction: column;
+    }
+  }
+
+  .case-study__content {
+    --page-media-max-width: var(--case-study-column);
+    --page-text-max-width: var(--case-study-column);
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .case-study__heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: calc(var(--space-unit) * 2);
+    margin-bottom: var(--space-group);
+  }
+
+  .case-study__title {
+    margin: 0;
+    font-size: var(--text-body-size);
+    font-weight: var(--text-body-emphasis-weight);
+    line-height: var(--text-body-leading);
+    letter-spacing: var(--text-body-tracking);
+    color: var(--sys-color-on-srf);
+  }
+
+  .case-study__date {
+    flex: none;
+    margin: 0;
+    color: var(--sys-color-on-srf-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .case-study__content :global(.project-page__main) {
+    padding-bottom: 0;
+  }
+
+  .case-study__footer {
+    margin-top: auto;
+    padding-top: var(--space-group);
+  }
+
+  @media (min-width: 56em) {
+    .case-study {
+      max-width: calc(var(--site-frame-max) + 2 * var(--site-gutter));
+    }
+
+    .case-study__bar,
+    .case-study__heading {
+      display: none;
+    }
+
+    .case-study__content {
+      --page-media-max-width: 54rem;
+      align-self: stretch;
+      max-width: var(--page-media-max-width);
+    }
+
+    .case-study__content :global(:is(.project-block--centered, .project-image-grid, .project-image-carousel)) {
+      margin-inline: 0 auto;
+    }
+  }
+</style>

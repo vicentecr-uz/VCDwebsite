@@ -29,9 +29,9 @@ Text and media use separate caps:
 
 - `--page-text-max-width` (`37.5em`) caps body text and section titles.
 - `--page-media-max-width` (`50em`) caps images, grids, carousels, video, press ticker, Reddit board, and project grids.
-- `--page-max-width` is derived with `max()` and defines the outer column used by `#site-wrapper`, the header feather, and sidebar navigation.
+- `--page-max-width` is derived with `max()` and defines the outer column used by `#site-wrapper` and the header feather.
 
-All three tokens live in the `html` block of `src/styles/global.css`. The sidebar-nav desktop/tablet breakpoints are derived from outer column + `28.5em` (currently `78.5em` and `78.4375em`), and media-query conditions cannot read custom properties. Both literals (and the runtime regex matcher in `SectionSidebarNav.astro`) appear across `SectionSidebarNav.astro`, `project.css`, `ProjectSectionTitle.astro` and the `reports/RailSchematic.astro` prototype; re-derive all of them together (`grep -rnE '78\\?\.(5|4375|\(\?:5\|4375\))em' src`). Missing one can leave the nav positioned and hidden in the same band or stuck on fixed breakpoints. Read [`page-width.md`](../page-width.md) before changing a width.
+All three tokens live in the `html` block of `src/styles/global.css`. Home, case-study and write-up pages replace the wrapper gutter with the site frame (`src/styles/site.css`) and set their own caps; desktop for those pages starts at `min-width: 56em`. Read [`page-width.md`](../page-width.md) before changing a width.
 
 Never use raw `svh` or `vh` for a visually important height constraint. Microsoft Edge on iOS can let `svh` follow address-bar movement and push content during scroll. Use `bindSafeVh()` from `src/lib/safeVh.ts`, initialized in `Layout.astro`; it sets `--vh-safe` on load and recomputes only for a genuine width change. Keep `svh` only as the pre-JS/no-JS fallback:
 

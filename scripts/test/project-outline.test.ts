@@ -3,6 +3,7 @@ import {
   blockIdsInSectionRange,
   deriveNavFromOutline,
   outlineFromNav,
+  outlineFromSectionTitles,
   reorderOutlinePreservingGroups,
   resolveProjectOutline,
 } from '../../src/lib/projectOutline.ts';
@@ -96,5 +97,20 @@ describe('project outline', () => {
       { kind: 'section' as const, id: 'second', label: 'Second', anchor: 'c' },
     ];
     expect(blockIdsInSectionRange(outline, outline[1], ['a', 'b', 'c', 'd'])).toEqual(['a', 'b']);
+  });
+
+  test('section titles with an anchor and a label form the fallback outline in page order', () => {
+    expect(outlineFromSectionTitles([
+      { type: 'bodyText', paragraphs: ['Intro'] },
+      { type: 'sectionTitle', sectionId: 'research', title: ' Research ', level: 3 },
+      { type: 'sectionTitle', title: 'No anchor' },
+      { type: 'sectionTitle', sectionId: 'empty', title: '' },
+      null,
+      { type: 'sectionTitle', sectionId: 'outcome', title: 'Outcome' },
+    ])).toEqual([
+      { kind: 'section', id: 'research', label: 'Research', anchor: 'research' },
+      { kind: 'section', id: 'outcome', label: 'Outcome', anchor: 'outcome' },
+    ]);
+    expect(outlineFromSectionTitles(undefined)).toEqual([]);
   });
 });

@@ -473,7 +473,7 @@ describe('editor history', () => {
 
 });
 
-for (const surface of ['block', 'sidebar'] as const) {
+for (const surface of ['block', 'outline'] as const) {
   test(`section ${surface} selection owns shortcuts until the mode closes`, async () => withShortcuts(async (doc, _win, panel, signal) => {
     const source = readFileSync(new URL('../../src/components/project/ProjectSectionNavEditor.astro', import.meta.url), 'utf8');
     const helper = source.match(/const ownsHistoryTarget = \(target: Element \| null\) =>[\s\S]*?;\n/)?.[0];
@@ -482,9 +482,9 @@ for (const surface of ['block', 'sidebar'] as const) {
     const block = new FakeElement('block');
     const child = new FakeElement('child');
     if (surface === 'block') child.closest = (selector) => selector === '[data-section-nav-block]' ? block : null;
-    const sidebar = new FakeElement('sidebar');
-    if (surface === 'sidebar') child.parent = sidebar;
-    const owns = new Function('isActive', 'sidebar', `${new Bun.Transpiler({ loader: 'ts' }).transformSync(helper)}; return ownsHistoryTarget;`)(() => active, sidebar);
+    const outlineList = new FakeElement('outline');
+    if (surface === 'outline') child.parent = outlineList;
+    const owns = new Function('isActive', 'outlineList', `${new Bun.Transpiler({ loader: 'ts' }).transformSync(helper)}; return ownsHistoryTarget;`)(() => active, outlineList);
     expect(owns(child)).toBe(true);
     expect(owns(doc.body)).toBe(false);
     expect(owns(null)).toBe(false);

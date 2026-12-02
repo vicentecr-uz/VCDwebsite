@@ -20,6 +20,8 @@ import ProjectProductHero from './ProjectProductHero.astro';
 import ProjectCodeBlock from './ProjectCodeBlock.astro';
 import ProjectSabiExample from './ProjectSabiExample.astro';
 import ProjectBenefitCards from './ProjectBenefitCards.astro';
+import HomeBio from '../home/HomeBio.astro';
+import HomeProjectList from '../home/HomeProjectList.astro';
 import { projectStackClass, resolveProjectSpacing, resolveStackSpacingForIndex, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
 import { PLACEHOLDER_IMAGE_VARIANTS } from '../../lib/projectImageDefaults';
 import { getProjectGridListings } from '../../lib/projects';
@@ -367,6 +369,34 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
         cropId={String(section.id ?? 'placeholder')}
         spacing={spacing}
         sectionId={section.sectionId as string | undefined}
+        contentId={section.id as string | undefined}
+        annotations={section.annotations}
+      />
+    );
+  }
+
+  if (type === 'homeBio') {
+    return (
+      <HomeBio
+        summary={section.summary as string[]}
+        paragraphs={section.paragraphs as string[]}
+        documentKey={documentKey}
+        sectionPath={path}
+        spacing={spacing}
+        contentId={section.id as string | undefined}
+        annotations={section.annotations}
+      />
+    );
+  }
+
+  if (type === 'projectList') {
+    return (
+      <HomeProjectList
+        title={String(section.title ?? '')}
+        grid={section.grid === 'play' ? 'play' : 'home'}
+        documentKey={documentKey}
+        sectionPath={path}
+        spacing={spacing}
         contentId={section.id as string | undefined}
         annotations={section.annotations}
       />

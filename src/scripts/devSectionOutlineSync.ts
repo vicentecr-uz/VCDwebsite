@@ -81,7 +81,6 @@ export function getDevSectionOutline() {
 }
 
 export function setDevSectionOutline(entries: OutlineEntry[]) {
-  // Caller may pass the live module array — copy before clear/push.
   const next = entries === outline ? [...entries] : entries;
   outline.length = 0;
   outline.push(...next);
@@ -109,31 +108,8 @@ export function remapDevSectionOutlineId(clientId: string, serverId: string) {
   syncDevSectionOutlineSidebar();
 }
 
-const isSectionEditorActive = () =>
-  document.documentElement.classList.contains('show-section-nav-editor') &&
-  document.documentElement.classList.contains('is-dev-mode');
-
-const clearGroupAnimState = (groupEl: HTMLElement) => {
-  const content = groupEl.querySelector<HTMLElement>('.section-sidebar-nav__group-content');
-  if (!content) return;
-  content.classList.remove('is-expanding', 'is-collapsing');
-  content.style.height = '';
-  content.style.transition = '';
-  content.style.opacity = '';
-  content.style.overflow = '';
-  content.style.minHeight = '';
-  content.style.gridTemplateRows = '';
-  content.style.display = '';
-  content.querySelectorAll<HTMLElement>('.section-sidebar-nav__link').forEach((link) => {
-    link.style.transition = '';
-  });
-  content.querySelectorAll<HTMLElement>('.section-sidebar-nav__children > li').forEach((row) => {
-    row.style.opacity = '';
-  });
-};
-
 export function syncDevSectionOutlineSidebar() {
-  const list = document.querySelector<HTMLElement>('[data-section-sidebar-list]');
+  const list = document.querySelector<HTMLElement>('[data-site-outline-list]');
   if (!root) {
     root = document.querySelector<HTMLElement>('[data-section-nav-root]');
     documentKey = root?.dataset.sectionNavDocument?.trim() || '';
@@ -148,20 +124,7 @@ export function syncDevSectionOutlineSidebar() {
   outline.length = 0;
   outline.push(...sorted);
   const nav = deriveNavFromOutline(outline) as NavItem[];
-  list.closest<HTMLElement>('[data-section-sidebar]')?.classList.toggle(
-    'section-sidebar-nav--empty',
-    nav.length === 0,
-  );
-
-  const editorMode = isSectionEditorActive();
-  const openStateById = new Map<string, boolean>();
-  if (!editorMode) {
-    list.querySelectorAll<HTMLElement>('[data-section-nav-group]').forEach((el, index) => {
-      const id = el.dataset.outlineId || `legacy-group-${index}`;
-      const details = el.querySelector('details');
-      if (details) openStateById.set(id, details.open);
-    });
-  }
+  list.closest<HTMLElement>('[data-site-outline]')?.toggleAttribute('hidden', nav.length === 0);
 
   writeRootDatasets();
 
@@ -176,82 +139,50 @@ export function syncDevSectionOutlineSidebar() {
     existingGroups.set(id, el);
   });
 
-  const ensureLink = (link: NavLink, rootLink: boolean) => {
+  const outlineLink = () => {
+    const anchor = document.createElement('a');
+    anchor.className = 'site-outline__link';
+    return anchor;
+  };
+
+  const setLink = (anchor: HTMLAnchorElement | null, id: string, label: string) => {
+    if (!anchor) return;
+    if (!id) anchor.removeAttribute('href');
+    else if (anchor.getAttribute('href') !== `#${id}`) anchor.setAttribute('href', `#${id}`);
+    if (anchor.textContent !== label) anchor.textContent = label;
+  };
+
+  const ensureLink = (link: NavLink) => {
     const markerId = link.outlineId || link.id;
     let el = existingLinks.get(markerId);
     if (!el) {
       el = document.createElement('li');
       el.setAttribute('data-section-nav-link', '');
-      el.append(document.createElement('a'));
+      el.append(outlineLink());
     }
     el.dataset.navId = link.id;
     el.dataset.outlineId = markerId;
     el.dataset.outlineKind = 'section';
     el.dataset.navLabel = link.label;
-    const anchor = el.querySelector('a');
-    if (anchor) {
-      const href = `#${link.id}`;
-      if (anchor.getAttribute('href') !== href) anchor.setAttribute('href', href);
-      if (anchor.textContent !== link.label) anchor.textContent = link.label;
-      const baseClass = rootLink
-        ? 'section-sidebar-nav__link section-sidebar-nav__root-link'
-        : 'section-sidebar-nav__link';
-      const activeClass = anchor.classList.contains('is-active') ? ' is-active' : '';
-      if (anchor.className !== `${baseClass}${activeClass}`) {
-        anchor.className = `${baseClass}${activeClass}`;
-      }
-    }
+    setLink(el.querySelector('a'), link.id, link.label);
     return el;
   };
 
   const ensureGroup = (group: SectionNavGroup, groupIndex: number) => {
     const markerId = group.id || `legacy-group-${groupIndex}`;
-    const isNewGroup = !existingGroups.has(markerId);
     let groupEl = existingGroups.get(markerId);
     if (!groupEl) {
       groupEl = document.createElement('li');
-      groupEl.className = 'section-sidebar-nav__group-item';
       groupEl.setAttribute('data-section-nav-group', '');
-      const details = document.createElement('details');
-      details.className = 'section-sidebar-nav__group';
-      const summary = document.createElement('summary');
-      summary.className = 'section-sidebar-nav__summary';
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', '0 0 8 12');
-      svg.setAttribute('aria-hidden', 'true');
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', 'M1.5 1.5 6 6l-4.5 4.5');
-      svg.append(path);
-      const labelEl = document.createElement('span');
-      labelEl.setAttribute('data-section-nav-label', '');
-      summary.append(svg, labelEl);
-      const content = document.createElement('div');
-      content.className = 'section-sidebar-nav__group-content';
       const children = document.createElement('ul');
-      children.className = 'section-sidebar-nav__children';
-      content.append(children);
-      details.append(summary, content);
-      groupEl.append(details);
+      children.className = 'site-outline__children';
+      groupEl.append(outlineLink(), children);
     }
     groupEl.dataset.outlineId = markerId;
     groupEl.dataset.outlineKind = 'group';
     groupEl.dataset.navAnchor = group.anchor || '';
     groupEl.dataset.navLabel = group.label;
-    const labelEl = groupEl.querySelector<HTMLElement>('[data-section-nav-label]');
-    if (labelEl && labelEl.textContent !== group.label) labelEl.textContent = group.label;
-    const details = groupEl.querySelector('details');
-    if (details) {
-      if (isNewGroup) clearGroupAnimState(groupEl);
-      if (openStateById.has(markerId)) {
-        details.open = openStateById.get(markerId) !== false;
-      } else if (editorMode && isNewGroup) {
-        // SectionSidebarNav openClosedGroups animates expand on level-2 entry.
-        details.open = false;
-      } else if (!editorMode) {
-        details.open = group.defaultOpen !== false;
-      }
-      // editorMode + reused group: keep details.open — openClosedGroups expands closed ones.
-    }
+    setLink(groupEl.querySelector(':scope > a'), group.anchor || '', group.label);
     return groupEl;
   };
 
@@ -260,11 +191,11 @@ export function syncDevSectionOutlineSidebar() {
     if ('children' in item) {
       const group = item as SectionNavGroup;
       const groupEl = ensureGroup(group, itemIndex);
-      const childList = groupEl?.querySelector<HTMLElement>('.section-sidebar-nav__children');
-      if (!groupEl || !childList) return;
+      const childList = groupEl.querySelector<HTMLElement>(':scope > .site-outline__children');
+      if (!childList) return;
       const groupLinks = new Set<HTMLElement>();
       for (const child of group.children) {
-        const linkEl = ensureLink(child, false);
+        const linkEl = ensureLink(child);
         if (childList.children[groupLinks.size] !== linkEl) childList.insertBefore(linkEl, childList.children[groupLinks.size] ?? null);
         groupLinks.add(linkEl);
       }
@@ -274,7 +205,7 @@ export function syncDevSectionOutlineSidebar() {
       if (list.children[itemIndex] !== groupEl) list.insertBefore(groupEl, list.children[itemIndex] ?? null);
       kept.add(groupEl);
     } else {
-      const linkEl = ensureLink(item as NavLink, true);
+      const linkEl = ensureLink(item as NavLink);
       if (list.children[itemIndex] !== linkEl) list.insertBefore(linkEl, list.children[itemIndex] ?? null);
       kept.add(linkEl);
     }
@@ -365,17 +296,6 @@ const loadOutlineFromRoot = () => {
   outlineInitialized = true;
   writeRootDatasets();
 };
-
-/** Reload outline from SSR datasets and rebuild the sidebar (e.g. after section editor exits). */
-export function restoreDevSectionOutlineFromRoot() {
-  if (!root) {
-    root = document.querySelector<HTMLElement>('[data-section-nav-root]');
-    documentKey = root?.dataset.sectionNavDocument?.trim() || '';
-  }
-  if (!root) return;
-  loadOutlineFromRoot();
-  syncDevSectionOutlineSidebar();
-}
 
 export function disposeDevSectionOutlineSync() {
   outlineAbort?.abort();

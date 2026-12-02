@@ -1,0 +1,116 @@
+---
+import type { SiteIndexEntry } from '../../lib/siteIndex';
+import { projectImage, projectImageTier } from '../../lib/images';
+import { isPlaceholderCoverSrc } from '../../lib/placeholderCover.mjs';
+import { normalizeImageVariants, responsiveImageStyle } from '../../lib/responsiveImage';
+import { hasCropVariants, imageSourceDims, joinMediaStyles, listingCoverDefaultAspects, listingCoverDevEditAttrs } from '../../lib/projectImageFrame';
+import '../../styles/project.css';
+import '../../styles/site.css';
+import '../../styles/home.css';
+
+interface Props {
+  entries: SiteIndexEntry[];
+}
+
+const { entries } = Astro.props;
+const dev = import.meta.env.DEV;
+
+const videoSrc = (value: string) => /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(value) ? value : projectImage(value);
+
+const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
+  const cover = !isPlaceholderCoverSrc(listing.image);
+  const cropped = cover && hasCropVariants(listing.variants);
+  const srcDims = imageSourceDims(listing);
+  const variants = cropped
+    ? normalizeImageVariants(listing.variants, listingCoverDefaultAspects(grid), srcDims)
+    : undefined;
+  return {
+    slug,
+    grid,
+    editAttrs: dev && cover
+      ? { ...listingCoverDevEditAttrs(slug, grid, listing), 'data-dev-listing-cover': grid, 'data-dev-listing-slug': slug }
+      : undefined,
+    title,
+    dateLabel,
+    cover,
+    cropped,
+    image: listing.image,
+    style: cover
+      ? joinMediaStyles(
+          variants ? responsiveImageStyle(variants, srcDims) : undefined,
+          listing.bg ? `background-color:${listing.bg}` : undefined,
+        )
+      : undefined,
+    mode: listing.stage?.mode ?? 'image',
+    video: listing.stage?.video ? videoSrc(listing.stage.video) : undefined,
+    delay: listing.stage?.delay,
+  };
+});
+const initial = slides.find((slide) => slide.cover) ?? slides[0];
+---
+
+<div class="home-stage" data-home-stage>
+  <div class:list={['home-stage__frame', import.meta.env.DEV && 'dev-block-edit-target']} data-site-stage>
+    <div class="home-stage__stack" aria-hidden="true">
+      {slides.map((slide) => (
+        <div
+          class="home-stage__slide"
+          data-stage-slide={slide.slug}
+          data-stage-kind={slide.cover ? 'cover' : 'specimen'}
+          data-stage-mode={slide.mode}
+          data-stage-video={slide.video}
+          data-stage-delay={slide.delay}
+          data-dev-listing-grid={dev ? slide.grid : undefined}
+          data-active={slide === initial ? '' : undefined}
+        >
+          {slide.cover ? (
+            <div
+              class:list={['home-stage__media', slide.cropped && 'project-cropped project-responsive-image']}
+              style={slide.style}
+              {...(slide.editAttrs ?? {})}
+            >
+              <div class:list={['home-stage__inner', slide.cropped && 'project-crop-clip']} data-stage-inner>
+                <img
+                  class:list={[!slide.cropped && 'home-stage__img']}
+                  src={projectImageTier(slide.image, 'thumb')}
+                  data-image-preview={projectImageTier(slide.image, 'preview')}
+                  alt=""
+                  loading={slide === initial ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              </div>
+            </div>
+          ) : (
+            <div class="home-stage__media">
+              <div class="home-stage__inner home-stage__specimen" data-stage-inner>
+                <span class="home-stage__specimen-date">{slide.dateLabel}</span>
+                <span class="home-stage__specimen-title">{slide.title}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+    {import.meta.env.DEV && (
+      <button
+        type="button"
+        class="dev-block-edit-trigger"
+        data-dev-edit-trigger="stage-media"
+        data-dev-mode-only
+        hidden
+        aria-label="Edit stage media"
+      >Edit</button>
+    )}
+  </div>
+</div>
+
+<script>
+  import { onPageLoad } from '../../lib/pageLifecycle';
+  import { mountHomeStage } from '../../scripts/homeStage';
+
+  const dispose = onPageLoad(() => {
+    const root = document.querySelector<HTMLElement>('[data-site-page="home"]');
+    return root ? mountHomeStage(root).destroy : undefined;
+  });
+  import.meta.hot?.dispose(dispose);
+</script>

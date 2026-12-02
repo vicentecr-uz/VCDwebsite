@@ -64,6 +64,8 @@ const modern: Record<string, z.ZodRawShape> = {
   },
   codeBlock: { options: z.array(object.extend({ label: text.optional(), lang: text, code: text })).min(1), maxLines: number.optional() },
   sabiExample: { example: z.enum(['compare', 'affixes', 'direction', 'fade']) },
+  homeBio: { summary: strings, paragraphs: strings },
+  projectList: { title: text, grid: z.enum(['home', 'play']) },
 };
 const legacy: Record<string, z.ZodRawShape> = {
   ...shared,
@@ -112,7 +114,12 @@ const document = object.extend({
   introHeight: number.optional(),
   trailingSpacing: responsive(text).optional(),
 });
-const listing = object.extend({ image: text, bg: text, dark: z.boolean() });
+const stage = object.extend({
+  mode: z.enum(['image', 'video', 'sequence']),
+  video: text.optional(),
+  delay: number.min(0.5).max(4.5).optional(),
+});
+const listing = object.extend({ image: text, bg: text, dark: z.boolean(), stage: stage.optional() });
 const projectSchema = document.extend({
   title: text,
   slug: text.optional(),

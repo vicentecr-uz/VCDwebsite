@@ -8,6 +8,12 @@ import type { ProjectStackSpacing } from './projectStack';
 export type ProjectStatus = 'published' | 'draft' | 'teaser' | 'image';
 export type ProjectStack = 'modern' | 'legacy';
 
+export type ProjectListingStage = {
+  mode: 'image' | 'video' | 'sequence';
+  video?: string;
+  delay?: number;
+};
+
 export type ProjectListingCard = {
   order?: number;
   year?: string;
@@ -24,6 +30,7 @@ export type ProjectListingCard = {
   srcWidth?: number;
   srcHeight?: number;
   mobileInset?: boolean;
+  stage?: ProjectListingStage;
 };
 
 export type ProjectTeaserConfig = {
@@ -67,6 +74,7 @@ export type ProjectGridListing = {
   srcHeight?: number;
   mobileInset?: boolean;
   writeup?: boolean;
+  stage?: ProjectListingStage;
 };
 
 export const isWriteupProject = (project: ProjectDocument) =>
@@ -77,7 +85,7 @@ const projectModules = import.meta.glob<{ default: ProjectDocument }>(
   { eager: true },
 );
 
-export type PageDocumentKey = 'home' | 'home-intro' | 'play' | 'about' | 'styles' | 'analytics' | 'sabi' | 'sabi-getting-started' | 'sabi-installation' | 'sabi-web-components' | 'sabi-react-nextjs' | 'sabi-vue-nuxt' | 'sabi-svelte-sveltekit' | 'sabi-astro' | 'sabi-api' | 'sabi-styling' | 'sabi-email-and-number-fields' | 'sabi-prefix-and-suffix';
+export type PageDocumentKey = 'home' | 'home-index' | 'home-intro' | 'play' | 'about' | 'styles' | 'analytics' | 'sabi' | 'sabi-getting-started' | 'sabi-installation' | 'sabi-web-components' | 'sabi-react-nextjs' | 'sabi-vue-nuxt' | 'sabi-svelte-sveltekit' | 'sabi-astro' | 'sabi-api' | 'sabi-styling' | 'sabi-email-and-number-fields' | 'sabi-prefix-and-suffix';
 
 export type PageDocument = {
   examples?: StylesExamples;
@@ -235,7 +243,7 @@ function listingCardForGrid(
     bg: listing.bg,
     dark: listing.dark,
     full: listing.full,
-    href: isImage ? undefined : (isTeaser && !dev ? undefined : defaultHref),
+    href: isImage ? listing.href : (isTeaser && !dev ? undefined : defaultHref),
     status,
     teaser: isTeaser,
     teaserLabel: project.teaser?.label ?? 'Coming soon',
@@ -246,6 +254,7 @@ function listingCardForGrid(
     srcHeight: listing.srcHeight,
     mobileInset: listing.mobileInset,
     writeup: isWriteupProject(project),
+    stage: listing.stage,
   };
 }
 

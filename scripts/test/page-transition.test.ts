@@ -6,13 +6,17 @@ import gsap from 'gsap';
 
 const layout = readFileSync(process.env.LAYOUT_TEST_SOURCE ?? new URL('../../src/layouts/Layout.astro', import.meta.url), 'utf8');
 const spinnerMarkup = readFileSync(new URL('../../src/components/ui/LoadingSpinner.svg', import.meta.url), 'utf8');
+const layoutInitializer = [...layout.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map((match) => match[1]).find((source) => source.includes("from '../lib/safeVh'")) ?? '';
+const criticalStyle = [...layout.matchAll(/<style is:inline>[\s\S]*?<\/style>/g)]
+  .map((match) => match[0]).find((source) => source.includes('#transition-overlay {')) ?? '';
 test('scrub transition UI and source instrumentation are removed', () => {
   assert.doesNotMatch(layout, /DevTransitionTimeline|dev-transition[^\n]*scrub|data-transition-(?:image-index|thumb-src|preview-src)|Scrub transition/);
   assert.match(layout, /transitionMode === 'visible'/);
   assert.doesNotMatch(layout, /transitionMode === 'scrub'/);
 });
 test('layout readiness has an independent early initializer', () => {
-  const headInitializer = layout.match(/<!-- Keep layout readiness independent from the heavier transition and editor graph\. -->\s*<script>([\s\S]*?)<\/script>/)?.[1] ?? '';
+  const headInitializer = layoutInitializer;
   assert.match(headInitializer, /import \{ bindSafeVh \} from ['"]\.\.\/lib\/safeVh['"]/);
   assert.match(headInitializer, /bindSafeVh\(\);/);
   assert.match(headInitializer, /pathname\.endsWith\('\.css'\)/);
@@ -39,7 +43,7 @@ test('production visible diagnostic is limited to loopback hosts and the veil', 
 });
 
 test('cold loads cover with an inline veil before bundled CSS', () => {
-  const critical = layout.match(/<style is:inline>\s*\/\* Cover the first paint[\s\S]*?<\/style>/)?.[0] ?? '';
+  const critical = criticalStyle;
   assert.match(critical, /#transition-overlay\s*\{[^}]*position:\s*fixed/);
   assert.match(critical, /#transition-overlay\s*\{[^}]*opacity:\s*1/);
   assert.match(layout, /<a href="#main-content"[\s\S]*?<div id="transition-overlay" data-loading="true">/);
@@ -360,7 +364,7 @@ test('initial reveal waits for styles and thumbnails without waiting for editing
   const query = f.document.querySelectorAll;
   f.document.querySelectorAll = (selector: string) => selector === 'script[type="module"][src]'
     ? [globalStyle, componentStyle, editor] as any : query(selector);
-  const source = layout.match(/<!-- Keep layout readiness independent from the heavier transition and editor graph\. -->\s*<script>([\s\S]*?)<\/script>/)![1];
+  const source = layoutInitializer;
   const bootstrap = new Bun.Transpiler({ loader: 'ts' }).transformSync(
     source
       .replace(/^\s*import .*?;\s*$/gm, '')
@@ -378,7 +382,7 @@ test('initial reveal waits for styles and thumbnails without waiting for editing
     return Promise.resolve();
   };
   runInNewContext(bootstrap, {
-    document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule,
+    document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule, define() {},
     bindSafeVh() {
       initialized = true;
       f.document.documentElement.dataset.introLayoutReady = 'true';
@@ -415,7 +419,7 @@ for (const mode of ['evaluated', 'pending', 'rejected'] as const) {
     const query = f.document.querySelectorAll;
     f.document.querySelectorAll = (selector: string) => selector === 'script[type="module"][src]'
       ? [globalStyle, componentStyle] as any : query(selector);
-    const source = layout.match(/<!-- Keep layout readiness independent from the heavier transition and editor graph\. -->\s*<script>([\s\S]*?)<\/script>/)![1];
+    const source = layoutInitializer;
     const bootstrap = new Bun.Transpiler({ loader: 'ts' }).transformSync(
       source
         .replace(/^\s*import .*?;\s*$/gm, '')
@@ -430,7 +434,7 @@ for (const mode of ['evaluated', 'pending', 'rejected'] as const) {
       return Promise.resolve();
     };
     runInNewContext(bootstrap, {
-      document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule,
+      document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule, define() {},
       bindSafeVh() {
         initialized = true;
         f.document.documentElement.dataset.introLayoutReady = 'true';
@@ -1524,7 +1528,7 @@ test('synchronous navigation failure restores content and unlocks the next attem
 
 test('the no-JavaScript CSS safety reveal remains available after five seconds', () => {
   const css = readFileSync(new URL('../../src/styles/global.css', import.meta.url), 'utf8');
-  const critical = layout.match(/<style is:inline>\s*\/\* Cover the first paint[\s\S]*?<\/style>/)?.[0] ?? '';
+  const critical = criticalStyle;
   const noscript = layout.match(/<noscript set:html=\{'([^']+)'\}><\/noscript>/)?.[1] ?? '';
   assert.doesNotMatch(critical, /#transition-overlay\s*\{[^}]*animation:/);
   assert.doesNotMatch(css, /#transition-overlay\s*\{[^}]*animation:/);

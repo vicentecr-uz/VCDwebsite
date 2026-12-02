@@ -12,6 +12,7 @@ import { normalizeAssetSrc, assetUrlFromSrc, readImageDimsFromSrc, readMediaDims
 import { PLACEHOLDER_COVER, EMPTY_COVER_FILL, isPlaceholderCoverSrc } from '../src/lib/placeholderCover.mjs';
 import { normalizeOutline } from '../src/lib/projectOutline.ts';
 import { isHeicUpload, isAcceptedVideoFile, isVideoSrc, uploadFilename } from '../src/lib/imageUpload.mjs';
+import { normalizeListingStage, stageVideoUrl } from '../src/lib/listingStage.mjs';
 import {
   derivativeKind,
   findOriginal,
@@ -186,6 +187,8 @@ export function listingCardForGrid(grid, listing, previous = {}) {
   if (hoverVariants && typeof hoverVariants === 'object' && !Array.isArray(hoverVariants)) {
     base.hoverVariants = structuredClone(hoverVariants);
   }
+  const stage = normalizeListingStage(Object.hasOwn(listing, 'stage') ? listing.stage : previous.stage, normalizeAssetSrc);
+  if (stage) base.stage = stage;
   const srcWidth = Number(listing.srcWidth ?? previous.srcWidth);
   const srcHeight = Number(listing.srcHeight ?? previous.srcHeight);
   if (Number.isFinite(srcWidth) && srcWidth > 0) base.srcWidth = Math.round(srcWidth);
@@ -989,6 +992,12 @@ export function projectCreateDevWriter() {
   };
 }
 
+function resolvedStage(stage) {
+  const normalized = normalizeListingStage(stage, normalizeAssetSrc);
+  if (!normalized) return undefined;
+  return normalized.video ? { ...normalized, video: stageVideoUrl(normalized.video, assetUrlFromSrc) } : normalized;
+}
+
 export function projectSettingsDevWriter() {
   return {
     name: 'project-settings-dev-writer',
@@ -1019,6 +1028,7 @@ export function projectSettingsDevWriter() {
                 ...value,
                 image: value.image ? assetUrlFromSrc(value.image) : '',
                 ...(value.hoverImage ? { hoverImage: assetUrlFromSrc(value.hoverImage) } : {}),
+                ...(value.stage ? { stage: resolvedStage(value.stage) } : {}),
               };
             }
             send(200, {
@@ -1040,6 +1050,7 @@ export function projectSettingsDevWriter() {
                 dark: Boolean(listing.dark),
                 full: Boolean(listing.full),
                 subtitle: listing.year ?? listing.meta ?? '',
+                ...(listing.stage ? { stage: resolvedStage(listing.stage) } : {}),
               },
               teaser: {
                 ...(data.teaser ?? {}),

@@ -2,6 +2,7 @@
 import WriteupLayout from '../../components/WriteupLayout.astro';
 import ProjectSections from '../../components/project/ProjectSections.astro';
 import { validateProjectDocument } from '../../lib/content-schema';
+import { hasWriteupTitleBlock } from '../../lib/writeupTitleBlock';
 
 const documents = import.meta.glob<{ default: unknown }>('../../reports/*.json', { eager: true });
 const reports = Object.fromEntries(Object.entries(documents).map(([file, module]) => [
@@ -25,6 +26,6 @@ const contents = report.sections.filter((section) => section.type === 'sectionTi
   .map((section) => ({ id: String(section.sectionId), label: String(section.title) }));
 ---
 
-<WriteupLayout title={report.title} description={report.description} indexHref={isOverview ? '/' : `/reports/${overview}/`} backlinkLabel={isOverview ? undefined : 'Back'} contents={contents} noindex>
+<WriteupLayout title={report.title} description={report.description} indexHref={isOverview ? '/' : `/reports/${overview}/`} backlinkLabel={isOverview ? undefined : 'Back'} contents={contents} titleBlock={hasWriteupTitleBlock(report.sections)} noindex>
   <ProjectSections documentKey="" sections={report.sections} />
 </WriteupLayout>

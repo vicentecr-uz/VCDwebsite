@@ -1,81 +1,95 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { WRITEUP_CARD_WIDTH, WRITEUP_CARD_HEIGHT } from '../lib/writeupShareCard';
+import { markWriteupTitleBlock, splitLeadingAssets } from '../lib/writeupTitleBlock';
+import { siteIdentity } from '../lib/siteIdentity';
 import Footer from './Footer.astro';
-import DocumentationContents from './DocumentationContents.astro';
+import ProjectPager from './project/ProjectPager.astro';
 import ProjectImageGridTuner from './project/ProjectImageGridTuner.astro';
 import ProjectImageCarouselTuner from './project/ProjectImageCarouselTuner.astro';
 import ProjectImageCaptionTuner from './project/ProjectImageCaptionTuner.astro';
 import WriteupBacklink from './WriteupBacklink.astro';
-import { getProjectGridListings } from '../lib/projects';
+import '../styles/site.css';
 import '../styles/project.css';
 
 interface Props {
   title: string;
   description?: string;
   ogImage?: string;
-  /** Where the Index control returns to. */
   indexHref?: string;
   backlinkLabel?: string;
-  /** Section anchors for an On this page rail beside the column. */
   contents?: Array<{ id: string; label: string }>;
+  next?: { href: string; title: string };
+  titleBlock?: boolean;
   noindex?: boolean;
 }
 
-const { title, description, ogImage, indexHref = '/digital', backlinkLabel = 'Index', contents = [], noindex = false } = Astro.props;
+const {
+  title,
+  description,
+  ogImage,
+  indexHref = '/',
+  backlinkLabel = 'Index',
+  contents = [],
+  next,
+  titleBlock = false,
+  noindex = false,
+} = Astro.props;
+
 const showDevTools = import.meta.env.DEV;
-const pathname = Astro.url.pathname.replace(/\/$/, '');
-const isTapicoResearch = pathname === '/tapico-research-paper';
-// Next follows the Digital grid's published projects in order and wraps; other pages get only Index.
-const digital = getProjectGridListings('play').filter((item) => item.status === 'published' && item.href?.startsWith('/'));
-const digitalIndex = digital.findIndex((item) => item.href === pathname);
-const next = digitalIndex >= 0 && digital.length > 1 ? digital[(digitalIndex + 1) % digital.length] : undefined;
-const backHref = isTapicoResearch ? '/' : indexHref;
+const siteName = siteIdentity().name;
+const byline = `by ${siteName}`;
+const returnsToTapico = Astro.url.pathname.replace(/\/$/, '') === '/tapico-research-paper';
+const [assets, body] = splitLeadingAssets(await Astro.slots.render('default'));
 ---
 
 <Layout
-  title={`${title} — Vicente Cruz`}
+  persistentNavigation
+  title={`${title} — ${siteName}`}
   socialTitle={title}
-  socialDescription="by Vicente Cruz"
-  description={description || "by Vicente Cruz"}
+  socialDescription={byline}
+  description={description || byline}
   ogImage={ogImage}
   ogType="article"
-  ogImageDetails={ogImage ? { alt: `${title} — Vicente Cruz`, width: WRITEUP_CARD_WIDTH, height: WRITEUP_CARD_HEIGHT } : undefined}
+  ogImageDetails={ogImage ? { alt: `${title} — ${siteName}`, width: WRITEUP_CARD_WIDTH, height: WRITEUP_CARD_HEIGHT } : undefined}
   noindex={noindex}
 >
-  <div data-page-shell data-writeup-page class="writeup-page flex flex-col min-h-dvh">
-    <header class="writeup-masthead">
-      <WriteupBacklink href={backHref} label={backlinkLabel} data-writeup-index />
-      <h1 class="sr-only">{title}</h1>
-    </header>
-    {isTapicoResearch && <script is:inline>
-      if (document.referrer) {
-        const source = new URL(document.referrer);
-        if (source.origin === location.origin && source.pathname.replace(/\/$/, '') === '/tapico') {
-          document.querySelectorAll('[data-writeup-index]').forEach((link) => {
-            link.href = '/tapico';
-            link.querySelector('.writeup-backlink__label').textContent = 'Back';
-          });
-        }
-      }
-    </script>}
+  <div
+    data-page-shell
+    data-site-page="writeup"
+    class="site-shell"
+    data-writeup-return-href={returnsToTapico ? '/tapico' : undefined}
+    data-writeup-return-label={returnsToTapico ? 'Back' : undefined}
+  >
+    <div class="site-frame writeup">
+      <header class="writeup__aside" data-site-aside>
+        <WriteupBacklink href={indexHref} label={backlinkLabel} data-index-link />
+        <p class="writeup__aside-title" data-writeup-aside-title aria-hidden="true">{title}</p>
+        {contents.length > 0 && (
+          <nav class="writeup__toc" aria-label="On this page" data-site-outline>
+            <ul class="site-outline__list">
+              {contents.map(({ id, label }) => (
+                <li><a class="site-outline__link" href={`#${id}`}>{label}</a></li>
+              ))}
+            </ul>
+          </nav>
+        )}
+      </header>
 
-    <main id="main-content" class="project-page__main flex-1">
-      <slot />
-    </main>
-    <nav class="writeup-pager" data-writeup-pager aria-label="Write-ups">
-      <div class="writeup-pager__inner">
-        <div class="writeup-pager__row">
-          <WriteupBacklink href={backHref} label={backlinkLabel} data-writeup-index />
-          {next && (
-            <WriteupBacklink href={next.href} label={next.title} direction="next" rel="next" />
-          )}
+      <div class="writeup__column" data-site-content>
+        <h1 class="sr-only">{title}</h1>
+        <Fragment set:html={assets} />
+        <main id="main-content" class="project-page__main">
+          <Fragment set:html={titleBlock ? markWriteupTitleBlock(body) : body} />
+        </main>
+
+        <ProjectPager indexHref={indexHref} indexLabel={backlinkLabel} next={next} label="Write-ups" />
+
+        <div class="writeup__footer">
+          <Footer />
         </div>
       </div>
-    </nav>
-    {contents.length > 0 && <aside class="writeup-contents"><DocumentationContents contents={contents} /></aside>}
-
-    <Footer />
+    </div>
   </div>
   {showDevTools && <ProjectImageGridTuner />}
   {showDevTools && <ProjectImageCarouselTuner />}
@@ -84,97 +98,125 @@ const backHref = isTapicoResearch ? '/' : indexHref;
 
 <script>
   import { onPageLoad } from '../lib/pageLifecycle';
+  import { mountSectionOutline } from '../scripts/sectionOutline';
+  import { mountWriteupPage } from '../scripts/writeupPage';
 
-  // The bottom pager appears only once the top Index has scrolled out of view.
   onPageLoad(() => {
-    const top = document.querySelector('.writeup-masthead .writeup-backlink');
-    const pager = document.querySelector<HTMLElement>('[data-writeup-pager]');
-    if (!top || !pager) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      pager.toggleAttribute('data-revealed', !entry.isIntersecting);
-    });
-    observer.observe(top);
-    return () => observer.disconnect();
+    const shell = document.querySelector<HTMLElement>('[data-site-page="writeup"]');
+    if (!shell) return;
+    const outline = shell.querySelector<HTMLElement>('[data-site-aside] [data-site-outline]');
+    const cleanups = [mountWriteupPage(shell), outline ? mountSectionOutline(outline) : undefined];
+    return () => cleanups.forEach((cleanup) => cleanup?.());
   });
 </script>
 
 <style>
-  /* One column: media caps at the text width, and the gutter follows it. */
-  :global(#site-wrapper:has(> [data-writeup-page])) {
-    --page-media-max-width: var(--page-text-max-width);
-    --page-max-width: var(--page-text-max-width);
-    --text-body-measure: 100%;
+  .writeup {
+    --writeup-column: 37.5rem;
+    --writeup-bleed: calc(var(--space-unit) * 0.5);
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
   }
 
-  .writeup-masthead {
-    padding-top: var(--page-top-offset);
-    margin-bottom: var(--page-masthead-gap);
-    font-size: var(--text-body-size);
-    line-height: var(--text-body-leading);
-    letter-spacing: var(--text-body-tracking);
+  .writeup__aside {
+    width: 100%;
+    max-width: var(--writeup-column);
+    margin: 0 auto var(--page-masthead-gap);
   }
 
-  /* The docs' On this page rail, in the gutter beside the single column. It needs the column,
-     a 3rem gap, its own 12rem and a margin: 37.5em + 2 × (3rem + 12rem + 1rem) = 69.5em. */
-  .writeup-contents {
-    --documentation-navigation-muted: var(--ref-palette-grey-450);
-    --documentation-divider: var(--comp-documentation-divider);
+  .writeup__aside-title,
+  .writeup__toc {
     display: none;
   }
 
-  @media (min-width: 70em) {
-    .writeup-contents {
-      display: block;
-      position: fixed;
-      top: var(--page-top-offset);
-      left: calc(50% + var(--page-text-max-width) / 2 + 3rem);
-      width: 12rem;
-      max-height: calc(var(--vh-safe, 1svh) * 100 - var(--page-top-offset) - 2rem);
-      overflow-y: auto;
-    }
-  }
-
-  .writeup-pager {
-    --writeup-pager-motion: 350ms cubic-bezier(0.23, 1, 0.32, 1);
-    display: grid;
-    grid-template-rows: 1fr;
-    transition: grid-template-rows var(--writeup-pager-motion);
-    font-size: var(--text-body-size);
-    line-height: var(--text-body-leading);
-    letter-spacing: var(--text-body-tracking);
-  }
-
-  /* All of the pager's room lives inside the collapsing row; the inline padding keeps the
-     links' hit areas and focus rings clear of the clip. */
-  .writeup-pager__inner {
-    min-height: 0;
-    overflow: hidden;
-    margin-inline: -12px;
-    transition: opacity var(--writeup-pager-motion), visibility var(--writeup-pager-motion);
-  }
-
-  .writeup-pager__row {
+  .writeup__column {
+    --page-media-max-width: var(--writeup-column);
+    --page-text-max-width: var(--writeup-column);
+    --text-body-measure: 100%;
     display: flex;
-    justify-content: space-between;
-    gap: var(--space-group);
-    padding: var(--space-group) 12px;
+    flex: 1 0 auto;
+    flex-direction: column;
+    width: 100%;
+    max-width: var(--writeup-column);
+    min-width: 0;
+    margin-inline: auto;
   }
 
-  /* Without scripting nothing would reveal it, so it stays shown. */
-  @media (scripting: enabled) {
-    .writeup-pager:not([data-revealed]) {
-      grid-template-rows: 0fr;
+  .writeup__column :global(.project-page__main) {
+    padding-bottom: 0;
+  }
+
+  .writeup__footer {
+    margin-top: auto;
+    padding-top: var(--space-group);
+  }
+
+  @media (min-width: 56em) {
+    .writeup {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, var(--writeup-column)) minmax(0, 1fr);
+      align-items: start;
     }
 
-    .writeup-pager:not([data-revealed]) .writeup-pager__inner {
+    .writeup__aside {
+      position: sticky;
+      top: var(--page-top-offset);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      max-width: none;
+      max-height: calc(var(--vh-safe, 1svh) * 100 - var(--page-top-offset) - var(--space-unit));
+      margin: 0;
+      padding-inline-end: var(--site-gutter);
+    }
+
+    .writeup__aside-title {
+      display: block;
+      flex: none;
+      margin: 0;
+      font-weight: var(--text-body-emphasis-weight);
+      text-wrap: balance;
       opacity: 0;
+      filter: blur(6px);
       visibility: hidden;
+      transition: opacity 300ms ease, filter 300ms ease, visibility 0s linear 300ms;
+    }
+
+    .writeup__aside-title[data-revealed] {
+      opacity: 1;
+      filter: none;
+      visibility: visible;
+      transition-delay: 0s;
+    }
+
+    .writeup__column {
+      grid-column: 2;
+      align-self: stretch;
+    }
+  }
+
+  @media (min-width: 70em) {
+    .writeup__toc {
+      display: block;
+      align-self: stretch;
+      min-height: 0;
+      margin: calc(var(--page-masthead-gap) - var(--writeup-bleed) - var(--space-unit) * 0.25) calc(-1 * var(--writeup-bleed)) calc(-1 * var(--writeup-bleed));
+      padding: var(--writeup-bleed);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+    }
+
+    .writeup__toc::-webkit-scrollbar {
+      display: none;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .writeup-pager {
-      transition: none;
+    .writeup__aside-title,
+    .writeup__aside-title[data-revealed] {
+      filter: none;
     }
   }
 </style>

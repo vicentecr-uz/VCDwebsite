@@ -20,7 +20,7 @@ test('section navigation reconnects after page swaps and leaves dropdown Escape 
       <div data-section-nav-editor><div data-dev-overlay data-dev-panel-key="section-nav" hidden>
         <select data-nav-block></select><input type="checkbox" data-nav-as-group><input type="checkbox" data-nav-as-section>
         <div class="section-nav-editor__field"><input data-nav-group-label></div><div class="section-nav-editor__field"><input data-nav-section-label></div>
-        <div data-nav-title-vis><button data-nav-hide-sidebar></button></div><button data-nav-undo></button><button data-nav-redo></button><button data-nav-done></button>
+        <div data-nav-title-vis><button data-nav-hide-with-outline></button></div><button data-nav-undo></button><button data-nav-redo></button><button data-nav-done></button>
       </div></div></main>`;
     return window.document.querySelector<HTMLElement>('[data-section-nav-editor]')!;
   };

@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import '../styles/site-transitions.css';
 import 'sabi-input/styles.css';
 import { devTabState } from '../../scripts/dev-tab-state.mjs';
 import designTokens from '../../tokens/design-tokens.json';
@@ -854,6 +855,10 @@ const initialThemeColor = resolveToken('sys.color.srf');
         document.dispatchEvent(new CustomEvent('header:navigation-cancel'));
         document.documentElement.removeAttribute('data-header-navigation');
       };
+
+      window.addEventListener('vcd:initial-reveal-complete', () => {
+        document.documentElement.removeAttribute('data-site-masthead-veiled');
+      });
 
       const revealWithoutVeil = () => {
         invalidate();
