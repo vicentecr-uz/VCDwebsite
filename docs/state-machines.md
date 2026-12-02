@@ -6,7 +6,7 @@ Functions and events are named instead of line numbers, so `rg` finds them. Last
 
 ## Navigation contract
 
-Astro's ClientRouter swaps pages, but the shell (`#site-wrapper`, the header slot, the menu backdrop and `#transition-overlay`) persists across swaps. Three scripts coordinate through events:
+Astro's ClientRouter swaps pages, but the shell (`#site-wrapper`, the header slot, the menu backdrop, matching `.documentation-sidebar` navigation on documentation pages, and `#transition-overlay`) persists across swaps. Three scripts coordinate through events:
 
 | Order | Event | Dispatched by | Listeners |
 |---|---|---|---|

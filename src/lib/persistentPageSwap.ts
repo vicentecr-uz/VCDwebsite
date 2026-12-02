@@ -18,13 +18,37 @@ function replaceAround(current: Element, incoming: Element, retained: Map<Elemen
   }
 }
 
+function sameDocumentationSidebar(current: Element, incoming: Element) {
+  if (current.textContent !== incoming.textContent) return false;
+  const currentLinks = current.querySelectorAll('a[href]');
+  const incomingLinks = incoming.querySelectorAll('a[href]');
+  if (currentLinks.length !== incomingLinks.length) return false;
+  for (let i = 0; i < currentLinks.length; i++) {
+    if (currentLinks[i].getAttribute('href') !== incomingLinks[i].getAttribute('href')) return false;
+    if (currentLinks[i].textContent !== incomingLinks[i].textContent) return false;
+  }
+  return true;
+}
+
+function syncDocumentationSidebar(current: Element, incoming: Element) {
+  copyAttributes(current, incoming);
+  const currentLinks = current.querySelectorAll('a[href]');
+  const incomingLinks = incoming.querySelectorAll('a[href]');
+  for (let i = 0; i < currentLinks.length; i++) {
+    const value = incomingLinks[i].getAttribute('aria-current');
+    if (value === null) currentLinks[i].removeAttribute('aria-current');
+    else currentLinks[i].setAttribute('aria-current', value);
+  }
+}
+
 export function persistentPageParts(doc: Document) {
   const wrapper = doc.getElementById('site-wrapper');
   const page = wrapper?.querySelector<HTMLElement>(':scope > [data-page-shell]');
   const header = page?.querySelector<HTMLElement>(':scope > .site-header-slot');
   const backdrop = page?.querySelector<HTMLElement>(':scope > .header-menu-backdrop');
+  const sidebar = page?.querySelector<HTMLElement>(':scope > .documentation-sidebar');
   const overlay = doc.getElementById('transition-overlay');
-  return wrapper && page && overlay && ((header && backdrop) || page.hasAttribute('data-documentation-page')) ? { wrapper, page, header, backdrop, overlay } : null;
+  return wrapper && page && overlay && ((header && backdrop) || page.hasAttribute('data-documentation-page')) ? { wrapper, page, header, backdrop, sidebar, overlay } : null;
 }
 
 export function supportsPersistentPage(doc: Document) {
@@ -52,5 +76,9 @@ export function swapPageContent(current: Document, incoming: Document) {
   const pageRetained = new Map<Element, Element>();
   if (old.header && next.header) pageRetained.set(old.header, next.header);
   if (old.backdrop && next.backdrop) pageRetained.set(old.backdrop, next.backdrop);
+  if (old.sidebar && next.sidebar && sameDocumentationSidebar(old.sidebar, next.sidebar)) {
+    syncDocumentationSidebar(old.sidebar, next.sidebar);
+    pageRetained.set(old.sidebar, next.sidebar);
+  }
   replaceAround(old.page, next.page, pageRetained);
 }

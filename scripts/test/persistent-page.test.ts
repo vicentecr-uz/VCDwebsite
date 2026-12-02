@@ -557,3 +557,49 @@ test('headerless non-doc sources cover and fall back before entering a supported
   expect(f.covers).toEqual([1]);
   expect(f.reveals).toEqual([true]);
 });
+
+const persistentDocsHtml = (product: string, links: Array<{ href: string; label: string; current?: boolean }>, mainText: string) => `<head><title>${mainText}</title><meta name="astro-view-transitions-enabled" content="true"></head><body><div id="transition-overlay" hidden style="opacity:0"></div><div id="site-wrapper"><div data-page-shell data-documentation-page><header class="documentation-mobile-header">${product}</header><aside class="documentation-sidebar"><p class="documentation-brand"><a href="/">${product}</a></p><div class="documentation-navigation"><nav aria-label="Documentation"><ul>${links.map(({ href, label, current }) => `<li><a href="${href}"${current ? ' aria-current="page"' : ''}>${label}</a></li>`).join('')}</ul></nav></div></aside><dialog id="documentation-drawer">${mainText}</dialog><main id="main-content">${mainText}</main></div></div></body>`;
+
+test('same-docs navigation keeps documentation-sidebar continuously attached, preserves scrollTop, and syncs aria-current', async () => {
+  const stylesLinks = (active: string) => [
+    { href: '/styles', label: 'Overview', current: active === '/styles' },
+    { href: '/styles/colour', label: 'Colour', current: active === '/styles/colour' },
+    { href: '/styles/component-button', label: 'Button', current: active === '/styles/component-button' },
+  ];
+  const f = docsNavigationFixture(persistentDocsHtml('VCD', stylesLinks('/styles/colour'), 'Colour'));
+  const sidebar = f.doc.querySelector<HTMLElement>('.documentation-sidebar')!;
+  const colourLink = sidebar.querySelector<HTMLAnchorElement>('a[href="/styles/colour"]')!;
+  const buttonLink = sidebar.querySelector<HTMLAnchorElement>('a[href="/styles/component-button"]')!;
+  sidebar.scrollTop = 240;
+  const observer = new f.win.MutationObserver(() => {});
+  observer.observe(f.doc.documentElement, { subtree: true, childList: true });
+  const nav = f.prepare(persistentDocsHtml('VCD', stylesLinks('/styles/component-button'), 'Button'));
+  await nav.preparation.loader();
+  nav.swap();
+  await Promise.resolve();
+  const removed = observer.takeRecords().flatMap((record) => [...record.removedNodes]);
+  observer.disconnect();
+  expect(f.doc.querySelector('.documentation-sidebar')).toBe(sidebar);
+  expect(sidebar.isConnected).toBe(true);
+  expect(removed.includes(sidebar as any)).toBe(false);
+  expect(sidebar.scrollTop).toBe(240);
+  expect(colourLink.hasAttribute('aria-current')).toBe(false);
+  expect(buttonLink.getAttribute('aria-current')).toBe('page');
+  expect(f.doc.getElementById('main-content')?.textContent).toBe('Button');
+  expect(f.doc.getElementById('documentation-drawer')?.textContent).toBe('Button');
+});
+
+test('navigating between different documentation sidebars replaces documentation-sidebar', async () => {
+  const vcdLinks = [{ href: '/styles', label: 'Overview', current: true }];
+  const sabiLinks = [{ href: '/sabi/getting-started', label: 'Getting started', current: true }];
+  const f = docsNavigationFixture(persistentDocsHtml('VCD', vcdLinks, 'Design System'));
+  const oldSidebar = f.doc.querySelector<HTMLElement>('.documentation-sidebar')!;
+  const nav = f.prepare(persistentDocsHtml('Sabi', sabiLinks, 'Getting started'));
+  await nav.preparation.loader();
+  nav.swap();
+  await Promise.resolve();
+  const nextSidebar = f.doc.querySelector<HTMLElement>('.documentation-sidebar')!;
+  expect(nextSidebar).not.toBe(oldSidebar);
+  expect(oldSidebar.isConnected).toBe(false);
+  expect(nextSidebar.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe('/sabi/getting-started');
+});
