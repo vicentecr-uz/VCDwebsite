@@ -1,5 +1,8 @@
 ---
 import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
+import minusIcon from 'lucide-static/icons/minus.svg?raw';
+import plusIcon from 'lucide-static/icons/plus.svg?raw';
+import { sizeIcon } from '../../lib/icons';
 import SiteAnnotationLayer from '../project/SiteAnnotationLayer.astro';
 import '../../styles/project.css';
 import '../../styles/home.css';
@@ -15,6 +18,8 @@ interface Props {
 }
 
 const { summary, paragraphs, documentKey, sectionPath, spacing = 'group', contentId, annotations } = Astro.props;
+const plusSvg = sizeIcon(plusIcon, 16);
+const minusSvg = sizeIcon(minusIcon, 16);
 const editable = import.meta.env.DEV && documentKey && sectionPath;
 const textAttrs = (field: 'summary' | 'paragraphs') => editable
   ? {
@@ -46,7 +51,7 @@ const textAttrs = (field: 'summary' | 'paragraphs') => editable
         aria-expanded="false"
         aria-controls="bio-more"
         aria-label="Show more"
-      >+</button>
+       set:html={plusSvg} />
     </div>
     <div class="home-bio__pane home-bio__pane--full" id="bio-more" data-bio-full inert>
       <div class="project-body-text home-bio__text" data-bio-text {...textAttrs('paragraphs')}>
@@ -58,7 +63,7 @@ const textAttrs = (field: 'summary' | 'paragraphs') => editable
         aria-expanded="true"
         aria-controls="bio-more"
         aria-label="Show less"
-      >−</button>
+       set:html={minusSvg} />
     </div>
   </div>
   {contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}

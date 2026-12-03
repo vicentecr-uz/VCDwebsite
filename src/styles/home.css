@@ -101,6 +101,15 @@
   inset: -10px calc(var(--space-unit) * -1.25);
 }
 
+.home-bio__toggle svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  overflow: visible;
+  pointer-events: none;
+}
+
 .home-bio__toggle:focus-visible {
   color: var(--sys-color-on-srf);
 }
