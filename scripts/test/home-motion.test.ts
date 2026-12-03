@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import {
   BIO_MASK_FADE,
   bioLineAlpha,
+  bioLineIndexes,
   bioMaskFade,
   bioSummaryAlpha,
   easeOutCubic,
@@ -98,4 +99,9 @@ test('one spring step integrates stiffness 115 and damping 21.5 over a clamped t
   expect(step.y).toBeCloseTo(-9.885, 5);
   expect(stepCushionSpring({ y: -10, v: 0 }, 500)).toEqual(stepCushionSpring({ y: -10, v: 0 }, 32));
   expect(stepCushionSpring({ y: 0.01, v: 0.1 }, 16)).toEqual({ y: 0, v: 0, settled: true });
+});
+
+test('bio line indexes group characters by rendered line and carry whitespace', () => {
+  expect(bioLineIndexes([10, 10.5, null, 10, 30, null, 30.4, 50])).toEqual([0, 0, 0, 0, 1, 1, 1, 2]);
+  expect(bioLineIndexes([null, 5, 5, 25])).toEqual([0, 0, 0, 1]);
 });

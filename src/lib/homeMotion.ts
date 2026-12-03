@@ -19,6 +19,19 @@ export function bioLineAlpha(progress: number, index: number, count: number): nu
   return clamp((clamp(progress, 0, 1) - start) / LINE_WINDOW, 0, 1);
 }
 
+export function bioLineIndexes(tops: Array<number | null>, tolerance = 3): number[] {
+  const lead = tops.find((top) => top !== null) ?? 0;
+  let line = 0;
+  let last = lead;
+  return tops.map((top) => {
+    if (top !== null && Math.abs(top - last) > tolerance) {
+      line += 1;
+      last = top;
+    }
+    return line;
+  });
+}
+
 export type RowBox = { top: number; height: number };
 
 export function focalRowIndex(rows: RowBox[], handoffY: number, current = -1, hysteresis = 0): number {
