@@ -244,8 +244,15 @@ html[data-site-transition='pinned'][data-site-direction='back']::view-transition
   animation-duration: 400ms;
 }
 
+/* WebKit misplaces a live snapshot whose element has ink overflow; clipping keeps it covering the box. */
+html[data-site-transition='pinned'] [data-site-media-neutral] {
+  overflow: clip;
+}
+
+/* Snapshots sit under the pair's animated outline so it fades instead of popping in WebKit. */
 html[data-site-transition='pinned']::view-transition-old(site-media),
 html[data-site-transition='pinned']::view-transition-new(site-media) {
+  z-index: -1;
   width: 100%;
   height: 100%;
   object-fit: cover;
