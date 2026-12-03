@@ -152,7 +152,8 @@
   list-style: none;
 }
 
-html:not(.is-dev-mode) [data-site-row][data-dev-hidden] {
+[data-site-row][data-dev-hidden],
+html:not(.is-dev-mode) [data-site-row][data-status='draft'] {
   display: none;
 }
 

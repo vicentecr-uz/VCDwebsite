@@ -50,7 +50,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const animations = new WeakMap<HTMLElement, Animation[]>();
 
-  const rows = () => [...root.querySelectorAll<HTMLElement>('[data-site-row]')];
+  const rows = () => [...root.querySelectorAll<HTMLElement>('[data-site-row]')].filter((row) => row.getClientRects().length > 0);
   const slides = () => [...(frame?.querySelectorAll<HTMLElement>('[data-stage-slide]') ?? [])];
   const slideFor = (slug: string) => slides().find((slide) => slide.dataset.stageSlide === slug);
   const innerOf = (slide: HTMLElement) => slide.querySelector<HTMLElement>('[data-stage-inner]');
