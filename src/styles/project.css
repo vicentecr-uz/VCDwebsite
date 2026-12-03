@@ -38,6 +38,16 @@
   corner-shape: var(--squircle-shape);
 }
 
+.site-shell .project-page__main [data-image-outline='true']:not(.project-media--placeholder, [data-site-media-neutral]) > img:not([data-site-media-neutral]) {
+  outline: 1px solid var(--site-image-outline);
+  outline-offset: -1px;
+}
+
+.site-shell .project-page__main [data-image-rounded='true']:not(.project-media--placeholder, [data-site-media-neutral]) > img:not([data-site-media-neutral]) {
+  border-radius: var(--radius-card-smooth);
+  corner-shape: var(--squircle-shape);
+}
+
 /* One-sided stack: spacing lives between siblings, not as padding on each block */
 .project-page__main > * + *,
 .project-page__main [data-dev-project-drop-zone] > * + *,

@@ -44,3 +44,34 @@ test('mounted sections expose effective appearance; video gets none', () => {
     globalThis.document = previous;
   }
 });
+
+test('uncropped lead and figure images carry outline and radius on the img itself', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../../src/styles/project.css', import.meta.url), 'utf8');
+  const rule = (needle: string) => css.split('}').find((block) => block.includes(needle) && block.includes('> img'))!;
+  const outline = rule("data-image-outline='true']:not(");
+  expect(outline).toContain('outline: 1px solid var(--site-image-outline)');
+  expect(outline).toContain('outline-offset: -1px');
+  expect(outline).toContain('.project-media--placeholder');
+  expect(outline).toContain('data-site-media-neutral');
+  const rounded = rule("data-image-rounded='true']:not(");
+  expect(rounded).toContain('border-radius: var(--radius-card-smooth)');
+  expect(rounded).toContain('corner-shape: var(--squircle-shape)');
+  expect(rounded).toContain('data-site-media-neutral');
+
+  const win = new Window();
+  const previous = globalThis.document;
+  // @ts-expect-error happy-dom document for the mount-only DOM test.
+  globalThis.document = win.document;
+  try {
+    for (const section of [{ type: 'image', src: 'a.jpg', outline: true, rounded: true }]) {
+      const mounted = mountInsertedSection(section, 'p', 0);
+      const owner = mounted.querySelector<HTMLElement>('[data-image-outline]')!;
+      expect(owner.dataset.imageOutline).toBe('true');
+      expect(owner.querySelector(':scope > img, :scope > .project-crop-clip > img')).not.toBeNull();
+      expect(owner.querySelector(':scope > video')).toBeNull();
+    }
+  } finally {
+    globalThis.document = previous;
+  }
+});
