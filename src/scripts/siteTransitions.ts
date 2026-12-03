@@ -30,14 +30,6 @@ const assign = (element: HTMLElement | undefined, name: string, neutral = true) 
   named.add(element);
 };
 
-// Explicit snapshot sizes: Safari renders nothing for width/height auto on these pseudos.
-const sizeVars = (element: HTMLElement | undefined, side: 'old' | 'new') => {
-  if (!element) return;
-  const { width, height } = element.getBoundingClientRect();
-  document.documentElement.style.setProperty(`--site-masthead-${side}-w`, `${width}px`);
-  document.documentElement.style.setProperty(`--site-masthead-${side}-h`, `${height}px`);
-};
-
 const release = () => {
   for (const element of named) {
     element.style.removeProperty('view-transition-name');
@@ -238,7 +230,15 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
   const looks: { from?: string; to?: string } = {};
   let outline = '';
   let enter = false;
+  const sizes: Array<[string, string]> = [];
+  const sizeVars = (element: HTMLElement | undefined, side: 'old' | 'new') => {
+    if (!element) return;
+    const { width, height } = element.getBoundingClientRect();
+    sizes.push([`--site-masthead-${side}-w`, `${width}px`], [`--site-masthead-${side}-h`, `${height}px`]);
+    flag();
+  };
   const flag = () => {
+    for (const [name, value] of sizes) root.style.setProperty(name, value);
     if (outline) root.style.setProperty('--site-media-outline', outline);
     for (const [side, value] of Object.entries(looks)) root.dataset[side === 'from' ? 'siteMediaFrom' : 'siteMediaTo'] = value;
     root.dataset.siteTransition = choreography;
