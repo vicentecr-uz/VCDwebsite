@@ -18,22 +18,23 @@ export function mountHomeBio(root: HTMLElement): () => void {
   let height = 0;
 
   const isExpanded = () => root.dataset.expanded === 'true';
-  type Pane = { element: HTMLElement; split: Array<{ node: Text; parts: HTMLElement[] }>; lines: HTMLElement[][]; alpha: number[]; toggleAlpha?: number };
+  type Pane = { element: HTMLElement; split: Array<{ node: Text; parts: ChildNode[] }>; lines: HTMLElement[][]; alpha: number[]; toggleAlpha?: number };
   const panes: Pane[] = [summary, full].map((element) => ({ element, split: [], lines: [], alpha: [] }));
   const faded = () => [toggle(summary), toggle(full), ...panes.flatMap((pane) => pane.lines.flat())].filter((element): element is HTMLElement => Boolean(element));
 
-  const unsplit = () => {
-    panes.forEach((pane) => {
-      pane.split.forEach(({ node, parts }) => {
-        parts[0].replaceWith(node);
-        parts.slice(1).forEach((part) => part.remove());
-      });
-      pane.split = [];
-      pane.lines = [];
+  const unsplitPane = (pane: Pane) => {
+    pane.split.forEach(({ node, parts }) => {
+      parts[0].replaceWith(node);
+      parts.slice(1).forEach((part) => part.remove());
     });
+    pane.split = [];
+    pane.lines = [];
   };
 
+  const unsplit = () => panes.forEach(unsplitPane);
+
   const splitPane = (pane: Pane) => {
+    const before = pane.element.getBoundingClientRect().height;
     const nodes: Text[] = [];
     pane.element.querySelectorAll('[data-bio-text]').forEach((text) => {
       const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
@@ -56,14 +57,23 @@ export function mountHomeBio(root: HTMLElement): () => void {
     nodes.forEach((node) => {
       const data = node.data;
       if (!data) return;
-      const parts: HTMLElement[] = [];
+      const parts: ChildNode[] = [];
       let start = 0;
       for (let i = 1; i <= data.length; i += 1) {
         if (i < data.length && indexes[cursor + i] === indexes[cursor + start]) continue;
-        const part = document.createElement('span');
-        part.textContent = data.slice(start, i);
-        (pane.lines[indexes[cursor + start]] ??= []).push(part);
-        parts.push(part);
+        const chunk = data.slice(start, i);
+        const core = chunk.trim();
+        if (!core) parts.push(document.createTextNode(chunk));
+        else {
+          const lead = chunk.length - chunk.trimStart().length;
+          const part = document.createElement('span');
+          part.className = 'home-bio__line';
+          part.textContent = core;
+          if (lead) parts.push(document.createTextNode(chunk.slice(0, lead)));
+          parts.push(part);
+          if (lead + core.length < chunk.length) parts.push(document.createTextNode(chunk.slice(lead + core.length)));
+          (pane.lines[indexes[cursor + start]] ??= []).push(part);
+        }
         start = i;
       }
       node.replaceWith(...parts);
@@ -71,6 +81,8 @@ export function mountHomeBio(root: HTMLElement): () => void {
       cursor += data.length;
     });
     pane.lines = pane.lines.filter(Boolean);
+    // A line span that shifts the wrapping would change layout: keep the original text.
+    if (Math.abs(pane.element.getBoundingClientRect().height - before) > 0.5) unsplitPane(pane);
   };
 
   const splitLines = () => {

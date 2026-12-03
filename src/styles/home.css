@@ -81,6 +81,12 @@
   text-decoration-color: var(--sys-color-on-srf-faint);
 }
 
+.home-bio__line {
+  display: inline-block;
+  white-space: nowrap;
+  text-decoration: inherit;
+}
+
 .home-bio__toggle {
   position: relative;
   display: inline-block;
