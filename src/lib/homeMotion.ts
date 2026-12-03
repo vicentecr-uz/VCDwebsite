@@ -12,7 +12,11 @@ export const easeOutCubic = (t: number) => 1 - (1 - clamp(t, 0, 1)) ** 3;
 
 export const bioMaskFade = (t: number) => Math.sin(Math.PI * clamp(t, 0, 1)) * BIO_MASK_FADE;
 
-export const bioSummaryAlpha = (progress: number) => clamp(1 - clamp(progress, 0, 1) / SUMMARY_WINDOW, 0, 1);
+export function bioSummaryAlpha(progress: number, index = 0, count = 1): number {
+  const window = count > 1 ? SUMMARY_WINDOW / 2 : SUMMARY_WINDOW;
+  const start = count > 1 ? (index / (count - 1)) * (SUMMARY_WINDOW - window) : 0;
+  return clamp(1 - (clamp(progress, 0, 1) - start) / window, 0, 1);
+}
 
 export function bioLineAlpha(progress: number, index: number, count: number): number {
   const start = count > 1 ? (index / (count - 1)) * (1 - LINE_WINDOW) : 0;

@@ -18,24 +18,25 @@ export function mountHomeBio(root: HTMLElement): () => void {
   let height = 0;
 
   const isExpanded = () => root.dataset.expanded === 'true';
-  let split: Array<{ node: Text; parts: HTMLElement[] }> = [];
-  let lines: HTMLElement[][] = [];
-  const faded = () => [summary, toggle(full), ...lines.flat()].filter((element): element is HTMLElement => Boolean(element));
+  type Pane = { element: HTMLElement; split: Array<{ node: Text; parts: HTMLElement[] }>; lines: HTMLElement[][] };
+  const panes: Pane[] = [summary, full].map((element) => ({ element, split: [], lines: [] }));
+  const [summaryPane, fullPane] = panes;
+  const faded = () => [toggle(summary), toggle(full), ...panes.flatMap((pane) => pane.lines.flat())].filter((element): element is HTMLElement => Boolean(element));
 
   const unsplit = () => {
-    split.forEach(({ node, parts }) => {
-      parts[0].replaceWith(node);
-      parts.slice(1).forEach((part) => part.remove());
+    panes.forEach((pane) => {
+      pane.split.forEach(({ node, parts }) => {
+        parts[0].replaceWith(node);
+        parts.slice(1).forEach((part) => part.remove());
+      });
+      pane.split = [];
+      pane.lines = [];
     });
-    split = [];
-    lines = [];
   };
 
-  // Wraps each rendered line fragment of the full pane in an inline span; originals are restored by unsplit().
-  const splitLines = () => {
-    unsplit();
+  const splitPane = (pane: Pane) => {
     const nodes: Text[] = [];
-    full.querySelectorAll('[data-bio-text]').forEach((text) => {
+    pane.element.querySelectorAll('[data-bio-text]').forEach((text) => {
       const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node as Text);
     });
@@ -60,15 +61,20 @@ export function mountHomeBio(root: HTMLElement): () => void {
         if (i < data.length && indexes[cursor + i] === indexes[cursor + start]) continue;
         const part = document.createElement('span');
         part.textContent = data.slice(start, i);
-        (lines[indexes[cursor + start]] ??= []).push(part);
+        (pane.lines[indexes[cursor + start]] ??= []).push(part);
         parts.push(part);
         start = i;
       }
       node.replaceWith(...parts);
-      split.push({ node, parts });
+      pane.split.push({ node, parts });
       cursor += data.length;
     });
-    lines = lines.filter(Boolean);
+    pane.lines = pane.lines.filter(Boolean);
+  };
+
+  const splitLines = () => {
+    unsplit();
+    panes.forEach(splitPane);
   };
 
   const paint = (progress: number, blurred: boolean) => {
@@ -77,9 +83,11 @@ export function mountHomeBio(root: HTMLElement): () => void {
       element.style.opacity = String(alpha);
       element.style.filter = blurred ? `blur(${((1 - alpha) * BLUR_PX).toFixed(2)}px)` : '';
     };
-    const count = Math.max(1, lines.length);
-    fade(summary, bioSummaryAlpha(progress));
-    lines.forEach((line, index) => line.forEach((part) => fade(part, bioLineAlpha(progress, index, count))));
+    const summaryCount = Math.max(1, summaryPane.lines.length);
+    summaryPane.lines.forEach((line, index) => line.forEach((part) => fade(part, bioSummaryAlpha(progress, index, summaryCount))));
+    fade(toggle(summary), bioSummaryAlpha(progress, summaryCount - 1, summaryCount));
+    const count = Math.max(1, fullPane.lines.length);
+    fullPane.lines.forEach((line, index) => line.forEach((part) => fade(part, bioLineAlpha(progress, index, count))));
     fade(toggle(full), bioLineAlpha(progress, count - 1, count));
   };
 
@@ -158,7 +166,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
     if (event.target instanceof Element && event.target.closest('[data-bio-toggle]')) setExpanded(!isExpanded(), true);
   });
   scope.listen(window, 'resize', () => {
-    if (lines.length) splitLines();
+    if (frame) settle();
   });
   scope.listen(window, 'hashchange', () => openFromHash(true));
   openFromHash(false);

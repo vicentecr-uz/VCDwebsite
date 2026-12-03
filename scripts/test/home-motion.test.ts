@@ -105,3 +105,13 @@ test('bio line indexes group characters by rendered line and carry whitespace', 
   expect(bioLineIndexes([10, 10.5, null, 10, 30, null, 30.4, 50])).toEqual([0, 0, 0, 0, 1, 1, 1, 2]);
   expect(bioLineIndexes([null, 5, 5, 25])).toEqual([0, 0, 0, 1]);
 });
+
+test('summary lines depart in sequence within the summary window and return in reverse', () => {
+  const at = (progress: number) => Array.from({ length: 4 }, (_, index) => bioSummaryAlpha(progress, index, 4));
+  expect(at(0)).toEqual([1, 1, 1, 1]);
+  expect(at(0.28)).toEqual([0, 0, 0, 0]);
+  const middle = at(0.14);
+  expect([...middle].sort((a, b) => a - b)).toEqual(middle);
+  expect(middle[0]).toBeLessThan(middle[3]);
+  expect(bioSummaryAlpha(0.14, 0, 1)).toBeCloseTo(0.5, 5);
+});
