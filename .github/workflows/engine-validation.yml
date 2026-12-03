@@ -51,6 +51,15 @@ jobs:
           CONTENT_REPO="$RUNNER_TEMP/content" bash scripts/fetch-content.sh --replace
       - name: Install dependencies without credentials
         run: bun install --frozen-lockfile
+      - name: Ban tool-prefixed branch names
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if echo "$HEAD_REF" | grep -Eq '^(claude|codex|cursor|gemini)/'; then
+            echo "Branch '$HEAD_REF' uses a tool prefix. Rename to <type>/<purpose>."
+            exit 1
+          fi
       - name: Ban new code comments
         run: |
           git fetch --no-tags --depth=1 origin main
