@@ -1,6 +1,5 @@
 ---
 import SiteMasthead from '../site/SiteMasthead.astro';
-import DevRailReveal from '../dev/DevRailReveal.astro';
 import { isSectionNavGroup, type SectionNavItem } from '../../lib/projectOutline';
 
 interface Props {
@@ -75,7 +74,6 @@ const {
   </div>
 </header>
 
-{import.meta.env.DEV && <DevRailReveal />}
 
 <script>
   import { onPageLoad } from '../../lib/pageLifecycle';
