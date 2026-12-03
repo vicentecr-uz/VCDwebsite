@@ -97,7 +97,6 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   const columns = root.matches('.home-columns') ? root : root.querySelector<HTMLElement>('.home-columns');
   let frameFlips: Animation[] = [];
-  let morphedSlides: HTMLElement[] = [];
   let morphToken = 0;
 
   const windowEl = frame?.querySelector<HTMLElement>('.home-stage__stack') ?? null;
@@ -115,11 +114,6 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     morphToken += 1;
     frameFlips.forEach((animation) => animation.cancel());
     frameFlips = [];
-    morphedSlides.forEach((slide) => {
-      if (slide.style.width) slide.style.width = '';
-      if (slide.style.height) slide.style.height = '';
-    });
-    morphedSlides = [];
     if (frame) {
       if (frame.hasAttribute('data-morphing')) {
         frame.setAttribute('data-morph-settle', '');
@@ -152,14 +146,6 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       ? Number.parseFloat(getComputedStyle(windowEl, '::after').opacity) || 0
       : hasOutline(outgoing) ? 1 : 0;
     const fromHost = sticky?.getBoundingClientRect().height ?? 0;
-    const outgoingWasLocked = Boolean(outgoing && wasMorphing && morphedSlides.includes(outgoing));
-    const outgoingLockedW = outgoingWasLocked && outgoing ? Number.parseFloat(outgoing.style.width) || fromW : fromW;
-    const outgoingLockedH = outgoingWasLocked && outgoing ? Number.parseFloat(outgoing.style.height) || fromH : fromH;
-    const outgoingComputed = outgoingWasLocked && outgoing ? getComputedStyle(outgoing).transform : '';
-    const outgoingStartTransform = outgoingComputed && outgoingComputed !== 'none'
-      ? outgoingComputed
-      : 'translate3d(0px, 0px, 0px) scale(1)';
-
     cancelFlip();
     set();
 
@@ -196,32 +182,6 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       frameFlips.push(windowEl.animate(
         [{ opacity: fromOutline }, { opacity: toOutline }],
         { ...timing, pseudoElement: '::after' } as KeyframeAnimationOptions,
-      ));
-    }
-
-    slide.style.width = `${toW}px`;
-    slide.style.height = `${toH}px`;
-    morphedSlides.push(slide);
-    const targetScale = Math.max(fromW / toW, fromH / toH);
-    frameFlips.push(slide.animate(
-      [
-        { transform: `translate3d(${((fromW - toW) / 2).toFixed(2)}px, ${((fromH - toH) / 2).toFixed(2)}px, 0px) scale(${targetScale})` },
-        { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
-      ],
-      timing,
-    ));
-
-    if (outgoing) {
-      outgoing.style.width = `${outgoingLockedW}px`;
-      outgoing.style.height = `${outgoingLockedH}px`;
-      morphedSlides.push(outgoing);
-      const outgoingScale = Math.max(toW / outgoingLockedW, toH / outgoingLockedH);
-      frameFlips.push(outgoing.animate(
-        [
-          { transform: outgoingStartTransform },
-          { transform: `translate3d(${((toW - outgoingLockedW) / 2).toFixed(2)}px, ${((toH - outgoingLockedH) / 2).toFixed(2)}px, 0px) scale(${outgoingScale})` },
-        ],
-        timing,
       ));
     }
 

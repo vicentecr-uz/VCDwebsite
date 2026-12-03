@@ -307,11 +307,12 @@ test('activating a slide morphs a resizing window instead of a clip-path, or jus
   ]);
   expect(animations.some((entry) => entry.keyframes.some((kf) => 'clipPath' in kf))).toBe(false);
   const incoming = root.querySelector<HTMLElement>('[data-stage-slide="knife"]')!;
-  const incomingTransform = animations.find((entry) => entry.target === incoming && entry.keyframes.some((kf) => 'transform' in kf));
-  expect(incomingTransform?.keyframes).toEqual([
-    { transform: `translate3d(0.00px, 75.00px, 0px) scale(${600 / 450})` },
-    { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
-  ]);
+  const outgoing = root.querySelector<HTMLElement>('[data-stage-slide="tapico"]')!;
+  expect(animations.some((entry) => (entry.target === incoming || entry.target === outgoing) && entry.keyframes.some((kf) => 'transform' in kf && !('filter' in kf)))).toBe(false);
+  expect(incoming.style.width).toBe('');
+  expect(incoming.style.height).toBe('');
+  expect(outgoing.style.width).toBe('');
+  expect(outgoing.style.height).toBe('');
   win.style.width = '800px';
   win.style.height = '500px';
   stage.activate('tapico');
