@@ -20,7 +20,6 @@ export function mountHomeBio(root: HTMLElement): () => void {
   const isExpanded = () => root.dataset.expanded === 'true';
   type Pane = { element: HTMLElement; split: Array<{ node: Text; parts: HTMLElement[] }>; lines: HTMLElement[][]; alpha: number[]; toggleAlpha?: number };
   const panes: Pane[] = [summary, full].map((element) => ({ element, split: [], lines: [], alpha: [] }));
-  const [summaryPane, fullPane] = panes;
   const faded = () => [toggle(summary), toggle(full), ...panes.flatMap((pane) => pane.lines.flat())].filter((element): element is HTMLElement => Boolean(element));
 
   const unsplit = () => {

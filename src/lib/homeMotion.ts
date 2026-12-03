@@ -20,7 +20,6 @@ const smoothstep = (t: number) => {
   return x * x * (3 - 2 * x);
 };
 
-/** Time-based 0→1 progress of one line moving toward its target; outgoing lines depart first, incoming resolve top-to-bottom. */
 export function bioLineEnvelope(t: number, index: number, count: number, role: 'out' | 'in'): number {
   const order = count > 1 ? index / (count - 1) : 0;
   const start = role === 'out' ? order * OUT_STAGGER : IN_DELAY + order * IN_STAGGER;
