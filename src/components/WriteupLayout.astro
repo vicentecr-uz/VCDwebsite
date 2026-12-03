@@ -182,7 +182,7 @@ const [assets, body] = splitLeadingAssets(await Astro.slots.render('default'));
     .writeup__aside-title {
       display: block;
       flex: none;
-      margin: 0;
+      margin: calc(var(--page-masthead-gap) - var(--space-unit) * 0.25) 0 0;
       font-weight: var(--text-body-emphasis-weight);
       text-wrap: balance;
       opacity: 0;
@@ -208,7 +208,7 @@ const [assets, body] = splitLeadingAssets(await Astro.slots.render('default'));
       display: block;
       align-self: stretch;
       min-height: 0;
-      margin: calc(var(--page-masthead-gap) - var(--writeup-bleed) - var(--space-unit) * 0.25) calc(-1 * var(--writeup-bleed)) calc(-1 * var(--writeup-bleed));
+      margin: calc(-1 * var(--writeup-bleed));
       padding: var(--writeup-bleed);
       overflow-y: auto;
       overscroll-behavior: contain;
