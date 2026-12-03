@@ -81,24 +81,23 @@ const arrive = async (win: Window, incoming: Document) => {
   return transition;
 };
 
-test('home to case study hides rail detail text during capture, then staggers each wrapped line when the transition finishes', async () => {
+test('home to case study hides rail detail text during capture, staggers each wrapped line from arrive offset by the title settle, and not again on finish', async () => {
   const win = fixture(home()); const doc = win.document as any;
   const markup = '<p class="project-rail__description" data-top="0">aaaaaaaaaa bbbbbbbbbb cccccccccc</p>';
   const transition = await arrive(win, railPage(win, markup));
   expect(Object.keys(names(doc)).some((n) => n.startsWith('site-rail-item'))).toBe(false);
-  expect(doc.documentElement.hasAttribute('data-site-rail-lines')).toBe(true);
-  expect(lines(doc).length).toBe(0);
-  const original = doc.querySelector('.project-rail__description').innerHTML;
-  transition.finish();
   expect(doc.documentElement.hasAttribute('data-site-rail-lines')).toBe(false);
+  const count = animations.length;
+  transition.finish();
+  expect(animations.length).toBe(count);
   expect(lines(doc).map((l: any) => l.textContent)).toEqual(['aaaaaaaaaa', 'bbbbbbbbbb', 'cccccccccc']);
   expect(doc.querySelector('.project-rail__description').textContent).toBe('aaaaaaaaaa bbbbbbbbbb cccccccccc');
-  expect(animations.map((a) => a.options.delay)).toEqual([0, 50, 100]);
+  expect(animations.map((a) => a.options.delay)).toEqual([200, 250, 300]);
   expect(animations.every((a) => a.options.duration === 400 && a.options.fill === 'backwards')).toBe(true);
   expect(animations[0].keyframes).toEqual([{ opacity: 0, filter: 'blur(4px)', translate: '0 8px' }, { opacity: 1, filter: 'blur(0px)', translate: '0 0' }]);
   animations.forEach((a) => a.end()); await Promise.resolve(); await Promise.resolve();
   expect(lines(doc).length).toBe(0);
-  expect(doc.querySelector('.project-rail__description').innerHTML).toBe(original);
+  expect(doc.querySelector('.project-rail__description').innerHTML).toBe('aaaaaaaaaa bbbbbbbbbb cccccccccc');
   expect(doc.querySelectorAll('[style]').length).toBe(0);
 });
 
@@ -106,18 +105,16 @@ test('rail lines group inline text on one visual line, skip clipped lines, and k
   const win = fixture(home()); const doc = win.document as any;
   const rows = '<ul class="site-outline__list"><a class="site-outline__link" data-top="20" href="#a">One <em>two</em> three</a><a class="site-outline__link" data-top="395" href="#b">Clipped</a></ul><dl class="project-rail__details"><div class="project-rail__detail"><dt data-top="40">Role</dt><dd data-top="40">Design</dd></div></dl>';
   const incoming = railPage(win, `<hr class="project-rail__rule" data-top="10" data-h="1"><nav class="project-rail__outline">${rows}</nav>`);
-  const transition = await arrive(win, incoming);
+  await arrive(win, incoming);
   const link = doc.querySelector('a[href="#a"]'); let clicks = 0; link.addEventListener('click', () => clicks++);
-  const before = link.innerHTML;
-  transition.finish();
   expect(lines(doc).map((l: any) => l.textContent)).toEqual(['One', 'two', 'three', 'Role', 'Design']);
   const delay = (selector: string) => animations.filter((a) => a.element.matches(selector)).map((a) => a.options.delay);
-  expect(delay('.project-rail__rule')).toEqual([0]);
-  expect(delay('.site-outline__list')).toEqual([50]);
-  expect(delay('a[href="#a"] .site-rail-line')).toEqual([50, 50, 50]);
-  expect(delay('dt .site-rail-line')).toEqual([100]);
-  expect(delay('dd .site-rail-line')).toEqual([100]);
-  expect(delay('.project-rail__detail')).toEqual([100]);
+  expect(delay('.project-rail__rule')).toEqual([200]);
+  expect(delay('.site-outline__list')).toEqual([250]);
+  expect(delay('a[href="#a"] .site-rail-line')).toEqual([250, 250, 250]);
+  expect(delay('dt .site-rail-line')).toEqual([300]);
+  expect(delay('dd .site-rail-line')).toEqual([300]);
+  expect(delay('.project-rail__detail')).toEqual([300]);
   expect(animations.find((a) => a.element.matches('.site-outline__list')).keyframes).toEqual([{ borderInlineStartColor: 'transparent' }]);
   expect(animations.find((a) => a.element.matches('.project-rail__detail')).keyframes).toEqual([{ borderBottomColor: 'transparent' }]);
   expect(animations.find((a) => a.element.matches('.project-rail__rule')).keyframes).toEqual([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }]);
@@ -126,7 +123,7 @@ test('rail lines group inline text on one visual line, skip clipped lines, and k
   link.click(); expect(clicks).toBe(1);
   expect(doc.querySelector('p[data-site-title]').querySelector('.site-rail-line')).toBeNull();
   animations.forEach((a) => a.end()); await Promise.resolve(); await Promise.resolve();
-  expect(link.innerHTML).toBe(before);
+  expect(link.innerHTML).toBe('One <em>two</em> three');
   expect(link.querySelector('em').textContent).toBe('two');
 });
 
@@ -135,14 +132,13 @@ test('rail rows stagger one beat per visual line with no cap, and a wrapped dd b
   const links = [1, 2, 3, 4, 5, 6].map((n) => `<a class="site-outline__link" data-top="${200 + n * 20}" href="#l${n}">L${n}</a>`).join('');
   const body = '<dl class="project-rail__details"><div class="project-rail__detail"><dt data-top="0">Role</dt><dd data-top="0">aaaaaaaaaa bbbbbbbbbb</dd></div></dl>'
     + `<nav class="project-rail__outline"><ul class="site-outline__list">${links}</ul></nav>`;
-  const transition = await arrive(win, railPage(win, body));
-  transition.finish();
+  await arrive(win, railPage(win, body));
   const delay = (selector: string) => animations.filter((a) => a.element.matches(selector)).map((a) => a.options.delay);
-  expect(delay('dt .site-rail-line')).toEqual([0]);
-  expect(delay('dd .site-rail-line')).toEqual([0, 50]);
-  expect(delay('.project-rail__detail')).toEqual([50]);
-  expect(delay('.site-outline__list')).toEqual([100]);
-  expect([1, 2, 3, 4, 5, 6].map((n) => delay(`a[href="#l${n}"] .site-rail-line`)[0])).toEqual([100, 150, 200, 250, 300, 350]);
+  expect(delay('dt .site-rail-line')).toEqual([200]);
+  expect(delay('dd .site-rail-line')).toEqual([200, 250]);
+  expect(delay('.project-rail__detail')).toEqual([250]);
+  expect(delay('.site-outline__list')).toEqual([300]);
+  expect([1, 2, 3, 4, 5, 6].map((n) => delay(`a[href="#l${n}"] .site-rail-line`)[0])).toEqual([300, 350, 400, 450, 500, 550]);
 });
 
 test('rail text is visible again when a newer navigation starts, on resize, and on cancellation', async () => {
@@ -151,12 +147,10 @@ test('rail text is visible again when a newer navigation starts, on resize, and 
   let transition = await arrive(win, railPage(win, markup));
   await prepareSiteTransition(navigation(win, '/', '/tapico', railPage(win, markup)));
   expect(doc.documentElement.hasAttribute('data-site-rail-lines')).toBe(false);
-  transition.finish();
   expect(lines(doc).length).toBe(0);
 
   win = fixture(home()); doc = win.document as any;
   transition = await arrive(win, railPage(win, markup));
-  transition.finish();
   expect(lines(doc).length).toBe(2);
   win.dispatchEvent(new win.Event('resize'));
   expect(lines(doc).length).toBe(0);
@@ -176,15 +170,9 @@ test('rail lines only run for the forward pinned home to case study navigation',
   expect(win.document.documentElement.hasAttribute('data-site-rail-lines')).toBe(false);
 });
 
-test('rail lines are hidden by opacity on rail detail text only, with a layout-preserving fragment for Safari', () => {
+test('rail line fragments keep layout for Safari and no rail-lines hiding attribute remains', () => {
   const css = readFileSync('src/styles/site-transitions.css', 'utf8');
-  const rule = css.slice(css.indexOf('html[data-site-rail-lines]'), css.indexOf('.site-rail-line'));
-  expect(rule).toContain('opacity: 0');
-  expect(rule).not.toContain('data-site-title');
-  expect(rule).not.toContain('site-heading');
-  expect(rule).toMatch(/project-rail__rule\s*\{\s*opacity:\s*0/);
-  expect(rule).toMatch(/project-rail__detail\s*\{\s*border-bottom-color:\s*transparent/);
-  expect(rule).toMatch(/site-outline__list\s*\{\s*border-inline-start-color:\s*transparent/);
+  expect(css).not.toContain('data-site-rail-lines');
   expect(css).not.toContain('site-rail-bucket');
   // Safari does not apply filter to plain inline boxes; inline-block + nowrap holds one already-wrapped line unchanged. Real Safari rendering still needs a manual check.
   expect(css).toMatch(/\.site-rail-line\s*\{\s*display:\s*inline-block;\s*white-space:\s*nowrap;/);

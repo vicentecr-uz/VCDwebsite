@@ -10,6 +10,8 @@ const named = new Set<HTMLElement>();
 let preloads: HTMLImageElement[] = [];
 let active: object | undefined;
 let cancelRailLines: (() => void) | undefined;
+// The new rail snapshot is live, so the lines play inside the transition, timed from the swap to land as the title settles.
+const RAIL_LINES_AFTER_MS = 200;
 
 const find = (doc: Document, selector: string) =>
   [...doc.querySelectorAll<HTMLElement>(selector)].find((element) => doc !== document || element.getClientRects().length > 0);
@@ -103,7 +105,6 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
   active = token;
   cancelRailLines?.();
   cancelRailLines = undefined;
-  document.documentElement.removeAttribute('data-site-rail-lines');
   const root = document.documentElement;
   const from = sitePageKind(document);
   const to = sitePageKind(event.newDocument);
@@ -118,10 +119,6 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     active = undefined;
     preloads = [];
     release();
-    if (root.hasAttribute('data-site-rail-lines')) {
-      cancelRailLines = playRailLines();
-      root.removeAttribute('data-site-rail-lines');
-    }
     root.removeAttribute('data-site-transition');
     root.removeAttribute('data-site-direction');
     root.removeAttribute('data-site-transition-home');
@@ -194,7 +191,8 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
       release();
       flag();
       if (choreography === 'pinned' && from === 'home' && to === 'case-study' && !back) {
-        root.dataset.siteRailLines = '';
+        cancelRailLines?.();
+        cancelRailLines = playRailLines(RAIL_LINES_AFTER_MS);
       }
       for (const [name, locate] of sent) {
         const element = locate(document);

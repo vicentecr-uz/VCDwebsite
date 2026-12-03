@@ -229,28 +229,6 @@ html[data-site-transition='pinned']::view-transition-old(site-media):only-child 
   animation: site-fade-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
-html[data-site-rail-lines] :is(
-  [data-site-rail-body] .project-rail__date,
-  [data-site-rail-body] .project-rail__description,
-  [data-site-rail-body] .project-rail__detail dt,
-  [data-site-rail-body] .project-rail__detail dd,
-  [data-site-rail-body] .project-rail__outline .site-outline__link
-) {
-  opacity: 0;
-}
-
-html[data-site-rail-lines] [data-site-rail-body] .project-rail__rule {
-  opacity: 0;
-}
-
-html[data-site-rail-lines] [data-site-rail-body] .project-rail__detail {
-  border-bottom-color: transparent;
-}
-
-html[data-site-rail-lines] [data-site-rail-body] .project-rail__outline > .site-outline__list {
-  border-inline-start-color: transparent;
-}
-
 .site-rail-line {
   display: inline-block;
   white-space: nowrap;

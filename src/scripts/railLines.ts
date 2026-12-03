@@ -20,7 +20,7 @@ const clip = (scroller: Element | null) => {
   return [box.top + (scrollTop > 0 ? size : 0), box.bottom - (scrollTop + clientHeight < scrollHeight - 1 ? size : 0)] as const;
 };
 
-export function playRailLines(): () => void {
+export function playRailLines(offset = 0): () => void {
   const splits: Split[] = [];
   const animations: Animation[] = [];
   const range = document.createRange();
@@ -130,7 +130,7 @@ export function playRailLines(): () => void {
   }
   const timing = (unit: Unit) => ({
     duration: DURATION_MS,
-    delay: (rowStarts.findLastIndex((start) => start <= unit.top)) * STAGGER_MS,
+    delay: offset + (rowStarts.findLastIndex((start) => start <= unit.top)) * STAGGER_MS,
     easing: EASING,
     fill: 'backwards' as const,
   });
