@@ -5,7 +5,7 @@ import { readImageAppearance } from '../lib/imageAppearance.mjs';
 const READY_LIMIT_MS = 400;
 const PRELOAD_IMAGE_LIMIT = 8;
 
-const RAIL_SLOTS = 8;
+const RAIL_BUCKETS = 8;
 const RAIL_ITEMS = ['date', 'description', 'detail'].map((part) => `[data-site-rail-body] .project-rail__${part}`).concat('[data-site-rail-body] .project-rail__outline .site-heading', '[data-site-rail-body] .project-rail__outline .site-outline__link').join(', ');
 
 const named = new Set<HTMLElement>();
@@ -114,6 +114,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     root.removeAttribute('data-site-transition');
     root.removeAttribute('data-site-direction');
     root.removeAttribute('data-site-transition-home');
+    root.removeAttribute('data-site-rail-stagger');
     root.removeAttribute('data-site-media-from');
     root.removeAttribute('data-site-media-to');
     root.style.removeProperty('--site-media-outline');
@@ -183,8 +184,24 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
       release();
       flag();
       if (choreography === 'pinned' && from === 'home' && to === 'case-study' && !back) {
-        const items = [...document.querySelectorAll<HTMLElement>(RAIL_ITEMS)].filter((item) => item.getClientRects().length > 0);
-        items.slice(0, RAIL_SLOTS).forEach((item, index) => { assign(item, `site-rail-item-${index + 1}`); item.style.setProperty('view-transition-class', 'site-rail-item'); });
+        const bounds = new Map<Element, [number, number]>();
+        const open = (item: HTMLElement) => {
+          const scroller = item.closest<HTMLElement>('.project-rail__scroll');
+          if (!scroller) return true;
+          if (!bounds.has(scroller)) {
+            const box = scroller.getBoundingClientRect();
+            const size = parseFloat(getComputedStyle(scroller).scrollPaddingBlockStart) || 0;
+            bounds.set(scroller, [box.top + (scroller.scrollTop > 0 ? size : 0), box.bottom - (scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1 ? size : 0)]);
+          }
+          const [top, bottom] = bounds.get(scroller)!;
+          const rect = item.getBoundingClientRect();
+          return rect.top >= top && rect.bottom <= bottom;
+        };
+        [...document.querySelectorAll<HTMLElement>(RAIL_ITEMS)].filter((item) => item.getClientRects().length > 0 && open(item)).forEach((item, index) => {
+          assign(item, `site-rail-item-${index + 1}`);
+          item.style.setProperty('view-transition-class', `site-rail-item site-rail-bucket-${Math.min(index + 1, RAIL_BUCKETS)}`);
+        });
+        root.dataset.siteRailStagger = '';
       }
       for (const [name, locate] of sent) {
         const element = locate(document);

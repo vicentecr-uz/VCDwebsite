@@ -21,7 +21,8 @@ function fixture(markup: string) {
   win.HTMLElement.prototype.getClientRects = function () { return this.hasAttribute('hidden') ? [] : [{}]; } as any;
   win.HTMLElement.prototype.getBoundingClientRect = function () {
     const top = Number(this.getAttribute('data-top') ?? 0);
-    return { top, bottom: top + 100, left: 0, right: 100, width: 100, height: 100 };
+    const height = Number(this.getAttribute('data-h') ?? 100);
+    return { top, bottom: top + height, left: 0, right: 100, width: 100, height };
   } as any;
   win.HTMLImageElement.prototype.decode = () => Promise.resolve();
   win.document.write(markup);
@@ -55,20 +56,33 @@ const navigation = (win: Window, from: string, to: string, incoming: Document, e
 }) as any;
 const swap = (win: Window, incoming: Document) => swapPageContent(win.document as any, incoming);
 
-test('home to case study names visible rail children on arrival only, capped, with a shared class', async () => {
+test('home to case study names every fully visible rail child, buckets delays, and cleans up', async () => {
   const win = fixture(home()); const doc = win.document as any;
   const rows = Array.from({ length: 12 }, (_, i) => `<li><a class="site-outline__link" href="#s${i}">S${i}</a></li>`).join('');
-  const incoming = parse(win, page('case-study', `${masthead}<div data-site-rail-body><p data-site-title>Tapico</p><p class="project-rail__date">2024</p><p class="project-rail__description">d</p><div class="project-rail__detail">x</div><nav class="project-rail__outline"><h2 class="site-heading">On this page</h2><ul>${rows}</ul></nav></div><div data-site-content><main id="main-content"><div class="project-image"><img src="/h.webp"></div></main></div>`));
+  const incoming = parse(win, page('case-study', `${masthead}<div data-site-rail-body><div class="project-rail__scroll" data-top="0" data-h="650"><p data-site-title>Tapico</p><p class="project-rail__date">2024</p><p class="project-rail__description">d</p><div class="project-rail__detail">x</div><nav class="project-rail__outline"><h2 class="site-heading">On this page</h2><ul>${rows}</ul></nav></div></div><div data-site-content><main id="main-content"><div class="project-image"><img src="/h.webp"></div></main></div>`));
+  incoming.querySelectorAll('.project-rail__date, .project-rail__description, .project-rail__detail, .site-heading, .site-outline__link').forEach((el: any, i: number) => { el.setAttribute('data-top', String(i * 50)); el.setAttribute('data-h', '40'); });
   const transition = await prepareSiteTransition(navigation(win, '/', '/tapico', incoming));
   expect(Object.keys(names(doc)).some((n) => n.startsWith('site-rail-item'))).toBe(false);
   swap(win, incoming);
   transition.arrive();
   const items = Object.keys(names(doc)).filter((n) => n.startsWith('site-rail-item')).sort();
-  expect(items).toEqual(Array.from({ length: 8 }, (_, i) => `site-rail-item-${i + 1}`));
+  expect(items.length).toBe(13);
   expect(names(doc)['site-rail-item-1'].className).toBe('project-rail__date');
-  expect(names(doc)['site-rail-item-1'].style.getPropertyValue('view-transition-class')).toBe('site-rail-item');
+  expect(names(doc)['site-rail-item-1'].style.getPropertyValue('view-transition-class')).toBe('site-rail-item site-rail-bucket-1');
+  expect(names(doc)['site-rail-item-13'].style.getPropertyValue('view-transition-class')).toBe('site-rail-item site-rail-bucket-8');
+  expect(names(doc)['site-rail-item-9'].style.getPropertyValue('view-transition-class')).toBe('site-rail-item site-rail-bucket-8');
+  expect(doc.documentElement.hasAttribute('data-site-rail-stagger')).toBe(true);
   transition.finish();
   expect(doc.querySelectorAll('[style]').length).toBe(0);
+  expect(doc.documentElement.hasAttribute('data-site-rail-stagger')).toBe(false);
+});
+
+test('rail stagger stays within the 480ms navigation and every bucket is styled', () => {
+  const css = readFileSync('src/styles/site-transitions.css', 'utf8');
+  const delays = [...css.matchAll(/site-rail-bucket-(\d+)\)\s*\{\s*animation-delay:\s*(\d+)ms/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  expect(delays.map(([k]) => k)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(Math.max(...delays.map(([, d]) => d)) + 120).toBeLessThanOrEqual(480);
+  expect(css).toContain("[data-site-rail-stagger]::view-transition-new(site-rail) { animation: site-fade-in 120ms cubic-bezier(0, 0, 0.2, 1) 360ms both; }");
 });
 
 test('home to case study pins the masthead and morphs the clicked title and the shown stage image', async () => {
