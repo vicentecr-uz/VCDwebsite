@@ -8,7 +8,7 @@ import { loadPageDocument } from '../lib/projects';
 const analyticsPage = loadPageDocument('analytics');
 ---
 
-<WriteupLayout title="Analytics preferences">
+<WriteupLayout title="Analytics preferences" titleBlock pager={false} rail="backlink">
   <div data-dev-project-drop-zone>
     <ProjectSections documentKey="analytics" sections={analyticsPage.sections} />
   </div>

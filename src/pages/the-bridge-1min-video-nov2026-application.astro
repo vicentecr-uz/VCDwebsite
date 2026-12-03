@@ -1,5 +1,6 @@
 ---
 import WriteupLayout from '../components/WriteupLayout.astro';
+import WriteupBacklink from '../components/WriteupBacklink.astro';
 import ProjectVideo from '../components/project/ProjectVideo.astro';
 import DevVideoPoster from '../components/DevVideoPoster.astro';
 import '../styles/project.css';
@@ -13,8 +14,10 @@ const sideClipArtFile = 'the-bridge-side-clip-board.png';
 const sideClipArt = existsSync(path.join(process.cwd(), 'media', sideClipArtFile)) ? `/images/${sideClipArtFile}` : undefined;
 const maxHeight = loadVideoPageMaxHeights();
 ---
-<WriteupLayout title="The Bridge Residency" backlinkLabel="Home" noindex>
+<WriteupLayout title="The Bridge Residency" rail="none" pager={false} footer={false} noindex>
+  <div class="application-video">
   <div class="application-video__column" style={`--saved-max-vh-desktop: ${maxHeight.desktop}; --saved-max-vh-tablet: ${maxHeight.tablet}; --saved-max-vh-mobile: ${maxHeight.mobile};`}>
+    <div class="application-video__masthead"><WriteupBacklink href="/" label="Home" data-index-link /></div>
     <div class:list={['application-video__stage', import.meta.env.DEV && 'dev-block-edit-target']}>
       <ProjectVideo
         src="the-bridge-1min-video-nov2026-application-v2.mp4"
@@ -28,15 +31,29 @@ const maxHeight = loadVideoPageMaxHeights();
       {import.meta.env.DEV && <button type="button" class="dev-block-edit-trigger" data-dev-edit-trigger="video-poster" data-dev-mode-only hidden>Edit video</button>}
     </div>
   </div>
+  </div>
   {import.meta.env.DEV && <DevVideoPoster />}
 </WriteupLayout>
 
 <style>
+  :global(.writeup__column:has(.application-video) > .project-page__main) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .application-video {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    padding-bottom: var(--page-top-offset);
+  }
+
   .application-video__column {
+    --masthead-height: calc(var(--text-body-size) * var(--text-body-leading) + var(--space-unit));
     --max-vh: var(--video-page-max-vh-desktop, var(--saved-max-vh-desktop));
     position: relative;
-    margin-inline: auto;
-    width: min(100%, calc(var(--max-vh) * 1dvh * 9 / 16));
+    width: min(100%, calc(min(100dvh - 2 * var(--space-unit) - 2 * var(--masthead-height), var(--max-vh) * 1dvh) * 9 / 16));
   }
 
   @media (max-width: 991px) {
@@ -56,5 +73,14 @@ const maxHeight = loadVideoPageMaxHeights();
   .application-video__stage > :global(.project-block) {
     position: relative;
     z-index: 1;
+  }
+
+  .application-video__masthead {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    display: flex;
+    height: calc(var(--text-body-size) * var(--text-body-leading));
+    margin-bottom: var(--space-unit);
   }
 </style>
