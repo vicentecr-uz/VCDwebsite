@@ -375,17 +375,27 @@ html:not(.is-dev-mode) [data-site-row][data-dev-hidden] {
     z-index: 4;
     order: 2;
     margin-top: calc(var(--space-group) - var(--site-gutter));
+    --home-stage-fade: 28px;
+    margin-bottom: var(--home-stage-fade);
     padding-top: max(var(--site-gutter), env(safe-area-inset-top, 0px));
-    padding-bottom: 28px;
+    background-color: var(--sys-color-srf);
+  }
+
+  .home-stage::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: var(--home-stage-fade);
     background: linear-gradient(
       to bottom,
-      var(--sys-color-srf) 0%,
-      var(--sys-color-srf) calc(100% - 26px),
-      color-mix(in srgb, var(--sys-color-srf) 82%, transparent) calc(100% - 20px),
-      color-mix(in srgb, var(--sys-color-srf) 54%, transparent) calc(100% - 13px),
-      color-mix(in srgb, var(--sys-color-srf) 22%, transparent) calc(100% - 6px),
+      var(--sys-color-srf) 0,
+      color-mix(in srgb, var(--sys-color-srf) 82%, transparent) 8px,
+      color-mix(in srgb, var(--sys-color-srf) 54%, transparent) 15px,
+      color-mix(in srgb, var(--sys-color-srf) 22%, transparent) 22px,
       transparent 100%
     );
+    pointer-events: none;
   }
 
   .home-stage__frame {
@@ -410,5 +420,20 @@ html:not(.is-dev-mode) [data-site-row][data-dev-hidden] {
     display: flex;
     flex-direction: column;
     order: 3;
+  }
+}
+
+@keyframes home-clip-above-viewport {
+  from { clip-path: inset(0 -100vmax -100vmax -100vmax); }
+  to { clip-path: inset(100% -100vmax -100vmax -100vmax); }
+}
+
+@supports (animation-timeline: view()) {
+  @media (max-width: 55.999em) {
+    .home-columns {
+      animation: home-clip-above-viewport linear both;
+      animation-timeline: view(block);
+      animation-range: exit-crossing 0% exit-crossing 100%;
+    }
   }
 }

@@ -57,17 +57,19 @@ Lives in `src/layouts/Layout.astro` and is explicit. A `generation` counter plus
 | home ↔ case study | `pinned`, with the title and media morphs | `fade` | veil |
 | case study ↔ case study, home ↔ home | `pinned`, no morphs | `fade` | veil |
 
-`data-site-transition` on `html` carries the mode, `data-site-direction="back"` marks a return home or a back traversal, and `:root[data-site-transition]` names the root `root`.
+`data-site-transition` on `html` carries the mode, `data-site-direction="back"` marks a return home or a back traversal, `data-site-transition-home` is `old` when leaving home and `new` when arriving home (absent when neither side is home), and `:root[data-site-transition]` names the root `root`.
 
-- **`quiet`:** `site-masthead` (the masthead, or the write-up title on a write-up) moves between the two positions; `site-rail`, `site-stage`, `site-aside` and `site-content` blur or fade in place; the root fades out, then in.
+- **`quiet`:** only `site-masthead` (the masthead, or the write-up title on a write-up) is named, and it moves between the two positions. Everything else is in the root snapshot: the root fades out, then in, and the side that is home (rail and stage) blur-fades instead.
 - **`pinned`:** `site-masthead` and `site-rail` keep their place (the rail blurs its content); `site-title` morphs the clicked row title into the rail title and back when the row exists; `site-media` morphs the stage into the hero and back only when the stage shows that project's cover, the hero is on screen and the scroll is not being restored.
 - **`fade`:** no names; the root fades out to the page surface, then in.
 
+**At most one unpaired group.** A name is assigned on the outgoing page only when its counterpart exists in `event.newDocument`, and on the incoming page only when it was assigned on the outgoing one, so no group is ever new-only. `site-media` is the one group allowed to end old-only (the hero is off screen on arrival); if any other group fails to find its incoming element, `site-media` pairs with the hero even off screen. Reason: in WebKit, after a view transition with two or more unpaired groups (a name present only in the old or only in the new state), the next `document.getAnimations()` call crashes the WebContent process and Safari reloads the tab. `scripts/test/site-transitions.test.ts` checks every source and destination kind.
+
 Lifecycle, one token per navigation (`active`):
 
-1. **prepare** (in the loader): on a return home, move `data-active` to the incoming stage slide of the page being left so the new snapshot already shows it; wait for destination fonts and the lead images (at most 400 ms); assign the outgoing names; set the mode, direction and `data-site-transition-hold`.
+1. **prepare** (in the loader): on a return home, move `data-active` to the incoming stage slide of the page being left so the new snapshot already shows it; wait for destination fonts and the lead images (at most 400 ms); assign the outgoing names that have a counterpart; set the mode, direction, home side and `data-site-transition-hold`.
 2. **swap** (inside `startViewTransition`): the persistent swap, with `data-site-from` set.
-3. **arrive** (`astro:after-swap`): release the outgoing names, assign the incoming ones, start the 240 ms hold limit.
+3. **arrive** (`astro:after-swap`): release the outgoing names, assign the incoming counterparts of those names only, start the 240 ms hold limit.
 4. **settle** (two frames after `astro:page-load`, or the hold limit): remove `data-site-transition-hold`. While it is set every view-transition animation is paused on its first frame, so incoming controllers mount before anything fades in; the limit keeps slow script loading from freezing the old page.
 5. **finish** (`viewTransition.finished`, including a skip): release every name and remove the flags.
 

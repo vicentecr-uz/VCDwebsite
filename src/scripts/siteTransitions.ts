@@ -9,10 +9,13 @@ const named = new Set<HTMLElement>();
 let preloads: HTMLImageElement[] = [];
 let active: object | undefined;
 
-const rendered = (selector: string) =>
-  [...document.querySelectorAll<HTMLElement>(selector)].find((element) => element.getClientRects().length > 0);
+const find = (doc: Document, selector: string) =>
+  [...doc.querySelectorAll<HTMLElement>(selector)].find((element) => doc !== document || element.getClientRects().length > 0);
 
-const assign = (element: HTMLElement | null | undefined, name: string) => {
+const shown = (element: HTMLElement | null | undefined) =>
+  element && (element.ownerDocument !== document || element.getClientRects().length > 0) ? element : undefined;
+
+const assign = (element: HTMLElement | undefined, name: string) => {
   if (!element) return;
   element.style.setProperty('view-transition-name', name);
   named.add(element);
@@ -102,6 +105,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     release();
     root.removeAttribute('data-site-transition');
     root.removeAttribute('data-site-direction');
+    root.removeAttribute('data-site-transition-home');
   };
   if (active !== token || event.signal.aborted) return { arrive() {}, settle, finish };
 
@@ -109,34 +113,47 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const choreography = !motion ? 'fade' : from === 'writeup' || to === 'writeup' ? 'quiet' : 'pinned';
   const back = to === 'home' || (from !== 'home' && event.direction === 'back');
+  const home = from === 'home' ? 'old' : to === 'home' ? 'new' : undefined;
   const restoredScroll = event.navigationType === 'traverse' && Number(history.state?.scrollY) > 0;
   const flag = () => {
     root.dataset.siteTransition = choreography;
     root.dataset.siteTransitionHold = '';
     if (back) root.dataset.siteDirection = 'back';
+    else root.removeAttribute('data-site-direction');
+    if (home) root.dataset.siteTransitionHome = home;
+    else root.removeAttribute('data-site-transition-home');
   };
-  const frame = () => {
-    assign(rendered('[data-site-masthead]') ?? (choreography === 'quiet' ? rendered('[data-site-title]') : undefined), 'site-masthead');
-    assign(rendered('[data-site-rail-body]'), 'site-rail');
-    if (choreography !== 'quiet') return;
-    assign(rendered('[data-site-stage]'), 'site-stage');
-    assign(rendered('[data-site-aside]'), 'site-aside');
-    assign(rendered('[data-site-content]'), 'site-content');
-  };
-  const pair = choreography === 'pinned' && from !== to;
-  const title = pair && Boolean(row(to === 'home' ? event.newDocument : document, project));
-  const outgoingHero = hero(document);
-  const media = title && !restoredScroll && (to === 'home'
-    ? Boolean(outgoingHero && inViewport(outgoingHero) && slide(event.newDocument, project)?.dataset.stageKind === 'cover')
-    : Boolean(hero(event.newDocument) && slide(document, project)?.matches('[data-active][data-stage-kind="cover"]')));
+
+  let lenient = false;
+  const morph = choreography === 'pinned' && from !== to;
+  const groups: Array<[string, (doc: Document) => HTMLElement | undefined]> = [];
+  if (choreography === 'quiet') groups.push(['site-masthead', (doc) => find(doc, '[data-site-masthead]') ?? find(doc, '[data-site-title]')]);
+  if (choreography === 'pinned') {
+    groups.push(['site-masthead', (doc) => find(doc, '[data-site-masthead]')], ['site-rail', (doc) => find(doc, '[data-site-rail-body]')]);
+  }
+  if (morph) {
+    groups.push(['site-title', (doc) => sitePageKind(doc) === 'home'
+      ? shown(row(doc, project)?.querySelector<HTMLElement>('[data-site-row-title]'))
+      : find(doc, '[data-site-title]')]);
+  }
+  if (morph && !restoredScroll) {
+    groups.push(['site-media', (doc) => {
+      if (sitePageKind(doc) === 'home') {
+        return row(doc, project) && slide(doc, project)?.matches('[data-active][data-stage-kind="cover"]') ? find(doc, '[data-site-stage]') : undefined;
+      }
+      const image = shown(hero(doc));
+      return image && (doc !== document || lenient || inViewport(image)) ? image : undefined;
+    }]);
+  }
 
   release();
   flag();
-  if (motion) {
-    frame();
-    if (title) assign(to === 'home' ? rendered('[data-site-title]') : row(document, project)?.querySelector<HTMLElement>('[data-site-row-title]'), 'site-title');
-    if (media) assign(to === 'home' ? outgoingHero : rendered('[data-site-stage]'), 'site-media');
-  }
+  const sent = groups.filter(([name, locate]) => {
+    const element = locate(document);
+    if (!element || !locate(event.newDocument)) return false;
+    assign(element, name);
+    return true;
+  });
 
   return {
     arrive() {
@@ -144,11 +161,11 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
       release();
       flag();
       holdTimer = window.setTimeout(settle, HOLD_LIMIT_MS);
-      if (!motion) return;
-      frame();
-      if (title) assign(to === 'home' ? row(document, project)?.querySelector<HTMLElement>('[data-site-row-title]') : rendered('[data-site-title]'), 'site-title');
-      const incomingHero = hero(document);
-      if (media) assign(to === 'home' ? rendered('[data-site-stage]') : incomingHero && inViewport(incomingHero) ? incomingHero : undefined, 'site-media');
+      for (const [name, locate] of sent) {
+        const element = locate(document);
+        lenient ||= !element;
+        assign(element, name);
+      }
     },
     settle,
     finish,

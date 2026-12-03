@@ -18,16 +18,13 @@ Unified pages (home, case study, write-up) move between each other with same-doc
 
 | Part | Out | In |
 |---|---|---|
-| Root (Quiet, Fade) | fade 150ms `cubic-bezier(0.4, 0, 1, 1)` | fade 300ms `cubic-bezier(0, 0, 0.2, 1)` after 150ms |
+| Root (Fade) | fade 150ms `cubic-bezier(0.4, 0, 1, 1)` | fade 300ms `cubic-bezier(0, 0, 0.2, 1)` after 150ms |
+| Root (Quiet) | fade 150ms `cubic-bezier(0.4, 0, 1, 1)`; leaving home, 6px blur-fade 200ms `cubic-bezier(0.215, 0.61, 0.355, 1)` | fade 320ms `cubic-bezier(0, 0, 0.2, 1)` after 160ms; arriving home, 6px blur-fade 400ms `cubic-bezier(0, 0, 0.2, 1)` after 150ms |
 | Root (Pinned) | fade 160ms | fade 280ms after 90ms |
 | Masthead group (Quiet) | moves 480ms forward, 400ms back, `cubic-bezier(0.22, 1, 0.36, 1)`; old image blur-fades out 180ms `cubic-bezier(0.215, 0.61, 0.355, 1)`, new in 300ms `cubic-bezier(0, 0, 0.2, 1)` after 120ms; snapshots `width: auto; height: auto; mix-blend-mode: normal` | |
-| Rail (Quiet) | 6px blur-fade 200ms `cubic-bezier(0.215, 0.61, 0.355, 1)` | 6px blur-fade 360ms `cubic-bezier(0, 0, 0.2, 1)` after 140ms |
-| Stage (Quiet) | 10px blur-fade 200ms `cubic-bezier(0.215, 0.61, 0.355, 1)` | 10px blur-fade 400ms `cubic-bezier(0.16, 1, 0.3, 1)` after 160ms |
-| Aside (Quiet) | 6px blur-fade 150ms | 6px blur-fade 300ms after 220ms |
-| Article (Quiet) | fade 150ms | fade 320ms after 160ms |
 | Masthead and rail (Pinned) | stay; rail content blur-fades 180ms `cubic-bezier(0.215, 0.61, 0.355, 1)` | rail content blur-fades in 300ms after 90ms |
 | Title and media morph (Pinned) | 440ms / 480ms forward, 360ms / 400ms back, `cubic-bezier(0.22, 1, 0.36, 1)` | |
 
-In Quiet and Fade, exits are faster than enters; the accelerating `cubic-bezier(0.4, 0, 1, 1)` is used only on exits of 150ms or less, and longer exits use `cubic-bezier(0.215, 0.61, 0.355, 1)`. Nothing translates in place; only the masthead group and the Pinned morphs move. Reduced motion removes those and the blurs and keeps the root fade.
+In Quiet and Fade, exits are faster than enters; the accelerating `cubic-bezier(0.4, 0, 1, 1)` is used only on exits of 150ms or less, and longer exits use `cubic-bezier(0.215, 0.61, 0.355, 1)`. In Quiet the rail, stage, aside and article are part of the root snapshot, so they fade with it in place. Nothing translates in place; only the masthead group and the Pinned morphs move. Reduced motion removes those and the blurs and keeps the root fade.
 
 Every other navigation uses the page veil. Page navigation starts with `#transition-overlay` opaque. On initial load, a small inline controller fades it out over `0.25s` after fonts and viewport-visible LQIP/thumb images are ready and one painted frame has elapsed, with a four-second fallback; the deferred transition module adopts that state without re-covering the page. Preview upgrades begin as the fade starts. There is no minimum hold. Outgoing navigation fades in over `0.25s`, and the CSS five-second safety reveal remains if JavaScript fails. On unified pages the masthead stays above the veil whenever both pages have one. In dev, `?dev-transition=visible` keeps the page visible while preserving the readiness boundary. Internal links carry the query forward. A production build honors the no-veil query only on loopback hosts for local performance capture; deployed hosts ignore it. Passive `vcd:` User Timing marks align readiness and fade events with browser Performance traces.

@@ -136,19 +136,66 @@ test('home and write-up share the masthead group and fade everything else in pla
   const incoming = parse(win, writeup);
   const transition = await prepareSiteTransition(navigation(win, '/', '/building-sabi', incoming));
   expect(doc.documentElement.dataset.siteTransition).toBe('quiet');
-  expect(Object.keys(names(doc)).sort()).toEqual(['site-masthead', 'site-rail', 'site-stage']);
+  expect(doc.documentElement.dataset.siteTransitionHome).toBe('old');
+  expect(Object.keys(names(doc))).toEqual(['site-masthead']);
   expect(names(doc)['site-masthead'].hasAttribute('data-site-masthead')).toBe(true);
   swap(win, incoming);
   transition.arrive();
-  expect(Object.keys(names(doc)).sort()).toEqual(['site-aside', 'site-content', 'site-masthead']);
+  expect(Object.keys(names(doc))).toEqual(['site-masthead']);
   expect(names(doc)['site-masthead'].hasAttribute('data-site-title')).toBe(true);
+  expect(doc.documentElement.dataset.siteTransitionHome).toBe('old');
   transition.finish();
+  expect(doc.documentElement.hasAttribute('data-site-transition-home')).toBe(false);
 
   const back = await prepareSiteTransition(navigation(win, '/building-sabi', '/', parse(win, home())));
   expect(doc.documentElement.dataset.siteTransition).toBe('quiet');
   expect(doc.documentElement.dataset.siteDirection).toBe('back');
+  expect(doc.documentElement.dataset.siteTransitionHome).toBe('new');
   back.finish();
   expect(doc.documentElement.hasAttribute('data-site-direction')).toBe(false);
+  expect(doc.documentElement.hasAttribute('data-site-transition-home')).toBe(false);
+});
+
+const kinds: Record<string, (variant: string) => string> = {
+  home: (variant) => home(variant === 'other' ? 'knife' : 'tapico').replace(variant === 'unlisted' ? /<li data-site-row="tapico">[\s\S]*?<\/li>/ : /^$/, ''),
+  'case study': (variant) => caseStudy(variant === 'scrolled' ? -400 : 0).replace(variant === 'untitled' ? /<p data-site-title>/ : /^$/, '<p data-site-title hidden>'),
+  'write-up': (variant) => variant === 'untitled' ? writeup.replace(' data-site-title', '') : writeup,
+};
+const paths: Record<string, string> = { home: '/', 'case study': '/tapico', 'write-up': '/building-sabi' };
+
+for (const source of Object.keys(kinds)) {
+  for (const destination of Object.keys(kinds)) {
+    test(`${source} to ${destination} leaves at most one named group without a counterpart`, async () => {
+      for (const [sourceVariant, destinationVariant, extra] of [
+        ['', '', {}], ['other', 'other', {}], ['unlisted', 'unlisted', {}], ['scrolled', 'scrolled', {}],
+        ['untitled', '', {}], ['', 'untitled', {}], ['scrolled', 'untitled', {}],
+        ['', '', { direction: 'back', navigationType: 'traverse' }],
+      ] as const) {
+        const win = fixture(kinds[source](sourceVariant));
+        if (extra.navigationType) win.history.replaceState({ index: 1, scrollX: 0, scrollY: 640 }, '');
+        const incoming = parse(win, kinds[destination](destinationVariant));
+        const transition = await prepareSiteTransition(navigation(win, paths[source], destination === source ? '/elsewhere' : paths[destination], incoming, extra));
+        const outgoing = Object.keys(names(win.document));
+        swap(win, incoming);
+        transition.arrive();
+        const arrived = Object.keys(names(win.document));
+        expect(arrived.filter((name) => !outgoing.includes(name))).toEqual([]);
+        expect(outgoing.filter((name) => !arrived.includes(name)).length).toBeLessThanOrEqual(1);
+        if (win.document.documentElement.dataset.siteTransition === 'quiet') expect(new Set([...outgoing, ...arrived])).toEqual(new Set(outgoing.length ? ['site-masthead'] : []));
+        transition.finish();
+      }
+    });
+  }
+}
+
+test('an off-screen hero still pairs the media when another group could not pair', async () => {
+  const win = fixture(home());
+  const incoming = parse(win, caseStudy(-400).replace('<p data-site-title>', '<p data-site-title hidden>'));
+  const transition = await prepareSiteTransition(navigation(win, '/', '/tapico', incoming));
+  expect(Object.keys(names(win.document)).sort()).toEqual(['site-masthead', 'site-media', 'site-rail', 'site-title']);
+  swap(win, incoming);
+  transition.arrive();
+  expect(Object.keys(names(win.document)).sort()).toEqual(['site-masthead', 'site-media', 'site-rail']);
 });
 
 for (const query of ['(min-width: 56em)', '(prefers-reduced-motion: reduce)']) {
@@ -174,7 +221,7 @@ test('a newer transition owns the names and flags; the superseded one cannot cle
   first.finish();
   first.arrive();
   expect(doc.documentElement.dataset.siteTransition).toBe('quiet');
-  expect(Object.keys(names(doc)).sort()).toEqual(['site-masthead', 'site-rail', 'site-stage']);
+  expect(Object.keys(names(doc))).toEqual(['site-masthead']);
   second.finish();
   expect(names(doc)).toEqual({});
 });
