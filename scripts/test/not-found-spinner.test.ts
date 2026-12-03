@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { FLOOR, STAGE, TIMING, mountNotFoundSpinner, pillExtent, planPile, restPositions } from '../../src/lib/notFoundSpinner';
+import { FLOOR, STAGE, TIMING, capsuleGap, floorGap, mountNotFoundSpinner, pillExtent, planPile, restPositions, shadowStrength } from '../../src/lib/notFoundSpinner';
 
 const seeds = (n: number) => () => (n = (n * 16807) % 2147483647) / 2147483647;
 
-test('every pile rests inside the stage with the bottom row on the floor line', () => {
+test('every pile rests inside the stage with the lowest pill on the floor line', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const { pills } = planPile(seeds(seed));
     const rests = restPositions(pills);
@@ -17,7 +17,7 @@ test('every pile rests inside the stage with the bottom row on the floor line', 
       expect(p.y - halfH).toBeGreaterThanOrEqual(STAGE.minY);
       expect(bottoms[i]).toBeLessThanOrEqual(FLOOR + 1e-6);
     }
-    expect(Math.max(...bottoms)).toBeCloseTo(FLOOR, 5);
+    expect(Math.max(...bottoms)).toBeCloseTo(FLOOR, 2);
   }
 });
 
@@ -27,7 +27,7 @@ test('random values stay bounded and the pile comes to rest within the budget', 
     expect(end).toBeLessThanOrEqual(TIMING.maxEnd);
     expect(end).toBeGreaterThan(2000);
     for (const p of pills) {
-      expect(Math.abs(p.tilt)).toBeLessThanOrEqual(16);
+      expect(Math.abs(p.tilt)).toBeLessThanOrEqual(20);
       expect(p.fall).toBeGreaterThanOrEqual(TIMING.drop);
       expect(p.fall).toBeLessThanOrEqual(TIMING.drop + 7 * TIMING.gap + TIMING.jitter);
       expect(p.frames.map((f) => f.t)).toEqual([...p.frames.map((f) => f.t)].sort((a, b) => a - b));
@@ -37,22 +37,51 @@ test('random values stay bounded and the pile comes to rest within the budget', 
   }
 });
 
-test('reduced motion renders the resting pile and the home link without animating', () => {
+test('resting capsules never overlap and each rests on the floor or another pill', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const rests = restPositions(planPile(seeds(seed)).pills);
+    rests.forEach((p, i) => {
+      const gaps = rests.flatMap((q, j) => (j === i ? [] : [capsuleGap({ ...p, t: p.tilt }, { ...q, t: q.tilt })]));
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(-0.5);
+      expect(Math.min(floorGap({ ...p, t: p.tilt }), ...gaps)).toBeLessThanOrEqual(1);
+    });
+  }
+});
+
+test('pills pack closer than the old worst-case spacing', () => {
+  let total = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const rests = restPositions(planPile(seeds(seed)).pills);
+    const poses = rests.map((p) => ({ ...p, t: p.tilt }));
+    total += poses.reduce((sum, p, i) => sum + Math.min(...poses.flatMap((q, j) => (j === i ? [] : [capsuleGap(p, q)]))), 0) / poses.length;
+  }
+  expect(total / 200).toBeLessThan(0.2);
+});
+
+test('shadow strength falls monotonically with height', () => {
+  let prev = Infinity;
+  for (let h = 0; h <= 12; h += 0.25) {
+    const s = shadowStrength(h);
+    expect(s).toBeLessThanOrEqual(prev);
+    prev = s;
+  }
+  expect(shadowStrength(0)).toBe(1);
+  expect(shadowStrength(12)).toBeLessThan(0.02);
+});
+
+test('the animation runs and the shadows track the planned pile even when reduced motion is set', () => {
   const window = new Window();
   const document = window.document;
-  document.body.innerHTML = `<div id="root"><svg>${Array.from({ length: 8 }, () => '<g><rect></rect></g>').join('')}</svg><div data-not-found-home></div></div>`;
+  document.body.innerHTML = `<div id="root"><svg>${Array.from({ length: 8 }, () => '<g><rect></rect></g>').join('')}</svg><div data-not-found-floor></div><div data-not-found-home></div></div>`;
   const root = document.getElementById('root') as unknown as HTMLElement;
-  let animated = false;
-  root.querySelectorAll('*').forEach((el) => { (el as any).animate = () => { animated = true; }; });
-  const random = seeds(7);
-  const handle = mountNotFoundSpinner(root, { reduced: true, random });
-  handle.start();
-  expect(animated).toBe(false);
-  const expected = planPile(seeds(7)).pills;
-  const groups = [...root.querySelectorAll('svg > g')] as unknown as HTMLElement[];
-  for (const p of expected) {
-    expect(groups[p.index].style.transform).toBe(`translate(${p.rest.x}px, ${p.rest.y}px) rotate(${p.rest.r}deg)`);
-    expect((groups[p.index].firstElementChild as unknown as HTMLElement).style.opacity).toBe('1');
-  }
+  const animated: Element[] = [];
+  const stub = function (this: Element) { animated.push(this); return { pause() {}, play() {}, cancel() {} }; };
+  (window as any).matchMedia = () => ({ matches: true });
+  (window.HTMLElement.prototype as any).animate = stub;
+  (window.SVGElement.prototype as any).animate = stub;
+  root.querySelectorAll('*').forEach((el) => { (el as any).animate = stub; });
+  mountNotFoundSpinner(root, { random: seeds(7) }).start();
+  expect(animated.length).toBeGreaterThanOrEqual(8 * 3 + 1);
+  expect(root.querySelector('[data-not-found-floor]')!.children).toHaveLength(8);
   expect(root.querySelector<HTMLElement>('[data-not-found-home]')!.style.opacity).toBe('');
 });

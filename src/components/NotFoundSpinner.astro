@@ -8,6 +8,7 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
 <div class="not-found-spinner" data-not-found-spinner>
   <div class="not-found-spinner__box">
     <Fragment set:html={markup} />
+    <div class="not-found-spinner__floor" data-not-found-floor></div>
     <div class="not-found-spinner__home" data-not-found-home>
       <WriteupBacklink href="/" label="Home" />
     </div>
@@ -42,6 +43,35 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
     opacity: 0.15;
   }
 
+  .not-found-spinner__floor {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 0;
+    height: 1px;
+    color: var(--sys-color-on-srf);
+  }
+
+  .not-found-spinner__floor::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: var(--floor-x);
+    width: var(--floor-w);
+    height: 1px;
+    background: var(--site-hairline);
+  }
+
+  .not-found-spinner__floor > :global(span) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 1px;
+    opacity: 0;
+    background: radial-gradient(closest-side, currentColor, transparent);
+    will-change: transform, opacity;
+  }
+
   .not-found-spinner__home {
     position: absolute;
     top: calc(100% + 2rem);
@@ -61,7 +91,7 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
   onPageLoad(() => {
     const root = document.querySelector<HTMLElement>('[data-not-found-spinner]');
     if (!root) return;
-    const spinner = mountNotFoundSpinner(root, { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    const spinner = mountNotFoundSpinner(root);
     const overlay = document.getElementById('transition-overlay');
     if (!overlay || overlay.dataset.vcdInitialReveal === 'complete') {
       spinner.start();
