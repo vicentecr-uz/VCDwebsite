@@ -316,7 +316,8 @@ test('enter mode styles only the new masthead image with a rise', () => {
   const css = readFileSync('src/styles/site-transitions.css', 'utf8');
   expect(css).toMatch(/\[data-site-masthead-enter\]::view-transition-group\(site-masthead\)\s*\{\s*animation:\s*none;/);
   expect(css).toMatch(/\[data-site-masthead-enter\]::view-transition-new\(site-masthead\)\s*\{\s*animation:\s*site-rise-in 400ms cubic-bezier\(0\.22, 1, 0\.36, 1\) 120ms both;/);
-  expect(css).toMatch(/@keyframes site-rise-in\s*\{\s*from\s*\{\s*opacity:\s*0;\s*filter:\s*blur\(4px\);\s*translate:\s*0 8px;/);
+  expect(css).toMatch(/@keyframes site-rise-in\s*\{\s*from\s*\{\s*opacity:\s*0;\s*translate:\s*0 8px;\s*\}/);
+  expect(css).toMatch(/\[data-site-masthead-enter\]::view-transition-image-pair\(site-masthead\)\s*\{\s*animation:\s*site-unblur 400ms/);
 });
 
 const kinds: Record<string, (variant: string) => string> = {
