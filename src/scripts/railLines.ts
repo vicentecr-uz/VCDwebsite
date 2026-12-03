@@ -17,10 +17,6 @@ const clip = (scroller: Element | null) => {
   return [box.top + (scrollTop > 0 ? size : 0), box.bottom - (scrollTop + clientHeight < scrollHeight - 1 ? size : 0)] as const;
 };
 
-// Splits each visible, fully unclipped visual line of the rail text into inline-block fragments
-// (opacity + blur), staggered top to bottom. Original text nodes are restored when done or cancelled.
-// Safari ignores filter on plain inline boxes, so fragments are inline-block with nowrap: layout-
-// preserving because each holds exactly one already-wrapped line. Returns a cancel that restores all text.
 export function playRailLines(): () => void {
   const splits: Split[] = [];
   const animations: Animation[] = [];
@@ -46,7 +42,7 @@ export function playRailLines(): () => void {
     const lines: Line[] = [];
     const measured = nodes.map((node) => {
       const data = node.data;
-      return Array.from(data, (char, index) => {
+      return data.split('').map((char, index) => {
         if (!char.trim()) return -1;
         range.setStart(node, index);
         range.setEnd(node, index + 1);
