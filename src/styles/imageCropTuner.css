@@ -187,6 +187,23 @@
     --on-surface-faint: var(--sys-color-on-srf-container-faint);
   }
 
+  .tapico-crop-tuner__preview[data-image-rounded='true'] .tapico-crop-tuner__preview-clip,
+  .tapico-crop-tuner__preview[data-image-rounded='true']::after {
+    border-radius: var(--radius-card-smooth);
+    corner-shape: var(--squircle-shape);
+  }
+
+  .tapico-crop-tuner__preview[data-image-outline='true']:not(.tapico-crop-tuner__preview--placeholder) .tapico-crop-tuner__preview-clip::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 1px solid var(--site-image-outline, color-mix(in srgb, var(--sys-color-on-srf) 10%, transparent));
+    border-radius: inherit;
+    corner-shape: inherit;
+    pointer-events: none;
+  }
+
   .tapico-crop-tuner__preview:not(.tapico-crop-tuner__preview--placeholder) .project-media__placeholder-label {
     display: none;
   }

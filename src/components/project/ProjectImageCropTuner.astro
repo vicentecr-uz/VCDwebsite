@@ -1163,6 +1163,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         maxVh: supportsMaxVh(target) ? readMaxVh(target) : undefined,
         mobileInset: target.dataset.mobileInset === 'true'
           || target.closest<HTMLElement>('.project-grid__item')?.dataset.mobileInset === 'true',
+        appearance: readAppearance(target),
         cropped: target.classList.contains('project-cropped') || isGridTarget(target),
         src: image ? readTargetSrc(image) : '',
         ...dims,
@@ -1264,15 +1265,19 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       appearanceWrap.hidden = !appearanceSurface(editTarget);
       outlineInput.checked = draftAppearance.outline;
       roundedInput.checked = draftAppearance.rounded;
+      if (appearanceSurface(editTarget)) applyImageAppearance(preview, draftAppearance);
+      else { delete preview.dataset.imageOutline; delete preview.dataset.imageRounded; }
     };
     const applyAppearanceLive = (target: HTMLElement, value: Appearance) => {
       if (appearanceSurface(target)) applyImageAppearance(target, value);
       if (target === editTarget) syncAppearanceControl();
     };
-    const appearancePayload = (target: HTMLElement, value: Appearance, disk: Appearance) =>
-      appearanceSurface(target) && (value.outline !== disk.outline || value.rounded !== disk.rounded)
+    const appearancePayload = (target: HTMLElement, value: Appearance, disk?: Appearance) => {
+      const base = disk ?? IMAGE_APPEARANCE_DEFAULTS[appearanceSurface(target) ?? 'project'];
+      return appearanceSurface(target) && (value.outline !== base.outline || value.rounded !== base.rounded)
         ? { outline: value.outline, rounded: value.rounded }
         : {};
+    };
 
     const applySrcLive = (
       target: HTMLElement,
