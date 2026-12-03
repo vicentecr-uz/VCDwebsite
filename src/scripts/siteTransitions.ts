@@ -28,6 +28,11 @@ const release = () => {
   for (const element of named) {
     element.style.removeProperty('view-transition-name');
     element.style.removeProperty('view-transition-class');
+    if (element.hasAttribute('data-site-media-neutral')) {
+      // The morph already drew the corners and outline; the live element must not replay them.
+      element.setAttribute('data-site-media-settling', '');
+      requestAnimationFrame(() => requestAnimationFrame(() => element.removeAttribute('data-site-media-settling')));
+    }
     element.removeAttribute('data-site-media-neutral');
     if (!element.getAttribute('style')) element.removeAttribute('style');
   }

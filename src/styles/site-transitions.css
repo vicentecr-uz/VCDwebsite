@@ -166,6 +166,13 @@ html[data-site-transition='pinned'] [data-site-media-neutral]:is(.home-stage__me
   border-radius: 0 !important;
 }
 
+[data-site-media-settling],
+[data-site-media-settling] *,
+[data-site-media-settling]::after,
+[data-site-media-settling] *::after {
+  transition: none !important;
+}
+
 html[data-site-transition='pinned'] [data-site-media-neutral]::after,
 html[data-site-transition='pinned'] [data-site-media-neutral] *::after {
   content: none !important;
