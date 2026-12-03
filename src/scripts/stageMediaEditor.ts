@@ -359,6 +359,10 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     current.opening = structuredClone(current.draft);
     current.history.clear();
     render();
+    if (!panel.hidden) {
+      panel.hidden = true;
+      window.dispatchEvent(new CustomEvent('vcd:dev-edit-close', { detail: { panel } }));
+    }
     return true;
   };
 
