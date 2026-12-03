@@ -220,20 +220,18 @@ html[data-site-transition='pinned']::view-transition-old(site-media):only-child 
   animation: site-fade-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
-html[data-site-transition='pinned']::view-transition-group(.site-rail-item) {
-  z-index: 3;
-  animation: none;
+html[data-site-rail-lines] :is(
+  [data-site-rail-body] .project-rail__date,
+  [data-site-rail-body] .project-rail__description,
+  [data-site-rail-body] .project-rail__detail dt,
+  [data-site-rail-body] .project-rail__detail dd,
+  [data-site-rail-body] .project-rail__outline .site-heading,
+  [data-site-rail-body] .project-rail__outline .site-outline__link
+) {
+  opacity: 0;
 }
 
-html[data-site-transition='pinned']::view-transition-new(.site-rail-item) {
-  animation: site-fade-in 120ms cubic-bezier(0, 0, 0.2, 1) both;
+.site-rail-line {
+  display: inline-block;
+  white-space: nowrap;
 }
-html[data-site-transition='pinned'][data-site-rail-stagger]::view-transition-new(site-rail) { animation: site-fade-in 120ms cubic-bezier(0, 0, 0.2, 1) 360ms both; }
-html[data-site-transition='pinned']::view-transition-new(.site-rail-bucket-1) { animation-delay: 290ms; }
-html[data-site-transition='pinned']::view-transition-new(.site-rail-bucket-2) { animation-delay: 300ms; }
-html[data-site-transition='pinned']::view-transition-new(.site-rail-bucket-3) { animation-delay: 310ms; }
-html[data-site-transition='pinned']::view-transition-new(.site-rail-bucket-4) { animation-delay: 320ms; }
-html[data-site-transition='pinned']::view-transition-new(.site-rail-bucket-5) { animation-delay: 330ms; }
-html[data-site-transition='pinned']::view-transition-new(.site-rail-bucket-6) { animation-delay: 340ms; }
-html[data-site-transition='pinned']::view-transition-new(.site-rail-bucket-7) { animation-delay: 350ms; }
-html[data-site-transition='pinned']::view-transition-new(.site-rail-bucket-8) { animation-delay: 360ms; }

@@ -5,9 +5,10 @@ import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageCont
 import { prepareSiteTransition } from '../../src/scripts/siteTransitions';
 
 const windows: Window[] = [];
-const globals = ['window', 'document', 'history', 'Element', 'Node', 'HTMLElement', 'Event', 'CustomEvent', 'getComputedStyle', 'requestAnimationFrame'];
+const globals = ['window', 'document', 'history', 'Element', 'Node', 'HTMLElement', 'Event', 'CustomEvent', 'getComputedStyle', 'requestAnimationFrame', 'NodeFilter'];
 let originals: Map<string, PropertyDescriptor | undefined>;
 let media: Record<string, boolean>;
+let animations: any[];
 
 function fixture(markup: string) {
   originals = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -24,6 +25,22 @@ function fixture(markup: string) {
     const height = Number(this.getAttribute('data-h') ?? 100);
     return { top, bottom: top + height, left: 0, right: 100, width: 100, height };
   } as any;
+  animations = [];
+  win.HTMLElement.prototype.animate = function (keyframes: unknown, options: any) {
+    const animation: any = { element: this, keyframes, options, cancelled: false, cancel() { animation.cancelled = true; animation.end(); } };
+    animation.finished = new Promise((resolve) => { animation.end = resolve; });
+    animations.push(animation);
+    return animation;
+  } as any;
+  // 10 characters per visual line (11 with the space), 20px apart from the nearest data-top
+  win.document.createRange = (() => {
+    const range: any = { setStart(node: any, offset: number) { range.node = node; range.offset = offset; }, setEnd() {},
+      getClientRects() {
+        const top = Number(range.node.parentElement.closest('[data-top]').getAttribute('data-top')) + Math.floor(range.offset / 11) * 20;
+        return [{ top, bottom: top + 18, height: 18, left: 0, right: 8, width: 8 }];
+      } };
+    return range;
+  }) as any;
   win.HTMLImageElement.prototype.decode = () => Promise.resolve();
   win.document.write(markup);
   return win;
@@ -56,33 +73,93 @@ const navigation = (win: Window, from: string, to: string, incoming: Document, e
 }) as any;
 const swap = (win: Window, incoming: Document) => swapPageContent(win.document as any, incoming);
 
-test('home to case study names every fully visible rail child, buckets delays, and cleans up', async () => {
-  const win = fixture(home()); const doc = win.document as any;
-  const rows = Array.from({ length: 12 }, (_, i) => `<li><a class="site-outline__link" href="#s${i}">S${i}</a></li>`).join('');
-  const incoming = parse(win, page('case-study', `${masthead}<div data-site-rail-body><div class="project-rail__scroll" data-top="0" data-h="650"><p data-site-title>Tapico</p><p class="project-rail__date">2024</p><p class="project-rail__description">d</p><div class="project-rail__detail">x</div><nav class="project-rail__outline"><h2 class="site-heading">On this page</h2><ul>${rows}</ul></nav></div></div><div data-site-content><main id="main-content"><div class="project-image"><img src="/h.webp"></div></main></div>`));
-  incoming.querySelectorAll('.project-rail__date, .project-rail__description, .project-rail__detail, .site-heading, .site-outline__link').forEach((el: any, i: number) => { el.setAttribute('data-top', String(i * 50)); el.setAttribute('data-h', '40'); });
+const railPage = (win: Window, body: string, scroll = 'data-top="0" data-h="400"') => parse(win, page('case-study', `${masthead}<div data-site-rail-body><div class="project-rail__scroll" ${scroll}><p data-site-title>Tapico</p>${body}</div></div><div data-site-content><main id="main-content"><div class="project-image"><img src="/h.webp"></div></main></div>`));
+const lines = (doc: any) => [...doc.querySelectorAll('.site-rail-line')];
+const arrive = async (win: Window, incoming: Document) => {
   const transition = await prepareSiteTransition(navigation(win, '/', '/tapico', incoming));
+  swap(win, incoming); transition.arrive();
+  return transition;
+};
+
+test('home to case study hides rail detail text during capture, then staggers each wrapped line when the transition finishes', async () => {
+  const win = fixture(home()); const doc = win.document as any;
+  const markup = '<p class="project-rail__description" data-top="0">aaaaaaaaaa bbbbbbbbbb cccccccccc</p>';
+  const transition = await arrive(win, railPage(win, markup));
   expect(Object.keys(names(doc)).some((n) => n.startsWith('site-rail-item'))).toBe(false);
-  swap(win, incoming);
-  transition.arrive();
-  const items = Object.keys(names(doc)).filter((n) => n.startsWith('site-rail-item')).sort();
-  expect(items.length).toBe(13);
-  expect(names(doc)['site-rail-item-1'].className).toBe('project-rail__date');
-  expect(names(doc)['site-rail-item-1'].style.getPropertyValue('view-transition-class')).toBe('site-rail-item site-rail-bucket-1');
-  expect(names(doc)['site-rail-item-13'].style.getPropertyValue('view-transition-class')).toBe('site-rail-item site-rail-bucket-8');
-  expect(names(doc)['site-rail-item-9'].style.getPropertyValue('view-transition-class')).toBe('site-rail-item site-rail-bucket-8');
-  expect(doc.documentElement.hasAttribute('data-site-rail-stagger')).toBe(true);
+  expect(doc.documentElement.hasAttribute('data-site-rail-lines')).toBe(true);
+  expect(lines(doc).length).toBe(0);
+  const original = doc.querySelector('.project-rail__description').innerHTML;
   transition.finish();
+  expect(doc.documentElement.hasAttribute('data-site-rail-lines')).toBe(false);
+  expect(lines(doc).map((l: any) => l.textContent)).toEqual(['aaaaaaaaaa', 'bbbbbbbbbb', 'cccccccccc']);
+  expect(doc.querySelector('.project-rail__description').textContent).toBe('aaaaaaaaaa bbbbbbbbbb cccccccccc');
+  expect(animations.map((a) => a.options.delay)).toEqual([0, 50, 100]);
+  expect(animations.every((a) => a.options.duration >= 220 && a.options.duration <= 300 && a.options.fill === 'backwards')).toBe(true);
+  expect(animations[0].keyframes).toEqual([{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0px)' }]);
+  animations.forEach((a) => a.end()); await Promise.resolve(); await Promise.resolve();
+  expect(lines(doc).length).toBe(0);
+  expect(doc.querySelector('.project-rail__description').innerHTML).toBe(original);
   expect(doc.querySelectorAll('[style]').length).toBe(0);
-  expect(doc.documentElement.hasAttribute('data-site-rail-stagger')).toBe(false);
 });
 
-test('rail stagger stays within the 480ms navigation and every bucket is styled', () => {
+test('rail lines group inline text on one visual line, skip clipped lines, and keep rich markup and listeners', async () => {
+  const win = fixture(home()); const doc = win.document as any;
+  const rows = '<h2 class="site-heading" data-top="0">On this</h2><a class="site-outline__link" data-top="20" href="#a">One <em>two</em> three</a><a class="site-outline__link" data-top="395" href="#b">Clipped</a><dl class="project-rail__details"><div class="project-rail__detail"><dt data-top="40">Role</dt><dd data-top="60">Design</dd></div></dl>';
+  const incoming = railPage(win, `<nav class="project-rail__outline">${rows}</nav>`);
+  const transition = await arrive(win, incoming);
+  const link = doc.querySelector('a[href="#a"]'); let clicks = 0; link.addEventListener('click', () => clicks++);
+  const before = link.innerHTML;
+  transition.finish();
+  expect(lines(doc).map((l: any) => l.textContent)).toEqual(['On this', 'One', 'two', 'three', 'Role', 'Design']);
+  expect(animations.map((a) => a.options.delay)).toEqual([0, 50, 50, 50, 100, 150]);
+  expect(doc.querySelector('a[href="#b"]').querySelector('.site-rail-line')).toBeNull();
+  expect(doc.querySelector('a[href="#a"]')).toBe(link);
+  link.click(); expect(clicks).toBe(1);
+  expect(doc.querySelector('p[data-site-title]').querySelector('.site-rail-line')).toBeNull();
+  animations.forEach((a) => a.end()); await Promise.resolve(); await Promise.resolve();
+  expect(link.innerHTML).toBe(before);
+  expect(link.querySelector('em').textContent).toBe('two');
+});
+
+test('rail text is visible again when a newer navigation starts, on resize, and on cancellation', async () => {
+  const markup = '<p class="project-rail__description" data-top="0">aaaaaaaaaa bbbbbbbbbb</p>';
+  let win = fixture(home()); let doc = win.document as any;
+  let transition = await arrive(win, railPage(win, markup));
+  await prepareSiteTransition(navigation(win, '/', '/tapico', railPage(win, markup)));
+  expect(doc.documentElement.hasAttribute('data-site-rail-lines')).toBe(false);
+  transition.finish();
+  expect(lines(doc).length).toBe(0);
+
+  win = fixture(home()); doc = win.document as any;
+  transition = await arrive(win, railPage(win, markup));
+  transition.finish();
+  expect(lines(doc).length).toBe(2);
+  win.dispatchEvent(new win.Event('resize'));
+  expect(lines(doc).length).toBe(0);
+  expect(animations.every((a) => a.cancelled)).toBe(true);
+  expect(doc.querySelector('.project-rail__description').textContent).toBe('aaaaaaaaaa bbbbbbbbbb');
+});
+
+test('rail lines only run for the forward pinned home to case study navigation', async () => {
+  const markup = '<p class="project-rail__description" data-top="0">aaaaaaaaaa bbbbbbbbbb</p>';
+  let win = fixture(caseStudy()); let incoming = railPage(win, markup);
+  let transition = await prepareSiteTransition(navigation(win, '/a', '/b', incoming));
+  swap(win, incoming); transition.arrive();
+  expect(win.document.documentElement.hasAttribute('data-site-rail-lines')).toBe(false);
+  win = fixture(home()); media['(prefers-reduced-motion: reduce)'] = true; incoming = railPage(win, markup);
+  transition = await prepareSiteTransition(navigation(win, '/', '/tapico', incoming));
+  swap(win, incoming); transition.arrive();
+  expect(win.document.documentElement.hasAttribute('data-site-rail-lines')).toBe(false);
+});
+
+test('rail lines are hidden by opacity on rail detail text only, with a layout-preserving fragment for Safari', () => {
   const css = readFileSync('src/styles/site-transitions.css', 'utf8');
-  const delays = [...css.matchAll(/site-rail-bucket-(\d+)\)\s*\{\s*animation-delay:\s*(\d+)ms/g)].map((m) => [Number(m[1]), Number(m[2])]);
-  expect(delays.map(([k]) => k)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-  expect(Math.max(...delays.map(([, d]) => d)) + 120).toBeLessThanOrEqual(480);
-  expect(css).toContain("[data-site-rail-stagger]::view-transition-new(site-rail) { animation: site-fade-in 120ms cubic-bezier(0, 0, 0.2, 1) 360ms both; }");
+  const rule = css.slice(css.indexOf('html[data-site-rail-lines]'), css.indexOf('.site-rail-line'));
+  expect(rule).toContain('opacity: 0');
+  expect(rule).not.toContain('data-site-title');
+  expect(css).not.toContain('site-rail-bucket');
+  // Safari does not apply filter to plain inline boxes; inline-block + nowrap holds one already-wrapped line unchanged. Real Safari rendering still needs a manual check.
+  expect(css).toMatch(/\.site-rail-line\s*\{\s*display:\s*inline-block;\s*white-space:\s*nowrap;/);
 });
 
 test('home to case study pins the masthead and morphs the clicked title and the shown stage image', async () => {
