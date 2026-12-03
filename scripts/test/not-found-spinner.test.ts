@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { FLOOR, FLOOR_DROP, SHADOW, STAGE, TIMING, capsuleGap, floorGap, mountNotFoundSpinner, pillExtent, planPile, restPositions, shadowStrength } from '../../src/lib/notFoundSpinner';
+import { AURA_RADIUS, FLOOR, FLOOR_DROP, SPOKE, STAGE, TIMING, auraAlpha, capsuleGap, floorAlpha, floorGap, mountNotFoundSpinner, pillExtent, planPile, restPositions } from '../../src/lib/notFoundSpinner';
 
 const seeds = (n: number) => () => (n = (n * 16807) % 2147483647) / 2147483647;
 
@@ -59,52 +59,64 @@ test('pills pack closer than the old worst-case spacing', () => {
   expect(total / 200).toBeLessThan(0.2);
 });
 
-test('shadow strength falls monotonically with height', () => {
+test('aura falloff is monotonic with distance and reaches zero at the radius', () => {
   let prev = Infinity;
-  for (let h = 0; h <= 12; h += 0.25) {
-    const s = shadowStrength(h);
-    expect(s).toBeLessThanOrEqual(prev);
-    prev = s;
+  for (let d = 0; d <= AURA_RADIUS + 2; d += 0.25) {
+    const a = auraAlpha(d);
+    expect(a).toBeLessThanOrEqual(prev);
+    prev = a;
   }
-  expect(shadowStrength(0)).toBe(1);
-  expect(shadowStrength(12)).toBeLessThan(0.15);
-  expect(shadowStrength(SHADOW.reach)).toBeCloseTo(0.5, 5);
+  expect(auraAlpha(0)).toBe(1);
+  expect(auraAlpha(AURA_RADIUS)).toBe(0);
+  expect(AURA_RADIUS).toBeGreaterThanOrEqual(1.5 * SPOKE.length);
+  expect(AURA_RADIUS).toBeLessThanOrEqual(2 * SPOKE.length);
 });
 
-test('shadow constants and floor offset', () => {
-  expect(SHADOW.spread).toBeGreaterThanOrEqual(2.5);
-  expect(SHADOW.spread).toBeLessThanOrEqual(3);
-  expect(SHADOW.reach).toBeGreaterThanOrEqual(4);
-  expect(SHADOW.reach).toBeLessThanOrEqual(5);
-  expect(SHADOW.peak).toBeCloseTo(0.3, 5);
+test('at rest the floor line is lit under floor-resting pills and dim under the top of the pile', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const rests = restPositions(planPile(seeds(seed)).pills);
+    const low = rests.reduce((a, b) => (b.y > a.y ? b : a));
+    const high = rests.reduce((a, b) => (b.y < a.y ? b : a));
+    expect(floorAlpha(rests, low.x)).toBeGreaterThan(0.5);
+    expect(floorAlpha([high], high.x)).toBeLessThan(floorAlpha([low], low.x));
+  }
+});
+
+test('floor offset', () => {
   expect(FLOOR_DROP).toBeGreaterThanOrEqual(24);
   expect(FLOOR_DROP).toBeLessThanOrEqual(36);
   expect(FLOOR).toBe(24 + FLOOR_DROP);
 });
 
-test('the animation runs and the shadows track the planned pile even when reduced motion is set', () => {
+test('the animation runs and one floor element carries one aura mask layer per pill', () => {
   const window = new Window();
   const document = window.document;
   document.body.innerHTML = `<div id="root"><svg>${Array.from({ length: 8 }, () => '<g><rect></rect></g>').join('')}</svg><div data-not-found-floor></div><div data-not-found-home></div></div>`;
   const root = document.getElementById('root') as unknown as HTMLElement;
   const animated: Element[] = [];
   const stub = function (this: Element) { animated.push(this); return { pause() {}, play() {}, cancel() {} }; };
-  (window as any).matchMedia = () => ({ matches: true });
   (window.HTMLElement.prototype as any).animate = stub;
   (window.SVGElement.prototype as any).animate = stub;
   root.querySelectorAll('*').forEach((el) => { (el as any).animate = stub; });
-  mountNotFoundSpinner(root, { random: seeds(7) }).start();
-  expect(animated.length).toBeGreaterThanOrEqual(8 * 3 + 1);
-  expect(root.querySelector('[data-not-found-floor]')!.children).toHaveLength(8);
-  expect(root.querySelector<HTMLElement>('[data-not-found-home]')!.style.opacity).toBe('');
-  expect(root.style.getPropertyValue('--floor-drop')).toBe(`${FLOOR_DROP * 2}px`);
-  for (const span of root.querySelector('[data-not-found-floor]')!.children) {
-    expect(Number.parseFloat((span as HTMLElement).style.width)).toBeGreaterThan(0);
+  const spinner = mountNotFoundSpinner(root, { random: seeds(7) });
+  spinner.start();
+  expect(animated.length).toBe(8 * 2 + 1);
+  const floors = root.querySelectorAll<HTMLElement>('[data-not-found-floor]');
+  expect(floors).toHaveLength(1);
+  expect(floors[0].children).toHaveLength(0);
+  const mask = floors[0].style.getPropertyValue('mask-image');
+  expect(mask.match(/radial-gradient\(/g)).toHaveLength(8);
+  for (let i = 0; i < 8; i++) {
+    expect(floors[0].style.getPropertyValue(`--x${i}`)).toMatch(/px$/);
+    expect(floors[0].style.getPropertyValue(`--y${i}`)).toMatch(/px$/);
   }
+  expect(root.style.getPropertyValue('--floor-drop')).toBe(`${FLOOR_DROP * 2}px`);
+  spinner.cleanup();
 });
 
-test('the floor draws no line of its own, only per-pill shadows', () => {
+test('the floor line is invisible by default and no per-pill shadows remain', () => {
   const css = readFileSync('src/components/NotFoundSpinner.astro', 'utf8');
-  expect(css).not.toMatch(/__floor::(before|after)/);
-  expect(css).not.toContain('--site-hairline');
+  expect(css).toContain('mask-image: linear-gradient(transparent, transparent)');
+  expect(css).not.toMatch(/__floor > :global\(span\)/);
+  expect(readFileSync('src/lib/notFoundSpinner.ts', 'utf8')).not.toMatch(/shadow/i);
 });

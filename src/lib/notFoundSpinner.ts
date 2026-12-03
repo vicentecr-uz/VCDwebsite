@@ -17,7 +17,7 @@ const SAG = { y: 0.8, r: -4 };
 
 const R = SPOKE.width / 2;
 const HALF = (SPOKE.length - SPOKE.width) / 2;
-export const SHADOW = { reach: 4.5, peak: 0.3, spread: 2.8 };
+export const AURA_RADIUS = 1.75 * SPOKE.length;
 
 export type Frame = { t: number; x: number; y: number; r: number };
 export type Pose = { x: number; y: number; t: number };
@@ -76,7 +76,9 @@ function segmentDistance(a: readonly number[], b: readonly number[]) {
 
 export const capsuleGap = (a: Pose, b: Pose) => segmentDistance(toSegment(a), toSegment(b)) - 2 * R;
 export const floorGap = (p: Pose) => FLOOR - (p.y + HALF * Math.abs(Math.sin(rad(p.t))) + R);
-export const shadowStrength = (height: number) => 1 / (1 + (Math.max(0, height) / SHADOW.reach) ** 2);
+export const auraAlpha = (distance: number) => Math.max(0, 1 - distance / AURA_RADIUS);
+export const floorAlpha = (poses: Pick<Pose, 'x' | 'y'>[], x: number) =>
+  1 - poses.reduce((rest, p) => rest * (1 - auraAlpha(Math.hypot(x - p.x, FLOOR - p.y))), 1);
 
 function drop(x: number, t: number, from: number, placed: Pose[]) {
   const free = (y: number) => {
@@ -204,10 +206,7 @@ function pulse(hits: number[], until: number): Keyframes {
 
 const UNIT = 48 / 24;
 
-const shadowAt = (pose: Pose) => {
-  const strength = shadowStrength(floorGap(pose));
-  return { transform: `translateX(${pose.x * UNIT}px) scaleX(${0.5 + 0.5 * strength})`, opacity: strength * SHADOW.peak };
-};
+const FLOOR_PAD = 48;
 
 export function mountNotFoundSpinner(
   root: HTMLElement,
@@ -223,15 +222,17 @@ export function mountNotFoundSpinner(
     g.style.transformOrigin = `${o.x}px ${o.y}px`;
   });
 
-  const rests = restPositions(pills);
   root.style.setProperty('--floor-drop', `${FLOOR_DROP * UNIT}px`);
-  const shadows = pills.map((p, i) => {
-    const el = floor.ownerDocument.createElement('span');
-    el.style.width = `${pillExtent(rests[i].tilt).halfW * 2 * UNIT * SHADOW.spread}px`;
-    el.style.marginLeft = `${-pillExtent(rests[i].tilt).halfW * UNIT * SHADOW.spread}px`;
-    return el;
-  });
-  floor.replaceChildren(...shadows);
+  const mask = pills.map((_, i) => `radial-gradient(circle ${AURA_RADIUS * UNIT}px at var(--x${i}) var(--y${i}), #000, transparent)`).join(', ');
+  floor.style.setProperty('mask-image', mask);
+  floor.style.setProperty('-webkit-mask-image', mask);
+  const aura = (i: number, cx: number, cy: number) => {
+    floor.style.setProperty(`--x${i}`, `${cx}px`);
+    floor.style.setProperty(`--y${i}`, `${cy}px`);
+  };
+  const place = (poses: Pose[]) => poses.forEach((p, i) => aura(i, p.x * UNIT + FLOOR_PAD, (p.y - FLOOR) * UNIT));
+  const win = root.ownerDocument.defaultView!;
+  place(pills.map((p) => poseAt(p.index, { x: 0, y: 0, r: 0 })));
 
   const animations: Animation[] = [];
   const track = (el: Element, keyframes: Keyframes) => {
@@ -251,19 +252,32 @@ export function mountNotFoundSpinner(
     const hits = [START + p.index * STEP, ...(SECOND_LAP[p.index] ? [SECOND_LAP[p.index]] : [])];
     track(g.firstElementChild!, [...pulse(hits, lit - RISE), [lit, { opacity: 1 }]]);
     track(g, p.frames.map((f) => [f.t, { transform: transform(f) }]));
-    const fallFrames = p.frames.filter((f) => f.t >= p.fall);
-    track(shadows[k], [
-      [p.fall - 1, { ...shadowAt(poseAt(p.index, fallFrames[0])), opacity: 0 }],
-      ...fallFrames.map((f): [number, Keyframe] => [f.t, shadowAt(poseAt(p.index, f))]),
-    ]);
   });
   track(home, [
     [end, { opacity: 0, transform: 'translateY(8px)', filter: 'blur(8px)', easing: EASE }],
     [end + 600, { opacity: 1, transform: 'translateY(0)', filter: 'blur(0px)' }],
   ]);
 
+  let frame = 0;
+  const follow = (began: number) => {
+    const line = floor.getBoundingClientRect();
+    groups.forEach((g, i) => {
+      const r = g.getBoundingClientRect();
+      aura(i, r.left + r.width / 2 - line.left, r.top + r.height / 2 - line.top);
+    });
+    if (win.performance.now() - began < end + 50) frame = win.requestAnimationFrame(() => follow(began));
+    else place(restPositions(pills));
+  };
+
   return {
-    start() { animations.forEach((a) => a.play()); },
-    cleanup() { animations.forEach((a) => a.cancel()); },
+    start() {
+      animations.forEach((a) => a.play());
+      const began = win.performance.now();
+      frame = win.requestAnimationFrame(() => follow(began));
+    },
+    cleanup() {
+      win.cancelAnimationFrame(frame);
+      animations.forEach((a) => a.cancel());
+    },
   };
 }

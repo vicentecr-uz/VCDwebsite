@@ -46,25 +46,19 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
   .not-found-spinner__floor {
     position: absolute;
     top: calc(100% + var(--floor-drop));
-    left: 0;
-    width: 0;
+    left: -48px;
+    width: 144px;
     height: 1px;
-    color: var(--sys-color-on-srf);
-  }
-
-  .not-found-spinner__floor > :global(span) {
-    position: absolute;
-    top: 0;
-    left: 0;
-    height: 1px;
-    opacity: 0;
-    background: radial-gradient(closest-side, currentColor, transparent);
-    will-change: transform, opacity;
+    background: var(--sys-color-on-srf-subtle);
+    mask-repeat: no-repeat;
+    -webkit-mask-repeat: no-repeat;
+    mask-image: linear-gradient(transparent, transparent);
+    -webkit-mask-image: linear-gradient(transparent, transparent);
   }
 
   .not-found-spinner__home {
     position: absolute;
-    top: calc(100% + var(--floor-drop) + 2rem);
+    top: calc(100% + var(--floor-drop) + 4rem);
     left: 0;
     right: 0;
     display: flex;
