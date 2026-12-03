@@ -258,6 +258,15 @@ html[data-site-transition='pinned']::view-transition-new(site-media) {
   object-fit: cover;
 }
 
+/* Different crops can't align, so swap them quickly instead of double-exposing them for the whole morph. */
+html[data-site-transition='pinned']::view-transition-old(site-media) {
+  animation: site-fade-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+html[data-site-transition='pinned']::view-transition-new(site-media) {
+  animation: site-fade-in 240ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+
 html[data-site-transition='pinned']::view-transition-old(site-media):only-child {
   animation: site-fade-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
 }
