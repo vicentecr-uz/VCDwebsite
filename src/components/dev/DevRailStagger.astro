@@ -1,0 +1,51 @@
+---
+import RangeField from '../ui/RangeField.astro';
+import Button from '../ui/Button.astro';
+---
+
+<div class="rail-stagger dev-surface" data-rail-stagger data-dev-overlay>
+  <RangeField variant="compact" label="Stagger" id="rail-stagger-value" min="0" max="120" step="5" value="35" unit="ms" />
+  <Button label="Replay" data-rail-replay />
+</div>
+
+<style>
+  .rail-stagger { display: none; }
+
+  @media (min-width: 56em) {
+    .rail-stagger {
+      position: fixed;
+      top: max(1em, env(safe-area-inset-top));
+      right: max(1em, env(safe-area-inset-right));
+      z-index: 61;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: calc((var(--dev-radius-control) + 6px) * var(--continuous-corner-scale, 1));
+      corner-shape: var(--squircle-shape);
+    }
+    .rail-stagger :global(.dev-field) { width: 12em; }
+  }
+</style>
+
+<script>
+  import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
+  import { RAIL_STAGGER_KEY, playRailLines, setRailStagger } from '../../scripts/railLines';
+
+  onPageLoad(() => {
+    const root = document.querySelector<HTMLElement>('[data-rail-stagger]');
+    const input = root?.querySelector<HTMLInputElement>('input[type="range"]');
+    const replay = root?.querySelector<HTMLButtonElement>('[data-rail-replay]');
+    if (!input || !replay) return;
+    try { const saved = localStorage.getItem(RAIL_STAGGER_KEY); if (saved !== null) input.value = saved; } catch { /* storage blocked */ }
+    setRailStagger(Number(input.value));
+    input.dispatchEvent(new Event('vcd:range-refresh'));
+    const scope = createPageScope();
+    scope.listen(input, 'input', () => {
+      setRailStagger(Number(input.value));
+      try { localStorage.setItem(RAIL_STAGGER_KEY, input.value); } catch { /* storage blocked */ }
+    });
+    scope.listen(replay, 'click', () => { playRailLines(0); });
+    return () => scope.destroy();
+  });
+</script>

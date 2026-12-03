@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../../src/lib/persistentPageSwap';
+import { setRailStagger } from '../../src/scripts/railLines';
 import { prepareSiteTransition, siteMotionEnabled } from '../../src/scripts/siteTransitions';
 
 const windows: Window[] = [];
@@ -92,7 +93,7 @@ test('home to case study hides rail detail text during capture, staggers each wr
   expect(animations.length).toBe(count);
   expect(lines(doc).map((l: any) => l.textContent)).toEqual(['aaaaaaaaaa', 'bbbbbbbbbb', 'cccccccccc']);
   expect(doc.querySelector('.project-rail__description').textContent).toBe('aaaaaaaaaa bbbbbbbbbb cccccccccc');
-  expect(animations.map((a) => a.options.delay)).toEqual([200, 250, 300]);
+  expect(animations.map((a) => a.options.delay)).toEqual([200, 235, 270]);
   expect(animations.every((a) => a.options.duration === 400 && a.options.fill === 'backwards')).toBe(true);
   expect(animations[0].keyframes).toEqual([{ opacity: 0, filter: 'blur(4px)', translate: '0 8px' }, { opacity: 1, filter: 'blur(0px)', translate: '0 0' }]);
   animations.forEach((a) => a.end()); await Promise.resolve(); await Promise.resolve();
@@ -110,11 +111,11 @@ test('rail lines group inline text on one visual line, skip clipped lines, and k
   expect(lines(doc).map((l: any) => l.textContent)).toEqual(['One', 'two', 'three', 'Role', 'Design']);
   const delay = (selector: string) => animations.filter((a) => a.element.matches(selector)).map((a) => a.options.delay);
   expect(delay('.project-rail__rule')).toEqual([200]);
-  expect(delay('.site-outline__list')).toEqual([250]);
-  expect(delay('a[href="#a"] .site-rail-line')).toEqual([250, 250, 250]);
-  expect(delay('dt .site-rail-line')).toEqual([300]);
-  expect(delay('dd .site-rail-line')).toEqual([300]);
-  expect(delay('.project-rail__detail')).toEqual([300]);
+  expect(delay('.site-outline__list')).toEqual([235]);
+  expect(delay('a[href="#a"] .site-rail-line')).toEqual([235, 235, 235]);
+  expect(delay('dt .site-rail-line')).toEqual([270]);
+  expect(delay('dd .site-rail-line')).toEqual([270]);
+  expect(delay('.project-rail__detail')).toEqual([270]);
   expect(animations.find((a) => a.element.matches('.site-outline__list')).keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
   expect(animations.find((a) => a.element.matches('.site-outline__list')).options.pseudoElement).toBe('::before');
   expect(animations.find((a) => a.element.matches('.project-rail__detail')).keyframes).toEqual([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }]);
@@ -140,10 +141,24 @@ test('rail rows stagger one beat per visual line with no cap, and a wrapped dd b
   await arrive(win, railPage(win, body));
   const delay = (selector: string) => animations.filter((a) => a.element.matches(selector)).map((a) => a.options.delay);
   expect(delay('dt .site-rail-line')).toEqual([200]);
-  expect(delay('dd .site-rail-line')).toEqual([200, 250]);
-  expect(delay('.project-rail__detail')).toEqual([250]);
-  expect(delay('.site-outline__list')).toEqual([300]);
-  expect([1, 2, 3, 4, 5, 6].map((n) => delay(`a[href="#l${n}"] .site-rail-line`)[0])).toEqual([300, 350, 400, 450, 500, 550]);
+  expect(delay('dd .site-rail-line')).toEqual([200, 235]);
+  expect(delay('.project-rail__detail')).toEqual([235]);
+  expect(delay('.site-outline__list')).toEqual([270]);
+  expect([1, 2, 3, 4, 5, 6].map((n) => delay(`a[href="#l${n}"] .site-rail-line`)[0])).toEqual([270, 305, 340, 375, 410, 445]);
+});
+
+test('the default stagger is 35 ms', async () => {
+  const win = fixture(home());
+  await arrive(win, railPage(win, '<p class="project-rail__description" data-top="0">aaaaaaaaaa bbbbbbbbbb</p>'));
+  expect(animations.map((a) => a.options.delay)).toEqual([200, 235]);
+});
+
+test('setRailStagger changes the per-row delay', async () => {
+  const win = fixture(home());
+  const markup = '<p class="project-rail__description" data-top="0">aaaaaaaaaa bbbbbbbbbb cccccccccc</p>';
+  setRailStagger(80);
+  try { await arrive(win, railPage(win, markup)); } finally { setRailStagger(35); }
+  expect(animations.map((a) => a.options.delay)).toEqual([200, 280, 360]);
 });
 
 test('rail text is visible again when a newer navigation starts, on resize, and on cancellation', async () => {

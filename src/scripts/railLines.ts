@@ -1,7 +1,14 @@
 export const RAIL_TEXT = ['date', 'description'].map((part) => `[data-site-rail-body] .project-rail__${part}`)
   .concat('[data-site-rail-body] .project-rail__detail dt', '[data-site-rail-body] .project-rail__detail dd', '[data-site-rail-body] .project-rail__outline .site-outline__link').join(', ');
 
-const STAGGER_MS = 50;
+export const RAIL_STAGGER_KEY = 'vcd:rail-stagger';
+let staggerMs = 35;
+if (import.meta.env?.DEV) {
+  try { const saved = localStorage.getItem(RAIL_STAGGER_KEY); if (saved !== null && Number(saved) >= 0 && Number(saved) <= 120) staggerMs = Number(saved); } catch { /* storage blocked: keep the default */ }
+}
+export const setRailStagger = (ms: number) => { staggerMs = ms; };
+let running: (() => void) | undefined;
+
 const ROW_TOLERANCE_PX = 3;
 const DURATION_MS = 400;
 const BLUR_PX = 4;
@@ -21,6 +28,7 @@ const clip = (scroller: Element | null) => {
 };
 
 export function playRailLines(offset = 0): () => void {
+  running?.();
   const splits: Split[] = [];
   const animations: Animation[] = [];
   const range = document.createRange();
@@ -134,7 +142,7 @@ export function playRailLines(offset = 0): () => void {
   }
   const timing = (unit: Unit) => ({
     duration: DURATION_MS,
-    delay: offset + (rowStarts.findLastIndex((start) => start <= unit.top)) * STAGGER_MS,
+    delay: offset + (rowStarts.findLastIndex((start) => start <= unit.top)) * staggerMs,
     easing: EASING,
     fill: 'backwards' as const,
   });
@@ -144,6 +152,7 @@ export function playRailLines(offset = 0): () => void {
   for (const unit of units) animations.push(unit.element.animate(unit.keyframes, timing(unit)));
 
   if (!animations.length) return restore;
+  running = cancel;
   window.addEventListener('resize', cancel, { once: true });
   void Promise.allSettled(animations.map((animation) => animation.finished)).then(restore);
   return cancel;
