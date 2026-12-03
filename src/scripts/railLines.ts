@@ -2,7 +2,7 @@ export const RAIL_TEXT = ['date', 'description'].map((part) => `[data-site-rail-
   .concat('[data-site-rail-body] .project-rail__detail dt', '[data-site-rail-body] .project-rail__detail dd', '[data-site-rail-body] .project-rail__outline .site-outline__link').join(', ');
 
 const STAGGER_MS = 50;
-const STAGGER_LIMIT = 12;
+const ROW_TOLERANCE_PX = 3;
 const DURATION_MS = 260;
 const BLUR_PX = 4;
 const EASING = 'cubic-bezier(0, 0, 0.2, 1)';
@@ -23,7 +23,6 @@ export function playRailLines(): () => void {
   const splits: Split[] = [];
   const animations: Animation[] = [];
   const range = document.createRange();
-  let order = 0;
 
   const restore = () => {
     for (const { node, parts } of splits.splice(0).reverse()) {
@@ -60,7 +59,6 @@ export function playRailLines(): () => void {
       });
     });
     for (const line of lines) line.visible = !bounds || (line.top >= bounds[0] && line.bottom <= bounds[1]);
-    const rank = new Map([...lines.keys()].sort((a, b) => lines[a].top - lines[b].top).map((line, index) => [line, index]));
     const made: Split[] = [];
     const fragments: Array<[number, HTMLElement]> = [];
 
@@ -82,7 +80,7 @@ export function playRailLines(): () => void {
         fragment.className = 'site-rail-line';
         fragment.textContent = data.slice(start, end);
         parts.push(fragment);
-        fragments.push([rank.get(line)!, fragment]);
+        fragments.push([lines[line].top, fragment]);
         cursor = start = end;
       }
       if (!parts.length) return;
@@ -100,8 +98,12 @@ export function playRailLines(): () => void {
     return fragments;
   };
 
-  const timing = (slot: number) => ({ duration: DURATION_MS, delay: Math.min(slot, STAGGER_LIMIT) * STAGGER_MS, easing: EASING, fill: 'backwards' as const });
+  type Unit = { top: number; element: HTMLElement; keyframes: Keyframe[] };
+  type Edge = { element: Element; property: string; unit: Unit };
+  const units: Unit[] = [];
+  const edges: Edge[] = [];
   const lined = new Set<Element>();
+  const fade = [{ opacity: 0, filter: `blur(${BLUR_PX}px)` }, { opacity: 1, filter: 'blur(0px)' }];
 
   for (const item of document.querySelectorAll<HTMLElement>(`${RAIL_TEXT}, ${RULE}`)) {
     if (!item.getClientRects().length) continue;
@@ -109,25 +111,30 @@ export function playRailLines(): () => void {
       const bounds = clip(item.closest('.project-rail__scroll'));
       const { top, bottom } = item.getBoundingClientRect();
       if (bounds && (top < bounds[0] || bottom > bounds[1])) continue;
-      animations.push(item.animate([{ opacity: 0 }, { opacity: 1 }], timing(order++)));
+      units.push({ top, element: item, keyframes: [{ opacity: 0 }, { opacity: 1 }] });
       continue;
     }
-    const fragments = splitItem(item);
-    const base = order;
-    const border = fragments.length ? item.matches('.project-rail__detail dd') ? item.closest('.project-rail__detail') : item.matches('.project-rail__outline .site-outline__link') ? item.closest('.project-rail__outline > .site-outline__list') : null : null;
-    if (border && !lined.has(border)) {
-      lined.add(border);
-      const property = border.matches('.project-rail__detail') ? 'borderBottomColor' : 'borderInlineStartColor';
-      animations.push(border.animate([{ [property]: 'transparent' }], timing(base)));
-    }
-    for (const [rank, fragment] of fragments) {
-      animations.push(fragment.animate(
-        [{ opacity: 0, filter: `blur(${BLUR_PX}px)` }, { opacity: 1, filter: 'blur(0px)' }],
-        timing(base + rank),
-      ));
-    }
-    order += new Set(fragments.map(([rank]) => rank)).size;
+    const made = splitItem(item).map(([top, element]) => ({ top, element, keyframes: fade }));
+    if (!made.length) continue;
+    units.push(...made);
+    const row = item.matches('.project-rail__detail dd') ? item.closest('.project-rail__detail') : null;
+    const list = item.matches('.project-rail__outline .site-outline__link') ? item.closest('.project-rail__outline > .site-outline__list') : null;
+    if (row) edges.push({ element: row, property: 'borderBottomColor', unit: made.reduce((a, b) => (b.top > a.top ? b : a)) });
+    else if (list && !lined.has(list)) { lined.add(list); edges.push({ element: list, property: 'borderInlineStartColor', unit: made[0] }); }
   }
+
+  const rowStarts: number[] = [];
+  for (const top of units.map((unit) => unit.top).sort((a, b) => a - b)) {
+    if (rowStarts.length === 0 || top - rowStarts[rowStarts.length - 1] > ROW_TOLERANCE_PX) rowStarts.push(top);
+  }
+  const timing = (unit: Unit) => ({
+    duration: DURATION_MS,
+    delay: (rowStarts.findLastIndex((start) => start <= unit.top)) * STAGGER_MS,
+    easing: EASING,
+    fill: 'backwards' as const,
+  });
+  for (const { element, property, unit } of edges) animations.push(element.animate([{ [property]: 'transparent' }], timing(unit)));
+  for (const unit of units) animations.push(unit.element.animate(unit.keyframes, timing(unit)));
 
   if (!animations.length) return restore;
   window.addEventListener('resize', cancel, { once: true });
