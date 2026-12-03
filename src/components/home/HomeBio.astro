@@ -3,6 +3,7 @@ import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '..
 import minusIcon from 'lucide-static/icons/minus.svg?raw';
 import plusIcon from 'lucide-static/icons/plus.svg?raw';
 import { sizeIcon } from '../../lib/icons';
+import { resolveTextWrapHtml } from '../../lib/projectTextWrap';
 import SiteAnnotationLayer from '../project/SiteAnnotationLayer.astro';
 import '../../styles/project.css';
 import '../../styles/home.css';
@@ -42,9 +43,7 @@ const textAttrs = (field: 'summary' | 'paragraphs') => editable
 >
   <div class="home-bio__stage" data-bio-stage>
     <div class="home-bio__pane home-bio__pane--summary" data-bio-summary>
-      <div class="project-body-text home-bio__text" data-bio-text {...textAttrs('summary')}>
-        {summary.map((paragraph) => <p set:html={paragraph} />)}
-      </div>&nbsp;<button
+      <div class="project-body-text home-bio__text" data-bio-text {...textAttrs('summary')}>{summary.map((paragraph) => <p class={`project-body-text__wrap-${resolveTextWrapHtml(paragraph)}`} set:html={paragraph} />)}</div>&nbsp;<button
         type="button"
         class="home-bio__toggle"
         data-bio-toggle
@@ -54,9 +53,7 @@ const textAttrs = (field: 'summary' | 'paragraphs') => editable
        set:html={plusSvg} />
     </div>
     <div class="home-bio__pane home-bio__pane--full" id="bio-more" data-bio-full inert>
-      <div class="project-body-text home-bio__text" data-bio-text {...textAttrs('paragraphs')}>
-        {paragraphs.map((paragraph) => <p set:html={paragraph} />)}
-      </div>&nbsp;<button
+      <div class="project-body-text home-bio__text" data-bio-text {...textAttrs('paragraphs')}>{paragraphs.map((paragraph) => <p class={`project-body-text__wrap-${resolveTextWrapHtml(paragraph)}`} set:html={paragraph} />)}</div>&nbsp;<button
         type="button"
         class="home-bio__toggle"
         data-bio-toggle
