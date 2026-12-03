@@ -97,13 +97,51 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   const columns = root.matches('.home-columns') ? root : root.querySelector<HTMLElement>('.home-columns');
   let frameFlips: Animation[] = [];
+  let morphedSlides: HTMLElement[] = [];
+  let morphToken = 0;
 
-  const cancelFlip = () => {
-    frameFlips.forEach((animation) => animation.cancel());
-    frameFlips = [];
+  const parseInsetClip = (value: string) => {
+    const match = value.match(/^inset\(([^)]+)\)/);
+    if (!match) return null;
+    const [edgesPart, roundPart] = match[1].split(/\s+round\s+/);
+    const edges = edgesPart.trim().split(/\s+/).map((token) => Number.parseFloat(token));
+    if (edges.some((edge) => !Number.isFinite(edge))) return null;
+    const right = edges[1] ?? edges[0] ?? 0;
+    const bottom = edges[2] ?? edges[0] ?? 0;
+    const radius = roundPart ? Number.parseFloat(roundPart) : 0;
+    return { right, bottom, radius: Number.isFinite(radius) ? radius : 0 };
   };
 
-  const applyRatio = (slide: HTMLElement, animate: boolean) => {
+  const slideRadius = (slide: HTMLElement | undefined) => {
+    const media = slide?.querySelector<HTMLElement>(':scope > .home-stage__media');
+    if (!media || media.getAttribute('data-image-rounded') !== 'true') return 0;
+    const parsed = Number.parseFloat(getComputedStyle(media).borderTopLeftRadius);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
+  const formatInset = (right: number, bottom: number, radius: number, includeRound: boolean) =>
+    includeRound
+      ? `inset(0px ${right.toFixed(2)}px ${bottom.toFixed(2)}px 0px round ${radius.toFixed(2)}px)`
+      : `inset(0px ${right.toFixed(2)}px ${bottom.toFixed(2)}px 0px)`;
+
+  const cancelFlip = () => {
+    morphToken += 1;
+    frameFlips.forEach((animation) => animation.cancel());
+    frameFlips = [];
+    morphedSlides.forEach((slide) => {
+      if (slide.style.width) slide.style.width = '';
+      if (slide.style.height) slide.style.height = '';
+    });
+    morphedSlides = [];
+    if (frame) {
+      if (frame.hasAttribute('data-morphing')) frame.removeAttribute('data-morphing');
+      if (frame.style.width) frame.style.width = '';
+      if (frame.style.height) frame.style.height = '';
+      if (frame.style.aspectRatio) frame.style.aspectRatio = '';
+    }
+  };
+
+  const applyRatio = (slide: HTMLElement, outgoing: HTMLElement | undefined, animate: boolean) => {
     if (!columns || !frame) return;
     let ratios;
     try { ratios = JSON.parse(slide.dataset.stageRatio ?? ''); } catch { return; }
@@ -113,32 +151,108 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       set();
       return;
     }
-    const fromFrame = frame.getBoundingClientRect();
+    const wasMorphing = frame.hasAttribute('data-morphing');
+    const fromRect = frame.getBoundingClientRect();
+    const activeClip = wasMorphing ? parseInsetClip(getComputedStyle(frame).clipPath) : null;
+    const fromW = activeClip ? Math.max(1, fromRect.width - activeClip.right) : fromRect.width;
+    const fromH = activeClip ? Math.max(1, fromRect.height - activeClip.bottom) : fromRect.height;
+    const fromRadius = activeClip ? activeClip.radius : slideRadius(outgoing);
     const fromHost = sticky?.getBoundingClientRect().height ?? 0;
+    const outgoingWasLocked = Boolean(outgoing && wasMorphing && morphedSlides.includes(outgoing));
+    const outgoingLockedW = outgoingWasLocked && outgoing ? Number.parseFloat(outgoing.style.width) || fromW : fromW;
+    const outgoingLockedH = outgoingWasLocked && outgoing ? Number.parseFloat(outgoing.style.height) || fromH : fromH;
+    const outgoingComputed = outgoingWasLocked && outgoing ? getComputedStyle(outgoing).transform : '';
+    const outgoingStartTransform = outgoingComputed && outgoingComputed !== 'none'
+      ? outgoingComputed
+      : 'translate3d(0px, 0px, 0px) scale(1)';
+
     cancelFlip();
     set();
-    const toFrame = frame.getBoundingClientRect();
+
+    const toRect = frame.getBoundingClientRect();
+    const toW = toRect.width;
+    const toH = toRect.height;
     const toHost = sticky?.getBoundingClientRect().height ?? 0;
-    if (Math.abs(fromFrame.width - toFrame.width) < 0.5 && Math.abs(fromFrame.height - toFrame.height) < 0.5) return;
-    const timing = { duration: CROSSFADE_MS, easing: CROSSFADE_EASING };
-    frameFlips = [frame.animate(
-      [{ width: `${fromFrame.width}px`, height: `${fromFrame.height}px` }, { width: `${toFrame.width}px`, height: `${toFrame.height}px` }],
+    if (toW < 1 || toH < 1 || (Math.abs(fromW - toW) < 0.5 && Math.abs(fromH - toH) < 0.5)) return;
+
+    const toRadius = slideRadius(slide);
+    const boxW = Math.max(fromW, toW);
+    const boxH = Math.max(fromH, toH);
+    const needsFrameBox = Math.abs(boxW - toW) >= 0.5 || Math.abs(boxH - toH) >= 0.5;
+    const fromR = boxW - fromW;
+    const fromB = boxH - fromH;
+    const toR = boxW - toW;
+    const toB = boxH - toH;
+    const includeRound = fromRadius > 0 || toRadius > 0;
+    const timing: KeyframeAnimationOptions = { duration: CROSSFADE_MS, easing: CROSSFADE_EASING, fill: 'forwards' };
+    const token = morphToken;
+
+    frame.setAttribute('data-morphing', '');
+    if (needsFrameBox) {
+      frame.style.width = `${boxW}px`;
+      frame.style.height = `${boxH}px`;
+      frame.style.aspectRatio = 'auto';
+    }
+
+    const clipAnim = frame.animate(
+      [
+        { clipPath: formatInset(fromR, fromB, fromRadius, includeRound) },
+        { clipPath: formatInset(toR, toB, toRadius, includeRound) },
+      ],
       timing,
-    )];
+    );
+    frameFlips = [clipAnim];
+
+    if (needsFrameBox) {
+      slide.style.width = `${toW}px`;
+      slide.style.height = `${toH}px`;
+    }
+    morphedSlides.push(slide);
+    const targetScale = Math.max(fromW / toW, fromH / toH);
+    frameFlips.push(slide.animate(
+      [
+        { transform: `translate3d(${((fromW - toW) / 2).toFixed(2)}px, ${((fromH - toH) / 2).toFixed(2)}px, 0px) scale(${targetScale})` },
+        { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
+      ],
+      timing,
+    ));
+
+    if (outgoing) {
+      if (Math.abs(outgoingLockedW - boxW) >= 0.5 || Math.abs(outgoingLockedH - boxH) >= 0.5) {
+        outgoing.style.width = `${outgoingLockedW}px`;
+        outgoing.style.height = `${outgoingLockedH}px`;
+      }
+      morphedSlides.push(outgoing);
+      const outgoingScale = Math.max(toW / outgoingLockedW, toH / outgoingLockedH);
+      frameFlips.push(outgoing.animate(
+        [
+          { transform: outgoingStartTransform },
+          { transform: `translate3d(${((toW - outgoingLockedW) / 2).toFixed(2)}px, ${((toH - outgoingLockedH) / 2).toFixed(2)}px, 0px) scale(${outgoingScale})` },
+        ],
+        timing,
+      ));
+    }
+
     if (sticky && !desktop.matches) {
       const style = getComputedStyle(sticky);
       const inset = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
       frameFlips.push(sticky.animate(
         [{ height: `${fromHost - inset}px` }, { height: `${toHost - inset}px` }],
-        timing,
+        { duration: CROSSFADE_MS, easing: CROSSFADE_EASING },
       ));
     }
+
+    clipAnim.onfinish = () => {
+      if (morphToken !== token) return;
+      cancelFlip();
+    };
   };
 
   const reveal = (slug: string, previous: string, instant: boolean) => {
     const target = slideFor(slug);
     if (!target) return;
-    applyRatio(target, !instant && Boolean(previous) && previous !== slug && !reducedMotion.matches);
+    const outgoing = previous && previous !== slug ? slideFor(previous) : undefined;
+    applyRatio(target, outgoing, !instant && Boolean(previous) && previous !== slug && !reducedMotion.matches);
     layer += 1;
     const token = layer;
     slides().forEach((slide) => slide.toggleAttribute('data-active', slide === target));
@@ -152,7 +266,6 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     rest(target);
     target.style.zIndex = String(token);
 
-    const outgoing = previous && previous !== slug ? slideFor(previous) : undefined;
     if (outgoing) {
       outgoing.setAttribute('data-leaving', '');
       const leaving = [reduced
@@ -431,6 +544,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   }, { passive: true });
 
   scope.listen(window, 'resize', () => {
+    cancelFlip();
     stopSpring();
     stuck = cushionEnabled() && stickyTop() <= 0.5;
     syncFocus();

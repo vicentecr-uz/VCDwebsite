@@ -52,7 +52,9 @@ function fixture(options: { url?: string; desktop?: boolean; from?: string; redu
   const frame = root.querySelector<HTMLElement>('[data-site-stage]')!;
   frame.getBoundingClientRect = () => {
     const ratio = Number(root.style.getPropertyValue('--home-stage-ratio-num-desktop')) || 4 / 3;
-    return { top: 32, bottom: 236, width: 800, height: 800 / ratio } as DOMRect;
+    const width = Number.parseFloat(frame.style.width) || 800;
+    const height = Number.parseFloat(frame.style.height) || 800 / ratio;
+    return { top: 32, bottom: 236, width, height } as DOMRect;
   };
   const active = (attribute: string) => [...root.querySelectorAll<HTMLElement>(`[${attribute}][data-active]`)]
     .map((element) => element.getAttribute(attribute));
@@ -130,9 +132,10 @@ test('crossfades on a rising layer, holds the outgoing slide, then buries it whe
   stage.activate('knife');
 
   const of = (target: HTMLElement) => animations.filter((entry) => entry.target === target);
-  const [leave] = of(slide('tapico'));
+  const opacityOf = (target: HTMLElement) => of(target).filter((entry) => entry.keyframes.some((frame) => 'opacity' in frame));
+  const [leave] = opacityOf(slide('tapico'));
   const [leaveInner] = of(slide('tapico').firstElementChild as HTMLElement);
-  const [enter] = of(slide('knife'));
+  const [enter] = opacityOf(slide('knife'));
   const [enterInner] = of(slide('knife').firstElementChild as HTMLElement);
   expect(leave.keyframes).toEqual([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.45 }, { opacity: 0, offset: 1 }]);
   expect(leave.options).toEqual({ duration: 468, easing: 'ease-out', fill: 'forwards' });
@@ -152,10 +155,10 @@ test('crossfades on a rising layer, holds the outgoing slide, then buries it whe
   enter.onfinish?.();
   expect(slide('tapico').hasAttribute('data-leaving')).toBe(true);
 
-  of(slide('loader'))[0].onfinish?.();
+  opacityOf(slide('loader'))[0].onfinish?.();
   expect([slide('tapico'), slide('knife')].map((element) => [element.hasAttribute('data-leaving'), element.style.zIndex])).toEqual([[false, ''], [false, '']]);
   expect(leave.cancelled && leaveInner.cancelled && enter.cancelled).toBe(true);
-  expect(of(slide('loader'))[0].cancelled).toBe(false);
+  expect(opacityOf(slide('loader'))[0].cancelled).toBe(false);
 });
 
 test('reduced motion crossfades opacity only and keeps instant switches instant', () => {
@@ -287,22 +290,37 @@ test('a specimen slide previews its first cover and reverts to the specimen', as
   expect(slide.querySelector('[data-stage-cover-preview]')).toBeNull();
 });
 
-test('activating a slide applies its ratio and morphs the frame, or just sets it when motion is reduced', () => {
+test('activating a slide applies its ratio and morphs the frame with clip-path, or just sets it when motion is reduced', () => {
   const { root, frame, animations } = fixture();
   const stage = mountHomeStage(root);
   cleanups.push(stage.destroy);
   expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('4 / 3');
   stage.activate('knife');
   expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('16 / 9');
+  expect(frame.hasAttribute('data-morphing')).toBe(true);
   const flip = animations.find((entry) => entry.target === frame);
   expect(flip?.options.duration).toBe(520);
   expect(flip?.keyframes).toEqual([
-    { width: '800px', height: '600px' },
-    { width: '800px', height: '450px' },
+    { clipPath: 'inset(0px 0.00px 0.00px 0px)' },
+    { clipPath: 'inset(0px 0.00px 150.00px 0px)' },
   ]);
+  const incoming = root.querySelector<HTMLElement>('[data-stage-slide="knife"]')!;
+  const incomingTransform = animations.find((entry) => entry.target === incoming && entry.keyframes.some((kf) => 'transform' in kf));
+  expect(incomingTransform?.keyframes).toEqual([
+    { transform: `translate3d(0.00px, 75.00px, 0px) scale(${600 / 450})` },
+    { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
+  ]);
+  frame.style.clipPath = 'inset(0px 0px 90px 0px)';
   stage.activate('tapico');
   expect(flip?.cancelled).toBe(true);
   expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('4 / 3');
+  const nextFlip = animations.filter((entry) => entry.target === frame).at(-1);
+  expect(nextFlip?.keyframes).toEqual([
+    { clipPath: 'inset(0px 0.00px 90.00px 0px)' },
+    { clipPath: 'inset(0px 0.00px 0.00px 0px)' },
+  ]);
+  nextFlip?.onfinish?.();
+  expect(frame.hasAttribute('data-morphing')).toBe(false);
 });
 
 test('reduced motion sets the slide ratio without a frame animation', () => {
