@@ -7,10 +7,15 @@ if (import.meta.env?.DEV) {
   try { const saved = localStorage.getItem(RAIL_STAGGER_KEY); if (saved !== null && Number(saved) >= 0 && Number(saved) <= 120) staggerMs = Number(saved); } catch { /* storage blocked: keep the default */ }
 }
 export const setRailStagger = (ms: number) => { staggerMs = ms; };
+export const RAIL_DURATION_KEY = 'vcd:rail-duration';
+let durationMs = 400;
+if (import.meta.env?.DEV) {
+  try { const saved = localStorage.getItem(RAIL_DURATION_KEY); if (saved !== null && Number(saved) >= 100 && Number(saved) <= 1200) durationMs = Number(saved); } catch { /* storage blocked: keep the default */ }
+}
+export const setRailDuration = (ms: number) => { durationMs = ms; };
 let running: (() => void) | undefined;
 
 const ROW_TOLERANCE_PX = 3;
-const DURATION_MS = 400;
 const BLUR_PX = 4;
 const RISE = '0 8px';
 const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -141,7 +146,7 @@ export function playRailLines(offset = 0): () => void {
     if (rowStarts.length === 0 || top - rowStarts[rowStarts.length - 1] > ROW_TOLERANCE_PX) rowStarts.push(top);
   }
   const timing = (unit: Unit) => ({
-    duration: DURATION_MS,
+    duration: durationMs,
     delay: offset + (rowStarts.findLastIndex((start) => start <= unit.top)) * staggerMs,
     easing: EASING,
     fill: 'backwards' as const,
