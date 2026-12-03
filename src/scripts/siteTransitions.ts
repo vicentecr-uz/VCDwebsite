@@ -125,7 +125,9 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
   const home = from === 'home' ? 'old' : to === 'home' ? 'new' : undefined;
   const restoredScroll = event.navigationType === 'traverse' && Number(history.state?.scrollY) > 0;
   const looks: { from?: string; to?: string } = {};
+  let outline = '';
   const flag = () => {
+    if (outline) root.style.setProperty('--site-media-outline', outline);
     for (const [side, value] of Object.entries(looks)) root.dataset[side === 'from' ? 'siteMediaFrom' : 'siteMediaTo'] = value;
     root.dataset.siteTransition = choreography;
     if (back) root.dataset.siteDirection = 'back';
@@ -165,8 +167,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     if (name === 'site-media') {
       looks.from = mediaLook(element);
       looks.to = mediaLook(locate(event.newDocument));
-      const outline = getComputedStyle(document.querySelector('.site-shell') ?? root).getPropertyValue('--site-image-outline').trim();
-      if (outline) root.style.setProperty('--site-media-outline', outline);
+      outline = getComputedStyle(document.querySelector('.site-shell') ?? root).getPropertyValue('--site-image-outline').trim();
     }
     return true;
   });
