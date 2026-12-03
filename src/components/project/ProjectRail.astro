@@ -138,6 +138,10 @@ const {
     background: var(--site-hairline);
   }
 
+  .project-rail__rule:has(+ [hidden]) {
+    display: none;
+  }
+
   .project-rail__title {
     margin: 0;
     text-wrap: balance;
