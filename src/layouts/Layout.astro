@@ -812,6 +812,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
             emitTransitionMilestone('veil-fade-start');
             emitTransitionMilestone('veil-fade-end');
             overlay.dataset.vcdInitialReveal = 'complete';
+            document.documentElement.removeAttribute('data-site-veil');
             window.dispatchEvent(new Event('vcd:initial-reveal-complete'));
             return;
           }
@@ -822,9 +823,11 @@ const initialThemeColor = resolveToken('sys.color.srf');
           incomingAnimation.cancel();
           emitTransitionMilestone('veil-fade-end');
           overlay.hidden = true;
+          document.documentElement.removeAttribute('data-site-veil');
           overlay.dataset.vcdInitialReveal = 'complete';
           window.dispatchEvent(new Event('vcd:initial-reveal-complete'));
         } catch {
+          document.documentElement.removeAttribute('data-site-veil');
           if (current === generation) {
             if (incomingAnimation && revealAnimation === incomingAnimation) {
               revealAnimation.cancel();
