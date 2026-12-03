@@ -3,9 +3,10 @@ export const RAIL_TEXT = ['date', 'description'].map((part) => `[data-site-rail-
 
 const STAGGER_MS = 50;
 const ROW_TOLERANCE_PX = 3;
-const DURATION_MS = 260;
+const DURATION_MS = 400;
 const BLUR_PX = 4;
-const EASING = 'cubic-bezier(0, 0, 0.2, 1)';
+const RISE = '0 8px';
+const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const RULE = '[data-site-rail-body] .project-rail__rule';
 
 type Split = { node: Text; parts: Node[] };
@@ -103,7 +104,7 @@ export function playRailLines(): () => void {
   const units: Unit[] = [];
   const edges: Edge[] = [];
   const lined = new Set<Element>();
-  const fade = [{ opacity: 0, filter: `blur(${BLUR_PX}px)` }, { opacity: 1, filter: 'blur(0px)' }];
+  const fade = [{ opacity: 0, filter: `blur(${BLUR_PX}px)`, translate: RISE }, { opacity: 1, filter: 'blur(0px)', translate: '0 0' }];
 
   for (const item of document.querySelectorAll<HTMLElement>(`${RAIL_TEXT}, ${RULE}`)) {
     if (!item.getClientRects().length) continue;
@@ -111,7 +112,7 @@ export function playRailLines(): () => void {
       const bounds = clip(item.closest('.project-rail__scroll'));
       const { top, bottom } = item.getBoundingClientRect();
       if (bounds && (top < bounds[0] || bottom > bounds[1])) continue;
-      units.push({ top, element: item, keyframes: [{ opacity: 0 }, { opacity: 1 }] });
+      units.push({ top, element: item, keyframes: [{ opacity: 0, translate: RISE }, { opacity: 1, translate: '0 0' }] });
       continue;
     }
     const made = splitItem(item).map(([top, element]) => ({ top, element, keyframes: fade }));

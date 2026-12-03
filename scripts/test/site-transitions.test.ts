@@ -94,7 +94,7 @@ test('home to case study hides rail detail text during capture, then staggers ea
   expect(lines(doc).map((l: any) => l.textContent)).toEqual(['aaaaaaaaaa', 'bbbbbbbbbb', 'cccccccccc']);
   expect(doc.querySelector('.project-rail__description').textContent).toBe('aaaaaaaaaa bbbbbbbbbb cccccccccc');
   expect(animations.map((a) => a.options.delay)).toEqual([0, 50, 100]);
-  expect(animations.every((a) => a.options.duration >= 220 && a.options.duration <= 300 && a.options.fill === 'backwards')).toBe(true);
+  expect(animations.every((a) => a.options.duration === 400 && a.options.fill === 'backwards')).toBe(true);
   expect(animations[0].keyframes).toEqual([{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0px)' }]);
   animations.forEach((a) => a.end()); await Promise.resolve(); await Promise.resolve();
   expect(lines(doc).length).toBe(0);
@@ -120,7 +120,7 @@ test('rail lines group inline text on one visual line, skip clipped lines, and k
   expect(delay('.project-rail__detail')).toEqual([100]);
   expect(animations.find((a) => a.element.matches('.site-outline__list')).keyframes).toEqual([{ borderInlineStartColor: 'transparent' }]);
   expect(animations.find((a) => a.element.matches('.project-rail__detail')).keyframes).toEqual([{ borderBottomColor: 'transparent' }]);
-  expect(animations.find((a) => a.element.matches('.project-rail__rule')).keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+  expect(animations.find((a) => a.element.matches('.project-rail__rule')).keyframes).toEqual([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }]);
   expect(doc.querySelector('a[href="#b"]').querySelector('.site-rail-line')).toBeNull();
   expect(doc.querySelector('a[href="#a"]')).toBe(link);
   link.click(); expect(clicks).toBe(1);
