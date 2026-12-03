@@ -65,7 +65,7 @@ const lead = (doc: Document) =>
 
 const hero = (doc: Document) => {
   const block = lead(doc);
-  return block?.matches('.project-image') ? block : block?.querySelector<HTMLElement>('.project-image, .project-crop-clip');
+  return block?.matches('.project-image') ? block : block?.querySelector<HTMLElement>('.project-image, .project-crop-clip, [data-carousel-index="0"] .project-image-grid__frame');
 };
 
 const mediaLook = (element: HTMLElement | undefined) => {
