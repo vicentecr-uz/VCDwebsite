@@ -130,7 +130,7 @@ export function installPersistentNavigation(hooks: Hooks) {
       if (active instanceof HTMLElement && active.closest('.site-header')) active.blur();
       swapFunctions.deselectScripts(event.newDocument);
       const safeVh = root.style.getPropertyValue('--vh-safe');
-      const retained = ['data-dev-transition', 'data-site-masthead-veiled', 'data-site-veil'].filter((name) => root.hasAttribute(name)).map((name) => [name, root.getAttribute(name)!]);
+      const retained = ['data-webkit', 'data-dev-transition', 'data-site-masthead-veiled', 'data-site-veil'].filter((name) => root.hasAttribute(name)).map((name) => [name, root.getAttribute(name)!]);
       swapFunctions.swapRootAttributes(event.newDocument);
       if (safeVh) root.style.setProperty('--vh-safe', safeVh);
       for (const [name, value] of retained) root.setAttribute(name, value);

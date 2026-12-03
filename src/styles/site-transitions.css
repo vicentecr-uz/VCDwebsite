@@ -294,6 +294,40 @@ html[data-site-transition='pinned']::view-transition-new(site-media) {
   animation: site-media-enter 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* WebKit draws a drifting white band for a blurred snapshot moving inside a moving group, so the blur sits on the pair instead (as site-unblur does for the masthead). */
+@keyframes site-media-leave-webkit {
+  0% { opacity: 1; scale: 1; }
+  45% { opacity: 1; }
+  100% { opacity: 0; scale: 0.985; }
+}
+
+@keyframes site-media-enter-webkit {
+  from { opacity: 0; scale: 1.03; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes site-media-pair-blur {
+  0%,
+  100% { filter: blur(0px); }
+  35% { filter: blur(8px); }
+}
+
+html[data-webkit][data-site-transition='pinned']::view-transition-old(site-media) {
+  animation: site-media-leave-webkit 430ms ease-out both;
+}
+
+html[data-webkit][data-site-transition='pinned']::view-transition-new(site-media) {
+  animation: site-media-enter-webkit 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+html[data-webkit][data-site-transition='pinned']::view-transition-image-pair(site-media) {
+  animation: site-media-frame 480ms cubic-bezier(0.22, 1, 0.36, 1) both, site-media-pair-blur 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[data-webkit][data-site-transition='pinned'][data-site-direction='back']::view-transition-image-pair(site-media) {
+  animation-duration: 400ms;
+}
+
 html[data-site-transition='pinned']::view-transition-old(site-media):only-child {
   animation: site-fade-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
 }

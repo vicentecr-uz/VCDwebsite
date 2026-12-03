@@ -678,3 +678,14 @@ test('site-media reads a rounded outline-less destination and treats video as ou
   await prepareSiteTransition(navigation(clip, '/tapico/', '/', parse(clip, home('knife')), { direction: 'back', navigationType: 'traverse' }));
   expect((clip.document as any).documentElement.dataset.siteMediaFrom).toBe('outline');
 });
+
+test('WebKit moves the media morph blur onto the image pair', () => {
+  const css = readFileSync('src/styles/site-transitions.css', 'utf8');
+  const keyframes = (name: string) => css.match(new RegExp(`@keyframes ${name} \\{[\\s\\S]*?\\n\\}`))![0];
+  expect(keyframes('site-media-leave-webkit')).not.toContain('filter');
+  expect(keyframes('site-media-enter-webkit')).not.toContain('filter');
+  expect(css).toMatch(/html\[data-webkit\]\[data-site-transition='pinned'\]::view-transition-old\(site-media\)\s*\{\s*animation:\s*site-media-leave-webkit/);
+  expect(css).toMatch(/html\[data-webkit\]\[data-site-transition='pinned'\]::view-transition-new\(site-media\)\s*\{\s*animation:\s*site-media-enter-webkit/);
+  expect(css).toMatch(/html\[data-webkit\]\[data-site-transition='pinned'\]::view-transition-image-pair\(site-media\)\s*\{\s*animation:\s*site-media-frame [^;]*,\s*site-media-pair-blur/);
+  expect(css).toMatch(/\[data-webkit\]\[data-site-transition='pinned'\]\[data-site-direction='back'\]::view-transition-image-pair\(site-media\)\s*\{\s*animation-duration:\s*400ms/);
+});

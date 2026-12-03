@@ -9,6 +9,9 @@ const PRELOAD_IMAGE_LIMIT = 8;
 
 const WARM_TTL_MS = 60_000;
 
+// Safari and every iOS browser: CSS drops the snapshot blur there (site-transitions.css).
+if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-webkit', /AppleWebKit/.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent));
+
 const named = new Set<HTMLElement>();
 let preloads: HTMLImageElement[] = [];
 let active: object | undefined;
