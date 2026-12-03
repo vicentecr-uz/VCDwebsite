@@ -20,7 +20,9 @@ export function mountHomeBio(root: HTMLElement): () => void {
   const isExpanded = () => root.dataset.expanded === 'true';
   type Pane = { element: HTMLElement; split: Array<{ node: Text; parts: ChildNode[] }>; lines: HTMLElement[][]; alpha: number[]; toggleAlpha?: number };
   const panes: Pane[] = [summary, full].map((element) => ({ element, split: [], lines: [], alpha: [] }));
-  const faded = () => [toggle(summary), toggle(full), ...panes.flatMap((pane) => pane.lines.flat())].filter((element): element is HTMLElement => Boolean(element));
+  // The icon, not the button, carries the fade: WebKit paints garbage across a filtered button's oversized ::before hit area.
+  const icon = (pane: HTMLElement) => toggle(pane)?.querySelector<SVGElement>('svg') ?? null;
+  const faded = () => [icon(summary), icon(full), ...panes.flatMap((pane) => pane.lines.flat())].filter((element): element is HTMLElement | SVGElement => Boolean(element));
 
   const unsplitPane = (pane: Pane) => {
     pane.split.forEach(({ node, parts }) => {
@@ -92,7 +94,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
 
   type Base = { lines: number[]; toggle: number };
   const paint = (ms: number, expanded: boolean, base: Base[], blurred: boolean, reduced: boolean) => {
-    const set = (element: HTMLElement | null, alpha: number) => {
+    const set = (element: HTMLElement | SVGElement | null, alpha: number) => {
       if (!element) return;
       element.style.opacity = String(alpha);
       element.style.filter = blurred ? `blur(${((1 - alpha) * BLUR_PX).toFixed(2)}px)` : '';
@@ -114,7 +116,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
         return alpha;
       });
       pane.toggleAlpha = step(count - 1, base[p].toggle);
-      set(toggle(pane.element), pane.toggleAlpha);
+      set(icon(pane.element), pane.toggleAlpha);
     });
   };
 
