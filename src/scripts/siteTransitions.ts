@@ -1,5 +1,6 @@
 import type { TransitionBeforePreparationEvent } from 'astro:transitions/client';
 import { sitePageKind } from '../lib/persistentPageSwap';
+import { homeStageRatioVars } from '../lib/homeStageRatio.mjs';
 import { readImageAppearance } from '../lib/imageAppearance.mjs';
 import { playRailLines } from './railLines';
 import { loadedPreviews } from '../lib/imagePreviewUpgrade';
@@ -206,6 +207,10 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
   const showing = to === 'home' ? slide(event.newDocument, project) : undefined;
   if (showing) {
     for (const item of event.newDocument.querySelectorAll('[data-site-stage] [data-stage-slide]')) item.toggleAttribute('data-active', item === showing);
+    const columns = event.newDocument.querySelector<HTMLElement>('.home-columns');
+    try {
+      if (columns) homeStageRatioVars(JSON.parse(showing.dataset.stageRatio ?? '')).forEach(([name, value]) => columns.style.setProperty(name, value));
+    } catch { /* missing or malformed ratio keeps the server-rendered one */ }
   }
   await destinationReady(event.newDocument, to ?? '', project);
   const finish = () => {

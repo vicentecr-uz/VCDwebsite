@@ -273,6 +273,17 @@ test('returning home shows the project being left on the incoming stage before t
   expect([...unlisted.querySelectorAll('[data-stage-slide][data-active]')].map((slide: any) => slide.dataset.stageSlide)).toEqual(['knife']);
 });
 
+test('returning home sets the showing slide ratio on the incoming stage columns', async () => {
+  const win = fixture(caseStudy());
+  const ratio = JSON.stringify({ desktop: '1:1', tablet: '3:2', mobile: '9:16' });
+  const incoming = parse(win, home('knife').replace('<div data-site-stage>', '<div class="home-columns" style="--home-stage-ratio-desktop: 4 / 3"><div data-site-stage>').replace('data-stage-slide="knife"', `data-stage-slide="knife" data-stage-ratio='${ratio}'`).replace(/$/, '</div>'));
+  await prepareSiteTransition(navigation(win, '/knife/', '/', incoming, { direction: 'back', navigationType: 'traverse' }));
+  const columns = incoming.querySelector('.home-columns') as HTMLElement;
+  expect(columns.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('1 / 1');
+  expect(columns.style.getPropertyValue('--home-stage-ratio-num-tablet')).toBe('1.5');
+  expect(columns.style.getPropertyValue('--home-stage-ratio-mobile')).toBe('9 / 16');
+});
+
 test('project to project keeps the masthead pinned without a title or media morph', async () => {
   const win = fixture(caseStudy());
   const incoming = parse(win, caseStudy());
