@@ -632,7 +632,7 @@ test('site-media carries both endpoint frame looks through swap and clears them 
   const root = doc.documentElement;
   expect(root.dataset.siteMediaFrom).toBe('rounded outline');
   expect(root.dataset.siteMediaTo).toBe('plain');
-  expect(names(doc)['site-media'].hasAttribute('data-site-media-neutral')).toBe(true);
+  expect(names(doc)['site-media'].hasAttribute('data-site-media-neutral')).toBe(false);
   swap(win, incoming);
   transition.arrive();
   expect(root.dataset.siteMediaFrom).toBe('rounded outline');

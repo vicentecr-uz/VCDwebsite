@@ -21,10 +21,11 @@ const find = (doc: Document, selector: string) =>
 const shown = (element: HTMLElement | null | undefined) =>
   element && (element.ownerDocument !== document || element.getClientRects().length > 0) ? element : undefined;
 
-const assign = (element: HTMLElement | undefined, name: string) => {
+// Only the incoming media is neutralised: neutralising the visible outgoing element squares its corners before capture.
+const assign = (element: HTMLElement | undefined, name: string, neutral = true) => {
   if (!element) return;
   element.style.setProperty('view-transition-name', name);
-  if (name === 'site-media') element.setAttribute('data-site-media-neutral', '');
+  if (name === 'site-media' && neutral) element.setAttribute('data-site-media-neutral', '');
   named.add(element);
 };
 
@@ -261,7 +262,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
       assign(next, name);
       return true;
     }
-    assign(element, name);
+    assign(element, name, false);
     if (name === 'site-media') {
       looks.from = mediaLook(element);
       looks.to = mediaLook(locate(event.newDocument));
