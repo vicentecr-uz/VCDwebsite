@@ -1,62 +1,63 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { AURA_RADIUS, FLOOR, FLOOR_DROP, SPOKE, STAGE, TIMING, auraAlpha, capsuleGap, floorAlpha, floorGap, mountNotFoundSpinner, pillExtent, planPile, restPositions } from '../../src/lib/notFoundSpinner';
+import { AURA_RADIUS, FLOOR, FLOOR_DROP, SPOKE, auraAlpha, mountNotFoundSpinner } from '../../src/lib/notFoundSpinner';
+import { PHYSICS, STAGE, simulate, segmentGap } from '../../src/lib/pileSim';
 
-const seeds = (n: number) => () => (n = (n * 16807) % 2147483647) / 2147483647;
+const HALF = (SPOKE.length - SPOKE.width) / 2;
+const R = SPOKE.width / 2;
+const segment = ({ x, y, angle }: { x: number; y: number; angle: number }) => [
+  x - HALF * Math.cos(angle), y - HALF * Math.sin(angle), x + HALF * Math.cos(angle), y + HALF * Math.sin(angle),
+];
+const seeds = Array.from({ length: 100 }, (_, i) => i + 1);
 
-test('every pile rests inside the stage with the lowest pill on the floor line', () => {
-  for (let seed = 1; seed <= 200; seed++) {
-    const { pills } = planPile(seeds(seed));
-    const rests = restPositions(pills);
-    expect(rests).toHaveLength(8);
-    const bottoms = rests.map((p) => p.y + pillExtent(p.tilt).halfH);
-    for (const [i, p] of rests.entries()) {
-      const { halfW, halfH } = pillExtent(p.tilt);
-      expect(p.x - halfW).toBeGreaterThanOrEqual(STAGE.minX);
-      expect(p.x + halfW).toBeLessThanOrEqual(STAGE.maxX);
-      expect(p.y - halfH).toBeGreaterThanOrEqual(STAGE.minY);
-      expect(bottoms[i]).toBeLessThanOrEqual(FLOOR + 1e-6);
+test('the same seed produces an identical trajectory and sleep time', () => {
+  for (const seed of [1, 2, 99, 123456789]) expect(simulate(seed)).toEqual(simulate(seed));
+  expect(simulate(1)).not.toEqual(simulate(2));
+});
+
+test('every pile ends at rest above the floor, inside the walls, without overlap', () => {
+  let slept = 0;
+  for (const seed of seeds) {
+    const { bodies, sleep } = simulate(seed);
+    if (sleep < PHYSICS.cap) slept++;
+    const rest = bodies.map((b) => b.samples[b.samples.length - 1]);
+    expect(bodies).toHaveLength(8);
+    for (const p of rest) {
+      const [ax, ay, bx, by] = segment(p);
+      expect(Math.max(ay, by) + R).toBeLessThanOrEqual(FLOOR + 0.3);
+      expect(Math.min(ax, bx) - R).toBeGreaterThanOrEqual(STAGE.minX - 0.3);
+      expect(Math.max(ax, bx) + R).toBeLessThanOrEqual(STAGE.maxX + 0.3);
     }
-    expect(Math.max(...bottoms)).toBeCloseTo(FLOOR, 2);
+    for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) {
+      expect(segmentGap(segment(rest[i]), segment(rest[j]))).toBeGreaterThanOrEqual(-0.3);
+    }
+    for (const b of bodies) {
+      for (const s of b.samples) if (s.t < b.release) expect(s).toMatchObject(b.start);
+      const times = b.samples.map((s) => s.t);
+      expect(times).toEqual([...times].sort((x, y) => x - y));
+    }
   }
+  expect(slept).toBeGreaterThanOrEqual(95);
 });
 
-test('random values stay bounded and the pile comes to rest within the budget', () => {
-  for (let seed = 1; seed <= 200; seed++) {
-    const { pills, end } = planPile(seeds(seed));
-    expect(end).toBeLessThanOrEqual(TIMING.maxEnd);
-    expect(end).toBeGreaterThan(2000);
-    for (const p of pills) {
-      expect(Math.abs(p.tilt)).toBeLessThanOrEqual(20);
-      expect(p.fall).toBeGreaterThanOrEqual(TIMING.drop);
-      expect(p.fall).toBeLessThanOrEqual(TIMING.drop + 7 * TIMING.gap + TIMING.jitter);
-      expect(p.frames.map((f) => f.t)).toEqual([...p.frames.map((f) => f.t)].sort((a, b) => a - b));
-      expect(p.frames.at(-1)).toMatchObject({ x: p.rest.x, y: p.rest.y, r: p.rest.r });
-      for (const f of p.frames) expect(f.y).toBeLessThanOrEqual(p.rest.y + 1e-6);
+test('a falling body keeps its seeded angular velocity until its first contact', () => {
+  for (const seed of seeds.slice(0, 20)) {
+    for (const b of simulate(seed).bodies) {
+      expect(b.firstContact).not.toBeNull();
+      for (const s of b.samples) {
+        if (s.t < b.release || s.t >= b.firstContact! - 1e-9) continue;
+        expect(s.angle - (b.start.angle + b.omega * (s.t - b.release))).toBeCloseTo(0, 9);
+      }
     }
   }
 });
 
-test('resting capsules never overlap and each rests on the floor or another pill', () => {
-  for (let seed = 1; seed <= 200; seed++) {
-    const rests = restPositions(planPile(seeds(seed)).pills);
-    rests.forEach((p, i) => {
-      const gaps = rests.flatMap((q, j) => (j === i ? [] : [capsuleGap({ ...p, t: p.tilt }, { ...q, t: q.tilt })]));
-      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(-0.5);
-      expect(Math.min(floorGap({ ...p, t: p.tilt }), ...gaps)).toBeLessThanOrEqual(1);
-    });
-  }
-});
-
-test('pills pack closer than the old worst-case spacing', () => {
-  let total = 0;
-  for (let seed = 1; seed <= 200; seed++) {
-    const rests = restPositions(planPile(seeds(seed)).pills);
-    const poses = rests.map((p) => ({ ...p, t: p.tilt }));
-    total += poses.reduce((sum, p, i) => sum + Math.min(...poses.flatMap((q, j) => (j === i ? [] : [capsuleGap(p, q)]))), 0) / poses.length;
-  }
-  expect(total / 200).toBeLessThan(0.2);
+test('the simulation runs in under 20 ms', () => {
+  simulate(1);
+  const t = performance.now();
+  simulate(2);
+  expect(performance.now() - t).toBeLessThan(20);
 });
 
 test('aura falloff is monotonic with distance and reaches zero at the radius', () => {
@@ -70,16 +71,6 @@ test('aura falloff is monotonic with distance and reaches zero at the radius', (
   expect(auraAlpha(AURA_RADIUS)).toBe(0);
   expect(AURA_RADIUS).toBeGreaterThanOrEqual(1.5 * SPOKE.length);
   expect(AURA_RADIUS).toBeLessThanOrEqual(2 * SPOKE.length);
-});
-
-test('at rest the floor line is lit under floor-resting pills and dim under the top of the pile', () => {
-  for (let seed = 1; seed <= 200; seed++) {
-    const rests = restPositions(planPile(seeds(seed)).pills);
-    const low = rests.reduce((a, b) => (b.y > a.y ? b : a));
-    const high = rests.reduce((a, b) => (b.y < a.y ? b : a));
-    expect(floorAlpha(rests, low.x)).toBeGreaterThan(0.5);
-    expect(floorAlpha([high], high.x)).toBeLessThan(floorAlpha([low], low.x));
-  }
 });
 
 test('floor offset', () => {
@@ -98,7 +89,7 @@ test('the animation runs and one floor element carries one aura mask layer per p
   (window.HTMLElement.prototype as any).animate = stub;
   (window.SVGElement.prototype as any).animate = stub;
   root.querySelectorAll('*').forEach((el) => { (el as any).animate = stub; });
-  const spinner = mountNotFoundSpinner(root, { random: seeds(7) });
+  const spinner = mountNotFoundSpinner(root, { seed: 7 });
   spinner.start();
   expect(animated.length).toBe(8 * 2 + 1);
   const floors = root.querySelectorAll<HTMLElement>('[data-not-found-floor]');
