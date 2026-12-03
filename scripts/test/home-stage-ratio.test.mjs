@@ -6,6 +6,7 @@ import {
   homeStageRatioVars,
   isHomeStageRatio,
   resolveHomeStageRatio,
+  resolveSlideStageRatio,
 } from '../../src/lib/homeStageRatio.mjs';
 
 test('defaults', () => {
@@ -19,6 +20,12 @@ test('partial and invalid values fall back per key', () => {
   assert.equal(isHomeStageRatio('6:1'), false);
   assert.equal(isHomeStageRatio('16:9'), true);
   assert.equal(isHomeStageRatio('1.5:1'), true);
+});
+
+test('a slide falls back per key to the page default, then the constants', () => {
+  const page = { desktop: '16:9' };
+  assert.deepEqual(resolveSlideStageRatio({ tablet: '1:1', mobile: 'original' }, page), { desktop: '16:9', tablet: '1:1', mobile: '16:10' });
+  assert.deepEqual(resolveSlideStageRatio(undefined, undefined), HOME_STAGE_RATIO_DEFAULTS);
 });
 
 test('vars', () => {

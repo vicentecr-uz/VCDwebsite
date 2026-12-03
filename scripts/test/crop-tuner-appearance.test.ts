@@ -133,7 +133,9 @@ test('crop tuner: hosted commit stages the appearance payload without closing th
   expect(h.errors).toEqual([]);
 });
 
-const stageFixture = (extra = '') => `<div class="home-columns" data-home-stage-ratio='{"desktop":"4:3","tablet":"16:10","mobile":"16:10"}'><div class="home-stage__slide"><figure class="home-stage__media" data-dev-image-target data-dev-document="s" data-dev-image-path='["listings","home"]' data-dev-listing-cover="home" data-dev-listing-default-aspects='{"desktop":"4:3","tablet":"16:10","mobile":"16:10"}' ${extra}><img src="/images/a.jpg"></figure></div></div><main data-page-document="home-index"></main>`;
+const RATIOS = '{"desktop":"4:3","tablet":"16:10","mobile":"16:10"}';
+const stageSlide = (doc: string, active: boolean) => `<div class="home-stage__slide" data-stage-ratio='${RATIOS}'${active ? ' data-active' : ''}><figure class="home-stage__media" data-dev-image-target data-dev-document="${doc}" data-dev-image-path='["listings","home"]' data-dev-listing-cover="home" data-dev-listing-default-aspects='${RATIOS}'><img src="/images/a.jpg"></figure></div>`;
+const stageFixture = () => `<div class="home-columns">${stageSlide('s', true)}${stageSlide('t', false)}</div>`;
 
 function openStage() {
   const h = setup(stageFixture());
@@ -141,36 +143,38 @@ function openStage() {
   h.win.dispatchEvent(new h.win.CustomEvent('vcd:dev-edit-open', { detail: { panel: h.panel, trigger: h.el } }));
   const select = h.document.querySelector('[data-crop-aspect-ratio]') as HTMLSelectElement;
   const root = h.document.querySelector('.home-columns') as HTMLElement;
+  const slides = [...h.document.querySelectorAll('.home-stage__slide')] as HTMLElement[];
   const choose = (value: string) => { select.value = value; select.dispatchEvent(new h.win.Event('change')); };
-  return { ...h, select, root, choose };
+  const ratio = (slide: HTMLElement) => JSON.parse(slide.dataset.stageRatio!);
+  return { ...h, select, root, slides, choose, ratio };
 }
 
-test('crop tuner: stage aspect writes the page ratio, not a per-image aspect', () => {
+test('crop tuner: stage aspect edits only this slide ratio and stages a listing write', () => {
   const h = openStage();
   h.choose('16:9');
-  const ratio = JSON.parse(h.root.dataset.homeStageRatio!);
-  expect(Object.values(ratio)).toContain('16:9');
-  const name = Object.keys(ratio).find((key) => ratio[key] === '16:9')!;
+  const name = Object.keys(h.ratio(h.slides[0])).find((key) => h.ratio(h.slides[0])[key] === '16:9')!;
+  expect(h.slides[0].style.getPropertyValue(`--home-stage-ratio-${name}`)).toBe('16 / 9');
   expect(h.root.style.getPropertyValue(`--home-stage-ratio-${name}`)).toBe('16 / 9');
+  expect(h.ratio(h.slides[1])).toEqual(JSON.parse(RATIOS));
+  expect(h.slides[1].style.getPropertyValue(`--home-stage-ratio-${name}`)).toBe('');
   (h.document.querySelector('[data-crop-save]') as HTMLElement).click();
   const layout = h.pending.find((item) => item.kind === 'layout-field');
-  expect(layout.payload).toMatchObject({ document: 'home-index', path: ['stageRatio'] });
+  expect(layout.payload).toMatchObject({ document: 's', path: ['listings', 'home', 'stageRatio'] });
   expect(layout.payload.value[name]).toBe('16:9');
+  expect(h.pending.filter((item) => item.kind === 'layout-field')).toHaveLength(1);
   const crop = h.pending.find((item) => item.kind === 'crop');
   for (const variant of Object.values(crop.payload.variants ?? {}) as any[]) expect(variant.aspect).toBeUndefined();
   layout.revert();
-  expect(JSON.parse(h.root.dataset.homeStageRatio!)[name]).not.toBe('16:9');
+  expect(h.ratio(h.slides[0])).toEqual(JSON.parse(RATIOS));
   expect(h.errors).toEqual([]);
 });
 
-test('crop tuner: Revert restores the stage ratio var', () => {
+test('crop tuner: Revert restores this slide ratio', () => {
   const h = openStage();
   h.choose('16:9');
-  const before = JSON.parse(h.root.dataset.homeStageRatio!);
-  const name = Object.keys(before).find((key) => before[key] === '16:9')!;
   (h.document.querySelector('[data-crop-revert]') as HTMLElement).click();
-  expect(JSON.parse(h.root.dataset.homeStageRatio!)[name]).not.toBe('16:9');
-  expect(h.root.style.getPropertyValue(`--home-stage-ratio-${name}`)).not.toBe('16 / 9');
+  expect(h.ratio(h.slides[0])).toEqual(JSON.parse(RATIOS));
+  expect(h.root.style.getPropertyValue('--home-stage-ratio-desktop')).not.toBe('16 / 9');
 });
 
 test('crop tuner: stage rejects the original ratio', () => {

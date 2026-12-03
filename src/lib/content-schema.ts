@@ -1,5 +1,6 @@
 import { z } from 'astro/zod';
 import { craftDemo } from './craftDemos';
+import { isHomeStageRatio } from './homeStageRatio.mjs';
 
 export const CONTENT_SCHEMA_VERSION = 1;
 const text = z.string();
@@ -106,7 +107,8 @@ const stylesExamples = object.extend({
 });
 export type StylesExamples = z.infer<typeof stylesExamples>;
 
-const stageRatio = text.regex(/^\d+(\.\d+)?:\d+(\.\d+)?$/);
+const stageRatio = text.refine(isHomeStageRatio, 'Use a supported stage ratio.');
+const stageRatios = object.extend({ desktop: stageRatio.optional(), tablet: stageRatio.optional(), mobile: stageRatio.optional() });
 const document = object.extend({
   schemaVersion: version,
   title: text.optional(),
@@ -116,14 +118,14 @@ const document = object.extend({
   outline: z.array(object).optional(),
   introHeight: number.optional(),
   trailingSpacing: responsive(text).optional(),
-  stageRatio: object.extend({ desktop: stageRatio.optional(), tablet: stageRatio.optional(), mobile: stageRatio.optional() }).optional(),
+  stageRatio: stageRatios.optional(),
 });
 const stage = object.extend({
   mode: z.enum(['image', 'video', 'sequence']),
   video: text.optional(),
   delay: number.min(0.5).max(4.5).optional(),
 });
-const listing = object.extend({ image: text, bg: text, dark: z.boolean(), outline: z.boolean().optional(), rounded: z.boolean().optional(), stage: stage.optional() });
+const listing = object.extend({ image: text, bg: text, dark: z.boolean(), outline: z.boolean().optional(), rounded: z.boolean().optional(), stage: stage.optional(), stageRatio: stageRatios.optional() });
 const projectSchema = document.extend({
   title: text,
   slug: text.optional(),

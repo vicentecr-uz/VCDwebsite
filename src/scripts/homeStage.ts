@@ -8,6 +8,7 @@ import {
 } from '../lib/homeMotion';
 import { HOME_BIO_TOGGLE_EVENT } from './homeBio';
 import { clampStageDelay } from '../lib/listingStage.mjs';
+import { homeStageRatioVars } from '../lib/homeStageRatio.mjs';
 
 export type HomeStageController = {
   activate(slug: string, options?: { instant?: boolean }): void;
@@ -94,9 +95,50 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     slide.style.zIndex = '';
   };
 
+  const columns = root.matches('.home-columns') ? root : root.querySelector<HTMLElement>('.home-columns');
+  let frameFlips: Animation[] = [];
+
+  const cancelFlip = () => {
+    frameFlips.forEach((animation) => animation.cancel());
+    frameFlips = [];
+  };
+
+  const applyRatio = (slide: HTMLElement, animate: boolean) => {
+    if (!columns || !frame) return;
+    let ratios;
+    try { ratios = JSON.parse(slide.dataset.stageRatio ?? ''); } catch { return; }
+    const set = () => homeStageRatioVars(ratios).forEach(([name, value]) => columns.style.setProperty(name, value));
+    if (!animate || typeof frame.animate !== 'function') {
+      cancelFlip();
+      set();
+      return;
+    }
+    const fromFrame = frame.getBoundingClientRect();
+    const fromHost = sticky?.getBoundingClientRect().height ?? 0;
+    cancelFlip();
+    set();
+    const toFrame = frame.getBoundingClientRect();
+    const toHost = sticky?.getBoundingClientRect().height ?? 0;
+    if (Math.abs(fromFrame.width - toFrame.width) < 0.5 && Math.abs(fromFrame.height - toFrame.height) < 0.5) return;
+    const timing = { duration: CROSSFADE_MS, easing: CROSSFADE_EASING };
+    frameFlips = [frame.animate(
+      [{ width: `${fromFrame.width}px`, height: `${fromFrame.height}px` }, { width: `${toFrame.width}px`, height: `${toFrame.height}px` }],
+      timing,
+    )];
+    if (sticky && !desktop.matches) {
+      const style = getComputedStyle(sticky);
+      const inset = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      frameFlips.push(sticky.animate(
+        [{ height: `${fromHost - inset}px` }, { height: `${toHost - inset}px` }],
+        timing,
+      ));
+    }
+  };
+
   const reveal = (slug: string, previous: string, instant: boolean) => {
     const target = slideFor(slug);
     if (!target) return;
+    applyRatio(target, !instant && Boolean(previous) && previous !== slug && !reducedMotion.matches);
     layer += 1;
     const token = layer;
     slides().forEach((slide) => slide.toggleAttribute('data-active', slide === target));
@@ -461,6 +503,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       stopSpring();
       stopVideos();
       slides().forEach(rest);
+      cancelFlip();
       scope.destroy();
       if (mounted === controller) mounted = null;
     },

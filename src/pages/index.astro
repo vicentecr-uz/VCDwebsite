@@ -6,7 +6,8 @@ import DevImageDrop from '../components/DevImageDrop.astro';
 import SiteMasthead from '../components/site/SiteMasthead.astro';
 import HomeStage from '../components/home/HomeStage.astro';
 import StageMediaEditor from '../components/home/StageMediaEditor.astro';
-import { homeStageRatioVars, resolveHomeStageRatio } from '../lib/homeStageRatio.mjs';
+import { homeStageRatioVars, resolveHomeStageRatio, resolveSlideStageRatio } from '../lib/homeStageRatio.mjs';
+import { isPlaceholderCoverSrc } from '../lib/placeholderCover.mjs';
 import { loadPageDocument } from '../lib/projects';
 import { projectStackClass, spacingDevAttrs } from '../lib/projectStack';
 import { siteIndexEntries } from '../lib/siteIndex';
@@ -22,6 +23,8 @@ const stageEntries = [...new Map(
     .flatMap((section) => siteIndexEntries(section.grid === 'play' ? 'play' : 'home'))
     .map((entry) => [entry.slug, entry]),
 ).values()];
+const initialEntry = stageEntries.find((entry) => !isPlaceholderCoverSrc(entry.listing.image)) ?? stageEntries[0];
+const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, stageRatios);
 ---
 
 <Layout persistentNavigation title="Vicente Cruz">
@@ -29,8 +32,7 @@ const stageEntries = [...new Map(
     <div class="site-frame home-frame">
       <div
         class="site-columns home-columns listing-main"
-        style={homeStageRatioVars(stageRatios).map((entry) => entry.join(':')).join(';')}
-        data-home-stage-ratio={import.meta.env.DEV ? JSON.stringify(stageRatios) : undefined}
+        style={homeStageRatioVars(columnRatios).map((entry) => entry.join(':')).join(';')}
       >
         <SiteMasthead as="h1" />
         <main

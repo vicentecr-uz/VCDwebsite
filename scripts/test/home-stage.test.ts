@@ -29,7 +29,7 @@ function fixture(options: { url?: string; desktop?: boolean; from?: string; redu
   const slugs = ['tapico', 'knife', 'sabi-input', 'loader'];
   const hrefs: Record<string, string> = { 'sabi-input': '/sabi' };
   win.document.body.innerHTML = `
-    <div data-site-page="home">
+    <div data-site-page="home" class="home-columns">
       <main id="main-content" data-site-rail-body>
         <section id="bio" data-home-bio data-expanded="false">
           <div data-bio-stage>
@@ -40,7 +40,7 @@ function fixture(options: { url?: string; desktop?: boolean; from?: string; redu
         <ul>${slugs.map((slug) => `<li data-site-row="${slug}"><a href="${hrefs[slug] ?? `/${slug}`}">${slug}</a></li>`).join('')}</ul>
       </main>
       <div data-home-stage><div data-site-stage>
-        ${slugs.map((slug, index) => `<div data-stage-slide="${slug}" data-stage-kind="${slug === 'sabi-input' ? 'specimen' : 'cover'}" data-stage-mode="image"${index === 0 ? ' data-active' : ''}><div data-stage-inner></div></div>`).join('')}
+        ${slugs.map((slug, index) => `<div data-stage-slide="${slug}" data-stage-kind="${slug === 'sabi-input' ? 'specimen' : 'cover'}" data-stage-mode="image" data-stage-ratio='{"desktop":"${slug === 'knife' ? '16:9' : '4:3'}","tablet":"16:10","mobile":"16:10"}'${index === 0 ? ' data-active' : ''}><div data-stage-inner></div></div>`).join('')}
       </div></div>
     </div>`;
   if (options.from) win.document.documentElement.dataset.siteFrom = options.from;
@@ -50,7 +50,10 @@ function fixture(options: { url?: string; desktop?: boolean; from?: string; redu
     row.getBoundingClientRect = () => ({ top: 300 + index * 44, height: 44 }) as DOMRect;
   });
   const frame = root.querySelector<HTMLElement>('[data-site-stage]')!;
-  frame.getBoundingClientRect = () => ({ top: 32, bottom: 236 }) as DOMRect;
+  frame.getBoundingClientRect = () => {
+    const ratio = Number(root.style.getPropertyValue('--home-stage-ratio-num-desktop')) || 4 / 3;
+    return { top: 32, bottom: 236, width: 800, height: 800 / ratio } as DOMRect;
+  };
   const active = (attribute: string) => [...root.querySelectorAll<HTMLElement>(`[${attribute}][data-active]`)]
     .map((element) => element.getAttribute(attribute));
   return { win, root, rows, frame, active, animations };
@@ -282,4 +285,31 @@ test('a specimen slide previews its first cover and reverts to the specimen', as
   expect(slide.dataset.stageKind).toBe('specimen');
   expect(specimen.hidden).toBe(false);
   expect(slide.querySelector('[data-stage-cover-preview]')).toBeNull();
+});
+
+test('activating a slide applies its ratio and morphs the frame, or just sets it when motion is reduced', () => {
+  const { root, frame, animations } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('4 / 3');
+  stage.activate('knife');
+  expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('16 / 9');
+  const flip = animations.find((entry) => entry.target === frame);
+  expect(flip?.options.duration).toBe(520);
+  expect(flip?.keyframes).toEqual([
+    { width: '800px', height: '600px' },
+    { width: '800px', height: '450px' },
+  ]);
+  stage.activate('tapico');
+  expect(flip?.cancelled).toBe(true);
+  expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('4 / 3');
+});
+
+test('reduced motion sets the slide ratio without a frame animation', () => {
+  const { root, frame, animations } = fixture({ reduced: true });
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  stage.activate('knife');
+  expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('16 / 9');
+  expect(animations.some((entry) => entry.target === frame)).toBe(false);
 });

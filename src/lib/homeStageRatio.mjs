@@ -20,6 +20,12 @@ export function resolveHomeStageRatio(raw) {
   );
 }
 
+export function resolveSlideStageRatio(own, fallback) {
+  const source = own && typeof own === 'object' ? own : {};
+  const base = resolveHomeStageRatio(fallback);
+  return Object.fromEntries(HOME_STAGE_VIEWPORTS.map((viewport) => [viewport, isHomeStageRatio(source[viewport]) ? source[viewport] : base[viewport]]));
+}
+
 export function homeStageRatioVars(ratios) {
   return HOME_STAGE_VIEWPORTS.flatMap((viewport) => {
     const [w, h] = ratios[viewport].split(':').map(Number);

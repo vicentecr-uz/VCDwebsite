@@ -433,7 +433,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     };
 
     let draftStageRatio: Record<ImageViewport, string> | null = null;
-    let stageRatioBaseline: Record<ImageViewport, string> | null = null;
+    const stageRatioBaselines = new Map<HTMLElement, Record<ImageViewport, string>>();
     let editTarget = initialTarget;
     let editedImage = initialImage;
     let selectedViewport = viewportForWidth();
@@ -469,6 +469,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     const isListingCover = (target: HTMLElement) => Boolean(target.dataset.devListingCover);
     const isStageTarget = (target: HTMLElement | null | undefined) => Boolean(target?.closest('.home-stage__slide'));
     const stageRoot = () => document.querySelector<HTMLElement>('.home-columns');
+    const slideOf = (target: HTMLElement) => target.closest<HTMLElement>('.home-stage__slide');
     const listingHasHoverImage = (target: HTMLElement) => {
       const item = target.closest('[data-dev-project-slug]');
       if (item?.getAttribute('data-dev-hover-image')) return true;
@@ -1476,40 +1477,25 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       clip.replaceWith(image);
     };
 
-    const readStageRatio = (): Record<ImageViewport, string> | null => {
-      try { return JSON.parse(stageRoot()?.dataset.homeStageRatio ?? 'null'); } catch { return null; }
+    const readStageRatio = (target: HTMLElement): Record<ImageViewport, string> | null => {
+      try { return JSON.parse(slideOf(target)?.dataset.stageRatio ?? 'null'); } catch { return null; }
     };
 
-    const applyStageRatioLive = (ratios: Record<ImageViewport, string>) => {
+    const applyStageRatioLive = (ratios: Record<ImageViewport, string>, target: HTMLElement = editTarget) => {
+      const slide = slideOf(target);
+      if (!slide) return;
+      slide.dataset.stageRatio = JSON.stringify(ratios);
+      target.dataset.devListingDefaultAspects = JSON.stringify(ratios);
+      const vars = homeStageRatioVars(ratios);
+      for (const [name, value] of vars) slide.style.setProperty(name, value);
       const root = stageRoot();
-      if (!root) return;
-      for (const [name, value] of homeStageRatioVars(ratios)) root.style.setProperty(name, value);
-      root.dataset.homeStageRatio = JSON.stringify(ratios);
-      document.querySelectorAll<HTMLElement>('.home-stage__slide [data-dev-image-target]').forEach((slide) => {
-        slide.dataset.devListingDefaultAspects = JSON.stringify(ratios);
-        if (slide === editTarget) return;
-        let variants: Record<ImageViewport, CropState>;
-        try { variants = JSON.parse(slide.dataset.devImageVariants || 'null'); } catch { return; }
-        if (!variants) return;
-        const cropped = slide.classList.contains('project-cropped');
-        const srcW = Number(slide.dataset.devImageSrcWidth);
-        const srcH = Number(slide.dataset.devImageSrcHeight);
-        for (const viewport of VIEWPORTS) {
-          if (!variants[viewport]) continue;
-          variants[viewport].aspect = ratios[viewport];
-          if (!cropped) {
-            variants[viewport].cx = 0.5;
-            variants[viewport].cy = 0.5;
-            variants[viewport].w = coverWidthFraction(ratios[viewport], srcW > 0 && srcH > 0 ? srcW / srcH : null);
-          }
-        }
-        slide.dataset.devImageVariants = JSON.stringify(variants);
-      });
+      if (root && slide.hasAttribute('data-active')) for (const [name, value] of vars) root.style.setProperty(name, value);
     };
 
-    const queueStageRatio = (ratios: Record<ImageViewport, string>) => {
-      const id = 'home-stage-ratio';
-      const baseline = stageRatioBaseline;
+    const queueStageRatio = (ratios: Record<ImageViewport, string>, target: HTMLElement = editTarget) => {
+      const slide = slideOf(target);
+      const baseline = slide && stageRatioBaselines.get(slide);
+      const id = `home-stage-ratio:${target.dataset.devDocument}`;
       if (!baseline || JSON.stringify(ratios) === JSON.stringify(baseline)) {
         window.dispatchEvent(new CustomEvent('vcd:dev-pending-remove', { detail: { id } }));
         return;
@@ -1518,13 +1504,13 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         id,
         kind: 'layout-field',
         payload: {
-          document: document.querySelector<HTMLElement>('[data-page-document]')?.dataset.pageDocument,
-          path: ['stageRatio'],
+          document: target.dataset.devDocument,
+          path: [...JSON.parse(target.dataset.devImagePath || '[]'), 'stageRatio'],
           value: { ...ratios },
         },
         revert: () => {
-          draftStageRatio = { ...baseline };
-          applyStageRatioLive(baseline);
+          if (target === editTarget) draftStageRatio = { ...baseline };
+          applyStageRatioLive(baseline, target);
         },
       } }));
     };
@@ -1629,8 +1615,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       const listing = isListingCover(target);
       applyVariantsToTarget(target, state.allCover, { clearOwn: !state.ownVariants, hoverVariants: state.allHover, authored: state.authored });
       if (state.stageRatio) {
-        draftStageRatio = { ...state.stageRatio };
-        applyStageRatioLive(draftStageRatio);
+        if (target === editTarget) draftStageRatio = { ...state.stageRatio };
+        applyStageRatioLive(state.stageRatio, target);
       }
       target.classList.toggle('project-cropped', state.cropped && !isGridTarget(target));
       target.classList.toggle('project-responsive-image', state.cropped || isGridTarget(target));
@@ -1747,7 +1733,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
             }, revert: () => applyPageCrop(target, disk),
           } }));
         }
-        if (state.stageRatio && isStageTarget(target)) queueStageRatio(state.stageRatio);
+        if (state.stageRatio && isStageTarget(target)) queueStageRatio(state.stageRatio, target);
       };
       pageHistory.push({ label: 'Edit image', undo: () => restore(before), redo: () => restore(after) });
     };
@@ -2184,8 +2170,9 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         pageScope.listen(editedImage, 'load', refreshCover, { once: true });
       }
       if (isStageTarget(target)) {
-        if (!preserveLocalHistory || !draftStageRatio) draftStageRatio = readStageRatio();
-        stageRatioBaseline ??= draftStageRatio && { ...draftStageRatio };
+        if (!preserveLocalHistory || !draftStageRatio) draftStageRatio = readStageRatio(target);
+        const slide = slideOf(target);
+        if (slide && draftStageRatio && !stageRatioBaselines.has(slide)) stageRatioBaselines.set(slide, { ...draftStageRatio });
       } else {
         draftStageRatio = null;
       }

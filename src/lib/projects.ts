@@ -33,6 +33,7 @@ export type ProjectListingCard = {
   outline?: boolean;
   rounded?: boolean;
   stage?: ProjectListingStage;
+  stageRatio?: Partial<Record<'desktop' | 'tablet' | 'mobile', string>>;
 };
 
 export type ProjectTeaserConfig = {
@@ -79,6 +80,7 @@ export type ProjectGridListing = {
   rounded?: boolean;
   writeup?: boolean;
   stage?: ProjectListingStage;
+  stageRatio?: Partial<Record<'desktop' | 'tablet' | 'mobile', string>>;
 };
 
 export const isWriteupProject = (project: ProjectDocument) =>

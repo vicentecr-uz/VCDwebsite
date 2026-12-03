@@ -260,3 +260,34 @@ test('home stage ratio saves only on home-index as a flat stageRatio object', as
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('a listing stage ratio saves only on that listing of its project', async () => {
+  const previous = process.cwd();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-content-listing-ratio-'));
+  const directory = path.join(root, 'src/content/projects');
+  await mkdir(directory, { recursive: true });
+  const listings = () => ({ listings: { home: { image: 'a.png', bg: '#fff', dark: false }, play: { image: 'b.png', bg: '#fff', dark: false } }, sections: [] });
+  await writeFile(path.join(directory, 'a.json'), JSON.stringify(listings()));
+  await writeFile(path.join(directory, 'b.json'), JSON.stringify(listings()));
+  process.chdir(root);
+  try {
+    const save = async (document, path_, value) => {
+      const result = response();
+      await writer('content-batch-dev-writer')(request({ spacing: [{ document, path: path_, value }] }), result, () => {});
+      return (await result.done).status;
+    };
+    const value = { desktop: '16:9', mobile: '1:1' };
+    assert.equal(await save('a', ['listings', 'home', 'stageRatio'], value), 200);
+    const a = JSON.parse(await readFile(path.join(directory, 'a.json'), 'utf8'));
+    assert.deepEqual(a.listings.home.stageRatio, value);
+    assert.equal(a.listings.play.stageRatio, undefined);
+    assert.deepEqual(JSON.parse(await readFile(path.join(directory, 'b.json'), 'utf8')), listings());
+    assert.equal(await save('a', ['listings', 'home', 'stageRatio'], { desktop: 'original' }), 400);
+    assert.equal(await save('a', ['listings', 'work', 'stageRatio'], value), 400);
+    assert.equal(await save('a', ['sections', 0, 'stageRatio'], value), 400);
+    assert.equal(await save('a', ['stageRatio'], value), 400);
+  } finally {
+    process.chdir(previous);
+    await rm(root, { recursive: true, force: true });
+  }
+});

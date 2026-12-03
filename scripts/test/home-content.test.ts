@@ -38,3 +38,9 @@ test('validates the optional page stage ratio', () => {
   validatePageDocument({ sections: [], stageRatio: { desktop: '16:9' } }, 'home-index.json');
   assert.throws(() => validatePageDocument({ sections: [], stageRatio: { desktop: 'wide' } }, 'home-index.json'), /home-index\.json: stageRatio\.desktop/);
 });
+
+test('validates the optional per-listing stage ratio', () => {
+  const project = (stageRatio: unknown) => ({ title: 'Sample', listings: { home: { image: 'cover.png', bg: '#fff', dark: false, stageRatio } }, sections: [] });
+  validateProjectDocument(project({ desktop: '16:9', mobile: '1:1' }), 'sample.json');
+  assert.throws(() => validateProjectDocument(project({ desktop: 'original' }), 'sample.json'), /sample\.json: listings\.home\.stageRatio\.desktop/);
+});

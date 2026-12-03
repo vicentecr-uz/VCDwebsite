@@ -1460,9 +1460,12 @@ function contentBatchDevWriter() {
               && value >= 0
               && value <= 1000;
             const validStageRatio = field === 'stageRatio'
-              && resolved?.path?.length === 1
-              && documentKey === 'home-index'
-              && !homeStageRatioChangeError(value);
+              && !homeStageRatioChangeError(value)
+              && (documentKey === 'home-index'
+                ? resolved?.path?.length === 1
+                : resolved?.path?.length === 3
+                  && resolved.path[0] === 'listings'
+                  && (resolved.path[1] === 'home' || resolved.path[1] === 'play'));
             if (
               !resolved ||
               !Array.isArray(resolved.path) ||

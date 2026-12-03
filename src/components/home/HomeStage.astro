@@ -5,6 +5,7 @@ import { projectImage, projectImageTier } from '../../lib/images';
 import { isPlaceholderCoverSrc } from '../../lib/placeholderCover.mjs';
 import { normalizeImageVariants, responsiveImageStyle } from '../../lib/responsiveImage';
 import { hasCropVariants, imageSourceDims, joinMediaStyles, listingCoverDevEditAttrs } from '../../lib/projectImageFrame';
+import { homeStageRatioVars, resolveSlideStageRatio } from '../../lib/homeStageRatio.mjs';
 import { imageAppearanceAttrs } from '../../lib/imageAppearance.mjs';
 import '../../styles/project.css';
 import '../../styles/site.css';
@@ -30,14 +31,16 @@ const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
   );
   const cropped = cover && hasCropVariants(stageVariants);
   const srcDims = imageSourceDims(listing);
+  const slideRatios = resolveSlideStageRatio(listing.stageRatio, ratios);
   const variants = cropped
-    ? normalizeImageVariants(stageVariants, ratios, srcDims)
+    ? normalizeImageVariants(stageVariants, slideRatios, srcDims)
     : undefined;
   return {
     slug,
     grid,
+    slideRatios,
     editAttrs: dev && cover
-      ? { ...listingCoverDevEditAttrs(slug, grid, { ...listing, variants: stageVariants }, ratios), 'data-dev-listing-cover': grid, 'data-dev-listing-slug': slug }
+      ? { ...listingCoverDevEditAttrs(slug, grid, { ...listing, variants: stageVariants }, slideRatios), 'data-dev-listing-cover': grid, 'data-dev-listing-slug': slug }
       : undefined,
     title,
     dateLabel,
@@ -70,6 +73,8 @@ const initial = slides.find((slide) => slide.cover) ?? slides[0];
           data-stage-mode={slide.mode}
           data-stage-video={slide.video}
           data-stage-delay={slide.delay}
+          data-stage-ratio={JSON.stringify(slide.slideRatios)}
+          style={homeStageRatioVars(slide.slideRatios).map((entry) => entry.join(':')).join(';')}
           data-dev-listing-grid={dev ? slide.grid : undefined}
           data-active={slide === initial ? '' : undefined}
         >
