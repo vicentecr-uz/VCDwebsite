@@ -90,8 +90,9 @@ export function mountHomeBio(root: HTMLElement): () => void {
       const target = incoming ? 1 : 0;
       const role = incoming ? 'in' : 'out';
       const count = Math.max(1, pane.lines.length);
+      const wave = (index: number) => (role === 'out' && !expanded ? count - 1 - index : index);
       const step = (index: number, from: number) => {
-        const envelope = bioLineEnvelope(t, reduced ? 0 : index, reduced ? 1 : count, role);
+        const envelope = bioLineEnvelope(t, reduced ? 0 : wave(index), reduced ? 1 : count, role);
         return bioLineAlpha(from, target, envelope);
       };
       pane.alpha = pane.lines.map((line, index) => {

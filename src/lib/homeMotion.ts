@@ -1,8 +1,9 @@
 export const BIO_REVEAL_DURATION = 560;
 export const BIO_MASK_FADE = 28;
 
-const OUT_WINDOW = 0.42;
-const OUT_STAGGER = 0.18;
+const OUT_STEP_MS = 60;
+const OUT_SPAN_MS = 240;
+const OUT_FADE_MS = 200;
 const IN_DELAY = 0.12;
 const IN_WINDOW = 0.56;
 const IN_STAGGER = 0.32;
@@ -21,9 +22,13 @@ const smoothstep = (t: number) => {
 };
 
 export function bioLineEnvelope(t: number, index: number, count: number, role: 'out' | 'in'): number {
+  const progress = clamp(t, 0, 1);
+  if (role === 'out') {
+    const step = count > 1 ? Math.min(OUT_STEP_MS, OUT_SPAN_MS / (count - 1)) : 0;
+    return smoothstep((progress * BIO_REVEAL_DURATION - index * step) / OUT_FADE_MS);
+  }
   const order = count > 1 ? index / (count - 1) : 0;
-  const start = role === 'out' ? order * OUT_STAGGER : IN_DELAY + order * IN_STAGGER;
-  return smoothstep((clamp(t, 0, 1) - start) / (role === 'out' ? OUT_WINDOW : IN_WINDOW));
+  return smoothstep((progress - (IN_DELAY + order * IN_STAGGER)) / IN_WINDOW);
 }
 
 export const bioLineAlpha = (from: number, target: 0 | 1, envelope: number) => from + (target - from) * envelope;

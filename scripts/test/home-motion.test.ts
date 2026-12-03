@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  BIO_REVEAL_DURATION,
   BIO_MASK_FADE,
   bioLineAlpha,
   bioLineIndexes,
@@ -34,14 +35,49 @@ test('line envelopes start exactly at rest and end exactly settled in both roles
   expect(bioLineAlpha(1, 0, 1)).toBe(0);
 });
 
-test('outgoing and incoming lines move top-to-bottom, so earlier lines are never behind later ones', () => {
-  for (const role of ['in', 'out'] as const) {
-    for (let t = 0; t <= 1; t += 0.05) {
-      const values = Array.from({ length: 4 }, (_, index) => bioLineEnvelope(t, index, 4, role));
-      expect([...values].sort((a, b) => b - a)).toEqual(values);
-    }
+test('incoming lines move top-to-bottom, so earlier lines are never behind later ones', () => {
+  for (let t = 0; t <= 1; t += 0.05) {
+    const values = Array.from({ length: 4 }, (_, index) => bioLineEnvelope(t, index, 4, 'in'));
+    expect([...values].sort((a, b) => b - a)).toEqual(values);
   }
   expect(bioLineEnvelope(0.4, 0, 2, 'in')).toBeGreaterThan(bioLineEnvelope(0.4, 1, 2, 'in'));
+});
+
+test('outgoing lines start 60ms apart in wave order, capped to a 240ms span', () => {
+  const startedBy = (ms: number, index: number, count: number) => bioLineEnvelope(ms / BIO_REVEAL_DURATION, index, count, 'out') > 0;
+  expect(startedBy(60, 1, 5)).toBe(false);
+  expect(startedBy(61, 1, 5)).toBe(true);
+  expect(startedBy(120, 2, 5)).toBe(false);
+  expect(startedBy(121, 2, 5)).toBe(true);
+  expect(startedBy(120, 8, 9)).toBe(false);
+  expect(startedBy(121, 8, 9)).toBe(true);
+  expect(startedBy(30, 8, 9)).toBe(false);
+  expect(startedBy(1, 0, 1)).toBe(true);
+  expect(startedBy(1, 0, 9)).toBe(true);
+});
+
+test('outgoing wave order is monotonic, begins at rest and finishes within the reveal', () => {
+  for (const count of [1, 2, 5, 12, 40]) {
+    expect(bioLineEnvelope(0, 0, count, 'out')).toBe(0);
+    expect(bioLineEnvelope(1, count - 1, count, 'out')).toBe(1);
+    for (let t = 0; t <= 1; t += 0.05) {
+      const values = Array.from({ length: count }, (_, index) => bioLineEnvelope(t, index, count, 'out'));
+      expect([...values].sort((a, b) => b - a)).toEqual(values);
+    }
+    const step = count > 1 ? Math.min(60, 240 / (count - 1)) : 0;
+    expect((count - 1) * step + 200).toBeLessThanOrEqual(BIO_REVEAL_DURATION);
+    expect(bioLineEnvelope(((count - 1) * step + 200) / BIO_REVEAL_DURATION, count - 1, count, 'out')).toBe(1);
+  }
+  expect(bioLineAlpha(1, 0, bioLineEnvelope(0, 3, 5, 'out'))).toBe(1);
+});
+
+test('mapping the wave order reverses direction for collapse', () => {
+  const count = 4;
+  const t = 0.2;
+  const down = Array.from({ length: count }, (_, index) => bioLineEnvelope(t, index, count, 'out'));
+  const up = Array.from({ length: count }, (_, index) => bioLineEnvelope(t, count - 1 - index, count, 'out'));
+  expect(up).toEqual([...down].reverse());
+  expect(up[count - 1]).toBeGreaterThan(up[0]);
 });
 
 test('the first frames change gently and windows overlap', () => {
