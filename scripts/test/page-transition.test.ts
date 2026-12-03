@@ -180,6 +180,7 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
   const overlay = Object.assign(new Target(), {
     dataset: {},
     style: { opacity: '1', animation: '', transition: '', removeProperty(name: string) { delete (this as any)[name]; } },
+    getAnimations: () => animations.filter((animation) => animation.playState !== 'idle'),
     animate(keyframes: any, animationOptions: any) {
       if (options.failAnimation) throw new Error('animation unavailable');
       let ready = deferred();
@@ -228,6 +229,7 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
       ready: options.fontSetReady ?? options.fonts ?? Promise.resolve(),
       [Symbol.iterator]: () => (options.fontFaces ?? (options.fonts ? [{ status: 'loaded', loaded: options.fonts }] : []))[Symbol.iterator](),
     },
+    timeline: { get currentTime() { return now; } },
     body: { getBoundingClientRect() { bodyReads++; return { top: 0, left: 0, bottom: 800, right: 1200 }; } },
     documentElement: {
       clientHeight: 800, clientWidth: 1200,
@@ -402,7 +404,7 @@ test('initial reveal waits for styles and thumbnails without waiting for editing
   image.load();
   image.decoded.resolve();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.hidden, true);
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
   assert.equal(f.persistentHooks, undefined);
@@ -459,7 +461,7 @@ test('initial reveal keeps the veil opaque until a visible opted-in root is read
   root.dataset.pageRevealReady = 'true';
   root.emit('vcd:page-reveal-ready');
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.hidden, true);
 });
 
@@ -489,7 +491,7 @@ for (const initialController of [false, true]) {
     await f.paint();
     assert.equal(unusedReads, 0);
     if (initialController) {
-      await f.advance(250);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       assert.equal(f.animations.length, 1);
@@ -846,7 +848,7 @@ for (const options of [
       assert.equal(completions, 0);
       await f.finishReveal();
     }
-    await f.advance(250);
+    await f.finishReveal();
     assert.equal(completions, 1);
   });
 }
@@ -861,11 +863,22 @@ test('full-document fallback navigates after its 250ms cover without waiting for
   assert.deepEqual(f.destinations, ['https://vcd.test/about/']);
 });
 
-test('early initial controller reveals once and deferred module adopts its state', async () => {
+test('inline reveal stays visible until its own fade finishes', async () => {
   const f = fixture({ initialController: true });
   await f.paint();
   await f.paint();
   await f.advance(250);
+  assert.notEqual(f.overlay.hidden, true);
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'running');
+  await f.finishReveal();
+  assert.equal(f.overlay.hidden, true);
+});
+
+test('early initial controller reveals once and deferred module adopts its state', async () => {
+  const f = fixture({ initialController: true });
+  await f.paint();
+  await f.paint();
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
   assert.equal(f.overlay.hidden, true);
   assert.equal(Number(f.overlay.style.opacity), 0);
@@ -885,7 +898,7 @@ test('inline reveal waits for viewport thumbnail decode before fading', async ()
   const f = fixture({ initialController: true, images: [image] });
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(image.decodeCalls, 1);
   assert.notEqual(f.overlay.dataset.vcdInitialReveal, 'complete');
   assert.equal(Number(f.overlay.style.opacity), 1);
@@ -893,7 +906,7 @@ test('inline reveal waits for viewport thumbnail decode before fading', async ()
   await flush();
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
   assert.equal(Number(f.overlay.style.opacity), 0);
 });
@@ -906,7 +919,7 @@ test('initial page stays covered until intro spacing is ready', async () => {
   f.window.emit('vcd:intro-layout-ready');
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
 });
 
@@ -927,7 +940,7 @@ for (const initialController of [false, true]) {
     await flush();
     await f.paint();
     await f.paint();
-    if (initialController) await f.advance(250);
+    if (initialController) await f.finishReveal();
     assert.equal(f.overlay.hidden, initialController ? true : false);
   });
 }
@@ -946,7 +959,7 @@ test('inline readiness selects thumbnails after intro layout settles', async () 
   image.decoded.resolve();
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
 });
 
@@ -958,7 +971,7 @@ test('inline readiness drops thumbnails that move out of view before layout sett
   f.window.emit('vcd:intro-layout-ready');
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
   assert.equal(image.count('load') + image.count('error'), 0);
 });
@@ -1115,7 +1128,7 @@ for (const initialController of [false, true]) {
       await f.frame();
       assert.equal(Number(f.overlay.style.opacity), 1);
       await f.frame();
-      await f.advance(250);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       assert.equal(f.animations.length, 1);
@@ -1140,7 +1153,7 @@ for (const initialController of [false, true]) {
     await flush();
     if (initialController) {
       await f.paint();
-      await f.advance(250);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       assert.equal(f.animations.length, 1);
@@ -1177,7 +1190,7 @@ for (const initialController of [false, true]) {
       await f.frame();
       assert.equal(Number(f.overlay.style.opacity), 1);
       await f.frame();
-      await f.advance(250);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       assert.equal(f.animations.length, 1);
@@ -1228,7 +1241,7 @@ test('inline stalled media remains covered beyond four seconds', async () => {
   await flush();
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
 });
 
@@ -1496,8 +1509,8 @@ for (const initialController of [false, true]) {
     await f.paint();
     await f.paint();
     if (initialController) {
-      assert.equal(Number(f.overlay.style.opacity), 0);
-      await f.advance(250);
+      assert.equal(f.animations.length, 1);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       assert.equal(f.tweens.length, 0);
@@ -1516,7 +1529,7 @@ for (const initialController of [false, true]) {
     fonts.reject(new Error('font unavailable'));
     await f.paint();
     if (initialController) {
-      await f.advance(250);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       await f.finishReveal();

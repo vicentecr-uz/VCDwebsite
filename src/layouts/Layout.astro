@@ -451,27 +451,30 @@ const initialThemeColor = resolveToken('sys.color.srf');
           layoutCleanup();
           imageCleanups.forEach((cleanup) => cleanup());
           mark('initial-readiness-satisfied');
+          const fade = overlay.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)', fill: 'forwards' });
+          if (fade) { fade.pause(); fade.currentTime = 0; }
           requestAnimationFrame(() => requestAnimationFrame(() => {
             if (overlay.dataset.vcdInitialReveal !== 'running') return;
             delete overlay.dataset.loading;
             mark('initial-fade-start');
-            overlay.style.transition = 'opacity 250ms cubic-bezier(0.25, 0.46, 0.45, 0.94)';
-            overlay.style.opacity = '0';
             let finished = false;
             const finish = () => {
               if (finished) return;
               finished = true;
-              overlay.removeEventListener('transitionend', finish);
               if (overlay.dataset.vcdInitialReveal !== 'running') return;
-              overlay.style.removeProperty('transition');
+              overlay.style.opacity = '0';
+              fade?.cancel();
               overlay.hidden = true;
               overlay.dataset.vcdInitialReveal = 'complete';
               document.documentElement.removeAttribute('data-site-masthead-veiled');
               mark('initial-fade-end');
               window.dispatchEvent(new Event('vcd:initial-reveal-complete'));
             };
-            overlay.addEventListener('transitionend', finish, { once: true });
-            setTimeout(finish, 250);
+            if (!fade) { overlay.style.opacity = '0'; finish(); return; }
+            fade.play();
+            fade.ready.then(() => { fade.startTime = document.timeline.currentTime; }, () => undefined);
+            fade.finished.then(finish, finish);
+            setTimeout(finish, 1000);
           }));
         });
       })();
@@ -619,7 +622,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
       const invalidate = () => {
         if (overlay?.dataset.vcdInitialReveal === 'running') {
           overlay.dataset.vcdInitialReveal = 'cancelled';
-          overlay.style.removeProperty('transition');
+          overlay.getAnimations().forEach((a) => a.cancel());
         }
         generation += 1;
         revealAnimation?.cancel();
