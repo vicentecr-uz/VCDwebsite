@@ -33,17 +33,18 @@
 }
 
 .home-bio[data-animating] .home-bio__stage {
-  --bio-mask: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 calc(100% - var(--bio-mask-fade, 0px)),
-    rgb(0 0 0 / 0.82) calc(100% - var(--bio-mask-fade, 0px) * 0.75),
-    rgb(0 0 0 / 0.54) calc(100% - var(--bio-mask-fade, 0px) * 0.5),
-    rgb(0 0 0 / 0.22) calc(100% - var(--bio-mask-fade, 0px) * 0.25),
-    transparent 100%
-  );
-  -webkit-mask-image: var(--bio-mask);
-  mask-image: var(--bio-mask);
+  overflow: clip;
+}
+
+/* A surface-coloured fade, not mask-image: WebKit paints magenta garbage when filtered text sits under a mask. */
+.home-bio[data-animating] .home-bio__stage::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  height: var(--bio-mask-fade, 0px);
+  background: linear-gradient(to bottom, transparent, var(--sys-color-srf));
+  pointer-events: none;
 }
 
 .home-bio[data-expanded='false']:not([data-animating]) .home-bio__pane--full,
