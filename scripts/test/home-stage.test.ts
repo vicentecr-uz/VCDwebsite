@@ -39,9 +39,9 @@ function fixture(options: { url?: string; desktop?: boolean; from?: string; redu
         </section>
         <ul>${slugs.map((slug) => `<li data-site-row="${slug}"><a href="${hrefs[slug] ?? `/${slug}`}">${slug}</a></li>`).join('')}</ul>
       </main>
-      <div data-home-stage><div data-site-stage>
+      <div data-home-stage><div data-site-stage><div class="home-stage__stack">
         ${slugs.map((slug, index) => `<div data-stage-slide="${slug}" data-stage-kind="${slug === 'sabi-input' ? 'specimen' : 'cover'}" data-stage-mode="image" data-stage-ratio='{"desktop":"${slug === 'knife' ? '16:9' : '4:3'}","tablet":"16:10","mobile":"16:10"}'${index === 0 ? ' data-active' : ''}><div data-stage-inner></div></div>`).join('')}
-      </div></div>
+      </div></div></div>
     </div>`;
   if (options.from) win.document.documentElement.dataset.siteFrom = options.from;
   const root = win.document.querySelector('[data-site-page="home"]') as unknown as HTMLElement;
@@ -290,37 +290,62 @@ test('a specimen slide previews its first cover and reverts to the specimen', as
   expect(slide.querySelector('[data-stage-cover-preview]')).toBeNull();
 });
 
-test('activating a slide applies its ratio and morphs the frame with clip-path, or just sets it when motion is reduced', () => {
+test('activating a slide morphs a resizing window instead of a clip-path, or just sets the ratio when motion is reduced', () => {
   const { root, frame, animations } = fixture();
   const stage = mountHomeStage(root);
   cleanups.push(stage.destroy);
+  const win = root.querySelector<HTMLElement>('.home-stage__stack')!;
   expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('4 / 3');
   stage.activate('knife');
   expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('16 / 9');
   expect(frame.hasAttribute('data-morphing')).toBe(true);
-  const flip = animations.find((entry) => entry.target === frame);
+  const flip = animations.find((entry) => entry.target === win && entry.keyframes.some((kf) => 'width' in kf));
   expect(flip?.options.duration).toBe(520);
   expect(flip?.keyframes).toEqual([
-    { clipPath: 'inset(0px 0.00px 0.00px 0px)' },
-    { clipPath: 'inset(0px 0.00px 150.00px 0px)' },
+    { width: '800px', height: '600px', borderRadius: '0px' },
+    { width: '800px', height: '450px', borderRadius: '0px' },
   ]);
+  expect(animations.some((entry) => entry.keyframes.some((kf) => 'clipPath' in kf))).toBe(false);
   const incoming = root.querySelector<HTMLElement>('[data-stage-slide="knife"]')!;
   const incomingTransform = animations.find((entry) => entry.target === incoming && entry.keyframes.some((kf) => 'transform' in kf));
   expect(incomingTransform?.keyframes).toEqual([
     { transform: `translate3d(0.00px, 75.00px, 0px) scale(${600 / 450})` },
     { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
   ]);
-  frame.style.clipPath = 'inset(0px 0px 90px 0px)';
+  // Interrupted mid-morph: the next morph starts from the window's current animated size.
+  win.style.width = '800px';
+  win.style.height = '500px';
   stage.activate('tapico');
   expect(flip?.cancelled).toBe(true);
   expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('4 / 3');
-  const nextFlip = animations.filter((entry) => entry.target === frame).at(-1);
-  expect(nextFlip?.keyframes).toEqual([
-    { clipPath: 'inset(0px 0.00px 90.00px 0px)' },
-    { clipPath: 'inset(0px 0.00px 0.00px 0px)' },
+  const next = animations.filter((entry) => entry.target === win && entry.keyframes.some((kf) => 'width' in kf)).at(-1);
+  expect(next?.keyframes).toEqual([
+    { width: '800px', height: '500px', borderRadius: '0px' },
+    { width: '800px', height: '600px', borderRadius: '0px' },
   ]);
-  nextFlip?.onfinish?.();
+  next?.onfinish?.();
   expect(frame.hasAttribute('data-morphing')).toBe(false);
+  expect(frame.hasAttribute('data-morph-settle')).toBe(true);
+});
+
+test('the window carries the radius and keeps the outline across a morph between rounded, outlined slides', () => {
+  const { root, animations } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  const win = root.querySelector<HTMLElement>('.home-stage__stack')!;
+  for (const slug of ['tapico', 'knife']) {
+    const media = root.ownerDocument.createElement('div');
+    media.className = 'home-stage__media';
+    media.setAttribute('data-image-rounded', 'true');
+    media.setAttribute('data-image-outline', 'true');
+    media.style.borderTopLeftRadius = '24px';
+    root.querySelector(`[data-stage-slide="${slug}"]`)!.prepend(media);
+  }
+  stage.activate('knife');
+  const flip = animations.find((entry) => entry.target === win && entry.keyframes.some((kf) => 'width' in kf));
+  expect(flip?.keyframes.map((kf) => kf.borderRadius)).toEqual(['24px', '24px']);
+  const outline = animations.find((entry) => entry.target === win && (entry.options as { pseudoElement?: string }).pseudoElement === '::after');
+  expect(outline?.keyframes).toEqual([{ opacity: 1 }, { opacity: 1 }]);
 });
 
 test('reduced motion sets the slide ratio without a frame animation', () => {

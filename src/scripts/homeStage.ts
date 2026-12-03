@@ -100,17 +100,10 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   let morphedSlides: HTMLElement[] = [];
   let morphToken = 0;
 
-  const parseInsetClip = (value: string) => {
-    const match = value.match(/^inset\(([^)]+)\)/);
-    if (!match) return null;
-    const [edgesPart, roundPart] = match[1].split(/\s+round\s+/);
-    const edges = edgesPart.trim().split(/\s+/).map((token) => Number.parseFloat(token));
-    if (edges.some((edge) => !Number.isFinite(edge))) return null;
-    const right = edges[1] ?? edges[0] ?? 0;
-    const bottom = edges[2] ?? edges[0] ?? 0;
-    const radius = roundPart ? Number.parseFloat(roundPart) : 0;
-    return { right, bottom, radius: Number.isFinite(radius) ? radius : 0 };
-  };
+  // The stack is the morph window: it resizes inside the max-size frame and clips (and outlines) the scaled slides.
+  const windowEl = frame?.querySelector<HTMLElement>('.home-stage__stack') ?? null;
+  const hasOutline = (slide: HTMLElement | undefined) =>
+    slide?.querySelector<HTMLElement>(':scope > .home-stage__media')?.getAttribute('data-image-outline') === 'true';
 
   const slideRadius = (slide: HTMLElement | undefined) => {
     const media = slide?.querySelector<HTMLElement>(':scope > .home-stage__media');
@@ -118,11 +111,6 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const parsed = Number.parseFloat(getComputedStyle(media).borderTopLeftRadius);
     return Number.isFinite(parsed) ? parsed : 0;
   };
-
-  const formatInset = (right: number, bottom: number, radius: number, includeRound: boolean) =>
-    includeRound
-      ? `inset(0px ${right.toFixed(2)}px ${bottom.toFixed(2)}px 0px round ${radius.toFixed(2)}px)`
-      : `inset(0px ${right.toFixed(2)}px ${bottom.toFixed(2)}px 0px)`;
 
   const cancelFlip = () => {
     morphToken += 1;
@@ -135,7 +123,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     morphedSlides = [];
     if (frame) {
       if (frame.hasAttribute('data-morphing')) {
-        // The clip already drew the corners; restore the media radius without replaying its transition.
+        // The window already drew the corners and outline; hand back to the media without replaying their transitions.
         frame.setAttribute('data-morph-settle', '');
         frame.removeAttribute('data-morphing');
         requestAnimationFrame(() => requestAnimationFrame(() => frame.removeAttribute('data-morph-settle')));
@@ -158,10 +146,13 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     }
     const wasMorphing = frame.hasAttribute('data-morphing');
     const fromRect = frame.getBoundingClientRect();
-    const activeClip = wasMorphing ? parseInsetClip(getComputedStyle(frame).clipPath) : null;
-    const fromW = activeClip ? Math.max(1, fromRect.width - activeClip.right) : fromRect.width;
-    const fromH = activeClip ? Math.max(1, fromRect.height - activeClip.bottom) : fromRect.height;
-    const fromRadius = activeClip ? activeClip.radius : slideRadius(outgoing);
+    const liveWindow = wasMorphing && windowEl ? getComputedStyle(windowEl) : null;
+    const fromW = Number.parseFloat(liveWindow?.width ?? '') || fromRect.width;
+    const fromH = Number.parseFloat(liveWindow?.height ?? '') || fromRect.height;
+    const fromRadius = liveWindow ? Number.parseFloat(liveWindow.borderTopLeftRadius) || 0 : slideRadius(outgoing);
+    const fromOutline = liveWindow && windowEl
+      ? Number.parseFloat(getComputedStyle(windowEl, '::after').opacity) || 0
+      : hasOutline(outgoing) ? 1 : 0;
     const fromHost = sticky?.getBoundingClientRect().height ?? 0;
     const outgoingWasLocked = Boolean(outgoing && wasMorphing && morphedSlides.includes(outgoing));
     const outgoingLockedW = outgoingWasLocked && outgoing ? Number.parseFloat(outgoing.style.width) || fromW : fromW;
@@ -184,11 +175,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const boxW = Math.max(fromW, toW);
     const boxH = Math.max(fromH, toH);
     const needsFrameBox = Math.abs(boxW - toW) >= 0.5 || Math.abs(boxH - toH) >= 0.5;
-    const fromR = boxW - fromW;
-    const fromB = boxH - fromH;
-    const toR = boxW - toW;
-    const toB = boxH - toH;
-    const includeRound = fromRadius > 0 || toRadius > 0;
+    const toOutline = hasOutline(slide) ? 1 : 0;
     const timing: KeyframeAnimationOptions = { duration: CROSSFADE_MS, easing: CROSSFADE_EASING, fill: 'forwards' };
     const token = morphToken;
 
@@ -199,19 +186,23 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       frame.style.aspectRatio = 'auto';
     }
 
-    const clipAnim = frame.animate(
+    const windowAnim = windowEl?.animate(
       [
-        { clipPath: formatInset(fromR, fromB, fromRadius, includeRound) },
-        { clipPath: formatInset(toR, toB, toRadius, includeRound) },
+        { width: `${fromW}px`, height: `${fromH}px`, borderRadius: `${fromRadius}px` },
+        { width: `${toW}px`, height: `${toH}px`, borderRadius: `${toRadius}px` },
       ],
       timing,
     );
-    frameFlips = [clipAnim];
-
-    if (needsFrameBox) {
-      slide.style.width = `${toW}px`;
-      slide.style.height = `${toH}px`;
+    frameFlips = windowAnim ? [windowAnim] : [];
+    if (windowEl && (fromOutline || toOutline)) {
+      frameFlips.push(windowEl.animate(
+        [{ opacity: fromOutline }, { opacity: toOutline }],
+        { ...timing, pseudoElement: '::after' } as KeyframeAnimationOptions,
+      ));
     }
+
+    slide.style.width = `${toW}px`;
+    slide.style.height = `${toH}px`;
     morphedSlides.push(slide);
     const targetScale = Math.max(fromW / toW, fromH / toH);
     frameFlips.push(slide.animate(
@@ -223,10 +214,8 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     ));
 
     if (outgoing) {
-      if (Math.abs(outgoingLockedW - boxW) >= 0.5 || Math.abs(outgoingLockedH - boxH) >= 0.5) {
-        outgoing.style.width = `${outgoingLockedW}px`;
-        outgoing.style.height = `${outgoingLockedH}px`;
-      }
+      outgoing.style.width = `${outgoingLockedW}px`;
+      outgoing.style.height = `${outgoingLockedH}px`;
       morphedSlides.push(outgoing);
       const outgoingScale = Math.max(toW / outgoingLockedW, toH / outgoingLockedH);
       frameFlips.push(outgoing.animate(
@@ -247,7 +236,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       ));
     }
 
-    clipAnim.onfinish = () => {
+    (windowAnim ?? frameFlips[0]).onfinish = () => {
       if (morphToken !== token) return;
       cancelFlip();
     };
