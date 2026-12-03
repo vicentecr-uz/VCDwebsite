@@ -1,18 +1,13 @@
+import railReveal from '../lib/railReveal.json';
+
 export const RAIL_TEXT = ['date', 'description'].map((part) => `[data-site-rail-body] .project-rail__${part}`)
   .concat('[data-site-rail-body] .project-rail__detail dt', '[data-site-rail-body] .project-rail__detail dd', '[data-site-rail-body] .project-rail__outline .site-outline__link').join(', ');
 
-export const RAIL_STAGGER_KEY = 'vcd:rail-stagger';
-let staggerMs = 35;
-if (import.meta.env?.DEV) {
-  try { const saved = localStorage.getItem(RAIL_STAGGER_KEY); if (saved !== null && Number(saved) >= 0 && Number(saved) <= 120) staggerMs = Number(saved); } catch { /* storage blocked: keep the default */ }
-}
+let staggerMs: number = railReveal.stagger;
 export const setRailStagger = (ms: number) => { staggerMs = ms; };
-export const RAIL_DURATION_KEY = 'vcd:rail-duration';
-let durationMs = 400;
-if (import.meta.env?.DEV) {
-  try { const saved = localStorage.getItem(RAIL_DURATION_KEY); if (saved !== null && Number(saved) >= 100 && Number(saved) <= 1200) durationMs = Number(saved); } catch { /* storage blocked: keep the default */ }
-}
+let durationMs: number = railReveal.duration;
 export const setRailDuration = (ms: number) => { durationMs = ms; };
+export const getRailTiming = () => ({ stagger: staggerMs, duration: durationMs });
 let running: (() => void) | undefined;
 
 const ROW_TOLERANCE_PX = 3;

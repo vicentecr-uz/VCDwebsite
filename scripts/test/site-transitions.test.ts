@@ -1,10 +1,13 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../../src/lib/persistentPageSwap';
-import { setRailStagger } from '../../src/scripts/railLines';
+import railReveal from '../../src/lib/railReveal.json';
+import { getRailTiming, setRailDuration, setRailStagger } from '../../src/scripts/railLines';
 import { prepareSiteTransition, siteMotionEnabled } from '../../src/scripts/siteTransitions';
 
+const savedTiming = getRailTiming();
+beforeEach(() => { setRailStagger(35); setRailDuration(400); });
 const windows: Window[] = [];
 const globals = ['window', 'document', 'history', 'Element', 'Node', 'HTMLElement', 'Event', 'CustomEvent', 'getComputedStyle', 'requestAnimationFrame', 'NodeFilter'];
 let originals: Map<string, PropertyDescriptor | undefined>;
@@ -147,18 +150,24 @@ test('rail rows stagger one beat per visual line with no cap, and a wrapped dd b
   expect([1, 2, 3, 4, 5, 6].map((n) => delay(`a[href="#l${n}"] .site-rail-line`)[0])).toEqual([270, 305, 340, 375, 410, 445]);
 });
 
-test('the default stagger is 35 ms', async () => {
-  const win = fixture(home());
-  await arrive(win, railPage(win, '<p class="project-rail__description" data-top="0">aaaaaaaaaa bbbbbbbbbb</p>'));
-  expect(animations.map((a) => a.options.delay)).toEqual([200, 235]);
+test('rail timing defaults to the saved railReveal.json values', () => {
+  expect(savedTiming).toEqual({ stagger: railReveal.stagger, duration: railReveal.duration });
 });
 
 test('setRailStagger changes the per-row delay', async () => {
   const win = fixture(home());
   const markup = '<p class="project-rail__description" data-top="0">aaaaaaaaaa bbbbbbbbbb cccccccccc</p>';
   setRailStagger(80);
-  try { await arrive(win, railPage(win, markup)); } finally { setRailStagger(35); }
+  await arrive(win, railPage(win, markup));
   expect(animations.map((a) => a.options.delay)).toEqual([200, 280, 360]);
+});
+
+test('setRailDuration overrides the saved duration', async () => {
+  const win = fixture(home());
+  setRailDuration(700);
+  await arrive(win, railPage(win, '<p class="project-rail__description" data-top="0">aaaaaaaaaa</p>'));
+  expect(getRailTiming().duration).toBe(700);
+  expect(animations.map((a) => a.options.duration)).toContain(700);
 });
 
 test('rail text is visible again when a newer navigation starts, on resize, and on cancellation', async () => {

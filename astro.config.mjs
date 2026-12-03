@@ -70,6 +70,7 @@ import { homeStageRatioChangeError } from './src/lib/homeStageRatio.mjs';
 import { canonicalizeProjectStackSpacing, isProjectStackSpacingPath } from './src/lib/projectStackSpacing.js';
 import { awardBlockSizeWriter } from './scripts/award-block-size-writer.mjs';
 import { carouselDragTuningWriter } from './scripts/carousel-drag-tuning-writer.mjs';
+import { devPanelStateWriter } from './scripts/dev-panel-state-writer.mjs';
 import { signupDevApi } from './scripts/signup-dev-api.mjs';
 import { localCheckoutDevApi } from './scripts/local-checkout-dev-api.mjs';
 import { annotationDevWriter } from './scripts/dev-annotations.mjs';
@@ -2835,7 +2836,7 @@ export default defineConfig({
       awardBlockSizeWriter(),
       signupDevApi(),
       localCheckoutDevApi(),
-      ...(process.env.NODE_ENV === 'production' ? [] : [carouselDragTuningWriter()]),
+      ...(process.env.NODE_ENV === 'production' ? [] : [carouselDragTuningWriter(), devPanelStateWriter()]),
     ],
     optimizeDeps: {
       include: [
