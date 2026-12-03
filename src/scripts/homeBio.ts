@@ -38,7 +38,9 @@ export function mountHomeBio(root: HTMLElement): () => void {
     const nodes: Text[] = [];
     pane.element.querySelectorAll('[data-bio-text]').forEach((text) => {
       const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node as Text);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.textContent?.trim()) nodes.push(node as Text);
+      }
     });
     const range = document.createRange();
     const tops: Array<number | null> = [];
