@@ -42,11 +42,13 @@ let draining = false;
 // Release queued work one task at a time so the end of a transition is not one long block.
 function drainDeferred() {
   const next = deferred.shift();
-  if (!next) { draining = false; return; }
+  if (!next) { draining = false; document.dispatchEvent(new Event('site:setup-end')); return; }
   const step = () => { try { next(); } finally { drainDeferred(); } };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(step, { timeout: 100 });
   else setTimeout(step, 0);
 }
+
+export const pageSetupPending = () => draining || deferred.length > 0;
 
 function startDraining() {
   if (draining) return;

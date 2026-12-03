@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 import { persistentPageParts, sitePageKind, swapPageContent, supportsPersistentPage } from '../../src/lib/persistentPageSwap';
-import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
+import { createPageScope, onPageLoad, pageSetupPending } from '../../src/lib/pageLifecycle';
 
 const windows: Window[] = [];
 const globals = ['window', 'document', 'Element', 'Node', 'HTMLElement', 'HTMLDetailsElement', 'HTMLInputElement', 'HTMLFormElement', 'Event', 'CustomEvent', 'AbortController', 'MutationObserver', 'ResizeObserver', 'requestAnimationFrame', 'cancelAnimationFrame', 'matchMedia', 'getComputedStyle'];
@@ -104,12 +104,16 @@ test('during a site transition the page mounts when the transition ends, and nev
     doc.dispatchEvent(new win.Event('astro:page-load'));
   };
   const end = () => { root.removeAttribute('data-site-transition'); doc.dispatchEvent(new win.Event('site:transition-end')); };
+  let settled = 0;
+  doc.addEventListener('site:setup-end', () => { settled++; });
   arrive('tapico');
   expect(mounted.length).toBe(1); expect(unmounts).toBe(1);
+  expect(pageSetupPending()).toBe(true);
   const drain = () => new Promise((resolve) => setTimeout(resolve, 150));
   end();
   await drain();
   expect(mounted.map((main) => main.textContent)).toEqual(['', 'tapico']);
+  expect(pageSetupPending()).toBe(false); expect(settled).toBe(1);
   end();
   await drain();
   expect(mounted.length).toBe(2);

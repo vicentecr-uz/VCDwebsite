@@ -6,7 +6,9 @@ import '../styles/site-annotation-editor.css';
   import { bindEditorChipMediaInk } from '../scripts/bindEditorChipMediaInk';
 
   import { devPanels, frontmostOpenPanel } from '../lib/devPanelStack';
-  import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+  import { createPageScope, onPageLoad, pageSetupPending } from '../lib/pageLifecycle';
+
+  let scriptsRan = document.readyState === 'complete';
 
   const disposePage = onPageLoad(() => {
   const pageScope = createPageScope();
@@ -241,7 +243,7 @@ import '../styles/site-annotation-editor.css';
         });
         imageTargets().forEach((target) => target.classList.remove('is-dev-image-selected'));
       }
-      editTriggers().forEach((trigger) => { trigger.disabled = next || !devMode; });
+      syncEditTriggers();
       window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-change', {
         detail: { active: next },
       }));
@@ -259,10 +261,13 @@ import '../styles/site-annotation-editor.css';
       html.classList.toggle('is-dev-tuner-open', open);
     };
 
+    const syncEditTriggers = () => {
+      const ready = devMode && !isSectionEditor() && scriptsRan && !pageSetupPending();
+      editTriggers().forEach((trigger) => { trigger.disabled = !ready; });
+    };
+
     const syncDevModeControls = (active: boolean) => {
-      editTriggers().forEach((trigger) => {
-        trigger.disabled = !active;
-      });
+      syncEditTriggers();
       modeOnlyControls().forEach((control) => {
         control.hidden = !active;
       });
@@ -365,6 +370,13 @@ import '../styles/site-annotation-editor.css';
 
     html.classList.remove(SECTION_EDITOR_CLASS);
     setDevModeImmediate(devMode);
+
+    pageScope.listen(document, 'site:setup-end', syncEditTriggers);
+    if (!scriptsRan) {
+      const ran = () => { scriptsRan = true; syncEditTriggers(); };
+      pageScope.listen(document, 'DOMContentLoaded', ran, { once: true });
+      pageScope.listen(window, 'load', ran, { once: true });
+    }
 
     pageScope.listen(window, 'vcd:dev-mode-request', ((event: CustomEvent<{ active?: boolean }>) => {
       if (typeof event.detail?.active === 'boolean') setDevMode(event.detail.active);
