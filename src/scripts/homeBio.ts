@@ -1,5 +1,5 @@
 import { createPageScope } from '../lib/pageLifecycle';
-import { BIO_REVEAL_DURATION, bioLineAlpha, bioLineEnvelope, bioLineIndexes, bioMaskFade, bioRevealEnd, easeOutCubic } from '../lib/homeMotion';
+import { BIO_REVEAL_DURATION, bioCollapseProgress, bioLineAlpha, bioLineEnvelope, bioLineIndexes, bioMaskFade, bioRevealEnd, easeOutCubic } from '../lib/homeMotion';
 
 export const HOME_BIO_TOGGLE_EVENT = 'vcd:home-bio-toggle';
 
@@ -166,12 +166,14 @@ export function mountHomeBio(root: HTMLElement): () => void {
       const open = Math.max(collapsed + 1, full.getBoundingClientRect().height);
       const to = expanded ? open : collapsed;
       const reduced = reducedMotion.matches;
-      const end = reduced ? BIO_REVEAL_DURATION : bioRevealEnd(Math.max(1, panes[expanded ? 0 : 1].lines.length), Math.max(1, panes[expanded ? 1 : 0].lines.length));
+      const outCount = Math.max(1, panes[expanded ? 0 : 1].lines.length);
+      const inCount = Math.max(1, panes[expanded ? 1 : 0].lines.length);
+      const end = reduced ? BIO_REVEAL_DURATION : bioRevealEnd(outCount, inCount);
       const start = performance.now();
       const step = (now: number) => {
         const ms = now - start;
-        const t = Math.min(1, ms / BIO_REVEAL_DURATION);
-        height = from + (to - from) * easeOutCubic(t);
+        const t = expanded ? Math.min(1, ms / BIO_REVEAL_DURATION) : bioCollapseProgress(ms, outCount, inCount);
+        height = from + (to - from) * (expanded ? easeOutCubic(t) : t);
         if (reduced) {
           height = to;
           stage.style.height = '';

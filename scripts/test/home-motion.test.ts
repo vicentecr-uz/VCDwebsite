@@ -2,6 +2,9 @@ import { expect, test } from 'bun:test';
 import {
   BIO_REVEAL_DURATION,
   BIO_MASK_FADE,
+  HEIGHT_DELAY_MS,
+  bioCollapseProgress,
+  easeInOutCubic,
   bioLineAlpha,
   bioLineIndexes,
   bioMaskFade,
@@ -191,4 +194,35 @@ test('one spring step integrates stiffness 115 and damping 21.5 over a clamped t
 test('bio line indexes group characters by rendered line and carry whitespace', () => {
   expect(bioLineIndexes([10, 10.5, null, 10, 30, null, 30.4, 50])).toEqual([0, 0, 0, 0, 1, 1, 1, 2]);
   expect(bioLineIndexes([null, 5, 5, 25])).toEqual([0, 0, 0, 1]);
+});
+
+test('collapse height waits for the delay, ends with the reveal and eases in-out', () => {
+  for (const n of [4, 6, 10, 14]) {
+    const end = bioRevealEnd(n, 2);
+    expect(bioCollapseProgress(0, n, 2)).toBe(0);
+    expect(bioCollapseProgress(HEIGHT_DELAY_MS, n, 2)).toBe(0);
+    expect(bioCollapseProgress(HEIGHT_DELAY_MS + 1, n, 2)).toBeGreaterThan(0);
+    expect(bioCollapseProgress(end, n, 2)).toBe(1);
+    expect(bioCollapseProgress(end + 100, n, 2)).toBe(1);
+  }
+  expect(easeInOutCubic(0.5)).toBeCloseTo(0.5, 5);
+});
+
+test('collapse never clips an outgoing line that is still more than 25% visible', () => {
+  const lineHeight = 24;
+  for (const n of [4, 6, 10, 14]) {
+    const end = bioRevealEnd(n, 2);
+    for (let ms = 0; ms <= end; ms += 4) {
+      const height = n * lineHeight - (n - 2) * lineHeight * bioCollapseProgress(ms, n, 2);
+      for (let index = 0; index < n; index += 1) {
+        const alpha = 1 - bioLineEnvelope(ms, index, n, 'out');
+        if (alpha > 0.25) expect((n - index) * lineHeight).toBeLessThanOrEqual(height + 2);
+      }
+    }
+  }
+});
+
+test('expand keeps the 560ms ease-out height', () => {
+  expect(BIO_REVEAL_DURATION).toBe(560);
+  expect(easeOutCubic(0.25)).toBeCloseTo(1 - 0.75 ** 3, 5);
 });

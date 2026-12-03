@@ -1,6 +1,8 @@
 export const BIO_REVEAL_DURATION = 560;
 export const BIO_MASK_FADE = 28;
 
+export const HEIGHT_DELAY_MS = 72;
+
 const STEP_MS = 60;
 const SPAN_MS = 240;
 const OUT_FADE_MS = 200;
@@ -12,6 +14,11 @@ const CUSHION_DAMPING = 21.5;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 export const easeOutCubic = (t: number) => 1 - (1 - clamp(t, 0, 1)) ** 3;
+
+export const easeInOutCubic = (t: number) => {
+  const x = clamp(t, 0, 1);
+  return x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;
+};
 
 export const bioMaskFade = (t: number) => Math.sin(Math.PI * clamp(t, 0, 1)) * BIO_MASK_FADE;
 
@@ -30,6 +37,9 @@ export function bioLineEnvelope(ms: number, index: number, count: number, role: 
 
 export const bioRevealEnd = (outCount: number, inCount: number) =>
   Math.max(BIO_REVEAL_DURATION, handoff(outCount) + (inCount - 1) * step(inCount) + IN_FADE_MS);
+
+export const bioCollapseProgress = (ms: number, outCount: number, inCount: number) =>
+  easeInOutCubic((ms - HEIGHT_DELAY_MS) / (bioRevealEnd(outCount, inCount) - HEIGHT_DELAY_MS));
 
 export const bioLineAlpha = (from: number, target: 0 | 1, envelope: number) => from + (target - from) * envelope;
 
