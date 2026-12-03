@@ -186,10 +186,12 @@ html[data-site-transition='pinned'][data-site-media-to~='outline'] { --site-medi
 @keyframes site-media-frame {
   from {
     border-radius: var(--site-media-radius-from);
+    clip-path: inset(0 round var(--site-media-radius-from));
     outline-color: var(--site-media-stroke-from);
   }
   to {
     border-radius: var(--site-media-radius-to);
+    clip-path: inset(0 round var(--site-media-radius-to));
     outline-color: var(--site-media-stroke-to);
   }
 }
