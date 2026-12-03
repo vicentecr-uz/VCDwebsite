@@ -58,19 +58,19 @@ test('at the handoff the outgoing last-slot line is nearly fully faded', () => {
   }
 });
 
-test('incoming lines start 60ms apart and fade over 220ms', () => {
-  const startedBy = (ms: number, index: number) => bioLineEnvelope(ms, index, 6, 'in', 2) > 0;
+test('incoming lines start 60ms apart, capped to a 240ms span, and fade over 220ms', () => {
+  const startedBy = (ms: number, index: number) => bioLineEnvelope(ms, index, 5, 'in', 2) > 0;
   expect(startedBy(264, 1)).toBe(false);
   expect(startedBy(265, 1)).toBe(true);
   expect(startedBy(324, 2)).toBe(false);
   expect(startedBy(325, 2)).toBe(true);
-  expect(bioLineEnvelope(204 + 220, 0, 6, 'in', 2)).toBe(1);
-  expect(bioLineEnvelope(204 + 3 * 60 + 220, 3, 6, 'in', 2)).toBe(1);
+  expect(bioLineEnvelope(204 + 220, 0, 5, 'in', 2)).toBe(1);
+  expect(bioLineEnvelope(204 + 3 * 60 + 220, 3, 5, 'in', 2)).toBe(1);
 });
 
 test('the reveal ends after the last incoming line settles, never before the 560ms height ease', () => {
   expect(bioRevealEnd(10, 2)).toBe(664);
-  expect(bioRevealEnd(2, 10)).toBe(964);
+  expect(bioRevealEnd(2, 10)).toBe(664);
   expect(bioRevealEnd(1, 1)).toBe(BIO_REVEAL_DURATION);
   expect(bioLineEnvelope(bioRevealEnd(2, 10), 9, 10, 'in', 2)).toBe(1);
 });
