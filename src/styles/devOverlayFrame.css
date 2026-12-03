@@ -432,9 +432,11 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* Reserve the scrollbar's own lane so it tracks beside content instead of
-     drawing over it once the body actually scrolls. */
-  scrollbar-gutter: stable;
+  scrollbar-width: none;
+}
+
+.dev-overlay__body::-webkit-scrollbar {
+  display: none;
 }
 
 .dev-overlay.is-dev-overlay-morphing > .dev-overlay__body {
