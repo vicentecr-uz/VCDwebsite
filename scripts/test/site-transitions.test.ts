@@ -95,7 +95,7 @@ test('home to case study hides rail detail text during capture, then staggers ea
   expect(doc.querySelector('.project-rail__description').textContent).toBe('aaaaaaaaaa bbbbbbbbbb cccccccccc');
   expect(animations.map((a) => a.options.delay)).toEqual([0, 50, 100]);
   expect(animations.every((a) => a.options.duration === 400 && a.options.fill === 'backwards')).toBe(true);
-  expect(animations[0].keyframes).toEqual([{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0px)' }]);
+  expect(animations[0].keyframes).toEqual([{ opacity: 0, filter: 'blur(4px)', translate: '0 8px' }, { opacity: 1, filter: 'blur(0px)', translate: '0 0' }]);
   animations.forEach((a) => a.end()); await Promise.resolve(); await Promise.resolve();
   expect(lines(doc).length).toBe(0);
   expect(doc.querySelector('.project-rail__description').innerHTML).toBe(original);
