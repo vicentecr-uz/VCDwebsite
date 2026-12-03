@@ -10,14 +10,12 @@ const PRELOAD_IMAGE_LIMIT = 8;
 
 const WARM_TTL_MS = 60_000;
 
-// Safari and every iOS browser: CSS drops the snapshot blur there (site-transitions.css).
 if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-webkit', /AppleWebKit/.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent));
 
 const named = new Set<HTMLElement>();
 let preloads: HTMLImageElement[] = [];
 let active: object | undefined;
 let cancelRailLines: (() => void) | undefined;
-// The new rail snapshot is live, so the lines play inside the transition, timed from the swap to land as the title settles.
 const RAIL_LINES_AFTER_MS = 200;
 
 const find = (doc: Document, selector: string) =>
@@ -26,7 +24,6 @@ const find = (doc: Document, selector: string) =>
 const shown = (element: HTMLElement | null | undefined) =>
   element && (element.ownerDocument !== document || element.getClientRects().length > 0) ? element : undefined;
 
-// Only the incoming media is neutralised: neutralising the visible outgoing element squares its corners before capture.
 const assign = (element: HTMLElement | undefined, name: string, neutral = true) => {
   if (!element) return;
   element.style.setProperty('view-transition-name', name);
@@ -39,7 +36,6 @@ const release = () => {
     element.style.removeProperty('view-transition-name');
     element.style.removeProperty('view-transition-class');
     if (element.hasAttribute('data-site-media-neutral')) {
-      // The morph already drew the corners and outline; the live element must not replay them.
       element.setAttribute('data-site-media-settling', '');
       requestAnimationFrame(() => requestAnimationFrame(() => element.removeAttribute('data-site-media-settling')));
     }
@@ -94,7 +90,6 @@ const warmImages = new Map<string, { image: HTMLImageElement; decoded: Promise<u
 const hasLink = (rel: string, href: string) =>
   [...document.querySelectorAll<HTMLLinkElement>(`link[rel~="${rel}"]`)].some((link) => link.href === href);
 
-// Fetches the destination once per 60 s so Astro's navigation hits the HTTP cache, then starts its lead images, modules and styles.
 export async function warmDestination(url: string) {
   const target = new URL(url, document.baseURI);
   target.hash = '';
@@ -150,7 +145,6 @@ if (typeof document !== 'undefined') {
   document.addEventListener('focus', warmLink, true);
 }
 
-// A preview this session already loaded is in the memory cache: show it now instead of the LQIP and its upgrade.
 const useLoadedPreviews = (doc: Document) => {
   for (const image of doc.querySelectorAll<HTMLImageElement>('img[data-image-preview]')) {
     const preview = new URL(image.dataset.imagePreview!, document.baseURI).href;
@@ -210,7 +204,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     const columns = event.newDocument.querySelector<HTMLElement>('.home-columns');
     try {
       if (columns) homeStageRatioVars(JSON.parse(showing.dataset.stageRatio ?? '')).forEach(([name, value]) => columns.style.setProperty(name, value));
-    } catch { /* missing or malformed ratio keeps the server-rendered one */ }
+    } catch { }
   }
   await destinationReady(event.newDocument, to ?? '', project);
   const finish = () => {

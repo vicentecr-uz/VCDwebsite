@@ -100,7 +100,6 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   let morphedSlides: HTMLElement[] = [];
   let morphToken = 0;
 
-  // The stack is the morph window: it resizes inside the max-size frame and clips (and outlines) the scaled slides.
   const windowEl = frame?.querySelector<HTMLElement>('.home-stage__stack') ?? null;
   const hasOutline = (slide: HTMLElement | undefined) =>
     slide?.querySelector<HTMLElement>(':scope > .home-stage__media')?.getAttribute('data-image-outline') === 'true';
@@ -123,7 +122,6 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     morphedSlides = [];
     if (frame) {
       if (frame.hasAttribute('data-morphing')) {
-        // The window already drew the corners and outline; hand back to the media without replaying their transitions.
         frame.setAttribute('data-morph-settle', '');
         frame.removeAttribute('data-morphing');
         requestAnimationFrame(() => requestAnimationFrame(() => frame.removeAttribute('data-morph-settle')));

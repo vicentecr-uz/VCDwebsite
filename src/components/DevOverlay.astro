@@ -458,7 +458,6 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
         // Measure in hugged overflow (hidden, no stable gutter). overflow:visible
         // undersizes; overflow-x:hidden + scrollbar-gutter:stable reserves a lane
         // that narrows content, wraps taller, clips the top label, and chin.
-        // Measuring must not reset the scroll position, or every re-measure snaps the panel back to the top.
         const scrollTop = body.scrollTop;
         overlay.classList.remove('is-body-scrollable');
         body.style.overflowX = 'auto';
@@ -525,9 +524,6 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
 
       portraitScheduleConstrain = scheduleConstrain;
 
-      // The cap is measured from natural height, so content that grows without a
-      // DOM mutation (hosted tuner image loads, fonts, CSS) must re-measure or the
-      // stale cap clips it under overflow:hidden with nothing to scroll.
       const contentObserver = ownObserver(new ResizeObserver(scheduleConstrain));
       const observeContent = () => {
         contentObserver.disconnect();

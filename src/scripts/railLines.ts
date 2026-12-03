@@ -110,7 +110,6 @@ export function playRailLines(offset = 0): () => void {
       made.push({ node, parts });
     });
     if (!made.length) return [];
-    // A fragment that shifts the wrapping would change layout: keep the original text.
     if (Math.abs(item.getBoundingClientRect().height - height) > 0.5) {
       for (const { node, parts } of made.reverse()) { parts[0].parentNode?.insertBefore(node, parts[0]); parts.forEach((part) => part.parentNode?.removeChild(part)); }
       return [];
@@ -157,7 +156,7 @@ export function playRailLines(offset = 0): () => void {
     fill: 'backwards' as const,
   });
   for (const { element, pseudo, keyframes, unit } of edges) {
-    try { animations.push(element.animate(keyframes, { ...timing(unit), pseudoElement: pseudo })); } catch { /* unsupported: the hairline just shows */ }
+    try { animations.push(element.animate(keyframes, { ...timing(unit), pseudoElement: pseudo })); } catch { }
   }
   for (const unit of units) animations.push(unit.element.animate(unit.keyframes, timing(unit)));
 

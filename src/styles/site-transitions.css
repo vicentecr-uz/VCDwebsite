@@ -124,7 +124,6 @@ html[data-site-transition='quiet'][data-site-masthead-enter]::view-transition-gr
   animation: none;
 }
 
-/* Blur on the pair, not the moving image: WebKit drifts a blurred, translating snapshot up and left. */
 html[data-site-transition='quiet'][data-site-masthead-enter]::view-transition-image-pair(site-masthead) {
   animation: site-unblur 400ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 }
@@ -252,12 +251,10 @@ html[data-site-transition='pinned'][data-site-direction='back']::view-transition
   animation-duration: 400ms;
 }
 
-/* WebKit misplaces a live snapshot whose element has ink overflow; clipping keeps it covering the box. */
 html[data-site-transition='pinned'] [data-site-media-neutral] {
   overflow: clip;
 }
 
-/* Snapshots sit under the pair's animated outline so it fades instead of popping in WebKit. */
 html[data-site-transition='pinned']::view-transition-old(site-media),
 html[data-site-transition='pinned']::view-transition-new(site-media) {
   z-index: -1;
@@ -266,7 +263,6 @@ html[data-site-transition='pinned']::view-transition-new(site-media) {
   object-fit: cover;
 }
 
-/* Same swap as between Home stage slides (homeStage.ts reveal): the outgoing image holds, then blurs and recedes; the incoming one settles out of a bright blur. */
 html[data-site-transition='pinned'] {
   --site-media-enter-filter: blur(12px) brightness(1.18) contrast(0.86);
 }
@@ -294,7 +290,6 @@ html[data-site-transition='pinned']::view-transition-new(site-media) {
   animation: site-media-enter 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* WebKit draws a drifting white band for a blurred snapshot moving inside a moving group, and blurring the whole moving pair stutters on the CPU, so the swap is opacity and scale only. */
 @keyframes site-media-leave-webkit {
   0% { opacity: 1; scale: 1; }
   45% { opacity: 1; }
@@ -314,7 +309,6 @@ html[data-webkit][data-site-transition='pinned']::view-transition-new(site-media
   animation: site-media-enter-webkit 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* The blur stays on the pair, never on the moving old/new snapshots (that bands in WebKit). */
 @keyframes site-media-pair-blur {
   0%, 100% { filter: blur(0px); }
   35% { filter: blur(8px); }

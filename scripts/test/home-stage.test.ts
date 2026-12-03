@@ -312,7 +312,6 @@ test('activating a slide morphs a resizing window instead of a clip-path, or jus
     { transform: `translate3d(0.00px, 75.00px, 0px) scale(${600 / 450})` },
     { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
   ]);
-  // Interrupted mid-morph: the next morph starts from the window's current animated size.
   win.style.width = '800px';
   win.style.height = '500px';
   stage.activate('tapico');

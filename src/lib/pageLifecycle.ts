@@ -39,7 +39,6 @@ export function createPageScope() {
 const deferred: Array<() => void> = [];
 let draining = false;
 
-// Release queued work one task at a time so the end of a transition is not one long block.
 function drainDeferred() {
   const next = deferred.shift();
   if (!next) { draining = false; document.dispatchEvent(new Event('site:setup-end')); return; }
@@ -70,7 +69,6 @@ export function afterSiteTransition(callback: () => void) {
     document.removeEventListener('site:transition-end', release);
     const root = document.documentElement;
     if (!root.hasAttribute('data-rail-revealing')) { startDraining(); return; }
-    // The rail reveal is still animating: hold setup until it ends, never longer than the timeout.
     const go = () => { clearTimeout(timer); document.removeEventListener('site:rail-reveal-end', go); startDraining(); };
     const timer = setTimeout(go, RAIL_WAIT_MS);
     document.addEventListener('site:rail-reveal-end', go);

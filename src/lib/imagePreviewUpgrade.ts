@@ -1,4 +1,3 @@
-/** Preview URLs fully loaded this session; the persistent page keeps them in memory across navigations. */
 export const loadedPreviews = new Set<string>();
 
 export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImageElement) => void } = {}) {

@@ -4,7 +4,6 @@ import { BIO_REVEAL_DURATION, bioCollapseProgress, bioLineAlpha, bioLineEnvelope
 export const HOME_BIO_TOGGLE_EVENT = 'vcd:home-bio-toggle';
 
 const BLUR_PX = 4;
-// WebKit paints magenta garbage beside blurred bio lines; fade without blur there until the cause is isolated.
 const blurSupported = !/AppleWebKit/.test(navigator.userAgent) || /Chrome\//.test(navigator.userAgent);
 
 export function mountHomeBio(root: HTMLElement): () => void {
@@ -22,7 +21,6 @@ export function mountHomeBio(root: HTMLElement): () => void {
   const isExpanded = () => root.dataset.expanded === 'true';
   type Pane = { element: HTMLElement; split: Array<{ node: Text; parts: ChildNode[] }>; lines: HTMLElement[][]; alpha: number[]; toggleAlpha?: number };
   const panes: Pane[] = [summary, full].map((element) => ({ element, split: [], lines: [], alpha: [] }));
-  // The icon, not the button, carries the fade: WebKit paints garbage across a filtered button's oversized ::before hit area.
   const icon = (pane: HTMLElement) => toggle(pane)?.querySelector<SVGElement>('svg') ?? null;
   const faded = () => [icon(summary), icon(full), ...panes.flatMap((pane) => pane.lines.flat())].filter((element): element is HTMLElement | SVGElement => Boolean(element));
 
@@ -85,7 +83,6 @@ export function mountHomeBio(root: HTMLElement): () => void {
       cursor += data.length;
     });
     pane.lines = pane.lines.filter(Boolean);
-    // A line span that shifts the wrapping would change layout: keep the original text.
     if (Math.abs(pane.element.getBoundingClientRect().height - before) > 0.5) unsplitPane(pane);
   };
 

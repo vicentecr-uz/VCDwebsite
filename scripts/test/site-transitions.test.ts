@@ -36,7 +36,6 @@ function fixture(markup: string) {
     animations.push(animation);
     return animation;
   } as any;
-  // 10 characters per visual line (11 with the space), 20px apart from the nearest data-top
   win.document.createRange = (() => {
     const range: any = { setStart(node: any, offset: number) { range.node = node; range.offset = offset; }, setEnd() {},
       getClientRects() {
@@ -222,7 +221,6 @@ test('rail line fragments keep layout for Safari and no rail-lines hiding attrib
   const css = readFileSync('src/styles/site-transitions.css', 'utf8');
   expect(css).not.toContain('data-site-rail-lines');
   expect(css).not.toContain('site-rail-bucket');
-  // Safari does not apply filter to plain inline boxes; inline-block + nowrap holds one already-wrapped line unchanged. Real Safari rendering still needs a manual check.
   expect(css).toMatch(/\.site-rail-line\s*\{\s*display:\s*inline-block;\s*white-space:\s*nowrap;/);
 });
 

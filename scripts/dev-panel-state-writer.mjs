@@ -2,7 +2,6 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { writeAtomicJson } from './dev-api-plugins.mjs';
 
-/** Saved Dev-panel state lives in src/lib/<name>.json so production code imports it as the real default. */
 export const DEV_PANELS = {
   'rail-reveal': { file: 'src/lib/railReveal.json', bounds: { stagger: [0, 120], duration: [100, 1200] } },
 };
