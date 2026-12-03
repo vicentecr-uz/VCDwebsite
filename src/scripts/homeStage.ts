@@ -234,6 +234,9 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       ));
     }
 
+    const start = document.timeline?.currentTime ?? null;
+    if (start !== null) frameFlips.forEach((animation) => { animation.startTime = start; });
+
     (windowAnim ?? frameFlips[0]).onfinish = () => {
       if (morphToken !== token) return;
       cancelFlip();
