@@ -61,7 +61,7 @@ export function playRailLines(offset = 0): () => void {
         return line;
       });
     });
-    for (const line of lines) line.visible = !bounds || (line.top >= bounds[0] && line.bottom <= bounds[1]);
+    for (const line of lines) line.visible = !bounds || (line.bottom > bounds[0] && line.top < bounds[1]);
     const made: Split[] = [];
     const fragments: Array<[number, HTMLElement]> = [];
 

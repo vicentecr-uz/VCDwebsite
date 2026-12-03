@@ -103,7 +103,7 @@ test('home to case study hides rail detail text during capture, staggers each wr
 
 test('rail lines group inline text on one visual line, skip clipped lines, and keep rich markup and listeners', async () => {
   const win = fixture(home()); const doc = win.document as any;
-  const rows = '<ul class="site-outline__list"><a class="site-outline__link" data-top="20" href="#a">One <em>two</em> three</a><a class="site-outline__link" data-top="395" href="#b">Clipped</a></ul><dl class="project-rail__details"><div class="project-rail__detail"><dt data-top="40">Role</dt><dd data-top="40">Design</dd></div></dl>';
+  const rows = '<ul class="site-outline__list"><a class="site-outline__link" data-top="20" href="#a">One <em>two</em> three</a><a class="site-outline__link" data-top="420" href="#b">Clipped</a></ul><dl class="project-rail__details"><div class="project-rail__detail"><dt data-top="40">Role</dt><dd data-top="40">Design</dd></div></dl>';
   const incoming = railPage(win, `<hr class="project-rail__rule" data-top="10" data-h="1"><nav class="project-rail__outline">${rows}</nav>`);
   await arrive(win, incoming);
   const link = doc.querySelector('a[href="#a"]'); let clicks = 0; link.addEventListener('click', () => clicks++);

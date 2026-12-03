@@ -90,7 +90,7 @@ test('page mounts once per main and releases global listeners, observers, timers
   dispose(); expect(disconnected).toBe(2);
 });
 
-test('during a site transition the page mounts when the transition ends, and never if the next swap comes first', () => {
+test('during a site transition the page mounts when the transition ends, and never if the next swap comes first', async () => {
   const win = fixture(); const doc = win.document; const root = doc.documentElement;
   doc.body.innerHTML = '<main id="main-content"></main>';
   const mounted: Element[] = [];
@@ -106,13 +106,17 @@ test('during a site transition the page mounts when the transition ends, and nev
   const end = () => { root.removeAttribute('data-site-transition'); doc.dispatchEvent(new win.Event('site:transition-end')); };
   arrive('tapico');
   expect(mounted.length).toBe(1); expect(unmounts).toBe(1);
+  const drain = () => new Promise((resolve) => setTimeout(resolve, 150));
   end();
+  await drain();
   expect(mounted.map((main) => main.textContent)).toEqual(['', 'tapico']);
   end();
+  await drain();
   expect(mounted.length).toBe(2);
   arrive('home');
   arrive('sabi');
   end();
+  await drain();
   expect(mounted.map((main) => main.textContent)).toEqual(['', 'tapico', 'sabi']);
   expect(unmounts).toBe(2);
   doc.dispatchEvent(new win.Event('astro:before-swap'));
