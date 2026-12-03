@@ -99,6 +99,14 @@ html[data-site-transition='quiet']::view-transition-new(site-masthead) {
   animation: site-fade-in 300ms cubic-bezier(0, 0, 0.2, 1) 120ms both;
 }
 
+html[data-site-transition='quiet'][data-site-direction='back']::view-transition-old(site-masthead) {
+  animation: site-fade-out 200ms cubic-bezier(0.4, 0, 1, 1) 120ms both;
+}
+
+html[data-site-transition='quiet'][data-site-direction='back']::view-transition-new(site-masthead) {
+  animation: site-fade-in 220ms cubic-bezier(0, 0, 0.2, 1) 80ms both;
+}
+
 @keyframes site-rise-in {
   from {
     opacity: 0;
