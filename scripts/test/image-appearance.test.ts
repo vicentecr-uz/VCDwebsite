@@ -49,15 +49,20 @@ test('uncropped lead and figure images carry outline and radius on the img itsel
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('../../src/styles/project.css', import.meta.url), 'utf8');
   const rule = (needle: string) => css.split('}').find((block) => block.includes(needle) && block.includes('> img'))!;
-  const outline = rule("data-image-outline='true']:not(");
-  expect(outline).toContain('outline: 1px solid var(--site-image-outline)');
+  const outline = rule("data-image-outline]:not(");
+  expect(outline).toContain('outline: 1px solid transparent');
+  expect(outline).toContain('transition: outline-color 200ms ease-out, border-radius 200ms ease-out');
+  expect(rule("data-image-outline='true']:not(")).toContain('outline-color: var(--site-image-outline)');
   expect(outline).toContain('outline-offset: -1px');
   expect(outline).toContain('.project-media--placeholder');
   expect(outline).toContain('data-site-media-neutral');
-  const rounded = rule("data-image-rounded='true']:not(");
-  expect(rounded).toContain('border-radius: var(--radius-card-smooth)');
+  expect(rule("data-image-rounded='true']:not(")).toContain('border-radius: var(--radius-card-smooth)');
+  const rounded = rule("data-image-rounded]:not(");
+  expect(rounded).toContain('border-radius: 0px');
   expect(rounded).toContain('corner-shape: var(--squircle-shape)');
   expect(rounded).toContain('data-site-media-neutral');
+
+  expect(css).toContain("[data-site-media-neutral]::after {\n  transition: none !important;");
 
   const win = new Window();
   const previous = globalThis.document;

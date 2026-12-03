@@ -22,30 +22,58 @@
 }
 
 .site-shell .project-page__main :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *):has(video)::after,
-.site-shell .project-page__main [data-image-outline='true'] :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::after {
+.site-shell .project-page__main [data-image-outline] :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
-  border: 1px solid var(--site-image-outline);
+  border: 1px solid transparent;
   border-radius: inherit;
   corner-shape: inherit;
   pointer-events: none;
+  transition: border-color 200ms ease-out;
+}
+
+.site-shell .project-page__main :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *):has(video)::after,
+.site-shell .project-page__main [data-image-outline='true'] :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::after {
+  border-color: var(--site-image-outline);
+}
+
+.site-shell .project-page__main [data-image-rounded] :is(.project-crop-clip, .project-image-grid__frame) {
+  border-radius: 0px;
+  corner-shape: var(--squircle-shape);
+  transition: border-radius 200ms ease-out;
 }
 
 .site-shell .project-page__main [data-image-rounded='true'] :is(.project-crop-clip, .project-image-grid__frame) {
   border-radius: var(--radius-card-smooth);
-  corner-shape: var(--squircle-shape);
+}
+
+.site-shell .project-page__main [data-image-outline]:not(.project-media--placeholder, [data-site-media-neutral]) > img:not([data-site-media-neutral]) {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  transition: outline-color 200ms ease-out, border-radius 200ms ease-out;
 }
 
 .site-shell .project-page__main [data-image-outline='true']:not(.project-media--placeholder, [data-site-media-neutral]) > img:not([data-site-media-neutral]) {
-  outline: 1px solid var(--site-image-outline);
-  outline-offset: -1px;
+  outline-color: var(--site-image-outline);
+}
+
+.site-shell .project-page__main [data-image-rounded]:not(.project-media--placeholder, [data-site-media-neutral]) > img:not([data-site-media-neutral]) {
+  border-radius: 0px;
+  corner-shape: var(--squircle-shape);
 }
 
 .site-shell .project-page__main [data-image-rounded='true']:not(.project-media--placeholder, [data-site-media-neutral]) > img:not([data-site-media-neutral]) {
   border-radius: var(--radius-card-smooth);
-  corner-shape: var(--squircle-shape);
+}
+
+/* Capture neutrality: the snapshot must see the unstyled frame at once, never a mid-transition stroke or radius. */
+.site-shell [data-site-media-neutral],
+.site-shell [data-site-media-neutral] :is(.project-crop-clip, .project-image-grid__frame, img, .home-stage__media),
+.site-shell [data-site-media-neutral] :is(.project-crop-clip, .project-image-grid__frame, .home-stage__media)::after,
+.site-shell [data-site-media-neutral]::after {
+  transition: none !important;
 }
 
 /* One-sided stack: spacing lives between siblings, not as padding on each block */
