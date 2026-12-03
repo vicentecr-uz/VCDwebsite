@@ -3,7 +3,7 @@ import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../../src/lib/persistentPageSwap';
 import railReveal from '../../src/lib/railReveal.json';
-import { getRailTiming, setRailDuration, setRailStagger } from '../../src/scripts/railLines';
+import { getRailTiming, playRailLines, setRailDuration, setRailStagger } from '../../src/scripts/railLines';
 import { prepareSiteTransition, siteMotionEnabled } from '../../src/scripts/siteTransitions';
 
 const savedTiming = getRailTiming();
@@ -103,6 +103,25 @@ test('home to case study hides rail detail text during capture, staggers each wr
   expect(lines(doc).length).toBe(0);
   expect(doc.querySelector('.project-rail__description').innerHTML).toBe('aaaaaaaaaa bbbbbbbbbb cccccccccc');
   expect(doc.querySelectorAll('[style]').length).toBe(0);
+});
+
+test('the rail reveal flags <html> while it runs and signals its end on finish, on cancel and with nothing to animate', async () => {
+  const win = fixture(home()); const doc = win.document as any;
+  const markup = '<p class="project-rail__description" data-top="0">aaaaaaaaaa bbbbbbbbbb</p>';
+  let ended = 0; doc.addEventListener('site:rail-reveal-end', () => { ended++; });
+  const attr = () => doc.documentElement.hasAttribute('data-rail-revealing');
+  doc.body.innerHTML = `<div data-site-rail-body>${markup}</div>`;
+  playRailLines();
+  expect(attr()).toBe(true); expect(ended).toBe(0);
+  animations.forEach((a) => a.end()); await Promise.resolve(); await Promise.resolve();
+  expect(attr()).toBe(false); expect(ended).toBe(1);
+  const cancel = playRailLines();
+  expect(attr()).toBe(true);
+  cancel(); cancel();
+  expect(attr()).toBe(false); expect(ended).toBe(2);
+  doc.body.innerHTML = '';
+  playRailLines();
+  expect(attr()).toBe(false); expect(ended).toBe(3);
 });
 
 test('rail lines group inline text on one visual line, skip clipped lines, and keep rich markup and listeners', async () => {
@@ -690,14 +709,14 @@ test('site-media reads a rounded outline-less destination and treats video as ou
   expect((clip.document as any).documentElement.dataset.siteMediaFrom).toBe('outline');
 });
 
-test('WebKit keeps the media blur on the pair, light and short', () => {
+test('WebKit keeps the media blur on the pair, full length', () => {
   const css = readFileSync('src/styles/site-transitions.css', 'utf8');
   const keyframes = (name: string) => css.match(new RegExp(`@keyframes ${name} \\{[\\s\\S]*?\\n\\}`))![0];
   expect(keyframes('site-media-leave-webkit')).not.toContain('filter');
   expect(keyframes('site-media-enter-webkit')).not.toContain('filter');
   expect(css).toMatch(/html\[data-webkit\]\[data-site-transition='pinned'\]::view-transition-old\(site-media\)\s*\{\s*animation:\s*site-media-leave-webkit/);
   expect(css).toMatch(/html\[data-webkit\]\[data-site-transition='pinned'\]::view-transition-new\(site-media\)\s*\{\s*animation:\s*site-media-enter-webkit/);
-  expect(css).toMatch(/html\[data-webkit\]\[data-site-transition='pinned'\]::view-transition-image-pair\(site-media\)\s*\{\s*animation:\s*site-media-frame \d+ms cubic-bezier\([^)]*\) both, site-media-pair-blur \d+ms/);
-  expect(keyframes('site-media-pair-blur')).toContain('blur(3px)');
-  expect(css).toMatch(/\[data-webkit\]\[data-site-transition='pinned'\]\[data-site-direction='back'\]::view-transition-image-pair\(site-media\)\s*\{\s*animation-duration:\s*400ms/);
+  expect(css).toMatch(/html\[data-webkit\]\[data-site-transition='pinned'\]::view-transition-image-pair\(site-media\)\s*\{\s*animation:\s*site-media-frame \d+ms cubic-bezier\([^)]*\) both, site-media-pair-blur 480ms/);
+  expect(keyframes('site-media-pair-blur')).toContain('35% { filter: blur(8px)');
+  expect(css).toMatch(/\[data-webkit\]\[data-site-transition='pinned'\]\[data-site-direction='back'\]::view-transition-image-pair\(site-media\)\s*\{\s*animation-duration:\s*400ms, 400ms/);
 });
