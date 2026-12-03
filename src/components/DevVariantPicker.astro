@@ -16,7 +16,7 @@ const { label, target, variants, position = 'bottom' } = Astro.props;
 ---
 
 <div class="dev-picker-bar dev-surface" data-variant-picker={target} data-position={position}>
-  <SegmentedControl data-slide-selection label={label}>
+  <SegmentedControl label={label}>
     {variants.map(({ id, label }, index) => (
       <Button emphasis="ghost" width="fill" label={label} class={index === 0 ? 'is-active' : undefined} data-variant-option={id} />
     ))}

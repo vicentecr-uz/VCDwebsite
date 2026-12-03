@@ -313,14 +313,14 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                       )}
                       {component.preview === 'ui-segmented-control' && (
                         <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: 1.5em;">
-                          <SegmentedControl data-slide-selection label="Viewport">
+                          <SegmentedControl label="Viewport">
                             <Button emphasis="ghost" width="fill" label="Desktop" selected />
                             <Button emphasis="ghost" width="fill" label="Tablet" />
                             <Button emphasis="ghost" width="fill" label="Mobile" />
                           </SegmentedControl>
                           <div style="display: flex; flex-direction: column; gap: 0.4em;">
                             <span style="font-size: 0.85em; color: var(--sys-color-on-srf-variant);">Axis</span>
-                            <SegmentedControl data-slide-selection label="Axis">
+                            <SegmentedControl label="Axis">
                               <Button emphasis="ghost" width="fill" label="X" selected />
                               <Button emphasis="ghost" width="fill" label="Y" />
                             </SegmentedControl>

@@ -16,7 +16,7 @@ const ratios = [['original', 'Original'], ['3 / 2', '3:2'], ['1 / 1', '1:1'], ['
   <div class="proto-lines"><span></span><span></span><span></span></div>
   <figure class="inline-bar__block" data-block tabindex="0" aria-label="Image block">
     <div class="proto-bar dev-surface inline-bar__bar" role="toolbar" aria-label="Image">
-      <SegmentedControl label="Aspect ratio" data-slide-selection data-ratio>
+      <SegmentedControl label="Aspect ratio" data-ratio>
         {ratios.map(([value, label], index) => <Button emphasis="ghost" label={label} data-value={value} selected={index === 0} />)}
       </SegmentedControl>
       <Hairline orientation="vertical" />

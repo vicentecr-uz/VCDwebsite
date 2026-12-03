@@ -15,7 +15,7 @@ import {
   defaultHidden={true}
 >
   <form class="dev-header-surface-tuner" data-header-surface-form>
-    <SegmentedControl label="Profile" class="dev-header-surface-tuner__profile">
+    <SegmentedControl slide={false} label="Profile" class="dev-header-surface-tuner__profile">
       <Button label="Desktop" width="fill" data-header-surface-profile="desktop" aria-pressed="true" />
       <Button label="Mobile" width="fill" data-header-surface-profile="mobile" aria-pressed="false" />
     </SegmentedControl>
@@ -52,7 +52,7 @@ import {
       }
     </div>
 
-    <SegmentedControl label="Preview" class="dev-header-surface-tuner__preview">
+    <SegmentedControl slide={false} label="Preview" class="dev-header-surface-tuner__preview">
       <Button label="Off" width="fill" data-header-surface-preview="off" aria-pressed="true" />
       <Button label="Left" width="fill" data-header-surface-preview="start" aria-pressed="false" />
       <Button label="Right" width="fill" data-header-surface-preview="end" aria-pressed="false" />

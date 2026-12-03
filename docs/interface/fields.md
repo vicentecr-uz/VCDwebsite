@@ -10,5 +10,5 @@ Read when adding or changing a form control in dev chrome.
 - **ColorField** (`ui/ColorField.astro`) composes `TextField` with a colour swatch button opening `color-dialog-box`, accepting any browser-supported CSS colour and emitting `vcd:color-input` / `vcd:color-change`.
 - **VersionMenu** (`ui/VersionMenu.astro`) switches, saves, renames inline, and deletes named versions in a top-layer `Menu` popover, emitting `vcd:version-*` events.
 - **ImageField** (`ui/ImageField.astro`) shows the active thumbnail and name and opens a top-layer popover grid of image options plus local `FileReader` upload (`vcd:image-change`).
-- **ToggleRow** is a checkbox with its label; **SegmentedControl** is a group of `Button`s, and `ViewportSelector` is the Desktop / Tablet / Mobile segmented control. Add `data-slide-selection` for the sliding pill.
+- **ToggleRow** is a checkbox with its label; **SegmentedControl** is a group of `Button`s, and `ViewportSelector` is the Desktop / Tablet / Mobile segmented control. It slides its selected pill by default; pass `slide={false}` to opt out. Never add `data-slide-selection` by hand on the component.
 - `select-typography.test.mjs` and `select-open-highlight.test.mjs` hold the select rules; `dev-chrome-ownership.test.ts` holds the spacing ownership.
