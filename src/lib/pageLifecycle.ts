@@ -56,6 +56,8 @@ function startDraining() {
   drainDeferred();
 }
 
+const RAIL_WAIT_MS = 2500;
+
 export function afterSiteTransition(callback: () => void) {
   if (!document.documentElement.hasAttribute('data-site-transition')) {
     callback();
@@ -64,7 +66,15 @@ export function afterSiteTransition(callback: () => void) {
   let cancelled = false;
   const task = () => { if (!cancelled) callback(); };
   deferred.push(task);
-  const release = () => { document.removeEventListener('site:transition-end', release); startDraining(); };
+  const release = () => {
+    document.removeEventListener('site:transition-end', release);
+    const root = document.documentElement;
+    if (!root.hasAttribute('data-rail-revealing')) { startDraining(); return; }
+    // The rail reveal is still animating: hold setup until it ends, never longer than the timeout.
+    const go = () => { clearTimeout(timer); document.removeEventListener('site:rail-reveal-end', go); startDraining(); };
+    const timer = setTimeout(go, RAIL_WAIT_MS);
+    document.addEventListener('site:rail-reveal-end', go);
+  };
   document.addEventListener('site:transition-end', release);
   return () => {
     cancelled = true;

@@ -29,6 +29,15 @@ const clip = (scroller: Element | null) => {
 
 export function playRailLines(offset = 0): () => void {
   running?.();
+  const root = document.documentElement;
+  root.dataset.railRevealing = '';
+  let revealing = true;
+  const finish = () => {
+    if (!revealing) return;
+    revealing = false;
+    delete root.dataset.railRevealing;
+    document.dispatchEvent(new Event('site:rail-reveal-end'));
+  };
   const splits: Split[] = [];
   const animations: Animation[] = [];
   const range = document.createRange();
@@ -42,6 +51,7 @@ export function playRailLines(offset = 0): () => void {
       parts.forEach((part) => part.parentNode?.removeChild(part));
     }
     window.removeEventListener('resize', cancel);
+    finish();
   };
   const cancel = () => { animations.splice(0).forEach((animation) => animation.cancel()); restore(); };
 
@@ -151,7 +161,7 @@ export function playRailLines(offset = 0): () => void {
   }
   for (const unit of units) animations.push(unit.element.animate(unit.keyframes, timing(unit)));
 
-  if (!animations.length) return restore;
+  if (!animations.length) { restore(); return restore; }
   running = cancel;
   window.addEventListener('resize', cancel, { once: true });
   void Promise.allSettled(animations.map((animation) => animation.finished)).then(restore);

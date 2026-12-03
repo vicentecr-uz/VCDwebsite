@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 import { persistentPageParts, sitePageKind, swapPageContent, supportsPersistentPage } from '../../src/lib/persistentPageSwap';
-import { createPageScope, onPageLoad, pageSetupPending } from '../../src/lib/pageLifecycle';
+import { afterSiteTransition, createPageScope, onPageLoad, pageSetupPending } from '../../src/lib/pageLifecycle';
 
 const windows: Window[] = [];
 const globals = ['window', 'document', 'Element', 'Node', 'HTMLElement', 'HTMLDetailsElement', 'HTMLInputElement', 'HTMLFormElement', 'Event', 'CustomEvent', 'AbortController', 'MutationObserver', 'ResizeObserver', 'requestAnimationFrame', 'cancelAnimationFrame', 'matchMedia', 'getComputedStyle'];
@@ -131,6 +131,25 @@ test('during a site transition the page mounts when the transition ends, and nev
   end();
   expect(mounted.length).toBe(4); expect(unmounts).toBe(4);
 });
+
+test('deferred setup waits for the rail reveal to end, or for the safety timeout', async () => {
+  const win = fixture(); const doc = win.document; const root = doc.documentElement;
+  const run = async () => {
+    root.dataset.siteTransition = 'pinned'; root.dataset.railRevealing = '';
+    let ran = 0; afterSiteTransition(() => { ran++; });
+    root.removeAttribute('data-site-transition'); doc.dispatchEvent(new win.Event('site:transition-end'));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(ran).toBe(0); expect(pageSetupPending()).toBe(true);
+    return { ran: () => ran };
+  };
+  const first = await run();
+  root.removeAttribute('data-rail-revealing'); doc.dispatchEvent(new win.Event('site:rail-reveal-end'));
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(first.ran()).toBe(1); expect(pageSetupPending()).toBe(false);
+  const second = await run();
+  await new Promise((resolve) => setTimeout(resolve, 2500));
+  expect(second.ran()).toBe(1); expect(pageSetupPending()).toBe(false);
+}, 10000);
 
 function componentScript(path: string) {
   const source = readFileSync(new URL(`../../src/components/${path}.astro`, import.meta.url), 'utf8');
