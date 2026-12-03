@@ -33,6 +33,10 @@ const AUTHORING_CONTROLS = [
 ];
 const AUTHORING_API = /\/api\/(?:content-[a-z-]+|project-[a-z-]+|dev-[a-z-]+|image-description(?:s|-save)|publish|upload|assets|gallery-membership|listing-order|style-token(?:-commit)?|commit-engine)(?=$|[/?#"'`\\\s])/;
 
+const LEGACY_HEADER_CLASS = 'site-header';
+const LAYOUT_EXEMPT = /^(?:preview|reports\/prototypes|sabi)\//;
+const REDIRECT_PAGE = /<meta\s[^>]*http-equiv=["']?refresh/i;
+
 async function collectFiles(directory, root = directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   const files = [];
@@ -90,6 +94,29 @@ async function collectProductionFiles(root) {
   }
 }
 
+export async function checkPublicLayout(distDir = 'dist') {
+  const root = resolve(distDir);
+  const files = (await collectProductionFiles(root)).filter(({ relative: file }) => file.toLowerCase().endsWith('.html'));
+  for (const file of files) {
+    const text = await readFile(file.path, 'utf8');
+    if (LAYOUT_EXEMPT.test(file.relative.replaceAll('\\', '/')) || REDIRECT_PAGE.test(text)) continue;
+    let sitePage = false;
+    let legacyHeader = false;
+    const visit = (node) => {
+      for (const { name, value } of node.attrs ?? []) {
+        if (name === 'data-site-page') sitePage = true;
+        if (name === 'class' && value.split(/\s+/).includes(LEGACY_HEADER_CLASS)) legacyHeader = true;
+      }
+      for (const child of node.childNodes ?? []) visit(child);
+      for (const child of node.content?.childNodes ?? []) visit(child);
+    };
+    visit(parse(text));
+    if (legacyHeader) throw violation(file.relative, 'legacy site header', 'build public pages on WriteupLayout, not the old Header');
+    if (!sitePage) throw violation(file.relative, 'missing data-site-page', 'build public pages on WriteupLayout or the home stage');
+  }
+  return files.length;
+}
+
 export async function checkProductionOutput(distDir = 'dist') {
   const root = resolve(distDir);
   const files = await collectProductionFiles(root);
@@ -118,6 +145,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   const distDir = process.argv[2] ?? 'dist';
   try {
     const counts = await checkProductionOutput(distDir);
+    await checkPublicLayout(distDir);
     console.log(`Production output OK: ${counts.htmlFiles} HTML files, ${counts.textFiles} text files`);
   } catch (error) {
     console.error(`Production output check failed: ${error.message}`);

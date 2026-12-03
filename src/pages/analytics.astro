@@ -1,39 +1,34 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import Header from '../components/Header.astro';
-import Footer from '../components/Footer.astro';
+import WriteupLayout from '../components/WriteupLayout.astro';
 import Button from '../components/ui/Button.astro';
 import SegmentedControl from '../components/ui/SegmentedControl.astro';
 import ProjectSections from '../components/project/ProjectSections.astro';
 import { loadPageDocument } from '../lib/projects';
-import '../styles/project.css';
 
 const analyticsPage = loadPageDocument('analytics');
 ---
 
-<Layout title="Analytics preferences — Vicente Cruz">
-  <div class="flex flex-col min-h-dvh">
-    <Header title="Analytics" navMenu />
-    <main id="main-content" style="flex: 1; padding-block: calc(var(--space-unit) * 2);">
-      <h1 class="sr-only">Analytics preferences</h1>
-      <div data-dev-project-drop-zone>
-        <ProjectSections documentKey="analytics" sections={analyticsPage.sections} />
-      </div>
-      <SegmentedControl id="exclude-visits" label="Exclude my visits" aria-labelledby="exclude-visits-label" style="width: fit-content; margin-top: var(--space-unit);">
-        <Button emphasis="ghost" label="Include" style="min-width: var(--dev-control-min-width);" data-excluded="false" aria-pressed="false" disabled />
-        <Button emphasis="ghost" label="Exclude" style="min-width: var(--dev-control-min-width);" data-excluded="true" aria-pressed="false" disabled />
-      </SegmentedControl>
-      <p id="analytics-error" role="alert" hidden style="margin-top: var(--space-unit);"></p>
-      <noscript>Enable JavaScript to change your analytics preference.</noscript>
-    </main>
-    <Footer />
+<WriteupLayout title="Analytics preferences">
+  <div data-dev-project-drop-zone>
+    <ProjectSections documentKey="analytics" sections={analyticsPage.sections} />
   </div>
-</Layout>
+  <SegmentedControl id="exclude-visits" label="Exclude my visits" aria-labelledby="exclude-visits-label" style="width: fit-content; margin-top: var(--space-unit);">
+    <Button emphasis="ghost" label="Include" style="min-width: var(--dev-control-min-width);" data-excluded="false" aria-pressed="false" disabled />
+    <Button emphasis="ghost" label="Exclude" style="min-width: var(--dev-control-min-width);" data-excluded="true" aria-pressed="false" disabled />
+  </SegmentedControl>
+  <p id="analytics-error" role="alert" hidden style="margin-top: var(--space-unit);"></p>
+  <noscript>Enable JavaScript to change your analytics preference.</noscript>
+</WriteupLayout>
 
 <script>
-  const buttons = document.querySelectorAll<HTMLButtonElement>('#exclude-visits button');
-  const error = document.querySelector<HTMLParagraphElement>('#analytics-error');
-  if (buttons.length && error) {
+  import { onPageLoad } from '../lib/pageLifecycle';
+
+  onPageLoad(() => {
+    const buttons = document.querySelectorAll<HTMLButtonElement>('#exclude-visits button');
+    const error = document.querySelector<HTMLParagraphElement>('#analytics-error');
+    if (!buttons.length || !error) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     const update = () => {
       const excluded = Boolean(localStorage.getItem('umami.disabled'));
       buttons.forEach((button) => {
@@ -56,10 +51,11 @@ const analyticsPage = loadPageDocument('analytics');
         else localStorage.removeItem('umami.disabled');
         update();
       } catch { showError(); }
-    }));
+    }, { signal }));
     window.addEventListener('storage', (event) => {
       if (event.key !== null && event.key !== 'umami.disabled') return;
       try { update(); } catch { showError(); }
-    });
-  }
+    }, { signal });
+    return () => controller.abort();
+  });
 </script>

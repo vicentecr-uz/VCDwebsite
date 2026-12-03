@@ -1,7 +1,6 @@
 ---
-import Layout from '../layouts/Layout.astro';
+import WriteupLayout from '../components/WriteupLayout.astro';
 import ProjectVideo from '../components/project/ProjectVideo.astro';
-import WriteupBacklink from '../components/WriteupBacklink.astro';
 import DevVideoPoster from '../components/DevVideoPoster.astro';
 import '../styles/project.css';
 import { loadVideoPageMaxHeights } from '../lib/videoPageMaxHeight';
@@ -14,43 +13,30 @@ const sideClipArtFile = 'the-bridge-side-clip-board.png';
 const sideClipArt = existsSync(path.join(process.cwd(), 'media', sideClipArtFile)) ? `/images/${sideClipArtFile}` : undefined;
 const maxHeight = loadVideoPageMaxHeights();
 ---
-<Layout title="The Bridge Residency — Vicente Cruz" noindex>
-  <main id="main-content" class="application-video">
-    <div class="application-video__column" style={`--saved-max-vh-desktop: ${maxHeight.desktop}; --saved-max-vh-tablet: ${maxHeight.tablet}; --saved-max-vh-mobile: ${maxHeight.mobile};`}>
-      <header class="application-video__masthead">
-        <WriteupBacklink href="/" label="Home" />
-        <h1 class="sr-only">Vicente Cruz — The Bridge Residency application video</h1>
-      </header>
-      <div class:list={['application-video__stage', import.meta.env.DEV && 'dev-block-edit-target']}>
-        <ProjectVideo
-          src="the-bridge-1min-video-nov2026-application-v2.mp4"
-          poster="the-bridge-1min-video-nov2026-application-v2-poster.jpg"
-          alt="Vicente Cruz introduces himself"
-          aspectRatio="9:16"
-          spacing="none"
-          rounded
-        />
-        <VideoSideClip youtube={sideClipYoutube} label="skateboard" art={sideClipArt} />
-        {import.meta.env.DEV && <button type="button" class="dev-block-edit-trigger" data-dev-edit-trigger="video-poster" data-dev-mode-only hidden>Edit video</button>}
-      </div>
+<WriteupLayout title="The Bridge Residency" backlinkLabel="Home" noindex>
+  <div class="application-video__column" style={`--saved-max-vh-desktop: ${maxHeight.desktop}; --saved-max-vh-tablet: ${maxHeight.tablet}; --saved-max-vh-mobile: ${maxHeight.mobile};`}>
+    <div class:list={['application-video__stage', import.meta.env.DEV && 'dev-block-edit-target']}>
+      <ProjectVideo
+        src="the-bridge-1min-video-nov2026-application-v2.mp4"
+        poster="the-bridge-1min-video-nov2026-application-v2-poster.jpg"
+        alt="Vicente Cruz introduces himself"
+        aspectRatio="9:16"
+        spacing="none"
+        rounded
+      />
+      <VideoSideClip youtube={sideClipYoutube} label="skateboard" art={sideClipArt} />
+      {import.meta.env.DEV && <button type="button" class="dev-block-edit-trigger" data-dev-edit-trigger="video-poster" data-dev-mode-only hidden>Edit video</button>}
     </div>
-  </main>
+  </div>
   {import.meta.env.DEV && <DevVideoPoster />}
-</Layout>
+</WriteupLayout>
 
 <style>
-  .application-video {
-    display: grid;
-    place-items: center;
-    min-height: 100dvh;
-    padding: var(--space-unit);
-  }
-
   .application-video__column {
-    --masthead-height: calc(var(--text-body-size) * var(--text-body-leading) + var(--space-unit));
     --max-vh: var(--video-page-max-vh-desktop, var(--saved-max-vh-desktop));
     position: relative;
-    width: min(100%, calc(min(100dvh - 2 * var(--space-unit) - 2 * var(--masthead-height), var(--max-vh) * 1dvh) * 9 / 16));
+    margin-inline: auto;
+    width: min(100%, calc(var(--max-vh) * 1dvh * 9 / 16));
   }
 
   @media (max-width: 991px) {
@@ -70,16 +56,5 @@ const maxHeight = loadVideoPageMaxHeights();
   .application-video__stage > :global(.project-block) {
     position: relative;
     z-index: 1;
-  }
-
-  .application-video__masthead {
-    position: absolute;
-    bottom: 100%;
-    left: 0;
-    display: flex;
-    height: calc(var(--text-body-size) * var(--text-body-leading));
-    margin-bottom: var(--space-unit);
-    font-size: var(--text-body-size);
-    line-height: var(--text-body-leading);
   }
 </style>
