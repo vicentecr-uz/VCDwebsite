@@ -264,6 +264,7 @@ function listingCardForGrid(
     rounded: listing.rounded,
     writeup: isWriteupProject(project),
     stage: listing.stage,
+    stageRatio: listing.stageRatio,
   };
 }
 

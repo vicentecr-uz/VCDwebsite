@@ -44,3 +44,8 @@ test('validates the optional per-listing stage ratio', () => {
   validateProjectDocument(project({ desktop: '16:9', mobile: '1:1' }), 'sample.json');
   assert.throws(() => validateProjectDocument(project({ desktop: 'original' }), 'sample.json'), /sample\.json: listings\.home\.stageRatio\.desktop/);
 });
+
+test('listing cards carry the saved stage ratio to the home stage', async () => {
+  const source = await Bun.file(new URL('../../src/lib/projects.ts', import.meta.url)).text();
+  assert.match(source, /stageRatio: listing\.stageRatio,/);
+});

@@ -193,6 +193,7 @@ export function listingCardForGrid(grid, listing, previous = {}) {
   }
   const stage = normalizeListingStage(Object.hasOwn(listing, 'stage') ? listing.stage : previous.stage, normalizeAssetSrc);
   if (stage) base.stage = stage;
+  if (previous.stageRatio) base.stageRatio = structuredClone(previous.stageRatio);
   const srcWidth = Number(listing.srcWidth ?? previous.srcWidth);
   const srcHeight = Number(listing.srcHeight ?? previous.srcHeight);
   if (Number.isFinite(srcWidth) && srcWidth > 0) base.srcWidth = Math.round(srcWidth);
