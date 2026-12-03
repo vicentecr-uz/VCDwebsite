@@ -1,10 +1,12 @@
 export const RAIL_TEXT = ['date', 'description'].map((part) => `[data-site-rail-body] .project-rail__${part}`)
-  .concat('[data-site-rail-body] .project-rail__detail dt', '[data-site-rail-body] .project-rail__detail dd', '[data-site-rail-body] .project-rail__outline .site-heading', '[data-site-rail-body] .project-rail__outline .site-outline__link').join(', ');
+  .concat('[data-site-rail-body] .project-rail__detail dt', '[data-site-rail-body] .project-rail__detail dd', '[data-site-rail-body] .project-rail__outline .site-outline__link').join(', ');
 
 const STAGGER_MS = 50;
-const STAGGER_LIMIT = 11;
+const STAGGER_LIMIT = 12;
 const DURATION_MS = 260;
 const BLUR_PX = 4;
+const EASING = 'cubic-bezier(0, 0, 0.2, 1)';
+const RULE = '[data-site-rail-body] .project-rail__rule';
 
 type Split = { node: Text; parts: Node[] };
 type Line = { top: number; bottom: number; visible: boolean };
@@ -98,15 +100,30 @@ export function playRailLines(): () => void {
     return fragments;
   };
 
-  for (const item of document.querySelectorAll<HTMLElement>(RAIL_TEXT)) {
+  const timing = (slot: number) => ({ duration: DURATION_MS, delay: Math.min(slot, STAGGER_LIMIT) * STAGGER_MS, easing: EASING, fill: 'backwards' as const });
+  const lined = new Set<Element>();
+
+  for (const item of document.querySelectorAll<HTMLElement>(`${RAIL_TEXT}, ${RULE}`)) {
     if (!item.getClientRects().length) continue;
+    if (item.matches(RULE)) {
+      const bounds = clip(item.closest('.project-rail__scroll'));
+      const { top, bottom } = item.getBoundingClientRect();
+      if (bounds && (top < bounds[0] || bottom > bounds[1])) continue;
+      animations.push(item.animate([{ opacity: 0 }, { opacity: 1 }], timing(order++)));
+      continue;
+    }
     const fragments = splitItem(item);
     const base = order;
+    const border = fragments.length ? item.matches('.project-rail__detail dd') ? item.closest('.project-rail__detail') : item.matches('.project-rail__outline .site-outline__link') ? item.closest('.project-rail__outline > .site-outline__list') : null : null;
+    if (border && !lined.has(border)) {
+      lined.add(border);
+      const property = border.matches('.project-rail__detail') ? 'borderBottomColor' : 'borderInlineStartColor';
+      animations.push(border.animate([{ [property]: 'transparent' }], timing(base)));
+    }
     for (const [rank, fragment] of fragments) {
-      const delay = Math.min(base + rank, STAGGER_LIMIT) * STAGGER_MS;
       animations.push(fragment.animate(
         [{ opacity: 0, filter: `blur(${BLUR_PX}px)` }, { opacity: 1, filter: 'blur(0px)' }],
-        { duration: DURATION_MS, delay, easing: 'cubic-bezier(0, 0, 0.2, 1)', fill: 'backwards' },
+        timing(base + rank),
       ));
     }
     order += new Set(fragments.map(([rank]) => rank)).size;

@@ -35,7 +35,7 @@ const projectOutline = resolveProjectOutline(project);
 const outline = projectOutline.length > 0 ? projectOutline : outlineFromSectionTitles(sections);
 
 const position = siteIndexPosition(slug);
-const dateLabel = position?.entry.dateLabel;
+const dateLabel = position?.entry.dateLabel?.replace(/['’](\d{2})\b/g, '20$1');
 const next = position?.next && { href: position.next.href, title: position.next.title };
 
 const detailRows = sections.find((section) => section.type === 'projectDetails')?.rows;

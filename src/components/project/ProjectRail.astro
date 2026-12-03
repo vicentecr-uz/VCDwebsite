@@ -33,6 +33,7 @@ const {
         {description && <p class="project-rail__description">{description}</p>}
       </div>
 
+      {details.length > 0 && <hr class="project-rail__rule" />}
       {details.length > 0 && (
         <dl class="project-rail__details">
           {details.map((row) => (
@@ -44,9 +45,9 @@ const {
         </dl>
       )}
 
+      {(outline.length > 0 || editableOutline) && <hr class="project-rail__rule" />}
       {(outline.length > 0 || editableOutline) && (
-        <nav class="project-rail__outline" aria-labelledby="project-rail-outline-heading" data-site-outline hidden={outline.length === 0}>
-          <h2 class="site-heading" id="project-rail-outline-heading">On this page</h2>
+        <nav class="project-rail__outline" aria-label="On this page" data-site-outline hidden={outline.length === 0}>
           <ul class="site-outline__list" data-site-outline-list>
             {outline.map((item) => (
               isSectionNavGroup(item) ? (
@@ -129,6 +130,14 @@ const {
     display: none;
   }
 
+  .project-rail__rule {
+    flex: none;
+    height: 1px;
+    margin: 0;
+    border: 0;
+    background: var(--site-hairline);
+  }
+
   .project-rail__title {
     margin: 0;
     text-wrap: balance;
@@ -163,7 +172,12 @@ const {
     border-bottom: 1px solid var(--site-hairline);
   }
 
+  .project-rail__detail:first-child {
+    padding-top: 0;
+  }
+
   .project-rail__detail:last-child {
+    padding-bottom: 0;
     border-bottom: 0;
   }
 

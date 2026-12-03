@@ -104,14 +104,20 @@ test('home to case study hides rail detail text during capture, then staggers ea
 
 test('rail lines group inline text on one visual line, skip clipped lines, and keep rich markup and listeners', async () => {
   const win = fixture(home()); const doc = win.document as any;
-  const rows = '<h2 class="site-heading" data-top="0">On this</h2><a class="site-outline__link" data-top="20" href="#a">One <em>two</em> three</a><a class="site-outline__link" data-top="395" href="#b">Clipped</a><dl class="project-rail__details"><div class="project-rail__detail"><dt data-top="40">Role</dt><dd data-top="60">Design</dd></div></dl>';
-  const incoming = railPage(win, `<nav class="project-rail__outline">${rows}</nav>`);
+  const rows = '<ul class="site-outline__list"><a class="site-outline__link" data-top="20" href="#a">One <em>two</em> three</a><a class="site-outline__link" data-top="395" href="#b">Clipped</a></ul><dl class="project-rail__details"><div class="project-rail__detail"><dt data-top="40">Role</dt><dd data-top="60">Design</dd></div></dl>';
+  const incoming = railPage(win, `<hr class="project-rail__rule" data-top="10" data-h="1"><nav class="project-rail__outline">${rows}</nav>`);
   const transition = await arrive(win, incoming);
   const link = doc.querySelector('a[href="#a"]'); let clicks = 0; link.addEventListener('click', () => clicks++);
   const before = link.innerHTML;
   transition.finish();
-  expect(lines(doc).map((l: any) => l.textContent)).toEqual(['On this', 'One', 'two', 'three', 'Role', 'Design']);
-  expect(animations.map((a) => a.options.delay)).toEqual([0, 50, 50, 50, 100, 150]);
+  expect(lines(doc).map((l: any) => l.textContent)).toEqual(['One', 'two', 'three', 'Role', 'Design']);
+  expect(animations.map((a) => a.options.delay)).toEqual([0, 50, 50, 50, 50, 100, 150, 150]);
+  expect(animations[0].element.className).toBe('project-rail__rule');
+  expect(animations[0].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+  expect(animations[1].element.className).toBe('site-outline__list');
+  expect(animations[1].keyframes).toEqual([{ borderInlineStartColor: 'transparent' }]);
+  expect(animations[6].element.className).toBe('project-rail__detail');
+  expect(animations[6].keyframes).toEqual([{ borderBottomColor: 'transparent' }]);
   expect(doc.querySelector('a[href="#b"]').querySelector('.site-rail-line')).toBeNull();
   expect(doc.querySelector('a[href="#a"]')).toBe(link);
   link.click(); expect(clicks).toBe(1);
@@ -157,6 +163,10 @@ test('rail lines are hidden by opacity on rail detail text only, with a layout-p
   const rule = css.slice(css.indexOf('html[data-site-rail-lines]'), css.indexOf('.site-rail-line'));
   expect(rule).toContain('opacity: 0');
   expect(rule).not.toContain('data-site-title');
+  expect(rule).not.toContain('site-heading');
+  expect(rule).toMatch(/project-rail__rule\s*\{\s*opacity:\s*0/);
+  expect(rule).toMatch(/project-rail__detail\s*\{\s*border-bottom-color:\s*transparent/);
+  expect(rule).toMatch(/site-outline__list\s*\{\s*border-inline-start-color:\s*transparent/);
   expect(css).not.toContain('site-rail-bucket');
   // Safari does not apply filter to plain inline boxes; inline-block + nowrap holds one already-wrapped line unchanged. Real Safari rendering still needs a manual check.
   expect(css).toMatch(/\.site-rail-line\s*\{\s*display:\s*inline-block;\s*white-space:\s*nowrap;/);
