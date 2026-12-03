@@ -134,7 +134,12 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     });
     morphedSlides = [];
     if (frame) {
-      if (frame.hasAttribute('data-morphing')) frame.removeAttribute('data-morphing');
+      if (frame.hasAttribute('data-morphing')) {
+        // The clip already drew the corners; restore the media radius without replaying its transition.
+        frame.setAttribute('data-morph-settle', '');
+        frame.removeAttribute('data-morphing');
+        requestAnimationFrame(() => requestAnimationFrame(() => frame.removeAttribute('data-morph-settle')));
+      }
       if (frame.style.width) frame.style.width = '';
       if (frame.style.height) frame.style.height = '';
       if (frame.style.aspectRatio) frame.style.aspectRatio = '';
