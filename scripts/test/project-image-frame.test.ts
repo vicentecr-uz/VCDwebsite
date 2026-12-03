@@ -88,3 +88,13 @@ test('hover crops inherit the desktop crop while authored metadata stays sparse'
     desktop: { aspect: '16:9', cx: 0.3, cy: 0.6, w: 1.2 },
   });
 });
+
+test('listing cover edit attrs honour the supplied default aspects', async () => {
+  const { listingCoverDevEditAttrs } = await import('../../src/lib/projectImageFrame');
+  const ratios = { desktop: '16:9', tablet: '16:10', mobile: '1:1' };
+  const attrs = listingCoverDevEditAttrs('demo', 'home', { image: 'cover.jpg' }, ratios);
+  assert.deepEqual(JSON.parse(attrs['data-dev-listing-default-aspects']), ratios);
+  assert.equal(JSON.parse(attrs['data-dev-image-variants']).desktop.aspect, '16:9');
+  const fallback = listingCoverDevEditAttrs('demo', 'home', { image: 'cover.jpg' });
+  assert.equal(JSON.parse(fallback['data-dev-listing-default-aspects']).desktop, '4:3');
+});

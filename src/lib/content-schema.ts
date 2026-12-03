@@ -106,6 +106,7 @@ const stylesExamples = object.extend({
 });
 export type StylesExamples = z.infer<typeof stylesExamples>;
 
+const stageRatio = text.regex(/^\d+(\.\d+)?:\d+(\.\d+)?$/);
 const document = object.extend({
   schemaVersion: version,
   title: text.optional(),
@@ -115,6 +116,7 @@ const document = object.extend({
   outline: z.array(object).optional(),
   introHeight: number.optional(),
   trailingSpacing: responsive(text).optional(),
+  stageRatio: object.extend({ desktop: stageRatio.optional(), tablet: stageRatio.optional(), mobile: stageRatio.optional() }).optional(),
 });
 const stage = object.extend({
   mode: z.enum(['image', 'video', 'sequence']),

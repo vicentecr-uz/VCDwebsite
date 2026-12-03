@@ -1,9 +1,10 @@
 ---
 import type { SiteIndexEntry } from '../../lib/siteIndex';
+import type { ImageVariants, ImageViewport } from '../../lib/responsiveImage';
 import { projectImage, projectImageTier } from '../../lib/images';
 import { isPlaceholderCoverSrc } from '../../lib/placeholderCover.mjs';
 import { normalizeImageVariants, responsiveImageStyle } from '../../lib/responsiveImage';
-import { hasCropVariants, imageSourceDims, joinMediaStyles, listingCoverDefaultAspects, listingCoverDevEditAttrs } from '../../lib/projectImageFrame';
+import { hasCropVariants, imageSourceDims, joinMediaStyles, listingCoverDevEditAttrs } from '../../lib/projectImageFrame';
 import { imageAppearanceAttrs } from '../../lib/imageAppearance.mjs';
 import '../../styles/project.css';
 import '../../styles/site.css';
@@ -11,25 +12,32 @@ import '../../styles/home.css';
 
 interface Props {
   entries: SiteIndexEntry[];
+  ratios: Record<ImageViewport, string>;
 }
 
-const { entries } = Astro.props;
+const { entries, ratios } = Astro.props;
 const dev = import.meta.env.DEV;
 
 const videoSrc = (value: string) => /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(value) ? value : projectImage(value);
 
 const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
   const cover = !isPlaceholderCoverSrc(listing.image);
-  const cropped = cover && hasCropVariants(listing.variants);
+  const stageVariants: ImageVariants = Object.fromEntries(
+    Object.entries(listing.variants ?? {}).map(([viewport, variant]) => {
+      const { aspect: _aspect, aspectRatio: _aspectRatio, ...rest } = variant ?? {};
+      return [viewport, rest];
+    }),
+  );
+  const cropped = cover && hasCropVariants(stageVariants);
   const srcDims = imageSourceDims(listing);
   const variants = cropped
-    ? normalizeImageVariants(listing.variants, listingCoverDefaultAspects(grid), srcDims)
+    ? normalizeImageVariants(stageVariants, ratios, srcDims)
     : undefined;
   return {
     slug,
     grid,
     editAttrs: dev && cover
-      ? { ...listingCoverDevEditAttrs(slug, grid, listing), 'data-dev-listing-cover': grid, 'data-dev-listing-slug': slug }
+      ? { ...listingCoverDevEditAttrs(slug, grid, { ...listing, variants: stageVariants }, ratios), 'data-dev-listing-cover': grid, 'data-dev-listing-slug': slug }
       : undefined,
     title,
     dateLabel,

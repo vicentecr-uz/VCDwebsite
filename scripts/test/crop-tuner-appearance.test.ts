@@ -5,6 +5,7 @@ import { bindImageReplaceControls } from '../../src/lib/imageReplaceControls';
 import { devEditPendingId, withDevEditTarget, canConvertCarouselToImage, canConvertImageToCarousel } from '../../src/scripts/devEditTarget';
 import { imageGridConstrainedStyle, imageHasWidthConstraint, resolveImageGridConstrained, normalizeImageVariants, coverWidthFraction } from '../../src/lib/responsiveImage';
 import { projectImage } from '../../src/lib/images';
+import { homeStageRatioVars } from '../../src/lib/homeStageRatio.mjs';
 import { syncLightboxImage } from '../../src/lib/imageLightbox';
 import { setImageVariantSetting, resetImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload } from '../../src/lib/imageVariantInheritance';
 import { normalizeImageBackground } from '../../src/lib/imageBackground.mjs';
@@ -38,7 +39,7 @@ function setup(target: string, hosted = false) {
       <div data-crop-preview><div class="tapico-crop-tuner__preview-clip"><img data-crop-image src="/images/a.jpg"></div></div>
       <div data-crop-background-wrap><input data-crop-background><button data-crop-background-swatch></button><button data-crop-background-none></button><div data-crop-background-picker></div></div>
       <div data-crop-appearance-wrap hidden>${toggle('data-crop-outline')}${toggle('data-crop-rounded')}</div>
-      <select data-crop-aspect-ratio>${options(['original', '4:3', '1:1'])}</select>
+      <select data-crop-aspect-ratio>${options(['original', '4:3', '16:9', '1:1'])}</select>
       <div data-crop-width-constrain-wrap><select data-crop-width-constrain>${options(['100', '80'])}</select></div>
       <div data-crop-height-constrain-wrap><select data-crop-max-vh>${options(['', '80'])}</select></div>
       <input data-crop-zoom type="range" min="0.1" max="1" value="1"><output data-crop-zoom-output></output>
@@ -68,7 +69,7 @@ function setup(target: string, hosted = false) {
     getComputedStyle: win.getComputedStyle.bind(win), localStorage: win.localStorage, fetch: async () => ({ ok: true, json: async () => ({}) }),
     bindImageReplaceControls, devEditPendingId, withDevEditTarget, canConvertCarouselToImage, canConvertImageToCarousel,
     imageGridConstrainedStyle, imageHasWidthConstraint, resolveImageGridConstrained, normalizeImageVariants, coverWidthFraction,
-    projectImage, syncLightboxImage, setImageVariantSetting, resetImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload,
+    projectImage, homeStageRatioVars, syncLightboxImage, setImageVariantSetting, resetImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload,
     normalizeImageBackground, applyImageAppearance, IMAGE_APPEARANCE_DEFAULTS, readImageAppearance, isAcceptedImageFile,
     isPlaceholderSrc, syncImageSourceDims, syncPlaceholderState, cancelImagePreviewUpgrade, bindFitPlaceholderLabel,
     pageHistory, registerHistoryScope, createImageCropStage: (options: any) => createImageCropStage({ ...options, document }), cropResizeHeight, createCropWheelPanGain, createCropWheelZoomGain,
@@ -130,4 +131,64 @@ test('crop tuner: hosted commit stages the appearance payload without closing th
   expect(h.pending.at(-1).payload).toMatchObject({ outline: true, rounded: true });
   expect(h.panel.hidden).toBe(false);
   expect(h.errors).toEqual([]);
+});
+
+const stageFixture = (extra = '') => `<div class="home-columns" data-home-stage-ratio='{"desktop":"4:3","tablet":"16:10","mobile":"16:10"}'><div class="home-stage__slide"><figure class="home-stage__media" data-dev-image-target data-dev-document="s" data-dev-image-path='["listings","home"]' data-dev-listing-cover="home" data-dev-listing-default-aspects='{"desktop":"4:3","tablet":"16:10","mobile":"16:10"}' ${extra}><img src="/images/a.jpg"></figure></div></div><main data-page-document="home-index"></main>`;
+
+function openStage() {
+  const h = setup(stageFixture());
+  h.panel.hidden = false;
+  h.win.dispatchEvent(new h.win.CustomEvent('vcd:dev-edit-open', { detail: { panel: h.panel, trigger: h.el } }));
+  const select = h.document.querySelector('[data-crop-aspect-ratio]') as HTMLSelectElement;
+  const root = h.document.querySelector('.home-columns') as HTMLElement;
+  const choose = (value: string) => { select.value = value; select.dispatchEvent(new h.win.Event('change')); };
+  return { ...h, select, root, choose };
+}
+
+test('crop tuner: stage aspect writes the page ratio, not a per-image aspect', () => {
+  const h = openStage();
+  h.choose('16:9');
+  const ratio = JSON.parse(h.root.dataset.homeStageRatio!);
+  expect(Object.values(ratio)).toContain('16:9');
+  const name = Object.keys(ratio).find((key) => ratio[key] === '16:9')!;
+  expect(h.root.style.getPropertyValue(`--home-stage-ratio-${name}`)).toBe('16 / 9');
+  (h.document.querySelector('[data-crop-save]') as HTMLElement).click();
+  const layout = h.pending.find((item) => item.kind === 'layout-field');
+  expect(layout.payload).toMatchObject({ document: 'home-index', path: ['stageRatio'] });
+  expect(layout.payload.value[name]).toBe('16:9');
+  const crop = h.pending.find((item) => item.kind === 'crop');
+  for (const variant of Object.values(crop.payload.variants ?? {}) as any[]) expect(variant.aspect).toBeUndefined();
+  layout.revert();
+  expect(JSON.parse(h.root.dataset.homeStageRatio!)[name]).not.toBe('16:9');
+  expect(h.errors).toEqual([]);
+});
+
+test('crop tuner: Revert restores the stage ratio var', () => {
+  const h = openStage();
+  h.choose('16:9');
+  const before = JSON.parse(h.root.dataset.homeStageRatio!);
+  const name = Object.keys(before).find((key) => before[key] === '16:9')!;
+  (h.document.querySelector('[data-crop-revert]') as HTMLElement).click();
+  expect(JSON.parse(h.root.dataset.homeStageRatio!)[name]).not.toBe('16:9');
+  expect(h.root.style.getPropertyValue(`--home-stage-ratio-${name}`)).not.toBe('16 / 9');
+});
+
+test('crop tuner: stage rejects the original ratio', () => {
+  const h = openStage();
+  h.choose('original');
+  expect(h.pending.some((item) => item.kind === 'layout-field')).toBe(false);
+  expect((h.select.querySelector('option[value="original"]') as HTMLOptionElement).disabled).toBe(true);
+});
+
+test('crop tuner: a non-stage target still authors its aspect', () => {
+  const h = setup('<figure class="project-media project-cropped" data-dev-image-target data-dev-document="d" data-dev-image-path=\'["s",0]\'><img src="/images/a.jpg"></figure>');
+  h.panel.hidden = false;
+  h.win.dispatchEvent(new h.win.CustomEvent('vcd:dev-edit-open', { detail: { panel: h.panel, trigger: h.el } }));
+  const select = h.document.querySelector('[data-crop-aspect-ratio]') as HTMLSelectElement;
+  select.value = '16:9';
+  select.dispatchEvent(new h.win.Event('change'));
+  (h.document.querySelector('[data-crop-save]') as HTMLElement).click();
+  expect(h.pending.some((item) => item.kind === 'layout-field')).toBe(false);
+  const crop = h.pending.find((item) => item.kind === 'crop');
+  expect((Object.values(crop.payload.variants) as any[]).some((variant) => variant.aspect === '16:9')).toBe(true);
 });

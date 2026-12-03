@@ -99,6 +99,7 @@ export type PageDocument = {
   introHeight?: number;
   introParagraphs?: string[];
   trailingSpacing?: ProjectStackSpacing;
+  stageRatio?: Partial<Record<'desktop' | 'tablet' | 'mobile', string>>;
   sections: Array<Record<string, unknown>>;
   outline?: Array<Record<string, unknown>>;
 };

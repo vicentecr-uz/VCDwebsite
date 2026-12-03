@@ -248,8 +248,8 @@ export function listingCoverDevEditAttrs(
     srcHeight?: unknown;
     mobileInset?: boolean;
   },
+  defaultAspects: Record<ImageViewport, string> = listingCoverDefaultAspects(grid),
 ): Record<string, string> {
-  const defaultAspects = listingCoverDefaultAspects(grid);
   const srcDims = imageSourceDims(item);
   const seedCoverVariants = normalizeImageVariants(item.variants, defaultAspects, srcDims);
   const seededHoverVariants = seedHoverVariants(seedCoverVariants, item.hoverVariants, null);

@@ -232,3 +232,31 @@ test('paragraph wrapping and right-indent runs survive the batch Save endpoint a
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('home stage ratio saves only on home-index as a flat stageRatio object', async () => {
+  const previous = process.cwd();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-content-stage-ratio-'));
+  const directory = path.join(root, 'src/content/pages');
+  await mkdir(directory, { recursive: true });
+  await writeFile(path.join(directory, 'home-index.json'), JSON.stringify({ sections: [] }));
+  await writeFile(path.join(directory, 'about.json'), JSON.stringify({ sections: [] }));
+  process.chdir(root);
+  try {
+    const save = async (document, path_, value) => {
+      const result = response();
+      await writer('content-batch-dev-writer')(request({ spacing: [{ document, path: path_, value }] }), result, () => {});
+      return (await result.done).status;
+    };
+    const value = { desktop: '16:9', tablet: '16:10', mobile: '1:1' };
+    assert.equal(await save('home-index', ['stageRatio'], value), 200);
+    assert.deepEqual(JSON.parse(await readFile(path.join(directory, 'home-index.json'), 'utf8')).stageRatio, value);
+    assert.equal(await save('about', ['stageRatio'], value), 400);
+    assert.equal(await save('home-index', ['stageRatio', 'desktop'], '16:9'), 400);
+    assert.equal(await save('home-index', ['stageRatio'], { desktop: 'original' }), 400);
+    assert.equal(await save('home-index', ['stageRatio'], { desktop: '16:9', wide: '2:1' }), 400);
+    assert.equal(await save('home-index', ['stageRatio'], {}), 400);
+  } finally {
+    process.chdir(previous);
+    await rm(root, { recursive: true, force: true });
+  }
+});

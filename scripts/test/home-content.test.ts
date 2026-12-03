@@ -33,3 +33,8 @@ test('validates the optional stage media of a listing', () => {
   assert.throws(() => validateProjectDocument(project({ mode: 'sequence', video: 'clip.mp4', delay: 5 }), 'sample.json'), /sample\.json: listings\.home\.stage\.delay/);
   assert.throws(() => validateProjectDocument(project({ mode: 'sequence', video: 'clip.mp4', delay: 0.2 }), 'sample.json'), /sample\.json: listings\.home\.stage\.delay/);
 });
+
+test('validates the optional page stage ratio', () => {
+  validatePageDocument({ sections: [], stageRatio: { desktop: '16:9' } }, 'home-index.json');
+  assert.throws(() => validatePageDocument({ sections: [], stageRatio: { desktop: 'wide' } }, 'home-index.json'), /home-index\.json: stageRatio\.desktop/);
+});

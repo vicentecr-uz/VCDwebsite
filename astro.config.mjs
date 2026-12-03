@@ -66,6 +66,7 @@ import {
   generateTokenBlock,
   applyTokenBlock,
 } from './scripts/build-tokens.mjs';
+import { homeStageRatioChangeError } from './src/lib/homeStageRatio.mjs';
 import { canonicalizeProjectStackSpacing, isProjectStackSpacingPath } from './src/lib/projectStackSpacing.js';
 import { awardBlockSizeWriter } from './scripts/award-block-size-writer.mjs';
 import { carouselDragTuningWriter } from './scripts/carousel-drag-tuning-writer.mjs';
@@ -1458,11 +1459,15 @@ function contentBatchDevWriter() {
               && Number.isInteger(value)
               && value >= 0
               && value <= 1000;
+            const validStageRatio = field === 'stageRatio'
+              && resolved?.path?.length === 1
+              && documentKey === 'home-index'
+              && !homeStageRatioChangeError(value);
             if (
               !resolved ||
               !Array.isArray(resolved.path) ||
               resolved.path.length > 8 ||
-              (!validSpacing && !validIntroHeight && !validMaxLines) ||
+              (!validSpacing && !validIntroHeight && !validMaxLines && !validStageRatio) ||
               !isSafeContentPath(resolved.path)
             ) {
               send(400, { error: 'One or more layout fields are not editable.' });
