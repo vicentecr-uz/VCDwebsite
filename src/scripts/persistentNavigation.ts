@@ -154,7 +154,6 @@ export function installPersistentNavigation(hooks: Hooks) {
     window.dispatchEvent(new Event('vcd:intro-layout-ready'));
     const silent = skipVeil;
     skipVeil = false;
-    root.removeAttribute('data-site-veil');
     if (!root.hasAttribute('data-site-transition')) { queueMicrotask(() => hooks.reveal(silent)); return; }
     dropReveal();
     pendingReveal = () => { dropReveal(); hooks.reveal(silent); };

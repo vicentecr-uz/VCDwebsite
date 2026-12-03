@@ -1,4 +1,4 @@
-import { createPageScope } from './pageLifecycle';
+import { afterSiteTransition, createPageScope } from './pageLifecycle';
 
 import {
   matchCarouselViewport,
@@ -1042,11 +1042,22 @@ function queryCarouselsIn(root: ParentNode): HTMLElement[] {
 }
 
 export function bindProjectImageCarousels(root: ParentNode = document): void {
-  queryCarouselsIn(root).forEach(initCarousel);
+  let cancelDeferred: (() => void) | undefined;
+  const first = () => queryCarouselsIn(root).forEach(initCarousel);
+  if (root === document) cancelDeferred = afterSiteTransition(() => { cancelDeferred = undefined; first(); });
+  else first();
   if (refreshBound) return;
   refreshBound = true;
-  document.addEventListener('astro:page-load', () => bindProjectImageCarousels());
+  document.addEventListener('astro:page-load', () => {
+    cancelDeferred?.();
+    cancelDeferred = afterSiteTransition(() => {
+      cancelDeferred = undefined;
+      bindProjectImageCarousels();
+    });
+  });
   document.addEventListener('astro:before-swap', () => {
+    cancelDeferred?.();
+    cancelDeferred = undefined;
     registry.forEach((carousel, block) => { carousel.scope.destroy(); delete block.dataset.carouselInitialized; });
     registry.clear();
   });

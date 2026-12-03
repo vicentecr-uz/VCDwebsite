@@ -146,16 +146,31 @@ function bindCaption(caption: HTMLElement): { cleanup: () => void; refresh: () =
 /** Sample cover pixels under each overlay caption; set `data-media-ground` per caption. */
 export function bindCaptionMediaInk(): () => void {
   const bindings = new Map<HTMLElement, { cleanup: () => void; refresh: () => void }>();
+  const watched = new Set<HTMLElement>();
+  const near = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      const caption = target as HTMLElement;
+      if (!isIntersecting || bindings.has(caption) || !caption.isConnected) continue;
+      near.unobserve(caption);
+      watched.delete(caption);
+      bindings.set(caption, bindCaption(caption));
+    }
+  }, { rootMargin: '50% 0px' });
 
   const bindMissing = () => {
     document.querySelectorAll<HTMLElement>('.project-caption').forEach((caption) => {
-      if (isBelow(caption)) return;
-      if (bindings.has(caption)) return;
-      bindings.set(caption, bindCaption(caption));
+      if (isBelow(caption) || bindings.has(caption) || watched.has(caption)) return;
+      watched.add(caption);
+      near.observe(caption);
     });
   };
 
   const unbindStale = () => {
+    for (const caption of watched) {
+      if (caption.isConnected) continue;
+      near.unobserve(caption);
+      watched.delete(caption);
+    }
     for (const [caption, binding] of bindings) {
       if (caption.isConnected) continue;
       binding.cleanup();
@@ -181,6 +196,8 @@ export function bindCaptionMediaInk(): () => void {
     window.removeEventListener('vcd:dev-pending-upsert', onRefresh);
     window.removeEventListener('vcd:dev-frame-changed', onRefresh);
     bodyObserver.disconnect();
+    near.disconnect();
+    watched.clear();
     bindings.forEach(({ cleanup }) => cleanup());
     bindings.clear();
   };

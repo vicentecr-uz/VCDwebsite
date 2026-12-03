@@ -1,6 +1,5 @@
-import { createPageScope } from './pageLifecycle';
+import { afterSiteTransition, createPageScope } from './pageLifecycle';
 const videoScopes = new WeakMap<HTMLVideoElement, ReturnType<typeof createPageScope>>();
-import 'media-chrome';
 import type { MediaVolumeRange } from 'media-chrome';
 import playIcon from 'lucide-static/icons/play.svg?raw';
 import pauseIcon from 'lucide-static/icons/pause.svg?raw';
@@ -428,11 +427,22 @@ let bound = false;
 export function bindProjectVideoControls(): void {
   if (bound) return;
   bound = true;
-  const boot = () => enhanceProjectVideos();
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
-  else boot();
-  document.addEventListener('astro:page-load', boot);
+  const boot = () => {
+    void import('media-chrome').then(() => enhanceProjectVideos());
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => afterSiteTransition(boot), { once: true });
+  else afterSiteTransition(boot);
+  let cancelDeferred: (() => void) | undefined;
+  document.addEventListener('astro:page-load', () => {
+    cancelDeferred?.();
+    cancelDeferred = afterSiteTransition(() => {
+      cancelDeferred = undefined;
+      boot();
+    });
+  });
   document.addEventListener('astro:before-swap', () => {
+    cancelDeferred?.();
+    cancelDeferred = undefined;
     document.querySelectorAll<HTMLVideoElement>('video[data-project-inline-video]').forEach((video) => videoScopes.get(video)?.destroy());
   });
   window.addEventListener('resize', () => {
@@ -448,7 +458,7 @@ export function bindProjectVideoControls(): void {
   new MutationObserver((records) => {
     for (const record of records) {
       for (const node of record.addedNodes) {
-        if (node instanceof Element && node.isConnected) enhanceProjectVideos(node);
+        if (node instanceof Element && node.isConnected && !document.documentElement.hasAttribute('data-site-transition')) enhanceProjectVideos(node);
       }
       for (const node of record.removedNodes) {
         if (node instanceof HTMLVideoElement && !node.isConnected) { node.pause(); videoScopes.get(node)?.destroy(); }

@@ -205,6 +205,8 @@ function codeReferences(contents) {
   const refs = [];
   for (const match of contents.matchAll(/url\(\s*["']?([^"')\s]+)["']?\s*\)/gi)) refs.push(match[1]);
   for (const match of contents.matchAll(/(['"`])([^'"`\n]+)\1/g)) refs.push(match[2]);
+  // Quote pairing drifts past multi-line template strings, so dynamic imports are matched on their own.
+  for (const match of contents.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) refs.push(match[1]);
   return refs;
 }
 

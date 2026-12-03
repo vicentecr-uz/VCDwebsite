@@ -1,3 +1,4 @@
+import { afterSiteTransition } from '../lib/pageLifecycle';
 import type { SiteAnnotation } from '../lib/siteAnnotations';
 
 type TextAnchor = NonNullable<SiteAnnotation['anchor']>;
@@ -242,8 +243,17 @@ window.addEventListener('resize', schedule, { signal: lifecycle.signal });
 document.addEventListener('scroll', schedule, { capture: true, passive: true, signal: lifecycle.signal });
 document.addEventListener('load', schedule, { capture: true, signal: lifecycle.signal });
 window.addEventListener('vcd:site-annotations-changed', schedule, { signal: lifecycle.signal });
-document.addEventListener('astro:page-load', bind, { signal: lifecycle.signal });
+let cancelDeferred: (() => void) | undefined;
+document.addEventListener('astro:page-load', () => {
+  cancelDeferred?.();
+  cancelDeferred = afterSiteTransition(() => {
+    cancelDeferred = undefined;
+    bind();
+  });
+}, { signal: lifecycle.signal });
 document.addEventListener('astro:before-swap', () => {
+  cancelDeferred?.();
+  cancelDeferred = undefined;
   resizeObserver?.disconnect(); mutationObserver?.disconnect();
   cancelAnimationFrame(frame); frame = 0;
 }, { signal: lifecycle.signal });

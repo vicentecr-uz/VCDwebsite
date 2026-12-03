@@ -36,24 +36,56 @@ export function createPageScope() {
   return scope;
 }
 
+const deferred: Array<() => void> = [];
+let draining = false;
+
+// Release queued work one task at a time so the end of a transition is not one long block.
+function drainDeferred() {
+  const next = deferred.shift();
+  if (!next) { draining = false; return; }
+  const step = () => { try { next(); } finally { drainDeferred(); } };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(step, { timeout: 100 });
+  else setTimeout(step, 0);
+}
+
+function startDraining() {
+  if (draining) return;
+  draining = true;
+  drainDeferred();
+}
+
+export function afterSiteTransition(callback: () => void) {
+  if (!document.documentElement.hasAttribute('data-site-transition')) {
+    callback();
+    return () => {};
+  }
+  let cancelled = false;
+  const task = () => { if (!cancelled) callback(); };
+  deferred.push(task);
+  const release = () => { document.removeEventListener('site:transition-end', release); startDraining(); };
+  document.addEventListener('site:transition-end', release);
+  return () => {
+    cancelled = true;
+    const i = deferred.indexOf(task);
+    if (i >= 0) deferred.splice(i, 1);
+  };
+}
+
 export function onPageLoad(mount: () => void | Cleanup) {
   let main: Element | null | undefined;
   let cleanup: void | Cleanup;
+  let cancelPending = () => {};
   const unmount = () => {
-    document.removeEventListener('site:transition-end', boot);
+    cancelPending();
     cleanup?.(); cleanup = undefined; main = undefined;
   };
   const boot = () => {
-    document.removeEventListener('site:transition-end', boot);
     const next = document.getElementById('main-content');
     if (main === next) return;
     unmount(); main = next; cleanup = mount();
   };
-  const load = () => {
-    if (document.documentElement.hasAttribute('data-site-transition')) document.addEventListener('site:transition-end', boot);
-    else boot();
-  };
-  boot();
+  const load = () => { cancelPending(); cancelPending = afterSiteTransition(boot); };
+  load();
   document.addEventListener('astro:page-load', load);
   document.addEventListener('astro:before-swap', unmount);
   return () => {

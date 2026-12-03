@@ -614,7 +614,8 @@ test('narrow site navigation covers on the tap, skips the view transition and re
   expect(f.doc.documentElement.hasAttribute('data-site-veil')).toBe(true);
   await f.swap();
   expect(f.log).toEqual(['cover', 'load', 'skip', 'reveal:false']);
-  expect(f.doc.documentElement.hasAttribute('data-site-veil')).toBe(false);
+  // The veil attribute is cleared by the reveal hook (Layout), not by the swap.
+  expect(f.doc.documentElement.hasAttribute('data-site-veil')).toBe(true);
   expect(f.doc.getElementById('main-content')?.textContent).toBe('About');
 });
 
