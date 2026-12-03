@@ -2,6 +2,7 @@ import type { TransitionBeforePreparationEvent } from 'astro:transitions/client'
 import { sitePageKind } from '../lib/persistentPageSwap';
 import { readImageAppearance } from '../lib/imageAppearance.mjs';
 import { playRailLines } from './railLines';
+import { loadedPreviews } from '../lib/imagePreviewUpgrade';
 
 const READY_LIMIT_MS = 400;
 const PRELOAD_IMAGE_LIMIT = 8;
@@ -153,7 +154,18 @@ if (typeof document !== 'undefined') {
   document.addEventListener('focus', warmLink, true);
 }
 
+// A preview this session already loaded is in the memory cache: show it now instead of the LQIP and its upgrade.
+const useLoadedPreviews = (doc: Document) => {
+  for (const image of doc.querySelectorAll<HTMLImageElement>('img[data-image-preview]')) {
+    const preview = new URL(image.dataset.imagePreview!, document.baseURI).href;
+    if (!loadedPreviews.has(preview)) continue;
+    image.src = preview;
+    image.removeAttribute('data-image-preview');
+  }
+};
+
 function destinationReady(doc: Document, kind: string, project: string) {
+  useLoadedPreviews(doc);
   const shell = doc.querySelector('[data-page-shell]');
   const waits: Promise<unknown>[] = [];
   if (shell && document.fonts?.load) {

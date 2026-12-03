@@ -1,3 +1,6 @@
+/** Preview URLs fully loaded this session; the persistent page keeps them in memory across navigations. */
+export const loadedPreviews = new Set<string>();
+
 export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImageElement) => void } = {}) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -472,6 +475,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
         if (!hi.complete || !hi.naturalWidth) { fail(); return; }
         if (!settle() || !current(img, preview) || previewStates.get(img) !== attemptState) return;
         previewLoaded.set(img, preview);
+        loadedPreviews.add(hi.src);
         delete img.dataset.imagePreviewUpgrading;
         attemptState.retryReady = true;
         trySwap(img);
