@@ -49,9 +49,9 @@ test('outgoing lines start 60ms apart in wave order, capped to a 240ms span', ()
   expect(startedBy(61, 1, 5)).toBe(true);
   expect(startedBy(120, 2, 5)).toBe(false);
   expect(startedBy(121, 2, 5)).toBe(true);
-  expect(startedBy(120, 8, 9)).toBe(false);
-  expect(startedBy(121, 8, 9)).toBe(true);
-  expect(startedBy(30, 8, 9)).toBe(false);
+  expect(startedBy(240, 8, 9)).toBe(false);
+  expect(startedBy(241, 8, 9)).toBe(true);
+  expect(startedBy(60, 2, 9)).toBe(false);
   expect(startedBy(1, 0, 1)).toBe(true);
   expect(startedBy(1, 0, 9)).toBe(true);
 });
