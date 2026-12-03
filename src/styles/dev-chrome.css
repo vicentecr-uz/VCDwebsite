@@ -325,7 +325,7 @@
   }
 }
 
-.dev-field:hover:not(.dev-field--quiet):not(:has(:disabled, [aria-disabled='true'])) .dev-field__value {
+.dev-field:hover:not(.dev-field--quiet):not(:has(:is(input, select, textarea, button):disabled, [aria-disabled='true'])) .dev-field__value {
   background: var(--comp-button-soft-container-hover);
 }
 
@@ -333,7 +333,7 @@
   opacity: var(--dev-opacity-disabled);
 }
 
-.dev-field:has(:disabled, [aria-disabled='true']) :where(.dev-field__value, .dev-field__value *) {
+.dev-field:has(:is(input, select, textarea, button):disabled, [aria-disabled='true']) :where(.dev-field__value, .dev-field__value *) {
   cursor: not-allowed;
 }
 
