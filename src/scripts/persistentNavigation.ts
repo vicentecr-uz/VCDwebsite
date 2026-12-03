@@ -19,6 +19,11 @@ export function installPersistentNavigation(hooks: Hooks) {
   let preserveTitleMotion = false;
   let siteTransition: Awaited<ReturnType<typeof prepareSiteTransition>> | undefined;
   let viewing: typeof siteTransition;
+  let pendingReveal: (() => void) | undefined;
+  const dropReveal = () => {
+    if (pendingReveal) document.removeEventListener('site:transition-end', pendingReveal);
+    pendingReveal = undefined;
+  };
   const root = document.documentElement;
   const headerVisibleForTitleMotion = () => {
     const header = document.querySelector<HTMLElement>('.site-header');
@@ -43,6 +48,7 @@ export function installPersistentNavigation(hooks: Hooks) {
   };
   document.addEventListener('astro:before-preparation', ((event: TransitionBeforePreparationEvent) => {
     if (event.defaultPrevented) return;
+    dropReveal();
     navigation = event;
     swapped = false;
     siteTransition = undefined;
@@ -145,8 +151,9 @@ export function installPersistentNavigation(hooks: Hooks) {
     window.dispatchEvent(new Event('vcd:intro-layout-ready'));
     const silent = skipVeil;
     skipVeil = false;
-    const transition = siteTransition;
-    if (transition) requestAnimationFrame(() => requestAnimationFrame(transition.settle));
-    queueMicrotask(() => hooks.reveal(silent));
+    if (!root.hasAttribute('data-site-transition')) { queueMicrotask(() => hooks.reveal(silent)); return; }
+    dropReveal();
+    pendingReveal = () => { dropReveal(); hooks.reveal(silent); };
+    document.addEventListener('site:transition-end', pendingReveal);
   });
 }

@@ -10,12 +10,6 @@ html[data-site-masthead-veiled] [data-site-masthead] {
   view-transition-name: root;
 }
 
-html[data-site-transition-hold]::view-transition-group(*),
-html[data-site-transition-hold]::view-transition-old(*),
-html[data-site-transition-hold]::view-transition-new(*) {
-  animation-play-state: paused !important;
-}
-
 @keyframes site-fade-out {
   to { opacity: 0; }
 }

@@ -418,13 +418,28 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     if (stageDirty() && event.detail) event.detail.dirty = true;
   }) as EventListener);
 
+  const morphPanel = (update: () => void) => {
+    const view = panel.ownerDocument.defaultView ?? window;
+    const from = panel.getBoundingClientRect().height;
+    const maxHeight = panel.style.maxHeight;
+    update();
+    panel.style.maxHeight = '';
+    const em = Number.parseFloat(view.getComputedStyle(panel).fontSize) || 16;
+    const to = Math.min(panel.getBoundingClientRect().height, view.innerHeight - 2 * em);
+    panel.style.maxHeight = maxHeight;
+    if (Math.abs(to - from) < 1 || view.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timing = { duration: 250, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' };
+    panel.animate({ height: [`${from}px`, `${to}px`], maxHeight: [`${from}px`, `${to}px`] }, timing);
+    root?.animate({ opacity: [0, 1] }, { duration: 250, easing: 'ease' });
+  };
+
   modeButtons.forEach((button) => {
     scope.listen(button, 'click', () => {
       const mode = button.dataset.stageMediaMode as StageMode;
-      change((draft) => {
+      morphPanel(() => change((draft) => {
         draft.mode = mode;
         if (mode === 'sequence') draft.delaySet = true;
-      }, 'Change stage media');
+      }, 'Change stage media'));
     });
   });
 

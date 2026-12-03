@@ -1,6 +1,8 @@
 ---
 import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
 import { siteIndexEntries, type SiteIndexGrid } from '../../lib/siteIndex';
+import { loadPageDocument, type PageDocumentKey } from '../../lib/projects';
+import { isPlaceholderCoverSrc } from '../../lib/placeholderCover.mjs';
 import SiteAnnotationLayer from '../project/SiteAnnotationLayer.astro';
 import HomeRowDevControls from './HomeRowDevControls.astro';
 import Button from '../ui/Button.astro';
@@ -21,6 +23,12 @@ interface Props {
 const { title, grid, documentKey, sectionPath, spacing = 'group', contentId, annotations } = Astro.props;
 const editable = import.meta.env.DEV && documentKey && sectionPath;
 const entries = siteIndexEntries(grid);
+const stageSlug = documentKey
+  ? loadPageDocument(documentKey as PageDocumentKey).sections
+    .filter((section) => section.type === 'projectList')
+    .flatMap((section) => siteIndexEntries(section.grid === 'play' ? 'play' : 'home'))
+    .find((entry) => !isPlaceholderCoverSrc(entry.listing.image))?.slug
+  : undefined;
 const headingId = `home-list-${contentId ?? grid}`;
 const dev = import.meta.env.DEV;
 const rowTemplate = '__template__';
@@ -49,7 +57,7 @@ const rows = dev
   <ul class="home-list__rows" role="list">
     {rows.map((entry) => {
       const row = (
-        <li data-site-row={entry.slug} data-status={entry.listing.status} data-dev-project-slug={dev ? entry.slug : undefined} data-dev-listing-full={dev ? String(Boolean(entry.listing.full)) : undefined}>
+        <li data-site-row={entry.slug} data-active={entry.slug === stageSlug ? '' : undefined} data-status={entry.listing.status} data-dev-project-slug={dev ? entry.slug : undefined} data-dev-listing-full={dev ? String(Boolean(entry.listing.full)) : undefined}>
           <a class="home-list__link" href={entry.href}>
             <span class="home-list__row">
               <span

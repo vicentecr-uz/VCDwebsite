@@ -190,7 +190,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
         animation: none;
         opacity: 0;
       }
-      html[data-theme='dark'], html[data-theme='dark'] body { background: #1f1f1f; }
+      html[data-theme='dark'], html[data-theme='dark'] body, html[data-theme='dark'] #transition-overlay { background: #1f1f1f; }
       :root { view-transition-name: none; }
       html[data-header-navigation] .site-header-slot { z-index: 110; }
       @keyframes transition-overlay-reveal {
@@ -198,6 +198,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
       }
     </style>
     <noscript set:html={'<style>#transition-overlay { animation: transition-overlay-reveal 0.5s cubic-bezier(0.55, 0.055, 0.675, 0.19) 5s forwards; }</style>'}></noscript>
+    <script is:inline>document.documentElement.setAttribute('data-site-masthead-veiled', '');</script>
     {showDevTools && (
       <script is:inline>
         try {
@@ -465,6 +466,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
               overlay.style.removeProperty('transition');
               overlay.hidden = true;
               overlay.dataset.vcdInitialReveal = 'complete';
+              document.documentElement.removeAttribute('data-site-masthead-veiled');
               mark('initial-fade-end');
               window.dispatchEvent(new Event('vcd:initial-reveal-complete'));
             };
@@ -848,6 +850,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
       window.addEventListener('vcd:initial-reveal-complete', () => {
         document.documentElement.removeAttribute('data-site-masthead-veiled');
       });
+      if (initialRevealState === 'complete') document.documentElement.removeAttribute('data-site-masthead-veiled');
 
       const revealWithoutVeil = () => {
         invalidate();

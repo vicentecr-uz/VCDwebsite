@@ -2,7 +2,6 @@ import type { TransitionBeforePreparationEvent } from 'astro:transitions/client'
 import { sitePageKind } from '../lib/persistentPageSwap';
 
 const READY_LIMIT_MS = 400;
-const HOLD_LIMIT_MS = 240;
 const PRELOAD_IMAGE_LIMIT = 8;
 
 const named = new Set<HTMLElement>();
@@ -91,23 +90,17 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     for (const item of event.newDocument.querySelectorAll('[data-site-stage] [data-stage-slide]')) item.toggleAttribute('data-active', item === showing);
   }
   await destinationReady(event.newDocument, to ?? '', project);
-  let holdTimer = 0;
-  const settle = () => {
-    if (active !== token) return;
-    window.clearTimeout(holdTimer);
-    root.removeAttribute('data-site-transition-hold');
-  };
   const finish = () => {
     if (active !== token) return;
-    settle();
     active = undefined;
     preloads = [];
     release();
     root.removeAttribute('data-site-transition');
     root.removeAttribute('data-site-direction');
     root.removeAttribute('data-site-transition-home');
+    document.dispatchEvent(new Event('site:transition-end'));
   };
-  if (active !== token || event.signal.aborted) return { arrive() {}, settle, finish };
+  if (active !== token || event.signal.aborted) return { arrive() {}, finish };
 
   const motion = window.matchMedia('(min-width: 56em)').matches
     && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -117,7 +110,6 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
   const restoredScroll = event.navigationType === 'traverse' && Number(history.state?.scrollY) > 0;
   const flag = () => {
     root.dataset.siteTransition = choreography;
-    root.dataset.siteTransitionHold = '';
     if (back) root.dataset.siteDirection = 'back';
     else root.removeAttribute('data-site-direction');
     if (home) root.dataset.siteTransitionHome = home;
@@ -160,14 +152,12 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
       if (active !== token) return;
       release();
       flag();
-      holdTimer = window.setTimeout(settle, HOLD_LIMIT_MS);
       for (const [name, locate] of sent) {
         const element = locate(document);
         lenient ||= !element;
         assign(element, name);
       }
     },
-    settle,
     finish,
   };
 }

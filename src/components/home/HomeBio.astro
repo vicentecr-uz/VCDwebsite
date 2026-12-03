@@ -63,6 +63,7 @@ const textAttrs = (field: 'summary' | 'paragraphs') => editable
   </div>
   {contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}
 </section>
+<script is:inline>if (location.hash === '#bio') document.getElementById('bio')?.setAttribute('data-expanded', 'true');</script>
 
 <script>
   import { onPageLoad } from '../../lib/pageLifecycle';

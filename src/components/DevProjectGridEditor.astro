@@ -300,6 +300,7 @@ const pageTypeOptions = [
   let settingsHistory = null;
   let lastSettingsDraft = null;
   let settingsOpening = null;
+  let settingsVisibleOpening = null;
   let settingsEntry = null;
 
   const normalizeHex = (raw) => {
@@ -327,9 +328,12 @@ const pageTypeOptions = [
   });
   const restoreSettings = (entry, snapshot) => applyHistorySnapshot(entry, withSettings(entry.draft, snapshot), false);
 
+  const settingsVisible = (entry) => entry ? window.__vcdGalleryPages?.state(panelSlug, entry.grid)?.on ?? null : null;
+  const visibilityDirty = (entry) => settingsVisibleOpening !== null && settingsVisible(entry) !== settingsVisibleOpening;
+
   const syncPanelActionButtons = () => {
     const entry = panelSlug ? caches.get(panelSlug) : null;
-    const dirty = Boolean(entry && !settingsMatch(settingsOpening || entry.saved, entry.draft));
+    const dirty = Boolean(entry && (!settingsMatch(settingsOpening || entry.saved, entry.draft) || visibilityDirty(entry)));
     if (entry && settingsHistory && settingsPanel instanceof HTMLElement && !settingsPanel.hidden) {
       const before = lastSettingsDraft;
       const after = structuredClone(entry.draft);
@@ -1167,6 +1171,7 @@ const pageTypeOptions = [
     if (settingsEntry && settingsOpening) restoreSettings(settingsEntry, settingsOpening);
     settingsEntry = null;
     settingsOpening = null;
+    settingsVisibleOpening = null;
     settingsHistory = null;
     lastSettingsDraft = null;
     unregisterHistoryScope?.();
@@ -1191,6 +1196,7 @@ const pageTypeOptions = [
       panelSlug = slug;
       settingsEntry = entry;
       settingsOpening = structuredClone(entry.draft);
+      settingsVisibleOpening = settingsVisible(entry);
       renderPanelFromEntry(entry);
       openSettingsPanel(trigger);
     } catch (error) {
@@ -2028,7 +2034,10 @@ const pageTypeOptions = [
   });
 
   scope.listen(window, 'vcd:dev-gallery-pages-change', () => {
-    if (settingsPanel instanceof HTMLElement && !settingsPanel.hidden) renderGalleryFields();
+    if (settingsPanel instanceof HTMLElement && !settingsPanel.hidden) {
+      renderGalleryFields();
+      syncPanelActionButtons();
+    }
   });
 
   scope.listen(settingsRoot, 'input', (event) => {
@@ -2062,6 +2071,7 @@ const pageTypeOptions = [
     if (settingsEntry && settingsOpening) restoreSettings(settingsEntry, settingsOpening);
     settingsEntry = null;
     settingsOpening = null;
+    settingsVisibleOpening = null;
     settingsHistory = null;
     lastSettingsDraft = null;
     unregisterHistoryScope?.();
@@ -2096,6 +2106,8 @@ const pageTypeOptions = [
     lastSettingsDraft = structuredClone(settingsOpening);
     settingsHistory?.clear();
     restoreSettings(settingsEntry, settingsOpening);
+    if (settingsVisibleOpening !== null) window.__vcdGalleryPages?.set(panelSlug, { on: settingsVisibleOpening }, settingsEntry.grid);
+    syncPanelActionButtons();
   });
 
   const saveSettings = () => {
@@ -2108,6 +2120,11 @@ const pageTypeOptions = [
       return false;
     }
     clearSlugError();
+    settingsVisibleOpening = settingsVisible(entry);
+    if (settingsOpening && settingsMatch(settingsOpening, entry.draft)) {
+      syncPanelActionButtons();
+      return true;
+    }
     const before = withSettings(entry.draft, settingsOpening || entry.saved);
     const after = structuredClone(entry.draft);
     syncPendingFor(panelSlug);

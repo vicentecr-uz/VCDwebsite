@@ -21,9 +21,16 @@ export function bioLineAlpha(progress: number, index: number, count: number): nu
 
 export type RowBox = { top: number; height: number };
 
-export function focalRowIndex(rows: RowBox[], handoffY: number): number {
-  const index = rows.findIndex((row) => row.top + row.height / 2 > handoffY);
-  return index < 0 ? rows.length - 1 : index;
+export function focalRowIndex(rows: RowBox[], handoffY: number, current = -1, hysteresis = 0): number {
+  const at = (line: number) => {
+    const index = rows.findIndex((row) => row.top + row.height / 2 > line);
+    return index < 0 ? rows.length - 1 : index;
+  };
+  if (current < 0 || current >= rows.length) return at(handoffY);
+  const ahead = at(handoffY - hysteresis);
+  if (ahead > current) return ahead;
+  const behind = at(handoffY + hysteresis);
+  return behind < current ? behind : current;
 }
 
 export type CushionState = { y: number; v: number };

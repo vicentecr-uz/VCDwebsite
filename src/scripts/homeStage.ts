@@ -31,6 +31,8 @@ const TOUCH_HOVER_MS = 50;
 const SCROLL_HOVER_MS = 120;
 const LAYOUT_SHIFT_LOCK_MS = 600;
 const FOCUS_HANDOFF_PX = 16;
+const FOCUS_HYSTERESIS_PX = 8;
+const SCROLL_END_MS = 150;
 
 let mounted: HomeStageController | null = null;
 
@@ -72,6 +74,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   let pointerInStage = false;
   let focusInRail = false;
   let scrollFrame = 0;
+  let scrollEndTimer = 0;
   let previousY = window.scrollY;
   let previousAt = performance.now();
   let velocity = 0;
@@ -176,7 +179,8 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const media = readMedia(slide);
     let video = slide.querySelector<HTMLVideoElement>('video');
     if (media.mode === 'image' || reducedMotion.matches) {
-      video?.remove();
+      const stale = video;
+      if (stale) scope.timeout(() => { if (readMedia(slide).mode === 'image' || reducedMotion.matches) stale.remove(); }, 420);
       return;
     }
     if (!video) {
@@ -345,12 +349,28 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const list = rows();
     if (!list.length) return;
     const handoffY = frame.getBoundingClientRect().bottom - spring.y + FOCUS_HANDOFF_PX;
+    const current = list.findIndex((row) => row.dataset.siteRow === activeSlug);
     const focal = list[focalRowIndex(list.map((row) => {
       const rect = row.getBoundingClientRect();
       return { top: rect.top, height: rect.height };
-    }), handoffY)];
+    }), handoffY, instant ? -1 : current, FOCUS_HYSTERESIS_PX)];
     follow(focal?.dataset.siteRow, instant);
   };
+
+  const syncHover = () => {
+    if (!desktop.matches || pinned !== null) return;
+    const row = root.querySelector<HTMLElement>('[data-site-row]:hover');
+    if (!row || row.dataset.siteRow === activeSlug) return;
+    clearHoverIntent();
+    hoveredRow = row;
+    follow(row.dataset.siteRow);
+  };
+  const scheduleHoverSync = (delay: number) => {
+    window.clearTimeout(scrollEndTimer);
+    scrollEndTimer = window.setTimeout(syncHover, delay);
+  };
+
+  scope.listen(window, 'scrollend', () => scheduleHoverSync(SCROLL_HOVER_MS), { passive: true });
 
   scope.listen(window, 'pointerup', (event) => {
     if (event.pointerType === 'touch') lastTouchAt = performance.now();
@@ -360,6 +380,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const now = performance.now();
     lastScrollAt = now;
     cushion(now);
+    scheduleHoverSync(SCROLL_END_MS);
     if (scrollFrame) return;
     scrollFrame = scope.frame(() => {
       scrollFrame = 0;
@@ -435,6 +456,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     },
     destroy() {
       window.clearInterval(autoTimer);
+      window.clearTimeout(scrollEndTimer);
       clearHoverIntent();
       stopSpring();
       stopVideos();

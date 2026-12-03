@@ -226,24 +226,25 @@ test('a newer transition owns the names and flags; the superseded one cannot cle
   expect(names(doc)).toEqual({});
 });
 
-test('the transition holds its first frame until it settles, and releases the hold by itself if nothing settles it', async () => {
+test('finish announces the end of the transition once, and only for the newest transition', async () => {
   const win = fixture(home()); const doc = win.document as any;
-  const timers: Array<() => void> = [];
-  win.setTimeout = ((callback: () => void) => timers.push(callback)) as any;
+  let ends = 0;
+  doc.addEventListener('site:transition-end', () => { ends++; expect(doc.documentElement.hasAttribute('data-site-transition')).toBe(false); });
   const incoming = parse(win, caseStudy());
   const transition = await prepareSiteTransition(navigation(win, '/', '/tapico', incoming));
-  expect(doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(true);
   swap(win, incoming);
   transition.arrive();
-  expect(doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(true);
-  timers.at(-1)!();
-  expect(doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(false);
   expect(doc.documentElement.dataset.siteTransition).toBe('pinned');
+  expect(ends).toBe(0);
   transition.finish();
-  const next = await prepareSiteTransition(navigation(win, '/tapico', '/', parse(win, home())));
-  expect(doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(true);
-  next.finish();
-  expect(doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(false);
+  transition.finish();
+  expect(ends).toBe(1);
+  const first = await prepareSiteTransition(navigation(win, '/tapico', '/', parse(win, home())));
+  const second = await prepareSiteTransition(navigation(win, '/tapico', '/building-sabi', parse(win, writeup)));
+  first.finish();
+  expect(ends).toBe(1);
+  second.finish();
+  expect(ends).toBe(2);
 });
 
 test('an aborted navigation assigns nothing', async () => {
@@ -323,11 +324,8 @@ test('unified pages swap inside the view transition with no veil, record the pag
   expect(nav.preparation.defaultPrevented).toBe(false);
   expect(f.doc.documentElement.dataset.siteTransition).toBe('pinned');
   await nav.swap();
-  expect(f.log).toEqual(['before-swap', 'reveal:silent']);
+  expect(f.log).toEqual(['before-swap']);
   expect(f.doc.documentElement.dataset.siteFrom).toBe('/');
-  expect(f.doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(true);
-  await new Promise((resolve) => f.win.requestAnimationFrame(() => f.win.requestAnimationFrame(() => resolve(undefined))));
-  expect(f.doc.documentElement.hasAttribute('data-site-transition-hold')).toBe(false);
   expect(f.doc.documentElement.dataset.siteTransition).toBe('pinned');
   expect(f.doc.querySelector('[data-page-shell]').dataset.sitePage).toBe('case-study');
   expect(link.isConnected).toBe(false);
@@ -335,6 +333,7 @@ test('unified pages swap inside the view transition with no veil, record the pag
   expect(Object.keys(names(f.doc)).sort()).toEqual(['site-masthead', 'site-media', 'site-rail', 'site-title']);
   nav.finish();
   await Promise.resolve();
+  expect(f.log).toEqual(['before-swap', 'reveal:silent']);
   expect(names(f.doc)).toEqual({});
   expect(f.doc.documentElement.hasAttribute('data-site-transition')).toBe(false);
   expect(f.doc.documentElement.dataset.siteFrom).toBe('/');
@@ -366,6 +365,9 @@ test('a superseded unified navigation releases its names and the newest one owns
   expect(f.doc.documentElement.dataset.siteTransition).toBe('quiet');
   expect(f.log).toEqual([]);
   await second.swap();
+  expect(f.log).toEqual(['before-swap']);
+  second.finish();
+  await Promise.resolve();
   expect(f.log).toEqual(['before-swap', 'reveal:silent']);
 });
 

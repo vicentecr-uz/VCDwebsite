@@ -47,33 +47,39 @@ export function mountHomeBio(root: HTMLElement): () => void {
 
   const setExpanded = (expanded: boolean, animate: boolean) => {
     if (expanded === isExpanded()) return;
-    const from = frame ? height : (expanded ? summary : full).offsetHeight;
+    const from = frame ? height : (expanded ? summary : full).getBoundingClientRect().height;
     const refocus = document.activeElement instanceof HTMLElement
       && document.activeElement.matches('[data-bio-toggle]')
       && root.contains(document.activeElement);
 
     cancelAnimationFrame(frame);
     frame = 0;
+    if (animate) {
+      stage.style.height = `${from}px`;
+      root.dataset.animating = 'true';
+    }
     root.dataset.expanded = String(expanded);
     summary.inert = expanded;
     full.inert = !expanded;
     root.dispatchEvent(new CustomEvent(HOME_BIO_TOGGLE_EVENT, { bubbles: true }));
 
     if (animate) {
-      root.dataset.animating = 'true';
-      const collapsed = summary.offsetHeight;
-      const open = Math.max(collapsed + 1, full.offsetHeight);
+      const collapsed = summary.getBoundingClientRect().height;
+      const open = Math.max(collapsed + 1, full.getBoundingClientRect().height);
       const to = expanded ? open : collapsed;
       const reduced = reducedMotion.matches;
       const start = performance.now();
       const step = (now: number) => {
         const t = Math.min(1, (now - start) / BIO_REVEAL_DURATION);
         const eased = easeOutCubic(t);
-        height = reduced ? to : from + (to - from) * eased;
-        stage.style.height = `${height}px`;
+        height = from + (to - from) * eased;
         if (reduced) {
+          height = to;
+          stage.style.height = '';
+          delete root.dataset.animating;
           paint(expanded ? eased : 1 - eased, false);
         } else {
+          stage.style.height = `${height}px`;
           stage.style.setProperty('--bio-mask-fade', `${bioMaskFade(t).toFixed(2)}px`);
           paint((height - collapsed) / (open - collapsed), true);
         }
@@ -91,6 +97,9 @@ export function mountHomeBio(root: HTMLElement): () => void {
   const openFromHash = (animate: boolean) => {
     if (root.id && window.location.hash === `#${root.id}`) setExpanded(true, animate);
   };
+
+  summary.inert = isExpanded();
+  full.inert = !isExpanded();
 
   scope.listen(root, 'click', (event) => {
     if (event.target instanceof Element && event.target.closest('[data-bio-toggle]')) setExpanded(!isExpanded(), true);

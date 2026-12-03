@@ -223,7 +223,7 @@ test('below the desktop breakpoint the row under the stage drives it', () => {
   expect(stage.activeSlug).toBe('sabi-input');
 });
 
-test('refresh re-reads the stage media of the active slide', () => {
+test('refresh re-reads the stage media of the active slide', async () => {
   const { root } = fixture();
   const stage = mountHomeStage(root);
   cleanups.push(stage.destroy);
@@ -237,6 +237,8 @@ test('refresh re-reads the stage media of the active slide', () => {
   expect(video.parentElement?.hasAttribute('data-stage-inner')).toBe(true);
   slide.dataset.stageMode = 'image';
   stage.refresh('tapico');
+  expect(slide.querySelector('video')?.hasAttribute('data-visible')).toBe(false);
+  await wait(460);
   expect(slide.querySelector('video')).toBeNull();
 });
 

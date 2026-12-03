@@ -47,6 +47,19 @@ test('the focal row is the first row centred below the handoff line, else the la
   expect(focalRowIndex([], 0)).toBe(-1);
 });
 
+test('the focal row holds until another row passes the handoff line by the hysteresis margin', () => {
+  const rows = [0, 44, 88, 132].map((top) => ({ top: top + 200, height: 44 }));
+  expect(focalRowIndex(rows, 225, 0, 8)).toBe(0);
+  expect(focalRowIndex(rows, 229, 0, 8)).toBe(0);
+  expect(focalRowIndex(rows, 230, 0, 8)).toBe(1);
+  expect(focalRowIndex(rows, 219, 1, 8)).toBe(1);
+  expect(focalRowIndex(rows, 214, 1, 8)).toBe(1);
+  expect(focalRowIndex(rows, 213, 1, 8)).toBe(0);
+  expect(focalRowIndex(rows, 300, 0, 8)).toBe(2);
+  expect(focalRowIndex(rows, 100, 3, 8)).toBe(0);
+  expect(focalRowIndex(rows, 225, 9, 8)).toBe(1);
+});
+
 test('scroll velocity is smoothed between close events and reset after a pause', () => {
   expect(smoothScrollVelocity(0, 16, 16)).toBeCloseTo(650, 5);
   expect(smoothScrollVelocity(1000, 16, 16)).toBeCloseTo(1000, 5);

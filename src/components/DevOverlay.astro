@@ -824,9 +824,20 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
     });
 
     if (!embedded) {
+      let openTrigger: HTMLElement | null = null;
+      scope.listen(window, 'vcd:dev-edit-close', ((event: CustomEvent<{ panel?: HTMLElement }>) => {
+        if (event.detail?.panel !== overlay) return;
+        const trigger = openTrigger;
+        openTrigger = null;
+        const active = overlay.ownerDocument.activeElement;
+        if (!trigger?.isConnected || (active && active !== overlay.ownerDocument.body && !overlay.contains(active))) return;
+        trigger.focus({ preventScroll: true });
+      }) as EventListener);
+
       scope.listen(window, 'vcd:dev-edit-open', ((event: CustomEvent<{ trigger?: HTMLElement; panel?: HTMLElement; clientX?: number; clientY?: number }>) => {
         const { trigger, panel, clientX, clientY } = event.detail ?? {};
         if (panel !== overlay || !(trigger instanceof HTMLElement)) return;
+        openTrigger = trigger;
         if (overlay.classList.contains('is-minimized')) setMinimized(false, false);
         const place = () => {
           const w = overlay.offsetWidth;

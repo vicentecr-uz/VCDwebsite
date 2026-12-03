@@ -39,18 +39,26 @@ export function createPageScope() {
 export function onPageLoad(mount: () => void | Cleanup) {
   let main: Element | null | undefined;
   let cleanup: void | Cleanup;
-  const unmount = () => { cleanup?.(); cleanup = undefined; main = undefined; };
+  const unmount = () => {
+    document.removeEventListener('site:transition-end', boot);
+    cleanup?.(); cleanup = undefined; main = undefined;
+  };
   const boot = () => {
+    document.removeEventListener('site:transition-end', boot);
     const next = document.getElementById('main-content');
     if (main === next) return;
     unmount(); main = next; cleanup = mount();
   };
+  const load = () => {
+    if (document.documentElement.hasAttribute('data-site-transition')) document.addEventListener('site:transition-end', boot);
+    else boot();
+  };
   boot();
-  document.addEventListener('astro:page-load', boot);
+  document.addEventListener('astro:page-load', load);
   document.addEventListener('astro:before-swap', unmount);
   return () => {
     unmount();
-    document.removeEventListener('astro:page-load', boot);
+    document.removeEventListener('astro:page-load', load);
     document.removeEventListener('astro:before-swap', unmount);
   };
 }

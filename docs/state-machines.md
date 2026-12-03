@@ -12,11 +12,12 @@ Astro's ClientRouter swaps pages, but the shell (`#site-wrapper`, the header slo
 |---|---|---|---|
 | 1 | `astro:before-preparation` | Astro | `installPersistentNavigation` (`src/scripts/persistentNavigation.ts`): records the navigation, clears `data-site-from`, may call `hooks.cover()`, and wraps the loader that picks a site transition, the veil or a full-document load |
 | 2 | `header:navigation-start` | `announceTitle` (persistentNavigation) | Header menu, wordmark and scroll mode: lock the menu, start the title bridge, dock a partly visible header |
-| 3 | `astro:before-swap` | Astro | persistentNavigation replaces `event.swap` with `swapPageContent`, sets `data-site-from` to the path being left, and either ties the site transition to `viewTransition.finished` or skips the view transition; `onPageLoad` unmounts page controllers |
+| 3 | `astro:before-swap` | Astro | persistentNavigation replaces `event.swap` with `swapPageContent`, sets `data-site-from` to the path being left, and either ties the site transition to `viewTransition.finished` or skips the view transition; `onPageLoad` unmounts page controllers and drops a mount still waiting for a site transition to end |
 | 4 | `header:navigation-commit` | the custom swap | Header: install the incoming title and links, reset the story notes |
 | 5 | `astro:after-swap` | Astro | persistentNavigation calls the site transition's `arrive()` |
-| 6 | `astro:page-load` | Astro | persistentNavigation calls `hooks.reveal()` only if this navigation swapped (silently for a site transition) and settles the site transition two frames later; `onPageLoad` mounts controllers |
-| 7 | `header:navigation-reveal` | `revealPage` (`src/layouts/Layout.astro`) | Header menu: unlock, then reopen if hovered or focused, otherwise close |
+| 6 | `astro:page-load` | Astro | persistentNavigation calls `hooks.reveal()` only if this navigation swapped; `onPageLoad` mounts controllers. While `data-site-transition` is set both wait for `site:transition-end` |
+| 7 | `site:transition-end` | the site transition's `finish()` | Deferred `onPageLoad` mounts and the silent `hooks.reveal()` run |
+| 8 | `header:navigation-reveal` | `revealPage` (`src/layouts/Layout.astro`) | Header menu: unlock, then reopen if hovered or focused, otherwise close |
 | — | `header:navigation-cancel` | `clearHeaderNavigationState` (Layout) | Header: release every navigation lock |
 | — | `header:force-close` | `forceCloseMenus` (Header) | Header menu and wordmark: close instantly, used for the tap-mode media-query change and for pagehide/pageshow |
 
@@ -33,7 +34,7 @@ Invariants:
 
 - **The newest navigation owns the veil.** A superseded navigation never calls `cancel()`, because its abort microtask checks `navigation === event`.
 - **Every `navigation-start` ends** in exactly one `navigation-reveal` or `navigation-cancel`. Otherwise the header menu stays locked (`navigationClosing`/`navigationOutgoing`).
-- **The newest site transition owns the names and flags.** A superseded one is released by its own abort if its view transition never started, otherwise by that view transition finishing or being skipped; its `arrive`, `settle` and `finish` are no-ops once a newer one has prepared.
+- **The newest site transition owns the names and flags.** A superseded one is released by its own abort if its view transition never started, otherwise by that view transition finishing or being skipped; its `arrive` and `finish` are no-ops once a newer one has prepared, so `site:transition-end` fires once per transition that owned the flags.
 - **`history.state` belongs to the router.** Astro ignores `popstate` for entries with a null state, so any `replaceState` must pass `history.state` through.
 - **The header is document-lifetime.** Page controllers mount per `#main-content` through `onPageLoad` and `createPageScope` (`src/lib/pageLifecycle.ts`), and anything they start must be owned by that scope.
 
@@ -43,7 +44,7 @@ Lives in `src/layouts/Layout.astro` and is explicit. A `generation` counter plus
 
 - **States:** Hidden → Covering (GSAP) → Covered → WaitingReadiness (fonts, in-viewport images, `[data-page-reveal-ready]` roots) → Fading → Hidden. There is also Locked (legacy full-page link with a 4 s watchdog) and Suspended (after pagehide).
 - **Invariant:** every async continuation re-checks `current !== generation || suspended`.
-- **Masthead above the veil:** `.site-masthead` sits at z-index 110 over `#transition-overlay` (100), so on first load and on a veiled navigation between two pages that both have a masthead it stays put while everything else is covered. When only one side has a masthead, the loader sets `data-site-masthead-veiled` before covering, which drops it under the veil. The attribute survives the root-attribute swap and is removed on `vcd:initial-reveal-complete`, which every reveal, cancel and bfcache `pageshow` path dispatches.
+- **Masthead above the veil:** `.site-masthead` sits at z-index 110 over `#transition-overlay` (100), so on a veiled navigation between two pages that both have a masthead it stays put while everything else is covered. `data-site-masthead-veiled` drops it under the veil: an inline head script sets it on every document load, so the masthead appears with the page rather than reflowing on the web font, and the loader sets it before covering when only one side has a masthead. The attribute survives the root-attribute swap and is removed on `vcd:initial-reveal-complete`, which every reveal, cancel and bfcache `pageshow` path dispatches. Without JavaScript it is never set. In dark theme the veil takes the page ground (`#1f1f1f`) from the same inline style block.
 - **Deliberate:** stalled media keeps the veil up with no timeout. This is tested in `page-transition.test.ts`, and a `[data-page-reveal-ready]` root that never flips to `true` will hold it forever.
 - **Testing:** the cover tween needs animation frames, so a hidden or background browser tab stalls navigation. Use a visible tab, a headless browser, or `?dev-transition=visible`. The dev server loads full pages because editor islands opt out of the persistent swap, so test ClientRouter behaviour against a production build. Unified pages are the exception: they swap on the dev server too.
 
@@ -67,11 +68,11 @@ Lives in `src/layouts/Layout.astro` and is explicit. A `generation` counter plus
 
 Lifecycle, one token per navigation (`active`):
 
-1. **prepare** (in the loader): on a return home, move `data-active` to the incoming stage slide of the page being left so the new snapshot already shows it; wait for destination fonts and the lead images (at most 400 ms); assign the outgoing names that have a counterpart; set the mode, direction, home side and `data-site-transition-hold`.
+1. **prepare** (in the loader): on a return home, move `data-active` to the incoming stage slide of the page being left so the new snapshot already shows it; wait for destination fonts and the lead images (at most 400 ms); assign the outgoing names that have a counterpart; set the mode, direction and home side.
 2. **swap** (inside `startViewTransition`): the persistent swap, with `data-site-from` set.
-3. **arrive** (`astro:after-swap`): release the outgoing names, assign the incoming counterparts of those names only, start the 240 ms hold limit.
-4. **settle** (two frames after `astro:page-load`, or the hold limit): remove `data-site-transition-hold`. While it is set every view-transition animation is paused on its first frame, so incoming controllers mount before anything fades in; the limit keeps slow script loading from freezing the old page.
-5. **finish** (`viewTransition.finished`, including a skip): release every name and remove the flags.
+3. **arrive** (`astro:after-swap`): release the outgoing names, assign the incoming counterparts of those names only.
+4. **finish** (`viewTransition.finished`, including a skip; or the abort of a navigation that never swapped): release every name, remove the flags, dispatch `site:transition-end`.
+5. **mount** (`site:transition-end`): page controllers registered through `onPageLoad` mount, then the silent reveal opens preview upgrades. Nothing mounts while the animation runs, so it keeps the main thread; anything the first frame needs (the stage slide, the bio state) is set before the swap or by inline script.
 
 ## Header menu
 
