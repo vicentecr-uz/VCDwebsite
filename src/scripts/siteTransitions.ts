@@ -122,6 +122,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     root.removeAttribute('data-site-transition');
     root.removeAttribute('data-site-direction');
     root.removeAttribute('data-site-transition-home');
+    root.removeAttribute('data-site-masthead-enter');
     root.removeAttribute('data-site-media-from');
     root.removeAttribute('data-site-media-to');
     root.style.removeProperty('--site-media-outline');
@@ -138,6 +139,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
   const restoredScroll = event.navigationType === 'traverse' && Number(history.state?.scrollY) > 0;
   const looks: { from?: string; to?: string } = {};
   let outline = '';
+  let enter = false;
   const flag = () => {
     if (outline) root.style.setProperty('--site-media-outline', outline);
     for (const [side, value] of Object.entries(looks)) root.dataset[side === 'from' ? 'siteMediaFrom' : 'siteMediaTo'] = value;
@@ -146,6 +148,8 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     else root.removeAttribute('data-site-direction');
     if (home) root.dataset.siteTransitionHome = home;
     else root.removeAttribute('data-site-transition-home');
+    if (enter) root.dataset.siteMastheadEnter = '';
+    else root.removeAttribute('data-site-masthead-enter');
   };
 
   let lenient = false;
@@ -174,7 +178,13 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
   flag();
   const sent = groups.filter(([name, locate]) => {
     const element = locate(document);
-    if (!element || !locate(event.newDocument)) return false;
+    const next = locate(event.newDocument);
+    if (!element || !next) return false;
+    if (choreography === 'quiet' && !inViewport(element)) {
+      enter = true;
+      assign(next, name);
+      return true;
+    }
     assign(element, name);
     if (name === 'site-media') {
       looks.from = mediaLook(element);

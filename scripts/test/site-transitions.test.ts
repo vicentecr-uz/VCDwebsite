@@ -279,6 +279,41 @@ test('home and write-up share the masthead group and fade everything else in pla
   expect(doc.documentElement.hasAttribute('data-site-transition-home')).toBe(false);
 });
 
+test('an off-screen outgoing masthead lets the write-up masthead rise in place', async () => {
+  const scrolled = (markup: string) => markup.replace(/data-site-(masthead|title)(?=[ >])/, 'data-site-$1 data-top="-400"');
+  for (const [source, outgoing] of [['/', home()], ['/tapico', caseStudy()], ['/knife', writeup]] as const) {
+    const win = fixture(scrolled(outgoing)); const doc = win.document as any;
+    const incoming = parse(win, writeup);
+    const transition = await prepareSiteTransition(navigation(win, source, '/building-sabi', incoming));
+    expect(doc.documentElement.dataset.siteTransition).toBe('quiet');
+    expect(doc.documentElement.hasAttribute('data-site-masthead-enter')).toBe(true);
+    expect(names(doc)).toEqual({});
+    expect(names(incoming)['site-masthead'].hasAttribute('data-site-title')).toBe(true);
+    swap(win, incoming);
+    transition.arrive();
+    expect(Object.keys(names(doc))).toEqual(['site-masthead']);
+    expect(names(doc)['site-masthead'].hasAttribute('data-site-title')).toBe(true);
+    expect(doc.documentElement.hasAttribute('data-site-masthead-enter')).toBe(true);
+    transition.finish();
+    expect(doc.documentElement.hasAttribute('data-site-masthead-enter')).toBe(false);
+  }
+});
+
+test('an on-screen outgoing masthead keeps the morph', async () => {
+  const win = fixture(home()); const doc = win.document as any;
+  const transition = await prepareSiteTransition(navigation(win, '/', '/building-sabi', parse(win, writeup)));
+  expect(doc.documentElement.hasAttribute('data-site-masthead-enter')).toBe(false);
+  expect(names(doc)['site-masthead'].hasAttribute('data-site-masthead')).toBe(true);
+  transition.finish();
+});
+
+test('enter mode styles only the new masthead image with a rise', () => {
+  const css = readFileSync('src/styles/site-transitions.css', 'utf8');
+  expect(css).toMatch(/\[data-site-masthead-enter\]::view-transition-group\(site-masthead\)\s*\{\s*animation:\s*none;/);
+  expect(css).toMatch(/\[data-site-masthead-enter\]::view-transition-new\(site-masthead\)\s*\{\s*animation:\s*site-rise-in 400ms cubic-bezier\(0\.22, 1, 0\.36, 1\) 120ms both;/);
+  expect(css).toMatch(/@keyframes site-rise-in\s*\{\s*from\s*\{\s*opacity:\s*0;\s*filter:\s*blur\(4px\);\s*translate:\s*0 8px;/);
+});
+
 const kinds: Record<string, (variant: string) => string> = {
   home: (variant) => home(variant === 'other' ? 'knife' : 'tapico').replace(variant === 'unlisted' ? /<li data-site-row="tapico">[\s\S]*?<\/li>/ : /^$/, ''),
   'case study': (variant) => caseStudy(variant === 'scrolled' ? -400 : 0).replace(variant === 'untitled' ? /<p data-site-title>/ : /^$/, '<p data-site-title hidden>'),
