@@ -1,5 +1,5 @@
 import { createPageScope } from '../lib/pageLifecycle';
-import { BIO_REVEAL_DURATION, bioLineAlpha, bioLineEnvelope, bioLineIndexes, bioMaskFade, easeOutCubic } from '../lib/homeMotion';
+import { BIO_REVEAL_DURATION, bioLineAlpha, bioLineEnvelope, bioLineIndexes, bioMaskFade, bioRevealEnd, easeOutCubic } from '../lib/homeMotion';
 
 export const HOME_BIO_TOGGLE_EVENT = 'vcd:home-bio-toggle';
 
@@ -91,7 +91,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
   };
 
   type Base = { lines: number[]; toggle: number };
-  const paint = (t: number, expanded: boolean, base: Base[], blurred: boolean, reduced: boolean) => {
+  const paint = (ms: number, expanded: boolean, base: Base[], blurred: boolean, reduced: boolean) => {
     const set = (element: HTMLElement | null, alpha: number) => {
       if (!element) return;
       element.style.opacity = String(alpha);
@@ -102,9 +102,10 @@ export function mountHomeBio(root: HTMLElement): () => void {
       const target = incoming ? 1 : 0;
       const role = incoming ? 'in' : 'out';
       const count = Math.max(1, pane.lines.length);
+      const outCount = Math.max(1, panes[expanded ? 0 : 1].lines.length);
       const wave = (index: number) => (role === 'out' && !expanded ? count - 1 - index : index);
       const step = (index: number, from: number) => {
-        const envelope = bioLineEnvelope(t, reduced ? 0 : wave(index), reduced ? 1 : count, role);
+        const envelope = bioLineEnvelope(ms, reduced ? 0 : wave(index), reduced ? 1 : count, role, reduced ? 1 : outCount);
         return bioLineAlpha(from, target, envelope);
       };
       pane.alpha = pane.lines.map((line, index) => {
@@ -163,9 +164,11 @@ export function mountHomeBio(root: HTMLElement): () => void {
       const open = Math.max(collapsed + 1, full.getBoundingClientRect().height);
       const to = expanded ? open : collapsed;
       const reduced = reducedMotion.matches;
+      const end = reduced ? BIO_REVEAL_DURATION : bioRevealEnd(Math.max(1, panes[expanded ? 0 : 1].lines.length), Math.max(1, panes[expanded ? 1 : 0].lines.length));
       const start = performance.now();
       const step = (now: number) => {
-        const t = Math.min(1, (now - start) / BIO_REVEAL_DURATION);
+        const ms = now - start;
+        const t = Math.min(1, ms / BIO_REVEAL_DURATION);
         height = from + (to - from) * easeOutCubic(t);
         if (reduced) {
           height = to;
@@ -175,8 +178,8 @@ export function mountHomeBio(root: HTMLElement): () => void {
           stage.style.height = `${height}px`;
           stage.style.setProperty('--bio-mask-fade', `${bioMaskFade(t).toFixed(2)}px`);
         }
-        paint(t, expanded, base, !reduced, reduced);
-        if (t < 1) frame = requestAnimationFrame(step);
+        paint(ms, expanded, base, !reduced, reduced);
+        if (ms < end) frame = requestAnimationFrame(step);
         else settle();
       };
       step(start);

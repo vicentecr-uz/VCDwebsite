@@ -4,9 +4,9 @@ export const BIO_MASK_FADE = 28;
 const OUT_STEP_MS = 60;
 const OUT_SPAN_MS = 240;
 const OUT_FADE_MS = 200;
-const IN_DELAY = 0.12;
-const IN_WINDOW = 0.56;
-const IN_STAGGER = 0.32;
+const IN_STEP_MS = 60;
+const IN_FADE_MS = 220;
+const HANDOFF = 0.72;
 const CUSHION_STIFFNESS = 115;
 const CUSHION_DAMPING = 21.5;
 
@@ -21,15 +21,16 @@ const smoothstep = (t: number) => {
   return x * x * (3 - 2 * x);
 };
 
-export function bioLineEnvelope(t: number, index: number, count: number, role: 'out' | 'in'): number {
-  const progress = clamp(t, 0, 1);
-  if (role === 'out') {
-    const step = count > 1 ? Math.min(OUT_STEP_MS, OUT_SPAN_MS / (count - 1)) : 0;
-    return smoothstep((progress * BIO_REVEAL_DURATION - index * step) / OUT_FADE_MS);
-  }
-  const order = count > 1 ? index / (count - 1) : 0;
-  return smoothstep((progress - (IN_DELAY + order * IN_STAGGER)) / IN_WINDOW);
+const outStep = (count: number) => (count > 1 ? Math.min(OUT_STEP_MS, OUT_SPAN_MS / (count - 1)) : 0);
+const handoff = (outCount: number) => (outCount - 1) * outStep(outCount) + OUT_FADE_MS * HANDOFF;
+
+export function bioLineEnvelope(ms: number, index: number, count: number, role: 'out' | 'in', outCount = count): number {
+  if (role === 'out') return smoothstep((ms - index * outStep(count)) / OUT_FADE_MS);
+  return smoothstep((ms - handoff(outCount) - index * IN_STEP_MS) / IN_FADE_MS);
 }
+
+export const bioRevealEnd = (outCount: number, inCount: number) =>
+  Math.max(BIO_REVEAL_DURATION, handoff(outCount) + (inCount - 1) * IN_STEP_MS + IN_FADE_MS);
 
 export const bioLineAlpha = (from: number, target: 0 | 1, envelope: number) => from + (target - from) * envelope;
 

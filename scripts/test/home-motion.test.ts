@@ -5,6 +5,7 @@ import {
   bioLineAlpha,
   bioLineIndexes,
   bioMaskFade,
+  bioRevealEnd,
   bioLineEnvelope,
   easeOutCubic,
   focalRowIndex,
@@ -27,7 +28,7 @@ test('line envelopes start exactly at rest and end exactly settled in both roles
   for (const role of ['in', 'out'] as const) {
     for (let index = 0; index < 5; index += 1) {
       expect(bioLineEnvelope(0, index, 5, role)).toBe(0);
-      expect(bioLineEnvelope(1, index, 5, role)).toBe(1);
+      expect(bioLineEnvelope(bioRevealEnd(5, 5), index, 5, role)).toBe(1);
     }
   }
   expect(bioLineAlpha(1, 0, 0)).toBe(1);
@@ -36,15 +37,46 @@ test('line envelopes start exactly at rest and end exactly settled in both roles
 });
 
 test('incoming lines move top-to-bottom, so earlier lines are never behind later ones', () => {
-  for (let t = 0; t <= 1; t += 0.05) {
-    const values = Array.from({ length: 4 }, (_, index) => bioLineEnvelope(t, index, 4, 'in'));
+  for (let ms = 0; ms <= 1000; ms += 20) {
+    const values = Array.from({ length: 4 }, (_, index) => bioLineEnvelope(ms, index, 4, 'in', 4));
     expect([...values].sort((a, b) => b - a)).toEqual(values);
   }
-  expect(bioLineEnvelope(0.4, 0, 2, 'in')).toBeGreaterThan(bioLineEnvelope(0.4, 1, 2, 'in'));
+});
+
+test('incoming alpha stays 0 until the outgoing last wave line is 72% through its fade', () => {
+  for (const [outCount, handoff] of [[1, 144], [2, 204], [5, 384], [10, 384]] as const) {
+    expect(bioLineEnvelope(handoff, 0, 3, 'in', outCount)).toBe(0);
+    expect(bioLineEnvelope(handoff - 1, 0, 3, 'in', outCount)).toBe(0);
+    expect(bioLineEnvelope(handoff + 1, 0, 3, 'in', outCount)).toBeGreaterThan(0);
+    expect(bioLineEnvelope(handoff, 0, 3, 'in', outCount + 0)).toBe(0);
+  }
+});
+
+test('at the handoff the outgoing last-slot line is nearly fully faded', () => {
+  for (const [outCount, handoff] of [[1, 144], [2, 204], [10, 384], [40, 384]] as const) {
+    expect(bioLineAlpha(1, 0, bioLineEnvelope(handoff, outCount - 1, outCount, 'out'))).toBeLessThanOrEqual(0.2);
+  }
+});
+
+test('incoming lines start 60ms apart and fade over 220ms', () => {
+  const startedBy = (ms: number, index: number) => bioLineEnvelope(ms, index, 6, 'in', 2) > 0;
+  expect(startedBy(264, 1)).toBe(false);
+  expect(startedBy(265, 1)).toBe(true);
+  expect(startedBy(324, 2)).toBe(false);
+  expect(startedBy(325, 2)).toBe(true);
+  expect(bioLineEnvelope(204 + 220, 0, 6, 'in', 2)).toBe(1);
+  expect(bioLineEnvelope(204 + 3 * 60 + 220, 3, 6, 'in', 2)).toBe(1);
+});
+
+test('the reveal ends after the last incoming line settles, never before the 560ms height ease', () => {
+  expect(bioRevealEnd(10, 2)).toBe(664);
+  expect(bioRevealEnd(2, 10)).toBe(964);
+  expect(bioRevealEnd(1, 1)).toBe(BIO_REVEAL_DURATION);
+  expect(bioLineEnvelope(bioRevealEnd(2, 10), 9, 10, 'in', 2)).toBe(1);
 });
 
 test('outgoing lines start 60ms apart in wave order, capped to a 240ms span', () => {
-  const startedBy = (ms: number, index: number, count: number) => bioLineEnvelope(ms / BIO_REVEAL_DURATION, index, count, 'out') > 0;
+  const startedBy = (ms: number, index: number, count: number) => bioLineEnvelope(ms, index, count, 'out') > 0;
   expect(startedBy(60, 1, 5)).toBe(false);
   expect(startedBy(61, 1, 5)).toBe(true);
   expect(startedBy(120, 2, 5)).toBe(false);
@@ -59,41 +91,38 @@ test('outgoing lines start 60ms apart in wave order, capped to a 240ms span', ()
 test('outgoing wave order is monotonic, begins at rest and finishes within the reveal', () => {
   for (const count of [1, 2, 5, 12, 40]) {
     expect(bioLineEnvelope(0, 0, count, 'out')).toBe(0);
-    expect(bioLineEnvelope(1, count - 1, count, 'out')).toBe(1);
-    for (let t = 0; t <= 1; t += 0.05) {
-      const values = Array.from({ length: count }, (_, index) => bioLineEnvelope(t, index, count, 'out'));
+    for (let ms = 0; ms <= BIO_REVEAL_DURATION; ms += 28) {
+      const values = Array.from({ length: count }, (_, index) => bioLineEnvelope(ms, index, count, 'out'));
       expect([...values].sort((a, b) => b - a)).toEqual(values);
     }
     const step = count > 1 ? Math.min(60, 240 / (count - 1)) : 0;
     expect((count - 1) * step + 200).toBeLessThanOrEqual(BIO_REVEAL_DURATION);
-    expect(bioLineEnvelope(((count - 1) * step + 200) / BIO_REVEAL_DURATION, count - 1, count, 'out')).toBe(1);
+    expect(bioLineEnvelope((count - 1) * step + 200, count - 1, count, 'out')).toBe(1);
   }
   expect(bioLineAlpha(1, 0, bioLineEnvelope(0, 3, 5, 'out'))).toBe(1);
 });
 
 test('mapping the wave order reverses direction for collapse', () => {
   const count = 4;
-  const t = 0.2;
-  const down = Array.from({ length: count }, (_, index) => bioLineEnvelope(t, index, count, 'out'));
-  const up = Array.from({ length: count }, (_, index) => bioLineEnvelope(t, count - 1 - index, count, 'out'));
+  const ms = 110;
+  const down = Array.from({ length: count }, (_, index) => bioLineEnvelope(ms, index, count, 'out'));
+  const up = Array.from({ length: count }, (_, index) => bioLineEnvelope(ms, count - 1 - index, count, 'out'));
   expect(up).toEqual([...down].reverse());
   expect(up[count - 1]).toBeGreaterThan(up[0]);
 });
 
-test('the first frames change gently and windows overlap', () => {
-  expect(bioLineEnvelope(0.02, 0, 4, 'out')).toBeLessThan(0.02);
-  expect(bioLineEnvelope(0.02, 0, 4, 'in')).toBe(0);
-  expect(bioLineEnvelope(0.5, 0, 4, 'out')).toBe(1);
-  expect(bioLineEnvelope(0.5, 3, 4, 'in')).toBeGreaterThan(0);
-  expect(bioLineEnvelope(0.5, 3, 4, 'out')).toBeGreaterThan(0);
+test('the first frames change gently and the incoming pane waits', () => {
+  expect(bioLineEnvelope(11, 0, 4, 'out')).toBeLessThan(0.02);
+  expect(bioLineEnvelope(11, 0, 4, 'in', 4)).toBe(0);
+  expect(bioLineEnvelope(280, 0, 4, 'out')).toBe(1);
+  expect(bioLineEnvelope(280, 3, 4, 'in', 4)).toBe(0);
 });
 
 test('a reversed line continues from its current alpha without jumping', () => {
-  const t = 0.3;
-  const outgoing = bioLineAlpha(1, 0, bioLineEnvelope(t, 1, 3, 'out'));
+  const outgoing = bioLineAlpha(1, 0, bioLineEnvelope(170, 1, 3, 'out'));
   expect(outgoing).toBeLessThan(1);
   expect(bioLineAlpha(outgoing, 1, bioLineEnvelope(0, 1, 3, 'in'))).toBe(outgoing);
-  expect(bioLineAlpha(outgoing, 1, bioLineEnvelope(1, 1, 3, 'in'))).toBe(1);
+  expect(bioLineAlpha(outgoing, 1, bioLineEnvelope(bioRevealEnd(3, 3), 1, 3, 'in'))).toBe(1);
 });
 
 test('the focal row is the first row centred below the handoff line, else the last row', () => {
