@@ -283,9 +283,12 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const targetInner = reduced ? null : innerOf(target);
     if (targetInner) {
       const enterFilter = getComputedStyle(target).getPropertyValue('--home-stage-enter-filter').trim() || ENTER_FILTER;
+      const blurPx = parseFloat(/blur\(([\d.]+)px\)/.exec(enterFilter)?.[1] ?? '12');
+      const size = Math.min(targetInner.offsetWidth, targetInner.offsetHeight);
+      const over = size ? Math.max(1.03, 1 + 4 * blurPx / size) : 1.03;
       entering.push(targetInner.animate(
         [
-          { transform: 'scale(1.03)', filter: enterFilter },
+          { transform: `scale(${over})`, filter: enterFilter },
           { transform: 'scale(1)', filter: 'blur(0px) brightness(1) contrast(1)' },
         ],
         { duration: CROSSFADE_MS, easing: CROSSFADE_EASING },
