@@ -68,7 +68,6 @@
   border-radius: var(--radius-card-smooth);
 }
 
-/* Capture neutrality: the snapshot must see the unstyled frame at once, never a mid-transition stroke or radius. */
 .site-shell [data-site-media-neutral],
 .site-shell [data-site-media-neutral] :is(.project-crop-clip, .project-image-grid__frame, img, .home-stage__media),
 .site-shell [data-site-media-neutral] :is(.project-crop-clip, .project-image-grid__frame, .home-stage__media)::after,
