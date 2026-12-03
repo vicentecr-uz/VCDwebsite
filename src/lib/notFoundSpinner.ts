@@ -1,7 +1,8 @@
 export const SPOKE = { length: 5.4696, width: 2.5 };
-export const FLOOR = 24;
+export const FLOOR_DROP = 30;
+export const FLOOR = 24 + FLOOR_DROP;
 export const STAGE = { minX: -6, maxX: 30, minY: -2, maxY: FLOOR };
-export const TIMING = { hold: 1050, drop: 1150, gap: 65, jitter: 35, maxEnd: 2500 };
+export const TIMING = { hold: 1000, drop: 1100, gap: 65, jitter: 35, maxEnd: 2500 };
 
 const RADIUS = 12 - SPOKE.length / 2;
 const TURN = [90, 45, 0, -45, -90, 45, 0, -45];
@@ -16,7 +17,7 @@ const SAG = { y: 0.8, r: -4 };
 
 const R = SPOKE.width / 2;
 const HALF = (SPOKE.length - SPOKE.width) / 2;
-export const SHADOW = { reach: 1.6, peak: 0.45, spread: 1.4 };
+export const SHADOW = { reach: 4.5, peak: 0.3, spread: 2.8 };
 
 export type Frame = { t: number; x: number; y: number; r: number };
 export type Pose = { x: number; y: number; t: number };
@@ -127,7 +128,7 @@ export function planPile(random: () => number = Math.random): { pills: Pill[]; e
       ? TIMING.drop + between(random, 0, 50)
       : TIMING.drop + k * TIMING.gap + between(random, -TIMING.jitter, TIMING.jitter);
     const start = k === 0 ? { x: 0, y: SAG.y, r: SAG.r } : { x: 0, y: 0, r: 0 };
-    const duration = (170 + 310 * Math.sqrt(rest.y / 18)) * between(random, 0.92, 1.08);
+    const duration = (170 + 240 * Math.sqrt(rest.y / 18)) * between(random, 0.92, 1.08);
     const hit = {
       x: rest.x + between(random, -0.8, 0.8),
       r: rest.r + between(random, -35, 35),
@@ -223,10 +224,7 @@ export function mountNotFoundSpinner(
   });
 
   const rests = restPositions(pills);
-  const left = Math.min(...rests.map((p) => p.x - pillExtent(p.tilt).halfW)) - SHADOW.reach;
-  const right = Math.max(...rests.map((p) => p.x + pillExtent(p.tilt).halfW)) + SHADOW.reach;
-  floor.style.setProperty('--floor-x', `${left * UNIT}px`);
-  floor.style.setProperty('--floor-w', `${(right - left) * UNIT}px`);
+  root.style.setProperty('--floor-drop', `${FLOOR_DROP * UNIT}px`);
   const shadows = pills.map((p, i) => {
     const el = floor.ownerDocument.createElement('span');
     el.style.width = `${pillExtent(rests[i].tilt).halfW * 2 * UNIT * SHADOW.spread}px`;

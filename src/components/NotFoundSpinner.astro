@@ -45,21 +45,11 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
 
   .not-found-spinner__floor {
     position: absolute;
-    top: 100%;
+    top: calc(100% + var(--floor-drop));
     left: 0;
     width: 0;
     height: 1px;
     color: var(--sys-color-on-srf);
-  }
-
-  .not-found-spinner__floor::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: var(--floor-x);
-    width: var(--floor-w);
-    height: 1px;
-    background: var(--site-hairline);
   }
 
   .not-found-spinner__floor > :global(span) {
@@ -74,7 +64,7 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
 
   .not-found-spinner__home {
     position: absolute;
-    top: calc(100% + 2rem);
+    top: calc(100% + var(--floor-drop) + 2rem);
     left: 0;
     right: 0;
     display: flex;

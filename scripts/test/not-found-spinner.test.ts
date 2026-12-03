@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { FLOOR, STAGE, TIMING, capsuleGap, floorGap, mountNotFoundSpinner, pillExtent, planPile, restPositions, shadowStrength } from '../../src/lib/notFoundSpinner';
+import { FLOOR, FLOOR_DROP, SHADOW, STAGE, TIMING, capsuleGap, floorGap, mountNotFoundSpinner, pillExtent, planPile, restPositions, shadowStrength } from '../../src/lib/notFoundSpinner';
 
 const seeds = (n: number) => () => (n = (n * 16807) % 2147483647) / 2147483647;
 
@@ -66,7 +67,19 @@ test('shadow strength falls monotonically with height', () => {
     prev = s;
   }
   expect(shadowStrength(0)).toBe(1);
-  expect(shadowStrength(12)).toBeLessThan(0.02);
+  expect(shadowStrength(12)).toBeLessThan(0.15);
+  expect(shadowStrength(SHADOW.reach)).toBeCloseTo(0.5, 5);
+});
+
+test('shadow constants and floor offset', () => {
+  expect(SHADOW.spread).toBeGreaterThanOrEqual(2.5);
+  expect(SHADOW.spread).toBeLessThanOrEqual(3);
+  expect(SHADOW.reach).toBeGreaterThanOrEqual(4);
+  expect(SHADOW.reach).toBeLessThanOrEqual(5);
+  expect(SHADOW.peak).toBeCloseTo(0.3, 5);
+  expect(FLOOR_DROP).toBeGreaterThanOrEqual(24);
+  expect(FLOOR_DROP).toBeLessThanOrEqual(36);
+  expect(FLOOR).toBe(24 + FLOOR_DROP);
 });
 
 test('the animation runs and the shadows track the planned pile even when reduced motion is set', () => {
@@ -84,4 +97,14 @@ test('the animation runs and the shadows track the planned pile even when reduce
   expect(animated.length).toBeGreaterThanOrEqual(8 * 3 + 1);
   expect(root.querySelector('[data-not-found-floor]')!.children).toHaveLength(8);
   expect(root.querySelector<HTMLElement>('[data-not-found-home]')!.style.opacity).toBe('');
+  expect(root.style.getPropertyValue('--floor-drop')).toBe(`${FLOOR_DROP * 2}px`);
+  for (const span of root.querySelector('[data-not-found-floor]')!.children) {
+    expect(Number.parseFloat((span as HTMLElement).style.width)).toBeGreaterThan(0);
+  }
+});
+
+test('the floor draws no line of its own, only per-pill shadows', () => {
+  const css = readFileSync('src/components/NotFoundSpinner.astro', 'utf8');
+  expect(css).not.toMatch(/__floor::(before|after)/);
+  expect(css).not.toContain('--site-hairline');
 });
