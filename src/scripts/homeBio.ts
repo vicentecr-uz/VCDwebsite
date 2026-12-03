@@ -1,5 +1,5 @@
 import { createPageScope } from '../lib/pageLifecycle';
-import { BIO_REVEAL_DURATION, bioLineAlpha, bioLineIndexes, bioMaskFade, bioSummaryAlpha, easeOutCubic } from '../lib/homeMotion';
+import { BIO_REVEAL_DURATION, bioLineAlpha, bioLineEnvelope, bioLineIndexes, bioMaskFade, easeOutCubic } from '../lib/homeMotion';
 
 export const HOME_BIO_TOGGLE_EVENT = 'vcd:home-bio-toggle';
 
@@ -18,8 +18,8 @@ export function mountHomeBio(root: HTMLElement): () => void {
   let height = 0;
 
   const isExpanded = () => root.dataset.expanded === 'true';
-  type Pane = { element: HTMLElement; split: Array<{ node: Text; parts: HTMLElement[] }>; lines: HTMLElement[][] };
-  const panes: Pane[] = [summary, full].map((element) => ({ element, split: [], lines: [] }));
+  type Pane = { element: HTMLElement; split: Array<{ node: Text; parts: HTMLElement[] }>; lines: HTMLElement[][]; alpha: number[]; toggleAlpha?: number };
+  const panes: Pane[] = [summary, full].map((element) => ({ element, split: [], lines: [], alpha: [] }));
   const [summaryPane, fullPane] = panes;
   const faded = () => [toggle(summary), toggle(full), ...panes.flatMap((pane) => pane.lines.flat())].filter((element): element is HTMLElement => Boolean(element));
 
@@ -79,18 +79,30 @@ export function mountHomeBio(root: HTMLElement): () => void {
     panes.forEach(splitPane);
   };
 
-  const paint = (progress: number, blurred: boolean) => {
-    const fade = (element: HTMLElement | null, alpha: number) => {
+  type Base = { lines: number[]; toggle: number };
+  const paint = (t: number, expanded: boolean, base: Base[], blurred: boolean, reduced: boolean) => {
+    const set = (element: HTMLElement | null, alpha: number) => {
       if (!element) return;
       element.style.opacity = String(alpha);
       element.style.filter = blurred ? `blur(${((1 - alpha) * BLUR_PX).toFixed(2)}px)` : '';
     };
-    const summaryCount = Math.max(1, summaryPane.lines.length);
-    summaryPane.lines.forEach((line, index) => line.forEach((part) => fade(part, bioSummaryAlpha(progress, index, summaryCount))));
-    fade(toggle(summary), bioSummaryAlpha(progress, summaryCount - 1, summaryCount));
-    const count = Math.max(1, fullPane.lines.length);
-    fullPane.lines.forEach((line, index) => line.forEach((part) => fade(part, bioLineAlpha(progress, index, count))));
-    fade(toggle(full), bioLineAlpha(progress, count - 1, count));
+    panes.forEach((pane, p) => {
+      const incoming = (p === 1) === expanded;
+      const target = incoming ? 1 : 0;
+      const role = incoming ? 'in' : 'out';
+      const count = Math.max(1, pane.lines.length);
+      const step = (index: number, from: number) => {
+        const envelope = bioLineEnvelope(t, reduced ? 0 : index, reduced ? 1 : count, role);
+        return bioLineAlpha(from, target, envelope);
+      };
+      pane.alpha = pane.lines.map((line, index) => {
+        const alpha = step(index, base[p].lines[index] ?? base[p].toggle);
+        line.forEach((part) => set(part, alpha));
+        return alpha;
+      });
+      pane.toggleAlpha = step(count - 1, base[p].toggle);
+      set(toggle(pane.element), pane.toggleAlpha);
+    });
   };
 
   const settle = () => {
@@ -104,6 +116,10 @@ export function mountHomeBio(root: HTMLElement): () => void {
       element.style.filter = '';
     });
     unsplit();
+    panes.forEach((pane) => {
+      pane.alpha = [];
+      pane.toggleAlpha = undefined;
+    });
   };
 
   const setExpanded = (expanded: boolean, animate: boolean) => {
@@ -113,6 +129,10 @@ export function mountHomeBio(root: HTMLElement): () => void {
       && document.activeElement.matches('[data-bio-toggle]:focus-visible')
       && root.contains(document.activeElement);
 
+    const base: Base[] = panes.map((pane, p) => {
+      const settled = (p === 1) === expanded ? 0 : 1;
+      return frame ? { lines: pane.alpha.slice(), toggle: pane.toggleAlpha ?? settled } : { lines: [], toggle: settled };
+    });
     cancelAnimationFrame(frame);
     frame = 0;
     unsplit();
@@ -134,18 +154,16 @@ export function mountHomeBio(root: HTMLElement): () => void {
       const start = performance.now();
       const step = (now: number) => {
         const t = Math.min(1, (now - start) / BIO_REVEAL_DURATION);
-        const eased = easeOutCubic(t);
-        height = from + (to - from) * eased;
+        height = from + (to - from) * easeOutCubic(t);
         if (reduced) {
           height = to;
           stage.style.height = '';
           delete root.dataset.animating;
-          paint(expanded ? eased : 1 - eased, false);
         } else {
           stage.style.height = `${height}px`;
           stage.style.setProperty('--bio-mask-fade', `${bioMaskFade(t).toFixed(2)}px`);
-          paint((height - collapsed) / (open - collapsed), true);
         }
+        paint(t, expanded, base, !reduced, reduced);
         if (t < 1) frame = requestAnimationFrame(step);
         else settle();
       };

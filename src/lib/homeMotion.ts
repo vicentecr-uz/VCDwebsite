@@ -1,8 +1,11 @@
 export const BIO_REVEAL_DURATION = 560;
 export const BIO_MASK_FADE = 28;
 
-const SUMMARY_WINDOW = 0.28;
-const LINE_WINDOW = 0.34;
+const OUT_WINDOW = 0.42;
+const OUT_STAGGER = 0.18;
+const IN_DELAY = 0.12;
+const IN_WINDOW = 0.56;
+const IN_STAGGER = 0.32;
 const CUSHION_STIFFNESS = 115;
 const CUSHION_DAMPING = 21.5;
 
@@ -12,16 +15,19 @@ export const easeOutCubic = (t: number) => 1 - (1 - clamp(t, 0, 1)) ** 3;
 
 export const bioMaskFade = (t: number) => Math.sin(Math.PI * clamp(t, 0, 1)) * BIO_MASK_FADE;
 
-export function bioSummaryAlpha(progress: number, index = 0, count = 1): number {
-  const window = count > 1 ? SUMMARY_WINDOW / 2 : SUMMARY_WINDOW;
-  const start = count > 1 ? (index / (count - 1)) * (SUMMARY_WINDOW - window) : 0;
-  return clamp(1 - (clamp(progress, 0, 1) - start) / window, 0, 1);
+const smoothstep = (t: number) => {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+};
+
+/** Time-based 0→1 progress of one line moving toward its target; outgoing lines depart first, incoming resolve top-to-bottom. */
+export function bioLineEnvelope(t: number, index: number, count: number, role: 'out' | 'in'): number {
+  const order = count > 1 ? index / (count - 1) : 0;
+  const start = role === 'out' ? order * OUT_STAGGER : IN_DELAY + order * IN_STAGGER;
+  return smoothstep((clamp(t, 0, 1) - start) / (role === 'out' ? OUT_WINDOW : IN_WINDOW));
 }
 
-export function bioLineAlpha(progress: number, index: number, count: number): number {
-  const start = count > 1 ? (index / (count - 1)) * (1 - LINE_WINDOW) : 0;
-  return clamp((clamp(progress, 0, 1) - start) / LINE_WINDOW, 0, 1);
-}
+export const bioLineAlpha = (from: number, target: 0 | 1, envelope: number) => from + (target - from) * envelope;
 
 export function bioLineIndexes(tops: Array<number | null>, tolerance = 3): number[] {
   const lead = tops.find((top) => top !== null) ?? 0;

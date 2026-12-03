@@ -4,7 +4,7 @@ import {
   bioLineAlpha,
   bioLineIndexes,
   bioMaskFade,
-  bioSummaryAlpha,
+  bioLineEnvelope,
   easeOutCubic,
   focalRowIndex,
   kickCushionSpring,
@@ -22,20 +22,42 @@ test('the bio height eases out and the bottom mask rises to 28px then returns to
   expect(bioMaskFade(1)).toBeCloseTo(0, 5);
 });
 
-test('the summary clears early and the paragraphs reveal in sequence with height progress', () => {
-  expect(bioSummaryAlpha(0)).toBe(1);
-  expect(bioSummaryAlpha(0.14)).toBeCloseTo(0.5, 5);
-  expect(bioSummaryAlpha(0.28)).toBe(0);
-  expect(bioSummaryAlpha(1)).toBe(0);
+test('line envelopes start exactly at rest and end exactly settled in both roles', () => {
+  for (const role of ['in', 'out'] as const) {
+    for (let index = 0; index < 5; index += 1) {
+      expect(bioLineEnvelope(0, index, 5, role)).toBe(0);
+      expect(bioLineEnvelope(1, index, 5, role)).toBe(1);
+    }
+  }
+  expect(bioLineAlpha(1, 0, 0)).toBe(1);
+  expect(bioLineAlpha(0, 1, 1)).toBe(1);
+  expect(bioLineAlpha(1, 0, 1)).toBe(0);
+});
 
-  const at = (progress: number) => Array.from({ length: 6 }, (_, index) => bioLineAlpha(progress, index, 6));
-  expect(at(0)).toEqual([0, 0, 0, 0, 0, 0]);
-  expect(at(1)).toEqual([1, 1, 1, 1, 1, 1]);
-  const middle = at(0.5);
-  expect(middle[0]).toBe(1);
-  expect(middle[5]).toBe(0);
-  expect([...middle].sort((a, b) => b - a)).toEqual(middle);
-  expect(bioLineAlpha(0.17, 0, 1)).toBeCloseTo(0.5, 5);
+test('outgoing and incoming lines move top-to-bottom, so earlier lines are never behind later ones', () => {
+  for (const role of ['in', 'out'] as const) {
+    for (let t = 0; t <= 1; t += 0.05) {
+      const values = Array.from({ length: 4 }, (_, index) => bioLineEnvelope(t, index, 4, role));
+      expect([...values].sort((a, b) => b - a)).toEqual(values);
+    }
+  }
+  expect(bioLineEnvelope(0.4, 0, 2, 'in')).toBeGreaterThan(bioLineEnvelope(0.4, 1, 2, 'in'));
+});
+
+test('the first frames change gently and windows overlap', () => {
+  expect(bioLineEnvelope(0.02, 0, 4, 'out')).toBeLessThan(0.02);
+  expect(bioLineEnvelope(0.02, 0, 4, 'in')).toBe(0);
+  expect(bioLineEnvelope(0.5, 0, 4, 'out')).toBe(1);
+  expect(bioLineEnvelope(0.5, 3, 4, 'in')).toBeGreaterThan(0);
+  expect(bioLineEnvelope(0.5, 3, 4, 'out')).toBeGreaterThan(0);
+});
+
+test('a reversed line continues from its current alpha without jumping', () => {
+  const t = 0.3;
+  const outgoing = bioLineAlpha(1, 0, bioLineEnvelope(t, 1, 3, 'out'));
+  expect(outgoing).toBeLessThan(1);
+  expect(bioLineAlpha(outgoing, 1, bioLineEnvelope(0, 1, 3, 'in'))).toBe(outgoing);
+  expect(bioLineAlpha(outgoing, 1, bioLineEnvelope(1, 1, 3, 'in'))).toBe(1);
 });
 
 test('the focal row is the first row centred below the handoff line, else the last row', () => {
@@ -104,14 +126,4 @@ test('one spring step integrates stiffness 115 and damping 21.5 over a clamped t
 test('bio line indexes group characters by rendered line and carry whitespace', () => {
   expect(bioLineIndexes([10, 10.5, null, 10, 30, null, 30.4, 50])).toEqual([0, 0, 0, 0, 1, 1, 1, 2]);
   expect(bioLineIndexes([null, 5, 5, 25])).toEqual([0, 0, 0, 1]);
-});
-
-test('summary lines depart in sequence within the summary window and return in reverse', () => {
-  const at = (progress: number) => Array.from({ length: 4 }, (_, index) => bioSummaryAlpha(progress, index, 4));
-  expect(at(0)).toEqual([1, 1, 1, 1]);
-  expect(at(0.28)).toEqual([0, 0, 0, 0]);
-  const middle = at(0.14);
-  expect([...middle].sort((a, b) => a - b)).toEqual(middle);
-  expect(middle[0]).toBeLessThan(middle[3]);
-  expect(bioSummaryAlpha(0.14, 0, 1)).toBeCloseTo(0.5, 5);
 });
