@@ -333,7 +333,7 @@ test('inactivity hiding is touch-only, while keyboard popup access stays global'
   expect(coarseDots.some((rule) => rule.style.getPropertyValue('--project-carousel-controls-presence') === '0')).toBe(true);
   expect(coarseDots.some((rule) => rule.selector.includes('[data-carousel-current]') && rule.selector.includes(':not([userinactive])') && rule.style.getPropertyValue('--project-carousel-controls-presence') === '1')).toBe(true);
   expect(coarseDots.some((rule) => rule.selector.includes('[data-carousel-current]') && rule.selector.includes('[mediapaused]') && rule.style.getPropertyValue('--project-carousel-controls-presence') === '1')).toBe(true);
-  const nativeFallback = rules.filter((rule) => rule.selector.includes('video[data-project-inline-video][controls]'));
+  const nativeFallback = rules.filter((rule) => rule.selector.includes('video[data-project-inline-video]:not([data-project-video-enhanced])'));
   expect(nativeFallback.length).toBeGreaterThan(0);
   expect(nativeFallback.every((rule) => rule.style.position === 'absolute')).toBe(true);
   expect(nativeFallback.every((rule) => rule.style.width === '100%' && rule.style.height === '100%')).toBe(true);
@@ -607,4 +607,16 @@ test('autoplay loops paused by leaving the viewport resume on return, unless the
     controller.remove();
     Object.assign(globalThis, { IntersectionObserver: previousObserver });
   }
+});
+
+test('native controls return when media-chrome fails to load', async () => {
+  const bindCode = new Bun.Transpiler({ loader: 'ts' }).transformSync(
+    source.replace(/^import .*;\n/gm, '').replaceAll('export function', 'function').replace("import('media-chrome')", 'env.loadChrome()'));
+  const run = (loadChrome: () => Promise<unknown>) => new Function('env', `with(env) { ${bindCode}; return bindProjectVideoControls; }`)({ ...env, loadChrome, afterSiteTransition: (callback: () => void) => { callback(); return () => {}; } })();
+  window.document.body.innerHTML = '<video data-project-inline-video></video>';
+  const video = window.document.querySelector('video')!;
+  expect(video.controls).toBe(false);
+  run(() => Promise.reject(new Error('chunk')));
+  await settle();
+  expect(video.controls).toBe(true);
 });

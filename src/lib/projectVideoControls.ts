@@ -346,6 +346,7 @@ export function enhanceProjectVideo(video: HTMLVideoElement): void {
   controller.setAttribute('keyboardforwardseekoffset', '5');
   controller.setAttribute('keyboardbackwardseekoffset', '5');
   video.slot = 'media';
+  video.setAttribute('data-project-video-enhanced', '');
   const startPosterPlayback = bindVideoPoster(video, controller, scope);
 
   const play = document.createElement('media-play-button');
@@ -427,13 +428,22 @@ let bound = false;
 export function bindProjectVideoControls(): void {
   if (bound) return;
   bound = true;
-  const boot = () => {
-    void import('media-chrome').then(() => enhanceProjectVideos());
+  let chrome: Promise<unknown> | undefined;
+  const loadChrome = () => chrome ??= import('media-chrome').catch((error) => { chrome = undefined; throw error; });
+  const restoreNativeControls = () => document.querySelectorAll<HTMLVideoElement>('video[data-project-inline-video]').forEach((video) => { video.controls = true; });
+  const preload = () => {
+    if (!document.documentElement.hasAttribute('data-site-transition') && document.querySelector('video[data-project-inline-video]')) loadChrome().catch(() => {});
   };
+  const boot = () => {
+    const timeout = setTimeout(restoreNativeControls, 4000);
+    loadChrome().then(() => { clearTimeout(timeout); enhanceProjectVideos(); }, () => { clearTimeout(timeout); restoreNativeControls(); });
+  };
+  preload();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => afterSiteTransition(boot), { once: true });
   else afterSiteTransition(boot);
   let cancelDeferred: (() => void) | undefined;
   document.addEventListener('astro:page-load', () => {
+    preload();
     cancelDeferred?.();
     cancelDeferred = afterSiteTransition(() => {
       cancelDeferred = undefined;

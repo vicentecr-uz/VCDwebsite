@@ -527,14 +527,14 @@
   );
 }
 
-/* SSR fallback: keep native controls aligned to the frame until enhancement
-   removes [controls]. The enhanced player below retains the authored crop. */
-.project-cropped > video[data-project-inline-video][controls],
-.project-cropped > .project-crop-clip > video[data-project-inline-video][controls],
-.project-cropped > .project-video-player__controller > video[data-project-inline-video][controls],
-.project-cropped > .project-crop-clip > .project-video-player__controller > video[data-project-inline-video][controls],
-.project-image-grid__item .project-image-grid__frame > video[data-project-inline-video][controls],
-.project-image-grid__item .project-image-grid__frame > .project-video-player__controller > video[data-project-inline-video][controls] {
+/* Unenhanced and native-fallback video: align to the frame until enhancement
+   marks it. The enhanced player below retains the authored crop. */
+.project-cropped > video[data-project-inline-video]:not([data-project-video-enhanced]),
+.project-cropped > .project-crop-clip > video[data-project-inline-video]:not([data-project-video-enhanced]),
+.project-cropped > .project-video-player__controller > video[data-project-inline-video]:not([data-project-video-enhanced]),
+.project-cropped > .project-crop-clip > .project-video-player__controller > video[data-project-inline-video]:not([data-project-video-enhanced]),
+.project-image-grid__item .project-image-grid__frame > video[data-project-inline-video]:not([data-project-video-enhanced]),
+.project-image-grid__item .project-image-grid__frame > .project-video-player__controller > video[data-project-inline-video]:not([data-project-video-enhanced]) {
   position: absolute;
   inset: 0;
   width: 100%;
