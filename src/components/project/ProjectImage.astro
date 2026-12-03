@@ -40,6 +40,7 @@ import {
 } from '../../lib/projectImageFrame';
 import { placeholderLabelText } from '../../lib/placeholderLabel';
 import { imageBackgroundStyle, normalizeImageBackground } from '../../lib/imageBackground.mjs';
+import { imageAppearanceAttrs } from '../../lib/imageAppearance.mjs';
 import { isVideoSrc } from '../../lib/imageUpload.mjs';
 import type { VideoAudioSetting } from '../../lib/videoAudio';
 import SiteAnnotationLayer from './SiteAnnotationLayer.astro';
@@ -76,6 +77,8 @@ interface Props {
   /** @deprecated use `maxVh: 80` */
   max80?: boolean;
   mobileInset?: boolean;
+  outline?: boolean;
+  rounded?: boolean;
   fullHeight?: boolean;
   hideMobile?: boolean;
   imgModifier?: string;
@@ -118,6 +121,8 @@ const {
   maxVh: maxVhProp,
   max80 = false,
   mobileInset = false,
+  outline,
+  rounded,
   fullHeight = false,
   hideMobile = false,
   imgModifier,
@@ -215,6 +220,7 @@ const editAttrs = editable
     data-dev-section-deletable={editable ? 'image' : undefined}
     data-project-scroll-finale-role={scrollFinaleRole}
     data-mobile-inset={mobileInset ? 'true' : 'false'}
+    {...imageAppearanceAttrs({ outline, rounded }, 'project', isVideo)}
       data-mobile-bleed-eligible={!maxVh && resolvedConstrained.mobile === 100 ? 'true' : 'false'}
       data-video-audio={audio !== undefined ? JSON.stringify(audio) : undefined}
   >
@@ -356,6 +362,7 @@ const editAttrs = editable
       style={joinMediaStyles(mediaStyle, imageBackgroundStyle(background))}
       {...editAttrs}
       data-mobile-inset={mobileInset ? 'true' : 'false'}
+      {...imageAppearanceAttrs({ outline, rounded }, 'project', isVideo)}
     data-mobile-bleed-eligible={!maxVh && resolvedConstrained.mobile === 100 ? 'true' : 'false'}
     data-video-audio={audio !== undefined ? JSON.stringify(audio) : undefined}
     >

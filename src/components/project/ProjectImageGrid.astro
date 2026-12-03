@@ -40,6 +40,7 @@ import {
 } from '../../lib/projectImageFrame';
 import { placeholderLabelText } from '../../lib/placeholderLabel';
 import { imageBackgroundStyle, normalizeImageBackground } from '../../lib/imageBackground.mjs';
+import { imageAppearanceAttrs } from '../../lib/imageAppearance.mjs';
 import { isVideoSrc } from '../../lib/imageUpload.mjs';
 import type { VideoAudioSetting } from '../../lib/videoAudio';
 import ProjectImageCarousel from './ProjectImageCarousel.astro';
@@ -63,6 +64,8 @@ interface Item {
   srcWidth?: number;
   srcHeight?: number;
   mobileInset?: boolean;
+  outline?: boolean;
+  rounded?: boolean;
   background?: string;
   /** @deprecated Prefer layouts.mobile — kept for one-off legacy items. */
   hideOnMobile?: boolean;
@@ -293,6 +296,7 @@ const editorItems = items.map((item, index) => ({
         data-grid-hidden-mobile={resolvedLayouts.mobile.hidden.includes(itemId) ? 'true' : 'false'}
         {...editAttrs}
         data-mobile-inset={item.mobileInset === true ? 'true' : 'false'}
+        {...imageAppearanceAttrs(item, 'project', isVideo)}
         data-mobile-bleed-eligible={mobileBleedEligible ? 'true' : 'false'}
         data-video-audio={item.audio !== undefined ? JSON.stringify(item.audio) : undefined}
       >

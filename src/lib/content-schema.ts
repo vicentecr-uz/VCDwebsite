@@ -28,6 +28,8 @@ const sectionBase = object.extend({
   intro: z.boolean().optional(),
   balance: z.boolean().optional(),
   mobileInset: z.boolean().optional(),
+  outline: z.boolean().optional(),
+  rounded: z.boolean().optional(),
   scrollPinned: z.boolean().optional(),
   matchHeight: z.boolean().optional(),
 });
@@ -119,7 +121,7 @@ const stage = object.extend({
   video: text.optional(),
   delay: number.min(0.5).max(4.5).optional(),
 });
-const listing = object.extend({ image: text, bg: text, dark: z.boolean(), stage: stage.optional() });
+const listing = object.extend({ image: text, bg: text, dark: z.boolean(), outline: z.boolean().optional(), rounded: z.boolean().optional(), stage: stage.optional() });
 const projectSchema = document.extend({
   title: text,
   slug: text.optional(),

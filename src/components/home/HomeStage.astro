@@ -4,6 +4,7 @@ import { projectImage, projectImageTier } from '../../lib/images';
 import { isPlaceholderCoverSrc } from '../../lib/placeholderCover.mjs';
 import { normalizeImageVariants, responsiveImageStyle } from '../../lib/responsiveImage';
 import { hasCropVariants, imageSourceDims, joinMediaStyles, listingCoverDefaultAspects, listingCoverDevEditAttrs } from '../../lib/projectImageFrame';
+import { imageAppearanceAttrs } from '../../lib/imageAppearance.mjs';
 import '../../styles/project.css';
 import '../../styles/site.css';
 import '../../styles/home.css';
@@ -34,6 +35,7 @@ const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
     dateLabel,
     cover,
     cropped,
+    appearance: imageAppearanceAttrs(listing, 'stage'),
     image: listing.image,
     style: cover
       ? joinMediaStyles(
@@ -67,6 +69,7 @@ const initial = slides.find((slide) => slide.cover) ?? slides[0];
             <div
               class:list={['home-stage__media', slide.cropped && 'project-cropped project-responsive-image']}
               style={slide.style}
+              {...slide.appearance}
               {...(slide.editAttrs ?? {})}
             >
               <div class:list={['home-stage__inner', slide.cropped && 'project-crop-clip']} data-stage-inner>
@@ -81,7 +84,7 @@ const initial = slides.find((slide) => slide.cover) ?? slides[0];
               </div>
             </div>
           ) : (
-            <div class="home-stage__media">
+            <div class="home-stage__media" {...imageAppearanceAttrs(undefined, 'stage')}>
               <div class="home-stage__inner home-stage__specimen" data-stage-inner>
                 <span class="home-stage__specimen-date">{slide.dateLabel}</span>
                 <span class="home-stage__specimen-title">{slide.title}</span>

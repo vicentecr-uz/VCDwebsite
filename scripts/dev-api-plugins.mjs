@@ -178,6 +178,10 @@ export function listingCardForGrid(grid, listing, previous = {}) {
   const href = String(listing.href ?? previous.href ?? '').trim();
   if (href) base.href = href;
   if ((listing.mobileInset ?? previous.mobileInset) === true) base.mobileInset = true;
+  for (const key of ['outline', 'rounded']) {
+    const value = typeof listing[key] === 'boolean' ? listing[key] : previous[key];
+    if (typeof value === 'boolean') base[key] = value;
+  }
   // known limit: issue #276
   const variants = listing.variants ?? previous.variants;
   if (variants && typeof variants === 'object' && !Array.isArray(variants)) {
@@ -1256,6 +1260,8 @@ function coverForGalleryPage(data, grid) {
     full: Boolean(listing.full),
     subtitle: String(grid === 'play' ? (listing.meta || '') : (listing.year || '')),
     mobileInset: listing.mobileInset === true,
+    ...(typeof listing.outline === 'boolean' ? { outline: listing.outline } : {}),
+    ...(typeof listing.rounded === 'boolean' ? { rounded: listing.rounded } : {}),
     hoverImage: String(listing.hoverImage || ''),
     order: Number.isFinite(order) ? order : Number.POSITIVE_INFINITY,
     variants,

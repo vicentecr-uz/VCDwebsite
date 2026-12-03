@@ -18,6 +18,7 @@ const restore = new Function('env', `with (env) { ${script}; return applyPageCro
   applySrcLive: () => {},
   applyMobileInsetLive: (target: any, inset: boolean) => { target.dataset.mobileInset = String(inset); },
   applyBackgroundLive: (target: any, background: string) => { target.dataset.devImageBackground = background; },
+  applyAppearanceLive: (target: any, a: { outline: boolean; rounded: boolean }) => { target.dataset.imageOutline = String(a.outline); target.dataset.imageRounded = String(a.rounded); },
   appliedSnapshots: new Map(),
   stagedSources: new Map(),
   pendingIdFor: (target: any) => target.id,
@@ -36,7 +37,7 @@ const target = (id: string, ...classes: string[]) => {
   };
 };
 const crop = (zoom: number, cropped = true) => ({
-  mobileInset: false, background: 'transparent', cropped, ownVariants: true, allCover: { desktop: { aspect: '3:2', cx: 0.5, cy: 0.5, w: zoom } },
+  mobileInset: false, background: 'transparent', appearance: { outline: false, rounded: false }, cropped, ownVariants: true, allCover: { desktop: { aspect: '3:2', cx: 0.5, cy: 0.5, w: zoom } },
   allHover: null, allConstrained: {}, coverSrc: '', hoverSrc: '',
 });
 

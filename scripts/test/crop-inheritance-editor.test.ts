@@ -48,6 +48,8 @@ function editor(variants: any = { desktop }, constrained: any = { desktop: 80 })
     constrainByViewport: { desktop: false, tablet: false, mobile: false },
     draftMaxVh: undefined, savedMaxVh: undefined, draftMobileInset: false, savedMobileInset: false,
     draftBackground: 'transparent', savedBackground: 'transparent',
+    draftAppearance: { outline: false, rounded: false }, savedAppearance: { outline: false, rounded: false },
+    applyAppearanceLive: () => {}, appearancePayload: () => ({}),
     liveApply: false, editingSession: true, draftDirty: false, replacementPending: false,
     targetWasCropped: true, targetHadOwnVariants: false, targetVariantsAttr: null, savedSinceSelect: false,
     openingSnapshot: null, diskBaselines: new Map(), stagedSources: new Map(), pageBaselines: new Map(), appliedSnapshots: new Map(),

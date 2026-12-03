@@ -1,5 +1,6 @@
 import { createHistory, registerHistoryScope } from '../lib/devHistory';
 import { projectImage } from '../lib/images';
+import { applyImageAppearance, IMAGE_APPEARANCE_DEFAULTS } from '../lib/imageAppearance.mjs';
 import { isAcceptedVideoFile } from '../lib/imageUpload.mjs';
 import { bindImageReplaceControls } from '../lib/imageReplaceControls';
 import { isAcceptedImageFile } from '../lib/imageUpload.mjs';
@@ -62,6 +63,7 @@ export function previewStageCover(slide: HTMLElement, image: string) {
   const media = preview ?? document.createElement('div');
   if (!preview) {
     media.className = 'home-stage__media';
+    applyImageAppearance(media, IMAGE_APPEARANCE_DEFAULTS.stage);
     media.dataset.stageCoverPreview = '';
     const inner = document.createElement('div');
     inner.className = 'home-stage__inner';

@@ -77,6 +77,7 @@ import { debugRecordDevApi } from './scripts/dev-debug-record.mjs';
 import { createSectionRestoreStore } from './scripts/dev-section-restore.mjs';
 import { isSafeContentPath, resolveContentTarget } from './src/lib/devContentTarget.mjs';
 import { normalizeImageBackground } from './src/lib/imageBackground.mjs';
+import { imageAppearanceChangeError } from './src/lib/imageAppearance.mjs';
 import { isVideoSrc } from './src/lib/imageUpload.mjs';
 import { isPlaceholderSrc } from './src/lib/projectImageFrame';
 import { imageDescriptionsDevWriter } from './scripts/dev-image-descriptions.mjs';
@@ -709,6 +710,12 @@ export const applyCropChange = (data, change) => {
   if (Object.prototype.hasOwnProperty.call(change, 'mobileInset') && typeof change.mobileInset !== 'boolean') {
     return { ok: false, error: 'Mobile inset must be a boolean.' };
   }
+  const appearanceError = imageAppearanceChangeError(change);
+  if (appearanceError) return { ok: false, error: appearanceError };
+  const hasAppearance = typeof change.outline === 'boolean' || typeof change.rounded === 'boolean';
+  if (hasAppearance && isVideoSrc(String(change.src ?? target.src ?? target.image ?? ''))) {
+    return { ok: false, error: 'Outline and rounded corners apply to images only.' };
+  }
   const hasAudio = Object.prototype.hasOwnProperty.call(change, 'audio');
   if (hasAudio && !(
     typeof change.audio === 'boolean'
@@ -888,12 +895,15 @@ export const applyCropChange = (data, change) => {
     for (const [viewport, next] of Object.entries(parsedVariants.variants)) {
       if (target.hoverVariants?.[viewport]) syncAspect('hoverVariants', viewport, next.aspect);
     }
-  } else if (!parsedHoverVariants && !hasWidthFlags && !requestedSrc && !hasBackground && !hasAudio && !hasAwardBadge
+  } else if (!parsedHoverVariants && !hasWidthFlags && !requestedSrc && !hasBackground && !hasAppearance && !hasAudio && !hasAwardBadge
     && change.clearVariants !== true && change.clearHoverVariants !== true && change.clearHoverImage !== true) {
     return { ok: false, error: 'No crop data was provided.' };
   }
 
   applyImageWidthFlags(target, change);
+  for (const key of ['outline', 'rounded']) {
+    if (typeof change[key] === 'boolean') target[key] = change[key];
+  }
   if (hasBackground) {
     if (background === 'transparent') delete target.background;
     else target.background = background;

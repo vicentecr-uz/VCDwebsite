@@ -21,7 +21,8 @@
   scroll-margin-top: var(--page-top-offset);
 }
 
-.site-shell .project-page__main :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::after {
+.site-shell .project-page__main :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *):has(video)::after,
+.site-shell .project-page__main [data-image-outline='true'] :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -30,6 +31,11 @@
   border-radius: inherit;
   corner-shape: inherit;
   pointer-events: none;
+}
+
+.site-shell .project-page__main [data-image-rounded='true'] :is(.project-crop-clip, .project-image-grid__frame) {
+  border-radius: var(--radius-card-smooth);
+  corner-shape: var(--squircle-shape);
 }
 
 /* One-sided stack: spacing lives between siblings, not as padding on each block */

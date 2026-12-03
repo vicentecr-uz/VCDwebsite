@@ -96,6 +96,8 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
         contentId={section.id as string | undefined}
         spacing={spacing}
         mobileInset={section.mobileInset === true}
+        outline={section.outline as boolean | undefined}
+        rounded={section.rounded as boolean | undefined}
         audio={section.audio as never}
         annotations={section.annotations}
       />
@@ -298,6 +300,8 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
         captionReveal={section.captionReveal as never}
         spacing={spacing}
         mobileInset={section.mobileInset === true}
+        outline={section.outline as boolean | undefined}
+        rounded={section.rounded as boolean | undefined}
         audio={section.audio as never}
         sectionId={section.sectionId as string | undefined}
         contentId={section.id as string | undefined}
@@ -454,6 +458,8 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
       sectionId={finaleFadeSection.sectionId as string | undefined}
       contentId={finaleFadeSection.id as string | undefined}
       mobileInset={finaleFadeSection.mobileInset === true}
+      outline={finaleFadeSection.outline as boolean | undefined}
+      rounded={finaleFadeSection.rounded as boolean | undefined}
       scrollFinaleRole="fade"
       annotations={finaleFadeSection.annotations}
     />
@@ -482,6 +488,8 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
       sectionId={finaleTargetSection.sectionId as string | undefined}
       contentId={finaleTargetSection.id as string | undefined}
       mobileInset={finaleTargetSection.mobileInset === true}
+      outline={finaleTargetSection.outline as boolean | undefined}
+      rounded={finaleTargetSection.rounded as boolean | undefined}
       scrollFinaleRole="target"
       annotations={finaleTargetSection.annotations}
     />

@@ -30,6 +30,8 @@ export type ProjectListingCard = {
   srcWidth?: number;
   srcHeight?: number;
   mobileInset?: boolean;
+  outline?: boolean;
+  rounded?: boolean;
   stage?: ProjectListingStage;
 };
 
@@ -73,6 +75,8 @@ export type ProjectGridListing = {
   srcWidth?: number;
   srcHeight?: number;
   mobileInset?: boolean;
+  outline?: boolean;
+  rounded?: boolean;
   writeup?: boolean;
   stage?: ProjectListingStage;
 };
@@ -253,6 +257,8 @@ function listingCardForGrid(
     srcWidth: listing.srcWidth,
     srcHeight: listing.srcHeight,
     mobileInset: listing.mobileInset,
+    outline: listing.outline,
+    rounded: listing.rounded,
     writeup: isWriteupProject(project),
     stage: listing.stage,
   };
