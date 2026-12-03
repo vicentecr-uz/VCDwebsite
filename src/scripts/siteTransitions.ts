@@ -5,6 +5,9 @@ import { readImageAppearance } from '../lib/imageAppearance.mjs';
 const READY_LIMIT_MS = 400;
 const PRELOAD_IMAGE_LIMIT = 8;
 
+const RAIL_SLOTS = 8;
+const RAIL_ITEMS = ['date', 'description', 'detail'].map((part) => `[data-site-rail-body] .project-rail__${part}`).concat('[data-site-rail-body] .project-rail__outline .site-heading', '[data-site-rail-body] .project-rail__outline .site-outline__link').join(', ');
+
 const named = new Set<HTMLElement>();
 let preloads: HTMLImageElement[] = [];
 let active: object | undefined;
@@ -25,6 +28,7 @@ const assign = (element: HTMLElement | undefined, name: string) => {
 const release = () => {
   for (const element of named) {
     element.style.removeProperty('view-transition-name');
+    element.style.removeProperty('view-transition-class');
     element.removeAttribute('data-site-media-neutral');
     if (!element.getAttribute('style')) element.removeAttribute('style');
   }
@@ -178,6 +182,10 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
       if (active !== token) return;
       release();
       flag();
+      if (choreography === 'pinned' && from === 'home' && to === 'case-study' && !back) {
+        const items = [...document.querySelectorAll<HTMLElement>(RAIL_ITEMS)].filter((item) => item.getClientRects().length > 0);
+        items.slice(0, RAIL_SLOTS).forEach((item, index) => { assign(item, `site-rail-item-${index + 1}`); item.style.setProperty('view-transition-class', 'site-rail-item'); });
+      }
       for (const [name, locate] of sent) {
         const element = locate(document);
         lenient ||= !element;

@@ -219,3 +219,21 @@ html[data-site-transition='pinned']::view-transition-new(site-media) {
 html[data-site-transition='pinned']::view-transition-old(site-media):only-child {
   animation: site-fade-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
 }
+
+/* Rail children are named on arrival only: new snapshot, opacity-only, staggered after the 440ms title settle begins. Rows past the slot cap stay in the rail bitmap. */
+html[data-site-transition='pinned']::view-transition-group(.site-rail-item) {
+  z-index: 3;
+  animation: none;
+}
+
+html[data-site-transition='pinned']::view-transition-new(.site-rail-item) {
+  animation: site-fade-in 260ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+html[data-site-transition='pinned']::view-transition-new(site-rail-item-1) { animation-delay: 320ms; }
+html[data-site-transition='pinned']::view-transition-new(site-rail-item-2) { animation-delay: 350ms; }
+html[data-site-transition='pinned']::view-transition-new(site-rail-item-3) { animation-delay: 380ms; }
+html[data-site-transition='pinned']::view-transition-new(site-rail-item-4) { animation-delay: 410ms; }
+html[data-site-transition='pinned']::view-transition-new(site-rail-item-5) { animation-delay: 440ms; }
+html[data-site-transition='pinned']::view-transition-new(site-rail-item-6) { animation-delay: 470ms; }
+html[data-site-transition='pinned']::view-transition-new(site-rail-item-7) { animation-delay: 500ms; }
+html[data-site-transition='pinned']::view-transition-new(site-rail-item-8) { animation-delay: 530ms; }

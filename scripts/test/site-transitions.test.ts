@@ -55,6 +55,22 @@ const navigation = (win: Window, from: string, to: string, incoming: Document, e
 }) as any;
 const swap = (win: Window, incoming: Document) => swapPageContent(win.document as any, incoming);
 
+test('home to case study names visible rail children on arrival only, capped, with a shared class', async () => {
+  const win = fixture(home()); const doc = win.document as any;
+  const rows = Array.from({ length: 12 }, (_, i) => `<li><a class="site-outline__link" href="#s${i}">S${i}</a></li>`).join('');
+  const incoming = parse(win, page('case-study', `${masthead}<div data-site-rail-body><p data-site-title>Tapico</p><p class="project-rail__date">2024</p><p class="project-rail__description">d</p><div class="project-rail__detail">x</div><nav class="project-rail__outline"><h2 class="site-heading">On this page</h2><ul>${rows}</ul></nav></div><div data-site-content><main id="main-content"><div class="project-image"><img src="/h.webp"></div></main></div>`));
+  const transition = await prepareSiteTransition(navigation(win, '/', '/tapico', incoming));
+  expect(Object.keys(names(doc)).some((n) => n.startsWith('site-rail-item'))).toBe(false);
+  swap(win, incoming);
+  transition.arrive();
+  const items = Object.keys(names(doc)).filter((n) => n.startsWith('site-rail-item')).sort();
+  expect(items).toEqual(Array.from({ length: 8 }, (_, i) => `site-rail-item-${i + 1}`));
+  expect(names(doc)['site-rail-item-1'].className).toBe('project-rail__date');
+  expect(names(doc)['site-rail-item-1'].style.getPropertyValue('view-transition-class')).toBe('site-rail-item');
+  transition.finish();
+  expect(doc.querySelectorAll('[style]').length).toBe(0);
+});
+
 test('home to case study pins the masthead and morphs the clicked title and the shown stage image', async () => {
   const win = fixture(home()); const doc = win.document as any;
   const incoming = parse(win, caseStudy());
