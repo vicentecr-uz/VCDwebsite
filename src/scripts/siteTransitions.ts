@@ -100,6 +100,9 @@ function destinationReady(doc: Document, kind: string, project: string) {
   ]);
 }
 
+export const siteMotionEnabled = () => window.matchMedia('(min-width: 56em)').matches
+  && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export async function prepareSiteTransition(event: TransitionBeforePreparationEvent) {
   const token = {};
   active = token;
@@ -131,9 +134,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
   };
   if (active !== token || event.signal.aborted) return { arrive() {}, finish };
 
-  const motion = window.matchMedia('(min-width: 56em)').matches
-    && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const choreography = !motion ? 'fade' : from === 'writeup' || to === 'writeup' ? 'quiet' : 'pinned';
+  const choreography = !siteMotionEnabled() ? 'fade' : from === 'writeup' || to === 'writeup' ? 'quiet' : 'pinned';
   const back = to === 'home' || (from !== 'home' && event.direction === 'back');
   const home = from === 'home' ? 'old' : to === 'home' ? 'new' : undefined;
   const restoredScroll = event.navigationType === 'traverse' && Number(history.state?.scrollY) > 0;

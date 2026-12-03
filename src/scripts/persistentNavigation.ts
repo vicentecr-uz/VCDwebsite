@@ -2,7 +2,7 @@ import { swapFunctions } from 'astro:transitions/client';
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from 'astro:transitions/client';
 import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../lib/persistentPageSwap';
 import { setIntroFoldOffsets } from '../lib/safeVh';
-import { prepareSiteTransition } from './siteTransitions';
+import { prepareSiteTransition, siteMotionEnabled } from './siteTransitions';
 
 type Hooks = {
   cover: () => Promise<void>;
@@ -63,10 +63,13 @@ export function installPersistentNavigation(hooks: Hooks) {
     const title = (event.sourceElement as HTMLElement | undefined)?.dataset.headerNavigationTitle;
     announceTitle(title, preserveTitleMotionForNavigation);
     const outgoingDocs = Boolean(document.querySelector('[data-page-shell][data-documentation-page]'));
-    let covered = outgoingDocs || (!title && !fadeHeader) ? undefined : hooks.cover();
+    const veilFlow = Boolean(sitePageKind(document)) && 'startViewTransition' in document && !siteMotionEnabled();
+    root.toggleAttribute('data-site-veil', veilFlow);
+    let covered = veilFlow || (!outgoingDocs && (title || fadeHeader)) ? hooks.cover() : undefined;
     const cancel = () => {
       siteTransition?.finish();
       siteTransition = undefined;
+      root.removeAttribute('data-site-veil');
       hooks.cancel(!covered);
     };
     queueMicrotask(() => {
@@ -88,7 +91,7 @@ export function installPersistentNavigation(hooks: Hooks) {
           announceTitle(undefined, false);
         }
         const persistent = !fullDocument && supportsPersistentPage(document) && supportsPersistentPage(event.newDocument);
-        if (persistent && sitePageKind(document) && sitePageKind(event.newDocument) && 'startViewTransition' in document) {
+        if (persistent && !veilFlow && sitePageKind(document) && sitePageKind(event.newDocument) && 'startViewTransition' in document) {
           const transition = await prepareSiteTransition(event);
           if (event.signal.aborted || event.defaultPrevented || navigation !== event) { transition.finish(); return; }
           siteTransition = transition;
@@ -127,7 +130,7 @@ export function installPersistentNavigation(hooks: Hooks) {
       if (active instanceof HTMLElement && active.closest('.site-header')) active.blur();
       swapFunctions.deselectScripts(event.newDocument);
       const safeVh = root.style.getPropertyValue('--vh-safe');
-      const retained = ['data-dev-transition', 'data-site-masthead-veiled'].filter((name) => root.hasAttribute(name)).map((name) => [name, root.getAttribute(name)!]);
+      const retained = ['data-dev-transition', 'data-site-masthead-veiled', 'data-site-veil'].filter((name) => root.hasAttribute(name)).map((name) => [name, root.getAttribute(name)!]);
       swapFunctions.swapRootAttributes(event.newDocument);
       if (safeVh) root.style.setProperty('--vh-safe', safeVh);
       for (const [name, value] of retained) root.setAttribute(name, value);
@@ -151,6 +154,7 @@ export function installPersistentNavigation(hooks: Hooks) {
     window.dispatchEvent(new Event('vcd:intro-layout-ready'));
     const silent = skipVeil;
     skipVeil = false;
+    root.removeAttribute('data-site-veil');
     if (!root.hasAttribute('data-site-transition')) { queueMicrotask(() => hooks.reveal(silent)); return; }
     dropReveal();
     pendingReveal = () => { dropReveal(); hooks.reveal(silent); };

@@ -31,7 +31,7 @@ function installNavigation(doc: any, win: Window, hooks: Record<string, unknown>
     document: doc, CustomEvent: win.CustomEvent,
     persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent,
     swapFunctions: { deselectScripts() {}, swapRootAttributes() {}, swapHeadElements() {} },
-    setIntroFoldOffsets() {}, prepareSiteTransition: async () => ({ arrive() {}, finish() {} }),
+    setIntroFoldOffsets() {}, siteMotionEnabled: () => true, prepareSiteTransition: async () => ({ arrive() {}, finish() {} }),
     hooks, ...overrides,
   };
   new Function(...Object.keys(scope), `${script}; installPersistentNavigation(hooks);`)(...Object.values(scope));
@@ -582,4 +582,54 @@ test('navigating between different documentation sidebars replaces documentation
   expect(nextSidebar).not.toBe(oldSidebar);
   expect(oldSidebar.isConnected).toBe(false);
   expect(nextSidebar.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe('/sabi/getting-started');
+});
+
+function sitePageNavigation(motion: boolean) {
+  const win = fixture(); const doc = win.document;
+  doc.head.innerHTML = '<meta name="astro-view-transitions-enabled" content="true">';
+  doc.body.innerHTML = '<div id="site-wrapper"><div data-page-shell data-site-page="home"><div class="site-header-slot"><header class="site-header"></header></div><main id="main-content">Home</main></div></div><div id="transition-overlay"></div>';
+  (doc as any).startViewTransition = () => {};
+  const incoming = new win.DOMParser().parseFromString(html('About').replace('<div data-page-shell class="About"', '<div data-page-shell data-site-page="writeup" class="About"').replace('<body>', '<head><meta name="astro-view-transitions-enabled" content="true"></head><body>'), 'text/html');
+  const log: string[] = [];
+  const hooks = { cover: () => { log.push('cover'); return Promise.resolve(); }, reveal: (skip: boolean) => log.push(`reveal:${skip}`), cancel: (skip: boolean) => log.push(`cancel:${skip}`), beforeSwap() {} };
+  installNavigation(doc, win, hooks, { siteMotionEnabled: () => motion, prepareSiteTransition: async () => { log.push('prepare'); return { arrive() {}, finish() {} }; } });
+  const preparation = new win.Event('astro:before-preparation', { cancelable: true }) as any;
+  const controller = new AbortController();
+  Object.assign(preparation, { to: new URL('https://vcd.test/about'), newDocument: incoming, signal: controller.signal, loader: async () => { log.push('load'); } });
+  doc.dispatchEvent(preparation);
+  const snapshot = [...log];
+  const swap = async () => {
+    await preparation.loader();
+    const event = new win.Event('astro:before-swap') as any;
+    Object.assign(event, { from: new URL('https://vcd.test/'), to: preparation.to, newDocument: incoming, viewTransition: { ready: Promise.resolve(), finished: Promise.resolve(), skipTransition: () => log.push('skip') } });
+    doc.dispatchEvent(event); event.swap(); doc.dispatchEvent(new win.Event('astro:page-load'));
+    await Promise.resolve();
+  };
+  return { doc, log, snapshot, preparation, controller, swap };
+}
+
+test('narrow site navigation covers on the tap, skips the view transition and reveals after the swap', async () => {
+  const f = sitePageNavigation(false);
+  expect(f.snapshot).toEqual(['cover']);
+  expect(f.doc.documentElement.hasAttribute('data-site-veil')).toBe(true);
+  await f.swap();
+  expect(f.log).toEqual(['cover', 'load', 'skip', 'reveal:false']);
+  expect(f.doc.documentElement.hasAttribute('data-site-veil')).toBe(false);
+  expect(f.doc.getElementById('main-content')?.textContent).toBe('About');
+});
+
+test('narrow site navigation aborted before the swap reveals the veil and clears its attribute', async () => {
+  const f = sitePageNavigation(false);
+  f.controller.abort();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(f.log).toEqual(['cover', 'cancel:false']);
+  expect(f.doc.documentElement.hasAttribute('data-site-veil')).toBe(false);
+});
+
+test('desktop site navigation keeps the pinned view-transition flow without a cover', async () => {
+  const f = sitePageNavigation(true);
+  expect(f.snapshot).toEqual([]);
+  expect(f.doc.documentElement.hasAttribute('data-site-veil')).toBe(false);
+  await f.swap();
+  expect(f.log).toEqual(['load', 'prepare', 'reveal:true']);
 });

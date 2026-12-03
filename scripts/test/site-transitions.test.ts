@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../../src/lib/persistentPageSwap';
-import { prepareSiteTransition } from '../../src/scripts/siteTransitions';
+import { prepareSiteTransition, siteMotionEnabled } from '../../src/scripts/siteTransitions';
 
 const windows: Window[] = [];
 const globals = ['window', 'document', 'history', 'Element', 'Node', 'HTMLElement', 'Event', 'CustomEvent', 'getComputedStyle', 'requestAnimationFrame', 'NodeFilter'];
@@ -441,7 +441,7 @@ function installNavigation(win: Window, hooks: Record<string, unknown>, override
     document: win.document, sessionStorage: { getItem: () => 'true' }, CustomEvent: win.CustomEvent,
     persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent,
     swapFunctions: { deselectScripts() {}, swapRootAttributes() {}, swapHeadElements() {} },
-    setIntroFoldOffsets() {}, prepareSiteTransition, hooks, ...overrides,
+    setIntroFoldOffsets() {}, prepareSiteTransition, siteMotionEnabled, hooks, ...overrides,
   };
   new Function(...Object.keys(scope), `${script}; installPersistentNavigation(hooks);`)(...Object.values(scope));
 }
