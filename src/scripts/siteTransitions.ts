@@ -1,5 +1,6 @@
 import type { TransitionBeforePreparationEvent } from 'astro:transitions/client';
 import { sitePageKind } from '../lib/persistentPageSwap';
+import { readImageAppearance } from '../lib/imageAppearance.mjs';
 
 const READY_LIMIT_MS = 400;
 const PRELOAD_IMAGE_LIMIT = 8;
@@ -17,12 +18,14 @@ const shown = (element: HTMLElement | null | undefined) =>
 const assign = (element: HTMLElement | undefined, name: string) => {
   if (!element) return;
   element.style.setProperty('view-transition-name', name);
+  if (name === 'site-media') element.setAttribute('data-site-media-neutral', '');
   named.add(element);
 };
 
 const release = () => {
   for (const element of named) {
     element.style.removeProperty('view-transition-name');
+    element.removeAttribute('data-site-media-neutral');
     if (!element.getAttribute('style')) element.removeAttribute('style');
   }
   named.clear();
@@ -42,6 +45,15 @@ const lead = (doc: Document) =>
 const hero = (doc: Document) => {
   const block = lead(doc);
   return block?.matches('.project-image') ? block : block?.querySelector<HTMLElement>('.project-image, .project-crop-clip');
+};
+
+const mediaLook = (element: HTMLElement | undefined) => {
+  const owner = element?.matches('[data-site-stage]')
+    ? element.querySelector<HTMLElement>('[data-stage-slide][data-active] > .home-stage__media')
+    : element?.closest<HTMLElement>('[data-image-outline], [data-image-rounded]');
+  const video = !!element && (element.matches('video') || !!element.querySelector('video'));
+  const look = readImageAppearance(owner ?? undefined) ?? { outline: video, rounded: false };
+  return [look.rounded && 'rounded', look.outline && 'outline'].filter(Boolean).join(' ') || 'plain';
 };
 
 const inViewport = (element: HTMLElement) => {
@@ -98,6 +110,10 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     root.removeAttribute('data-site-transition');
     root.removeAttribute('data-site-direction');
     root.removeAttribute('data-site-transition-home');
+    root.removeAttribute('data-site-media-from');
+    root.removeAttribute('data-site-media-to');
+    root.style.removeProperty('--site-media-outline');
+    if (!root.getAttribute('style')) root.removeAttribute('style');
     document.dispatchEvent(new Event('site:transition-end'));
   };
   if (active !== token || event.signal.aborted) return { arrive() {}, finish };
@@ -108,7 +124,9 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
   const back = to === 'home' || (from !== 'home' && event.direction === 'back');
   const home = from === 'home' ? 'old' : to === 'home' ? 'new' : undefined;
   const restoredScroll = event.navigationType === 'traverse' && Number(history.state?.scrollY) > 0;
+  const looks: { from?: string; to?: string } = {};
   const flag = () => {
+    for (const [side, value] of Object.entries(looks)) root.dataset[side === 'from' ? 'siteMediaFrom' : 'siteMediaTo'] = value;
     root.dataset.siteTransition = choreography;
     if (back) root.dataset.siteDirection = 'back';
     else root.removeAttribute('data-site-direction');
@@ -144,8 +162,15 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     const element = locate(document);
     if (!element || !locate(event.newDocument)) return false;
     assign(element, name);
+    if (name === 'site-media') {
+      looks.from = mediaLook(element);
+      looks.to = mediaLook(locate(event.newDocument));
+      const outline = getComputedStyle(document.querySelector('.site-shell') ?? root).getPropertyValue('--site-image-outline').trim();
+      if (outline) root.style.setProperty('--site-media-outline', outline);
+    }
     return true;
   });
+  flag();
 
   return {
     arrive() {

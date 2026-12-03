@@ -458,3 +458,35 @@ test('unified pages accept any island; other shells keep the editor allow-list',
   expect(sitePageKind(docs)).toBeUndefined();
   expect(supportsPersistentPage(docs)).toBe(false);
 });
+
+test('site-media carries both endpoint frame looks through swap and clears them on finish', async () => {
+  const stage = (outline: string, rounded: string) => home().replace('<img src="/tapico.webp"', `<div class="home-stage__media" data-image-outline="${outline}" data-image-rounded="${rounded}"></div><img src="/tapico.webp"`);
+  const hero = (outline: string, rounded: string) => caseStudy().replace('class="project-image"', `class="project-image" data-image-outline="${outline}" data-image-rounded="${rounded}"`);
+  const win = fixture(stage('true', 'true')); const doc = win.document as any;
+  const incoming = parse(win, hero('false', 'false'));
+  const transition = await prepareSiteTransition(navigation(win, '/', '/tapico', incoming));
+  const root = doc.documentElement;
+  expect(root.dataset.siteMediaFrom).toBe('rounded outline');
+  expect(root.dataset.siteMediaTo).toBe('plain');
+  expect(names(doc)['site-media'].hasAttribute('data-site-media-neutral')).toBe(true);
+  swap(win, incoming);
+  transition.arrive();
+  expect(root.dataset.siteMediaFrom).toBe('rounded outline');
+  expect(root.dataset.siteMediaTo).toBe('plain');
+  expect(names(doc)['site-media'].hasAttribute('data-site-media-neutral')).toBe(true);
+  transition.finish();
+  expect(root.hasAttribute('data-site-media-from')).toBe(false);
+  expect(root.hasAttribute('data-site-media-to')).toBe(false);
+  expect(doc.querySelectorAll('[data-site-media-neutral]').length).toBe(0);
+  expect(root.hasAttribute('style')).toBe(false);
+});
+
+test('site-media reads a rounded outline-less destination and treats video as outlined', async () => {
+  const win = fixture(caseStudy().replace('class="project-image"', 'class="project-image" data-image-outline="false" data-image-rounded="true"')); const doc = win.document as any;
+  await prepareSiteTransition(navigation(win, '/tapico/', '/', parse(win, home().replace('<img src="/tapico.webp"', '<div class="home-stage__media" data-image-outline="true" data-image-rounded="false"></div><img src="/tapico.webp"')), { direction: 'back', navigationType: 'traverse' }));
+  expect(doc.documentElement.dataset.siteMediaFrom).toBe('rounded');
+  expect(doc.documentElement.dataset.siteMediaTo).toBe('outline');
+  const clip = fixture(caseStudy().replace('<img src="/hero.webp" loading="lazy">', '<video></video>'));
+  await prepareSiteTransition(navigation(clip, '/tapico/', '/', parse(clip, home('knife')), { direction: 'back', navigationType: 'traverse' }));
+  expect((clip.document as any).documentElement.dataset.siteMediaFrom).toBe('outline');
+});

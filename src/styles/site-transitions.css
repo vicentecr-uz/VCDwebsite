@@ -159,7 +159,50 @@ html[data-site-transition='pinned']::view-transition-group(site-media) {
   animation-duration: 480ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   overflow: clip;
-  border-radius: var(--radius-card-smooth);
+}
+
+html[data-site-transition='pinned'] [data-site-media-neutral] :is(.home-stage__media, .project-image, .project-crop-clip, .project-image-grid__frame),
+html[data-site-transition='pinned'] [data-site-media-neutral]:is(.home-stage__media, .project-image, .project-crop-clip, .project-image-grid__frame) {
+  border-radius: 0 !important;
+}
+
+html[data-site-transition='pinned'] [data-site-media-neutral]::after,
+html[data-site-transition='pinned'] [data-site-media-neutral] *::after {
+  content: none !important;
+}
+
+html[data-site-transition='pinned'] {
+  --site-media-radius-from: 0px;
+  --site-media-radius-to: 0px;
+  --site-media-stroke-from: transparent;
+  --site-media-stroke-to: transparent;
+}
+
+html[data-site-transition='pinned'][data-site-media-from~='rounded'] { --site-media-radius-from: var(--radius-card-smooth); }
+html[data-site-transition='pinned'][data-site-media-to~='rounded'] { --site-media-radius-to: var(--radius-card-smooth); }
+html[data-site-transition='pinned'][data-site-media-from~='outline'] { --site-media-stroke-from: var(--site-media-outline); }
+html[data-site-transition='pinned'][data-site-media-to~='outline'] { --site-media-stroke-to: var(--site-media-outline); }
+
+@keyframes site-media-frame {
+  from {
+    border-radius: var(--site-media-radius-from);
+    outline-color: var(--site-media-stroke-from);
+  }
+  to {
+    border-radius: var(--site-media-radius-to);
+    outline-color: var(--site-media-stroke-to);
+  }
+}
+
+html[data-site-transition='pinned']::view-transition-image-pair(site-media) {
+  overflow: clip;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  animation: site-media-frame 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[data-site-transition='pinned'][data-site-direction='back']::view-transition-image-pair(site-media) {
+  animation-duration: 400ms;
 }
 
 html[data-site-transition='pinned'][data-site-direction='back']::view-transition-group(site-media) {
