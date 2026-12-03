@@ -520,7 +520,19 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
 
       portraitScheduleConstrain = scheduleConstrain;
 
-      ownObserver(new MutationObserver(scheduleConstrain)).observe(body, {
+      // The cap is measured from natural height, so content that grows without a
+      // DOM mutation (hosted tuner image loads, fonts, CSS) must re-measure or the
+      // stale cap clips it under overflow:hidden with nothing to scroll.
+      const contentObserver = ownObserver(new ResizeObserver(scheduleConstrain));
+      const observeContent = () => {
+        contentObserver.disconnect();
+        for (const child of Array.from(body.children)) contentObserver.observe(child);
+      };
+      observeContent();
+      ownObserver(new MutationObserver((records) => {
+        if (records.some((r) => r.target === body && r.type === 'childList')) observeContent();
+        scheduleConstrain();
+      })).observe(body, {
         childList: true,
         subtree: true,
         characterData: true,
