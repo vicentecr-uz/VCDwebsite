@@ -29,6 +29,14 @@ const assign = (element: HTMLElement | undefined, name: string, neutral = true) 
   named.add(element);
 };
 
+// Explicit snapshot sizes: Safari renders nothing for width/height auto on these pseudos.
+const sizeVars = (element: HTMLElement | undefined, side: 'old' | 'new') => {
+  if (!element) return;
+  const { width, height } = element.getBoundingClientRect();
+  document.documentElement.style.setProperty(`--site-masthead-${side}-w`, `${width}px`);
+  document.documentElement.style.setProperty(`--site-masthead-${side}-h`, `${height}px`);
+};
+
 const release = () => {
   for (const element of named) {
     element.style.removeProperty('view-transition-name');
@@ -205,6 +213,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
     root.removeAttribute('data-site-media-from');
     root.removeAttribute('data-site-media-to');
     root.style.removeProperty('--site-media-outline');
+    for (const name of ['old-w', 'old-h', 'new-w', 'new-h']) root.style.removeProperty(`--site-masthead-${name}`);
     if (!root.getAttribute('style')) root.removeAttribute('style');
     document.dispatchEvent(new Event('site:transition-end'));
   };
@@ -263,6 +272,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
       return true;
     }
     assign(element, name, false);
+    if (name === 'site-masthead') sizeVars(element, 'old');
     if (name === 'site-media') {
       looks.from = mediaLook(element);
       looks.to = mediaLook(locate(event.newDocument));
@@ -285,6 +295,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
         const element = locate(document);
         lenient ||= !element;
         assign(element, name);
+        if (name === 'site-masthead') sizeVars(element, 'new');
       }
     },
     finish,

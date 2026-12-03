@@ -82,9 +82,17 @@ html[data-site-transition='quiet'][data-site-direction='back']::view-transition-
 
 html[data-site-transition='quiet']::view-transition-old(site-masthead),
 html[data-site-transition='quiet']::view-transition-new(site-masthead) {
-  width: auto;
-  height: auto;
   mix-blend-mode: normal;
+}
+
+html[data-site-transition='quiet']::view-transition-old(site-masthead) {
+  width: var(--site-masthead-old-w, auto);
+  height: var(--site-masthead-old-h, auto);
+}
+
+html[data-site-transition='quiet']::view-transition-new(site-masthead) {
+  width: var(--site-masthead-new-w, auto);
+  height: var(--site-masthead-new-h, auto);
 }
 
 html[data-site-transition='quiet']::view-transition-image-pair(site-masthead) {
