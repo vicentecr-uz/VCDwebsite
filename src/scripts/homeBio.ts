@@ -4,6 +4,8 @@ import { BIO_REVEAL_DURATION, bioCollapseProgress, bioLineAlpha, bioLineEnvelope
 export const HOME_BIO_TOGGLE_EVENT = 'vcd:home-bio-toggle';
 
 const BLUR_PX = 4;
+// WebKit paints magenta garbage beside blurred bio lines; fade without blur there until the cause is isolated.
+const blurSupported = !/AppleWebKit/.test(navigator.userAgent) || /Chrome\//.test(navigator.userAgent);
 
 export function mountHomeBio(root: HTMLElement): () => void {
   const stage = root.querySelector<HTMLElement>('[data-bio-stage]');
@@ -182,7 +184,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
           stage.style.height = `${height}px`;
           stage.style.setProperty('--bio-mask-fade', `${bioMaskFade(t).toFixed(2)}px`);
         }
-        paint(ms, expanded, base, !reduced, reduced);
+        paint(ms, expanded, base, !reduced && blurSupported, reduced);
         if (ms < end) frame = requestAnimationFrame(step);
         else settle();
       };
