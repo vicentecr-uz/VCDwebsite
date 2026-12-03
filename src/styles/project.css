@@ -3212,3 +3212,10 @@ img.area-photo.image-preview-reveal--fade-only.is-revealing {
 .project-image-grid > .project-image-grid__item > .project-image-carousel {
   --project-full-media-width: 100%;
 }
+
+/* Skip rendering below-fold blocks during arrival. Excluded: anything with an id (anchor targets the rail outline measures),
+   carousels (measure on init) and [data-page-reveal-ready] roots (reveal gate needs layout). The rail sits outside main. */
+.project-page__main > :nth-child(n + 3):not([id], [data-page-reveal-ready], :has(.project-image-carousel, [data-page-reveal-ready], [id])) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 800px;
+}

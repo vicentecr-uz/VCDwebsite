@@ -6,6 +6,8 @@ import { playRailLines } from './railLines';
 const READY_LIMIT_MS = 400;
 const PRELOAD_IMAGE_LIMIT = 8;
 
+const WARM_TTL_MS = 60_000;
+
 const named = new Set<HTMLElement>();
 let preloads: HTMLImageElement[] = [];
 let active: object | undefined;
@@ -71,6 +73,77 @@ const inViewport = (element: HTMLElement) => {
   return rect.bottom > 0 && rect.top < window.innerHeight;
 };
 
+const srcOf = (image: HTMLImageElement) => new URL(image.getAttribute('src') ?? '', document.baseURI).href;
+
+function leadImages(doc: Document, kind: string, project: string) {
+  const images = (kind === 'home'
+    ? slide(doc, project) ?? doc.querySelector('[data-site-stage] [data-stage-slide][data-active]')
+    : lead(doc))?.querySelectorAll<HTMLImageElement>('img') ?? [];
+  return [...images].slice(0, PRELOAD_IMAGE_LIMIT);
+}
+
+const warmedAt = new Map<string, number>();
+const warmImages = new Map<string, { image: HTMLImageElement; decoded: Promise<unknown> }>();
+
+const hasLink = (rel: string, href: string) =>
+  [...document.querySelectorAll<HTMLLinkElement>(`link[rel~="${rel}"]`)].some((link) => link.href === href);
+
+// Fetches the destination once per 60 s so Astro's navigation hits the HTTP cache, then starts its lead images, modules and styles.
+export async function warmDestination(url: string) {
+  const target = new URL(url, document.baseURI);
+  target.hash = '';
+  if (target.origin !== new URL(document.baseURI).origin || target.pathname === new URL(document.baseURI).pathname) return;
+  const key = target.href;
+  if (Date.now() - (warmedAt.get(key) ?? -Infinity) < WARM_TTL_MS) return;
+  warmedAt.set(key, Date.now());
+  try {
+    const response = await fetch(key, { priority: 'low' } as RequestInit);
+    if (!response.ok) return;
+    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const kind = sitePageKind(doc) ?? '';
+    for (const image of leadImages(doc, kind, kind === 'home' ? '' : slug(target))) {
+      const src = new URL(image.getAttribute('src') ?? '', key).href;
+      if (warmImages.has(src)) continue;
+      const preload = new Image();
+      preload.decoding = 'async';
+      preload.sizes = image.sizes;
+      if (image.srcset) preload.srcset = image.srcset;
+      preload.src = src;
+      warmImages.set(src, { image: preload, decoded: preload.decode().catch(() => undefined) });
+    }
+    for (const script of doc.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')) {
+      const href = new URL(script.getAttribute('src') ?? '', key).href;
+      if (hasLink('modulepreload', href)) continue;
+      const link = document.createElement('link');
+      link.rel = 'modulepreload';
+      link.href = href;
+      document.head.append(link);
+    }
+    for (const sheet of doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href]')) {
+      const href = new URL(sheet.getAttribute('href') ?? '', key).href;
+      if (hasLink('stylesheet', href) || hasLink('preload', href)) continue;
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'style';
+      link.href = href;
+      document.head.append(link);
+    }
+  } catch {
+    warmedAt.delete(key);
+  }
+}
+
+export function warmLink(event: Event) {
+  const anchor = (event.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href]');
+  if (!anchor || anchor.target || anchor.hasAttribute('download') || anchor.hasAttribute('data-astro-reload')) return;
+  void warmDestination(anchor.href);
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerenter', warmLink, true);
+  document.addEventListener('focus', warmLink, true);
+}
+
 function destinationReady(doc: Document, kind: string, project: string) {
   const shell = doc.querySelector('[data-page-shell]');
   const waits: Promise<unknown>[] = [];
@@ -85,11 +158,13 @@ function destinationReady(doc: Document, kind: string, project: string) {
       if (sample.trim()) waits.push(document.fonts.load(font, sample));
     }
   }
-  const images = (kind === 'home'
-    ? slide(doc, project) ?? doc.querySelector('[data-site-stage] [data-stage-slide][data-active]')
-    : lead(doc))?.querySelectorAll<HTMLImageElement>('img') ?? [];
-  preloads = [...images].slice(0, PRELOAD_IMAGE_LIMIT).map((image) => {
+  preloads = leadImages(doc, kind, project).map((image) => {
     image.loading = 'eager';
+    const warmed = warmImages.get(srcOf(image));
+    if (warmed) {
+      waits.push(warmed.decoded);
+      return warmed.image;
+    }
     const preload = document.importNode(image);
     waits.push(preload.decode());
     return preload;
