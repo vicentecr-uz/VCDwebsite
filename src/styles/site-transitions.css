@@ -10,6 +10,10 @@ html[data-site-masthead-veiled] [data-site-masthead] {
   view-transition-name: root;
 }
 
+html[data-site-transition] [data-site-rail-body] {
+  overflow: clip;
+}
+
 @keyframes site-fade-out {
   to { opacity: 0; }
 }
