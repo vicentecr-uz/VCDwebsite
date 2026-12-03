@@ -231,7 +231,7 @@ html:not(.is-dev-mode) [data-site-row][data-dev-hidden] {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 2147483647; /* Slides stack by an ever-increasing inline z-index (homeStage reveal). */
   border-radius: inherit;
   corner-shape: inherit;
   box-shadow: inset 0 0 0 1px var(--site-image-outline);
