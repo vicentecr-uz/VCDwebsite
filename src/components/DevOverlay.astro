@@ -458,7 +458,9 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
         // Measure in hugged overflow (hidden, no stable gutter). overflow:visible
         // undersizes; overflow-x:hidden + scrollbar-gutter:stable reserves a lane
         // that narrows content, wraps taller, clips the top label, and chin.
-        setBodyScrollable(false);
+        // Measuring must not reset the scroll position, or every re-measure snaps the panel back to the top.
+        const scrollTop = body.scrollTop;
+        overlay.classList.remove('is-body-scrollable');
         body.style.overflowX = 'auto';
         body.style.flex = '0 0 auto';
         body.style.minHeight = 'auto';
@@ -466,7 +468,10 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
         body.style.flex = prevFlex;
         body.style.minHeight = prevMin;
         body.style.overflowX = prevOverflowX;
-        if (hadScrollable) setBodyScrollable(true);
+        if (hadScrollable) {
+          overlay.classList.add('is-body-scrollable');
+          body.scrollTop = scrollTop;
+        }
         return frame - bodyBox + bodyHug;
       };
 
