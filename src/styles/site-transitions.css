@@ -248,4 +248,5 @@ html[data-site-transition='pinned']::view-transition-old(site-media):only-child 
 .site-rail-line {
   display: inline-block;
   white-space: nowrap;
+  will-change: opacity, filter, translate;
 }

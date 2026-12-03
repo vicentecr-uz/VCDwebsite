@@ -173,7 +173,17 @@ const {
     column-gap: var(--space-unit);
     align-items: baseline;
     padding-block: calc(var(--space-unit) * 0.5);
-    border-bottom: 1px solid var(--site-hairline);
+    position: relative;
+  }
+
+  .project-rail__detail:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--site-hairline);
+    pointer-events: none;
   }
 
   .project-rail__detail:first-child {
@@ -182,7 +192,6 @@ const {
 
   .project-rail__detail:last-child {
     padding-bottom: 0;
-    border-bottom: 0;
   }
 
   .project-rail__detail dt {
@@ -195,11 +204,22 @@ const {
   }
 
   .project-rail__outline > .site-outline__list {
-    border-inline-start: 1px solid var(--site-hairline);
+    position: relative;
   }
 
+  .project-rail__outline > .site-outline__list::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 1px;
+    background: var(--site-hairline);
+    pointer-events: none;
+  }
+
+  /* Positioned so the aria-current marker paints over the list's ::before line. */
   .project-rail__outline .site-outline__link {
-    margin-inline-start: -1px;
+    position: relative;
     padding-inline-start: var(--space-unit);
     border-inline-start: 1.5px solid transparent;
     transition: color 150ms ease, border-color 150ms ease;

@@ -25,7 +25,9 @@ export function playRailLines(offset = 0): () => void {
   const animations: Animation[] = [];
   const range = document.createRange();
 
+  const promoted: HTMLElement[] = [];
   const restore = () => {
+    promoted.splice(0).forEach((element) => { element.style.willChange = ''; if (!element.getAttribute('style')) element.removeAttribute('style'); });
     for (const { node, parts } of splits.splice(0).reverse()) {
       if (!parts[0]?.parentNode) continue;
       parts[0].parentNode.insertBefore(node, parts[0]);
@@ -100,7 +102,7 @@ export function playRailLines(offset = 0): () => void {
   };
 
   type Unit = { top: number; element: HTMLElement; keyframes: Keyframe[] };
-  type Edge = { element: Element; property: string; unit: Unit };
+  type Edge = { element: Element; pseudo: '::before' | '::after'; keyframes: Keyframe[]; unit: Unit };
   const units: Unit[] = [];
   const edges: Edge[] = [];
   const lined = new Set<Element>();
@@ -112,6 +114,8 @@ export function playRailLines(offset = 0): () => void {
       const bounds = clip(item.closest('.project-rail__scroll'));
       const { top, bottom } = item.getBoundingClientRect();
       if (bounds && (top < bounds[0] || bottom > bounds[1])) continue;
+      item.style.willChange = 'opacity, translate';
+      promoted.push(item);
       units.push({ top, element: item, keyframes: [{ opacity: 0, translate: RISE }, { opacity: 1, translate: '0 0' }] });
       continue;
     }
@@ -120,8 +124,8 @@ export function playRailLines(offset = 0): () => void {
     units.push(...made);
     const row = item.matches('.project-rail__detail dd') ? item.closest('.project-rail__detail') : null;
     const list = item.matches('.project-rail__outline .site-outline__link') ? item.closest('.project-rail__outline > .site-outline__list') : null;
-    if (row) edges.push({ element: row, property: 'borderBottomColor', unit: made.reduce((a, b) => (b.top > a.top ? b : a)) });
-    else if (list && !lined.has(list)) { lined.add(list); edges.push({ element: list, property: 'borderInlineStartColor', unit: made[0] }); }
+    if (row) edges.push({ element: row, pseudo: '::after', keyframes: [{ opacity: 0, translate: RISE }, { opacity: 1, translate: '0 0' }], unit: made.reduce((a, b) => (b.top > a.top ? b : a)) });
+    else if (list && !lined.has(list)) { lined.add(list); edges.push({ element: list, pseudo: '::before', keyframes: [{ opacity: 0 }, { opacity: 1 }], unit: made[0] }); }
   }
 
   const rowStarts: number[] = [];
@@ -134,7 +138,9 @@ export function playRailLines(offset = 0): () => void {
     easing: EASING,
     fill: 'backwards' as const,
   });
-  for (const { element, property, unit } of edges) animations.push(element.animate([{ [property]: 'transparent' }], timing(unit)));
+  for (const { element, pseudo, keyframes, unit } of edges) {
+    try { animations.push(element.animate(keyframes, { ...timing(unit), pseudoElement: pseudo })); } catch { /* unsupported: the hairline just shows */ }
+  }
   for (const unit of units) animations.push(unit.element.animate(unit.keyframes, timing(unit)));
 
   if (!animations.length) return restore;
