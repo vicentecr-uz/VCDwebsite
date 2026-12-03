@@ -182,7 +182,7 @@ const [assets, body] = splitLeadingAssets(await Astro.slots.render('default'));
     .writeup__aside-title {
       display: block;
       flex: none;
-      margin: calc(var(--page-masthead-gap) - var(--space-unit) * 0.25) 0 0;
+      margin: calc(var(--page-masthead-gap) - var(--space-unit) * 0.25) 0 var(--space-unit);
       font-weight: var(--text-body-emphasis-weight);
       text-wrap: balance;
       opacity: 0;
