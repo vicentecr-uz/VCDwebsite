@@ -6,6 +6,9 @@ const MAX_TEXT = 8000;
 const MAX_BODY = 32768;
 const safeKey = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)
   && !['__proto__', 'constructor', 'prototype'].includes(value);
+const safeDocument = (value) => typeof value === 'string' && value.endsWith(':rail')
+  ? safeKey(value.slice(0, -':rail'.length)) : safeKey(value);
+const storedName = (document) => `${document.replace(/:rail$/, '.rail')}.json`;
 const plain = (value) => value !== null && typeof value === 'object'
   && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
 const fail = (code, extra = {}) => Object.assign(new Error(code), { code, ...extra });
@@ -29,7 +32,7 @@ export function createComponentNotesStore({ directory, readDocument }) {
     return run;
   };
   async function documentData(document) {
-    if (!safeKey(document)) throw fail('bad');
+    if (!safeDocument(document)) throw fail('bad');
     let data;
     try { data = await readDocument(document); }
     catch (error) {
@@ -41,7 +44,7 @@ export function createComponentNotesStore({ directory, readDocument }) {
   }
   async function readStored(document) {
     try {
-      return validateStored(JSON.parse(await readFile(path.join(root, `${document}.json`), 'utf8')));
+      return validateStored(JSON.parse(await readFile(path.join(root, storedName(document)), 'utf8')));
     } catch (error) {
       if (error?.code === 'ENOENT') return { notes: {} };
       if (error instanceof SyntaxError) throw fail('storage');
@@ -65,7 +68,7 @@ export function createComponentNotesStore({ directory, readDocument }) {
     const next = { text, revision: revision + 1 };
     stored.notes[sectionId] = next;
     await mkdir(root, { recursive: true });
-    await writeAtomicJson(path.join(root, `${document}.json`), stored);
+    await writeAtomicJson(path.join(root, storedName(document)), stored);
     return next;
   });
   return { get, set };
