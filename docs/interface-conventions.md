@@ -10,6 +10,7 @@ Read this before any site or dev-layer UI work. It holds the rules every UI task
 - **Measure, don't eyeball.** In a preview, `(await import('/scripts/dev-measure.ts')).report('<selector>')` prints all four insets and the baselines of texts sharing a row. Equal means within 0.5px.
 - **Floating layers** are native popovers, and menus are `Menu` (`.dev-menu`).
 - **Motion:** dev chrome fades, never pops; reduced motion removes travel, never the fade.
+- **Entering Edit changes nothing.** After ⌥E the page looks exactly as it did: no reflow, no new rows or buttons, no revealed blocks. Controls, dashed edit hairlines and insert affordances appear only on hover or keyboard focus, overlaid without moving layout. A block that exists but is empty renders the same way in both modes.
 - **Labels only.** A control names itself and stops: no subtitles, helper text, panel intros or volunteered tooltips. Keep accessible names, units and error text.
 - **Checks:** `bun test scripts/test/dev-chrome-ownership.test.ts scripts/test/top-layer-floating.test.ts` before handing off UI work.
 
