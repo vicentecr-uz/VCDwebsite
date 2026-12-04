@@ -56,9 +56,14 @@ export function mountHomeBio(root: HTMLElement): () => void {
     });
     const indexes = bioLineIndexes(tops);
     let cursor = 0;
+    let lastLine: number | undefined;
+    let lastBlock: Element | null = null;
     nodes.forEach((node) => {
       const data = node.data;
       if (!data) return;
+      const block = node.parentElement?.closest('p, div, [data-bio-text]') ?? null;
+      if (block !== lastBlock) lastLine = undefined;
+      lastBlock = block;
       const parts: ChildNode[] = [];
       let start = 0;
       for (let i = 1; i <= data.length; i += 1) {
@@ -68,6 +73,9 @@ export function mountHomeBio(root: HTMLElement): () => void {
         if (!core) parts.push(document.createTextNode(chunk));
         else {
           const lead = chunk.length - chunk.trimStart().length;
+          const line = indexes[cursor + start];
+          if (lastLine !== undefined && line !== lastLine) parts.push(document.createElement('br'));
+          lastLine = line;
           const part = document.createElement('span');
           part.className = 'home-bio__line';
           part.textContent = core;
