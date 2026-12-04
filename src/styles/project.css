@@ -1747,7 +1747,7 @@ h3.project-section-title {
 }
 
 @media (min-width: 56em) {
-  html:not(.is-dev-mode) [data-site-page='case-study']:has([data-rail-block='projectContributions']) .project-page__main .project-details {
+  html:not(.is-dev-mode) [data-site-page='case-study']:has([data-rail-block='projectContributions']:not([data-rail-empty])) .project-page__main :is(.project-details, .project-divider:has(+ .project-details)) {
     display: none;
   }
 }

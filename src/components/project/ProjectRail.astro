@@ -226,7 +226,9 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
   }
 
   .project-rail__outline-edit[hidden],
-  html:not(.is-dev-mode) .project-rail__outline-edit {
+  html:not(.is-dev-mode) .project-rail__outline-edit,
+  .project-rail-block:not([data-rail-empty]) > .project-rail__details-add,
+  html:not(.is-dev-mode) .project-rail__details-add {
     display: none;
   }
 

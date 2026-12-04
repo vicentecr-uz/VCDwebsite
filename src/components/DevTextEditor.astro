@@ -3777,6 +3777,20 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         return item;
       }));
       registerTextStates(rail);
+      rail.closest('[data-rail-block]')?.toggleAttribute('data-rail-empty', rows.length === 0);
+    };
+    const addProjectRailDetailsRow = (documentKey: string) => {
+      const existing = document.querySelector<HTMLElement>(`[data-dev-project-details][data-dev-spacing-document="${CSS.escape(documentKey)}"]`);
+      if (existing) { changeDetailsRows(existing, 'add'); return; }
+      const zone = document.querySelector<HTMLElement>(`[data-dev-project-drop-zone][data-page-document="${CSS.escape(documentKey)}"]`);
+      const anchor = zone?.querySelector<HTMLElement>(':scope > [data-project-scroll-finale-role="fade"]')
+        ?? [...(zone?.children ?? [])].filter((child): child is HTMLElement => child instanceof HTMLElement && child.dataset.devSpacingDocument === documentKey).at(-1);
+      if (!anchor) return;
+      insertSectionAt(anchor, 'divider', { spacing: 'group' });
+      const built = insertSectionAt(anchor, 'projectDetails', { spacing: 'related' });
+      if (!built) return;
+      syncProjectRailDetails(built.root);
+      pageScope.frame(() => document.querySelector<HTMLElement>(`[data-project-rail-details="${CSS.escape(documentKey)}"] dd`)?.focus());
     };
     const restoreDetailsSnapshot = (root: HTMLElement, snapshot: DetailsSnapshot) => {
       const list = root.querySelector('dl');
@@ -3904,6 +3918,11 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         event.preventDefault();
         if (!item.disabled) changeDetailsRows(detailsMenuTarget.root, item.dataset.detailsRowAction as 'up' | 'down' | 'remove', detailsMenuTarget.row);
         return;
+      }
+      const railAdd = target.closest<HTMLElement>('[data-project-rail-details-add]');
+      const railDocument = railAdd?.closest<HTMLElement>('[data-rail-block]')?.querySelector<HTMLElement>('[data-project-rail-details]')?.dataset.projectRailDetails;
+      if (railAdd && railDocument) {
+        event.preventDefault(); addProjectRailDetailsRow(railDocument); return;
       }
       const root = target.closest<HTMLElement>('[data-dev-project-details]');
       if (!root) return;

@@ -66,6 +66,15 @@ const empty = (type === 'projectContributions' && context.details.length === 0)
       ))}
     </dl>
   )}
+  {type === 'projectContributions' && editable && context.documentKey && (
+    <Button
+      emphasis="ghost"
+      label="Add row"
+      class="project-rail__details-add"
+      data-project-rail-details-add
+      data-dev-mode-only
+    />
+  )}
   {type === 'projectOutline' && (
     <nav
       class="project-rail__outline"
