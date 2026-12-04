@@ -4,8 +4,8 @@ import monitorIcon from 'lucide-static/icons/monitor.svg?raw';
 import globeIcon from 'lucide-static/icons/globe.svg?raw';
 import { sizeIcon } from '../../lib/icons';
 
-interface Props { showAssetManager?: boolean; dropLabel?: string; label?: string; }
-const { showAssetManager = true, dropLabel, label = 'Replace image' } = Astro.props;
+interface Props { dropLabel?: string; label?: string; }
+const { dropLabel, label = 'Replace image' } = Astro.props;
 const monitorSvg = sizeIcon(monitorIcon, 16);
 const globeSvg = sizeIcon(globeIcon, 16);
 ---
@@ -21,10 +21,10 @@ const globeSvg = sizeIcon(globeIcon, 16);
         </button>
         <input type="file" accept="image/*,.heic,.heif" aria-label="File system" tabindex="-1" aria-hidden="true" data-crop-replace-file />
       </span>
-      {showAssetManager && <button type="button" class="dev-btn dev-btn--ghost" data-crop-replace-assets>
+      <button type="button" class="dev-btn dev-btn--ghost" data-crop-replace-assets>
         <span class="dev-btn__icon" aria-hidden="true" set:html={globeSvg} />
         Asset manager
-      </button>}
+      </button>
     </div>
   </div>
 </div>

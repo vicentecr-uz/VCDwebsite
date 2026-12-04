@@ -982,7 +982,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
   };
   scope.add(() => { delete window.__vcdListingStage; });
   window.__vcdListingCover = {
-    replace: (slug, grid, file) => applyCoverFileToCard(slug, file, '', 'image', '', grid),
+    replace: (slug, grid, file, src = '') => applyCoverFileToCard(slug, file, '', 'image', src, grid),
   };
   scope.add(() => { delete window.__vcdListingCover; });
   window.__vcdEnableCardEditing = enableCardEditing;
@@ -1411,7 +1411,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
   };
 
   const applyCoverFileToCard = async (slug, file, blobUrl, slot = 'image', uploadedUrl = '', grid = '') => {
-    if (!(file instanceof File) || !window.__vcdIsAcceptedImageFile?.(file)) return;
+    if (!uploadedUrl && !(file instanceof File && window.__vcdIsAcceptedImageFile?.(file))) return;
     const item = gridItemForSlug(slug, grid);
     if (!(item instanceof HTMLElement)) return;
     try {
@@ -1426,7 +1426,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
         let hoverDark = entry.draft.listing.dark;
         try {
           const measured = typeof window.__vcdMeasureHoverDark === 'function'
-            ? await window.__vcdMeasureHoverDark(window.__vcdIsHeicUpload?.(file.name, file.type) ? url : file, item)
+            ? await window.__vcdMeasureHoverDark(!file || window.__vcdIsHeicUpload?.(file.name, file.type) ? url : file, item)
             : null;
           if (typeof measured === 'boolean') hoverDark = measured;
           // The fallback is indistinguishable from a real measurement that

@@ -23,7 +23,7 @@ type ListingStageApi = {
   read(slug: string, grid: string): Promise<unknown>;
   write(slug: string, grid: string, stage: unknown): Promise<void>;
 };
-type ListingCoverApi = { replace(slug: string, grid: string, file: File): Promise<void> };
+type ListingCoverApi = { replace(slug: string, grid: string, file: File | undefined, src?: string): Promise<void> };
 
 const MAX_UPLOAD_BYTES = 37_000_000;
 
@@ -319,9 +319,9 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     }
   };
 
-  const replaceCover = async (file: File | undefined) => {
-    if (!session || !file) return;
-    if (!isAcceptedImageFile(file)) {
+  const replaceCover = async (file: File | undefined, src = '') => {
+    if (!session || (!file && !src)) return;
+    if (file && !isAcceptedImageFile(file)) {
       toast('Choose an image');
       return;
     }
@@ -329,7 +329,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     if (!api) return;
     coverWell.setAttribute('aria-busy', 'true');
     try {
-      await api.replace(session.slug, session.grid, file);
+      await api.replace(session.slug, session.grid, file, src);
     } catch {
       return;
     } finally {
@@ -459,6 +459,18 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     }
   });
   bindImageReplaceControls(coverWell, { onFile: (file) => { void replaceCover(file); }, signal: scope.signal });
+  const coverAssets = coverWell.querySelector<HTMLButtonElement>('[data-crop-replace-assets]');
+  if (coverAssets) scope.listen(coverAssets, 'click', (event) => {
+    event.stopPropagation();
+    if (!session) return;
+    const project = session.slug;
+    void new Promise<{ srcs?: string[] }>((resolve, reject) => {
+      window.dispatchEvent(new CustomEvent('vcd:dev-asset-manager-open', { detail: { documentKey: project, project, mode: 'pick', max: 1, resolve, reject } }));
+    }).then((result) => {
+      const src = result?.srcs?.find(Boolean);
+      if (src) void replaceCover(undefined, projectImage(src));
+    }, () => {});
+  });
   scope.listen(chooseButton, 'click', () => fileInput.click());
   scope.listen(fileInput, 'change', () => {
     const file = fileInput.files?.[0];
