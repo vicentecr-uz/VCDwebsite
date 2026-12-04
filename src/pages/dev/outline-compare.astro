@@ -1,0 +1,273 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { projectImageTier } from '../../lib/images';
+
+if (!import.meta.env.DEV) {
+  return Astro.redirect('/404');
+}
+
+const projects = import.meta.glob<{ default: { listings?: { home?: { image?: string; bg?: string } } } }>('../../content/projects/*.json', { eager: true });
+const covers = Object.values(projects)
+  .map((module) => module.default.listings?.home)
+  .filter((home): home is { image: string; bg?: string } => Boolean(home?.image))
+  .map((home) => ({ src: projectImageTier(home.image, 'preview'), bg: home.bg ?? '#ffffff' }));
+const luminance = (hex: string) => {
+  const value = Number.parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16);
+  return (0.2126 * (value >> 16) + 0.7152 * ((value >> 8) & 255) + 0.0722 * (value & 255)) / 255;
+};
+const gradient = { src: '', bg: 'linear-gradient(90deg, #000 0%, #fff 100%)' };
+const sets = {
+  dark: [...covers.filter((cover) => luminance(cover.bg) >= 0.5).slice(0, 2), { src: '', bg: '#f5f5f7' }, gradient],
+  light: [...covers.filter((cover) => luminance(cover.bg) < 0.5).slice(0, 2), { src: '', bg: '#000000' }, { src: '', bg: '#2a2a2a' }, gradient].slice(0, 4),
+};
+---
+
+<Layout title="Outline compare (dev)">
+  <div class="oc" data-oc data-sets={JSON.stringify(sets)}>
+    <div class="oc__progress" aria-hidden="true"><span data-oc-bar></span></div>
+    <header class="oc__bar">
+      <span data-oc-round></span>
+      <button type="button" class="oc__undo" data-oc-undo>Undo</button>
+    </header>
+    <div class="oc__pair" data-oc-pair>
+      <button type="button" class="oc__side" data-oc-side="0" aria-label="Left"></button>
+      <button type="button" class="oc__side" data-oc-side="1" aria-label="Right"></button>
+    </div>
+    <section class="oc__result" data-oc-result hidden>
+      <div class="oc__grid" data-oc-final></div>
+      <pre data-oc-css></pre>
+      <button type="button" class="oc__undo" data-oc-restart>Restart</button>
+    </section>
+  </div>
+</Layout>
+
+<script>
+  type Candidate = { mode: string; color: string };
+  type Round = 'dark' | 'light';
+  type Cover = { src: string; bg: string };
+  type Step = { round: Round; stage: 'mode' | 'strength'; pool: Candidate[]; champion: Candidate; next: number; flip: boolean };
+
+  const black = (alpha: number) => `oklch(0 0 0 / ${alpha})`;
+  const white = (alpha: number) => `oklch(1 0 0 / ${alpha})`;
+  const grey = (value: string) => `#${value.repeat(3)}`;
+  const LEVELS: Record<Round, Record<string, string[]>> = {
+    dark: {
+      normal: [0.06, 0.08, 0.1, 0.13, 0.16].map(black),
+      darken: ['eb', 'e3', 'd9', 'cf', 'c4'].map(grey),
+      difference: [0.08, 0.12, 0.16, 0.22, 0.28].map(white),
+    },
+    light: {
+      normal: [0.08, 0.1, 0.12, 0.16, 0.2].map(white),
+      lighten: ['1a', '22', '2b', '36', '42'].map(grey),
+      'plus-lighter': ['1a', '22', '2b', '36', '42'].map(grey),
+      difference: [0.08, 0.12, 0.16, 0.22, 0.28].map(white),
+    },
+  };
+  const ROUNDS: Round[] = ['dark', 'light'];
+  const STORE = 'vcd:outline-compare';
+  const modesOf = (round: Round) => Object.entries(LEVELS[round]).map(([mode, levels]) => ({ mode, color: levels[2] }));
+  const levelsOf = (round: Round, mode: string) => LEVELS[round][mode].map((color) => ({ mode, color }));
+  const total = ROUNDS.reduce((sum, round) => sum + modesOf(round).length - 1 + 4, 0);
+  const same = (a: Candidate, b: Candidate) => a.mode === b.mode && a.color === b.color;
+  const shuffle = <T,>(items: T[]) => items.map((item) => [Math.random(), item] as const).sort((a, b) => a[0] - b[0]).map(([, item]) => item);
+
+  const root = document.querySelector<HTMLElement>('[data-oc]')!;
+  const sets = JSON.parse(root.dataset.sets!) as Record<Round, Cover[]>;
+  const sides = [...root.querySelectorAll<HTMLButtonElement>('[data-oc-side]')];
+  const bar = root.querySelector<HTMLElement>('[data-oc-bar]')!;
+  const roundLabel = root.querySelector<HTMLElement>('[data-oc-round]')!;
+  const pair = root.querySelector<HTMLElement>('[data-oc-pair]')!;
+  const result = root.querySelector<HTMLElement>('[data-oc-result]')!;
+
+  type State = { history: Step[]; current: Step | null; winners: Partial<Record<Round, Candidate>>; done: number };
+  const startStage = (round: Round, stage: Step['stage'], seed?: Candidate): Step => {
+    const pool = stage === 'mode' ? shuffle(modesOf(round)) : shuffle(levelsOf(round, seed!.mode).filter((c) => !same(c, seed!)));
+    return stage === 'mode'
+      ? { round, stage, pool, champion: pool[0], next: 1, flip: Math.random() < 0.5 }
+      : { round, stage, pool, champion: seed!, next: 0, flip: Math.random() < 0.5 };
+  };
+  const fresh = (): State => ({ history: [], current: startStage('dark', 'mode'), winners: {}, done: 0 });
+  let state: State = (() => {
+    try { return JSON.parse(localStorage.getItem(STORE) || 'null') ?? fresh(); } catch { return fresh(); }
+  })();
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {} };
+
+  const tile = (cover: Cover, layers: Candidate[]) => {
+    const card = document.createElement('span');
+    card.className = 'oc__card';
+    card.style.background = cover.bg;
+    if (cover.src) {
+      const image = document.createElement('img');
+      image.src = cover.src;
+      image.alt = '';
+      card.append(image);
+    }
+    layers.forEach((layer) => {
+      const line = document.createElement('span');
+      line.className = 'oc__line';
+      line.style.boxShadow = `inset 0 0 0 1px ${layer.color}`;
+      line.style.mixBlendMode = layer.mode;
+      card.append(line);
+    });
+    return card;
+  };
+
+  const render = () => {
+    save();
+    bar.style.transform = `scaleX(${state.done / total})`;
+    const step = state.current;
+    pair.hidden = !step;
+    result.hidden = Boolean(step);
+    roundLabel.textContent = step ? (step.round === 'dark' ? 'Dark' : 'Light') : '';
+    if (!step) {
+      const layers = ROUNDS.map((round) => state.winners[round]!);
+      root.querySelector('[data-oc-final]')!.replaceChildren(...[...sets.dark, ...sets.light].map((cover) => tile(cover, layers)));
+      root.querySelector('[data-oc-css]')!.textContent = ROUNDS
+        .map((round) => `${round}: box-shadow: inset 0 0 0 1px ${state.winners[round]!.color}; mix-blend-mode: ${state.winners[round]!.mode};`)
+        .join('\n');
+      return;
+    }
+    const challenger = step.pool[step.next];
+    const pairing = step.flip ? [challenger, step.champion] : [step.champion, challenger];
+    sides.forEach((side, index) => side.replaceChildren(...sets[step.round].map((cover) => tile(cover, [pairing[index]]))));
+  };
+
+  const advance = (winner: Candidate) => {
+    const step = state.current!;
+    state.history.push(structuredClone(step));
+    state.done += 1;
+    const next = step.next + 1;
+    if (next < step.pool.length) {
+      state.current = { ...step, champion: winner, next, flip: Math.random() < 0.5 };
+    } else if (step.stage === 'mode') {
+      state.current = startStage(step.round, 'strength', winner);
+    } else {
+      state.winners[step.round] = winner;
+      const following = ROUNDS[ROUNDS.indexOf(step.round) + 1];
+      state.current = following ? startStage(following, 'mode') : null;
+    }
+    render();
+  };
+
+  const choose = (index: number) => {
+    const step = state.current;
+    if (!step) return;
+    const challenger = step.pool[step.next];
+    const pairing = step.flip ? [challenger, step.champion] : [step.champion, challenger];
+    advance(pairing[index]);
+  };
+
+  sides.forEach((side, index) => side.addEventListener('click', () => choose(index)));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowLeft') choose(0);
+    if (event.key === 'ArrowRight') choose(1);
+  });
+  const undo = () => {
+    const previous = state.history.pop();
+    if (!previous) return;
+    if (!state.current || state.current.round !== previous.round) delete state.winners[previous.round];
+    state.current = previous;
+    state.done -= 1;
+    render();
+  };
+  root.querySelectorAll('[data-oc-undo]').forEach((button) => button.addEventListener('click', undo));
+  root.querySelector('[data-oc-restart]')!.addEventListener('click', () => { state = fresh(); render(); });
+  render();
+</script>
+
+<style is:global>
+  .oc {
+    position: relative;
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    min-height: 100svh;
+    padding: calc(var(--space-unit, 8px) * 4) max(16px, 4vw);
+    background: var(--sys-color-srf, #fff);
+    color: var(--sys-color-on-srf);
+  }
+  .oc__progress {
+    position: fixed;
+    inset: env(safe-area-inset-top, 0px) 0 auto;
+    height: 3px;
+    background: var(--sys-color-srf-container-high, #e5e5e5);
+    z-index: 10;
+  }
+  .oc__progress span {
+    display: block;
+    height: 100%;
+    background: var(--sys-color-on-srf);
+    transform-origin: left;
+    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .oc__bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: calc(var(--space-unit, 8px) * 3);
+    color: var(--sys-color-on-srf-subtle);
+  }
+  .oc__undo {
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--sys-color-srf-container, #f0f0f0);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .oc__pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(var(--space-unit, 8px) * 2);
+  }
+  .oc__side {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    align-content: start;
+    gap: calc(var(--space-unit, 8px) * 2);
+    padding: calc(var(--space-unit, 8px) * 2);
+    border: 0;
+    border-radius: var(--radius-card-smooth, 16px);
+    corner-shape: var(--squircle-shape);
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 160ms ease-out;
+  }
+  .oc__side:is(:hover, :focus-visible) {
+    background: var(--sys-color-srf-container-low, #f7f7f7);
+  }
+  .oc__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: calc(var(--space-unit, 8px) * 2);
+    margin-bottom: calc(var(--space-unit, 8px) * 3);
+  }
+  .oc__card {
+    display: block;
+    position: relative;
+    isolation: isolate;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: var(--radius-card-smooth, 16px);
+    corner-shape: var(--squircle-shape);
+  }
+  .oc__card img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .oc__line {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    corner-shape: inherit;
+    pointer-events: none;
+  }
+  .oc__result pre {
+    white-space: pre-wrap;
+    margin-bottom: calc(var(--space-unit, 8px) * 2);
+    font-size: 0.875em;
+  }
+</style>
