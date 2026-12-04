@@ -158,6 +158,11 @@ const [assets, body] = splitLeadingAssets(await Astro.slots.render('default'));
     padding-bottom: 0;
   }
 
+  .writeup__column :global([data-dev-project-drop-zone] > :first-child > .project-section-title) {
+    font-weight: var(--text-body-emphasis-weight);
+    color: var(--sys-color-on-srf-variant);
+  }
+
   .writeup__footer {
     margin-top: auto;
     padding-top: var(--space-group);

@@ -468,7 +468,7 @@
   --text-body-measure: 60ch;
   --text-body-tracking: 0;
 
-  --text-heading-1-weight: 600;
+  --text-heading-1-weight: 700;
   --text-heading-1-size: var(--text-body-size);
   --text-heading-1-leading: var(--text-body-leading);
   --text-heading-1-tracking: var(--text-body-tracking);
