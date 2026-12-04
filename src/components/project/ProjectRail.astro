@@ -145,11 +145,6 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     border-top-color: var(--site-hairline);
   }
 
-  :is(html:not(.is-dev-mode), .project-rail__stack:not([data-page-document])) .project-rail-block:is([data-rail-empty], :has(> .project-rail__description:empty), :has(> .project-rail__outline[data-outline-empty])),
-  :is(html:not(.is-dev-mode), .project-rail__stack:not([data-page-document])) .project-divider:has(+ .project-rail-block:is([data-rail-empty], :has(> .project-rail__description:empty), :has(> .project-rail__outline[data-outline-empty]))) {
-    display: none;
-  }
-
   .project-rail__title {
     margin: 0;
     text-wrap: balance;
@@ -171,9 +166,9 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     text-wrap: pretty;
   }
 
-  .is-dev-mode .project-rail__description,
-  .is-dev-mode .project-rail__detail :is(dt, dd),
-  .is-dev-mode .project-rail-block[data-rail-empty] {
+  .project-rail__description,
+  .project-rail__detail :is(dt, dd),
+  .project-rail-block[data-rail-empty] {
     min-height: 1lh;
   }
 
