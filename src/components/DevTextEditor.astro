@@ -3244,7 +3244,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       element.addEventListener('keydown', (event) => {
         if (event.isComposing || event.defaultPrevented) return;
         if (element.closest('[data-dev-project-details], [data-project-rail-details]')) {
-          if (event.key === 'Enter') event.preventDefault();
+          if (!event.metaKey && !event.ctrlKey && !event.altKey && detailsFieldKey(element, event.key)) event.preventDefault();
           return;
         }
         if (state.kind === 'paragraphs' && isDevContentEditing()
@@ -3781,7 +3781,9 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const existing = document.querySelector<HTMLElement>(`[data-dev-project-details][data-dev-spacing-document="${CSS.escape(documentKey)}"]`);
       if (existing) {
         changeDetailsRows(existing, 'add');
-        document.querySelector<HTMLElement>(`[data-project-rail-details="${CSS.escape(documentKey)}"] > :last-child > dt`)?.focus();
+        const label = document.querySelector<HTMLElement>(`[data-project-rail-details="${CSS.escape(documentKey)}"] > :last-child > dt`);
+        label?.focus();
+        if (label) window.getSelection()?.selectAllChildren(label);
         return;
       }
       const zone = document.querySelector<HTMLElement>(`[data-dev-project-drop-zone][data-page-document="${CSS.escape(documentKey)}"]`);
@@ -3792,6 +3794,34 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       if (!built) return;
       syncProjectRailDetails(built.root);
       pageScope.frame(() => document.querySelector<HTMLElement>(`[data-project-rail-details="${CSS.escape(documentKey)}"] dd`)?.focus());
+    };
+    const detailsFieldKey = (field: HTMLElement, key: string) => {
+      if (key !== 'Enter' && key !== 'Backspace') return false;
+      const scope = field.closest<HTMLElement>('[data-dev-project-details], [data-project-rail-details]')!;
+      const railDocument = scope.dataset.projectRailDetails;
+      const root = railDocument === undefined ? scope : document.querySelector<HTMLElement>(`[data-dev-project-details][data-dev-spacing-document="${CSS.escape(railDocument)}"]`);
+      const fields = () => [...scope.querySelectorAll<HTMLElement>('dt, dd')];
+      const index = fields().indexOf(field);
+      const selection = window.getSelection();
+      if (key === 'Enter') {
+        const next = fields()[index + 1];
+        if (railDocument !== undefined && !next) addProjectRailDetailsRow(railDocument);
+        else {
+          if (next) next.focus();
+          else changeDetailsRows(scope, 'add');
+          if (document.activeElement !== field) selection?.selectAllChildren(document.activeElement!);
+        }
+        return true;
+      }
+      const count = fields().length;
+      if (!root || index < 0 || count <= 2 || field.parentElement!.textContent!.trim()) return false;
+      changeDetailsRows(root, 'remove', detailsSnapshot(root).rows[Math.floor(index / 2)]);
+      const previous = fields()[Math.max(0, Math.floor(index / 2) * 2 - 1)];
+      if (fields().length === count || !previous) return true;
+      previous.focus();
+      selection?.selectAllChildren(previous);
+      selection?.collapseToEnd();
+      return true;
     };
     const restoreDetailsSnapshot = (root: HTMLElement, snapshot: DetailsSnapshot) => {
       const list = root.querySelector('dl');

@@ -1,5 +1,7 @@
 ---
 import Button from '../ui/Button.astro';
+import plusIcon from 'lucide-static/icons/plus.svg?raw';
+import { sizeIcon } from '../../lib/icons';
 import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
 import { isSectionNavGroup, type SectionNavItem } from '../../lib/projectOutline';
 
@@ -69,11 +71,13 @@ const empty = (type === 'projectContributions' && context.details.length === 0)
   {type === 'projectContributions' && editable && context.documentKey && (
     <Button
       emphasis="ghost"
+      align="start"
+      width="fill"
       label="Add row"
       class="project-rail__details-add"
       data-project-rail-details-add
       data-dev-mode-only
-    />
+    ><span slot="icon" aria-hidden="true" set:html={sizeIcon(plusIcon, 16)} /></Button>
   )}
   {type === 'projectOutline' && (
     <nav

@@ -190,7 +190,8 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     position: relative;
   }
 
-  .project-rail__detail:not(:last-child)::after {
+  .project-rail__detail:not(:last-child)::after,
+  .is-dev-mode .project-rail__details:has(+ .project-rail__details-add) > .project-rail__detail:last-child::after {
     content: '';
     position: absolute;
     inset-inline: 0;
@@ -225,12 +226,18 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     margin-top: 0;
   }
 
-  .project-rail__details-add {
-    margin-top: calc(var(--space-unit) * 0.75);
+  .is-dev-mode .project-rail__details:has(+ .project-rail__details-add) > .project-rail__detail:last-child {
+    padding-bottom: calc(var(--space-unit) * 0.5);
   }
 
-  .project-rail-block[data-rail-empty] > .project-rail__details-add {
-    margin-top: 0;
+  .project-rail-block > .project-rail__details-add {
+    width: calc(100% + 2 * var(--project-rail-bleed));
+    margin-inline: calc(-1 * var(--project-rail-bleed));
+    color: var(--sys-color-on-srf-subtle);
+  }
+
+  .project-rail-block > .project-rail__details-add:is(:hover, :focus-visible) {
+    color: var(--sys-color-on-srf);
   }
 
   .project-rail__outline-edit[hidden],
