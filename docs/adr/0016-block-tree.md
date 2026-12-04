@@ -20,7 +20,7 @@ The editor's north star is Notion-like: anything can be dragged anywhere, includ
 - Blocks in a column are outside the page outline: a heading moved into a column leaves it, and `applyBlockOps` drops the orphan entry.
 - Moves undo and redo in order (`seedMoveHistory`, `pageHistory.seed`): each one restores the exact snapshot from the server and is refused if the page was saved differently since. Undo steps for other edits do not survive a move, because their handlers point at the replaced page.
 - Positional paths remain inside each container. Removing them needs every writer to address blocks by id.
-- Only project pages declare `data-dev-block-types`, so side placement is offered there and not on Home or the rail.
+- Only project pages declare `data-dev-block-types`, so side placement is offered there and not on Home or the rail. It is not offered below 40em, where columns stack, or beside a row that is already full.
 - Undoing the view layer breaks every nested edit at once; `scripts/test/block-tree.test.mjs` exercises it through the real writers.
 
 ## Where

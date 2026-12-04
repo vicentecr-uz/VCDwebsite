@@ -1,6 +1,6 @@
 import { navigate, transitionEnabledOnThisPage } from 'astro:transitions/client';
 import { pageHistory, type HistoryCommand } from '../lib/devHistory';
-import { COLUMN_CHILD_TYPES } from '../lib/blockTree.mjs';
+import { COLUMN_CHILD_TYPES, MAX_COLUMNS } from '../lib/blockTree.mjs';
 import { BLOCK_REFRESH } from './persistentNavigation';
 import { getSectionRootsInDomOrder } from './devSectionPaths';
 import { resolveBlockDrop, sideBand, type BlockDrop, type Box, type DropBlock, type DropColumn } from '../lib/blockDropTarget';
@@ -96,7 +96,7 @@ const blockById = (page: HTMLElement, id: string) => page.querySelector<HTMLElem
 
 function previewBeside(drop: Extract<BlockDrop, { kind: 'beside' }>, context: Context, key: string): Preview | null {
   const target = blockById(context.page, drop.target);
-  if (!target) return null;
+  if (!target || window.matchMedia('(max-width: 40em)').matches) return null;
   const left = drop.side === 'left';
   const column = target.parentElement?.closest<HTMLElement>('[data-block-container]');
   const row = column?.parentElement;
@@ -112,6 +112,7 @@ function previewBeside(drop: Extract<BlockDrop, { kind: 'beside' }>, context: Co
     const source = context.dragRoot.parentElement?.closest<HTMLElement>('[data-block-container]');
     const vacated = source?.parentElement === row && source.querySelectorAll(':scope > [data-dev-content-id]').length === 1 ? source : null;
     const staying = columns.filter((entry) => entry !== vacated);
+    if (staying.length >= MAX_COLUMNS) return null;
     const gap = Number.parseFloat(getComputedStyle(row).columnGap) || context.gap;
     const at = staying.indexOf(column) + (left ? 0 : 1);
     width = (row.getBoundingClientRect().width - staying.length * gap) / (staying.length + 1);
