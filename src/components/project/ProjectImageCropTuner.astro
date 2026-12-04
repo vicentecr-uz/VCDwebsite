@@ -1443,8 +1443,14 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     };
 
     /** First user crop change in this session — enable live page writes + frame classes. */
+    const setStageCropFrame = (slide: HTMLElement, on: boolean) => {
+      slide.querySelector('[data-stage-inner]')?.classList.toggle('project-crop-clip', on);
+      slide.querySelector('[data-stage-inner] > img')?.classList.toggle('home-stage__img', !on);
+    };
+
     const ensureCropClip = (target: HTMLElement, image: HTMLImageElement) => {
       if (isGridTarget(target)) return;
+      if (isStageTarget(target)) return setStageCropFrame(slideOf(target)!, true);
       if (image.parentElement?.classList.contains('project-crop-clip')) return;
       const clip = document.createElement('div');
       clip.className = 'project-crop-clip';
@@ -1453,6 +1459,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     };
 
     const ensureListingCropClip = (target: HTMLElement) => {
+      if (isStageTarget(target)) return setStageCropFrame(slideOf(target)!, true);
       const stack = target.querySelector('.project-grid__stack');
       if (!stack) return;
       let clip = stack.querySelector('.project-crop-clip');
@@ -1470,6 +1477,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     };
 
     const removeCropClipIfOwned = (image: HTMLImageElement) => {
+      if (isStageTarget(image)) return setStageCropFrame(slideOf(image)!, false);
       const clip = image.parentElement;
       if (!clip?.classList.contains('project-crop-clip')) return;
       // Only unwrap when the clip has a single img (our live-edit wrapper).
