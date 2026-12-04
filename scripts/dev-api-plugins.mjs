@@ -13,6 +13,7 @@ import { PLACEHOLDER_COVER, EMPTY_COVER_FILL, isPlaceholderCoverSrc } from '../s
 import { normalizeOutline } from '../src/lib/projectOutline.ts';
 import { isHeicUpload, isAcceptedVideoFile, isVideoSrc, uploadFilename } from '../src/lib/imageUpload.mjs';
 import { normalizeListingStage, stageVideoUrl } from '../src/lib/listingStage.mjs';
+import { normalizeStandaloneProject, standalonePageByKey } from '../src/lib/standalonePages.mjs';
 import {
   derivativeKind,
   findOriginal,
@@ -146,7 +147,7 @@ export function devAuthoringRequestQueue() {
   };
 }
 
-const VALID_STATUSES = new Set(['published', 'draft', 'teaser', 'image']);
+const VALID_STATUSES = new Set(['published', 'draft', 'teaser']);
 const LISTING_GRIDS = ['home', 'play'];
 function validateStatus(status, fallback = 'draft') {
   const value = String(status || fallback);
@@ -606,14 +607,6 @@ export async function buildImageCarouselSectionFromSrcs(srcs) {
   });
 }
 
-function slugifyTitle(value) {
-  return String(value || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-}
-
 export function emptyModernProject(slug, title, grid, status = 'draft') {
   const year = `'${new Date().getFullYear().toString().slice(-2)}`;
   const listing = grid === 'play'
@@ -965,8 +958,7 @@ export function projectCreateDevWriter() {
             return;
           }
           const status = validateStatus(body.status, 'draft');
-          let slug = String(body.slug || '').trim();
-          if (status === 'image' && !slug) slug = slugifyTitle(title);
+          const slug = String(body.slug || '').trim();
           if (!title || !/^[a-z0-9-]+$/.test(slug)) {
             send(400, { error: 'Enter a valid title and slug.' });
             return;
@@ -1024,7 +1016,7 @@ export function projectSettingsDevWriter() {
               send(404, { error: 'Project not found.' });
               return;
             }
-            const data = JSON.parse(await readFile(path.join(process.cwd(), relativeFile), 'utf8'));
+            const data = normalizeStandaloneProject(JSON.parse(await readFile(path.join(process.cwd(), relativeFile), 'utf8')));
             const grid = LISTING_GRIDS.find((key) => data.listings?.[key]) ?? 'home';
             const listing = data.listings?.[grid] ?? {};
             const resolvedListings = {};
@@ -1043,9 +1035,10 @@ export function projectSettingsDevWriter() {
               status: data.status ?? 'draft',
               stack: data.stack === 'legacy' ? 'legacy' : 'modern',
               // known limit: issue #277
-              layout: data.stack !== 'legacy' && (data.layout === 'writeup' || (data.layout !== 'case-study' && Boolean(data.listings?.play)))
+              layout: data.layout === 'standalone' ? 'standalone' : data.stack !== 'legacy' && (data.layout === 'writeup' || (data.layout !== 'case-study' && Boolean(data.listings?.play)))
                 ? 'writeup'
                 : 'case-study',
+              page: data.page ?? '',
               listings: resolvedListings,
               listing: {
                 image: listing.image ? assetUrlFromSrc(listing.image) : '',
@@ -1088,7 +1081,7 @@ export function projectSettingsDevWriter() {
             return;
           }
           const file = path.join(process.cwd(), relativeFile);
-          const data = JSON.parse(await readFile(file, 'utf8'));
+          const data = normalizeStandaloneProject(JSON.parse(await readFile(file, 'utf8')));
           const submittedGrids = Object.keys(body.listings ?? {});
           if (submittedGrids.some((grid) => !LISTING_GRIDS.includes(grid))) {
             send(400, { error: 'That gallery cannot be updated.' });
@@ -1098,7 +1091,17 @@ export function projectSettingsDevWriter() {
           data.description = String(body.description || '').trim();
           data.status = validateStatus(body.status, validateStatus(data.status));
           data.slug = slug;
-          if (body.layout === 'case-study' || body.layout === 'writeup') data.layout = body.layout;
+          if (body.layout === 'standalone') {
+            if (!standalonePageByKey(body.page)) {
+              send(400, { error: 'Choose a page.' });
+              return;
+            }
+            data.layout = 'standalone';
+            data.page = body.page;
+          } else if (body.layout === 'case-study' || body.layout === 'writeup') {
+            data.layout = body.layout;
+            delete data.page;
+          }
           const previousListings = data.listings ?? {};
           data.listings = { ...previousListings };
           for (const grid of LISTING_GRIDS) {
@@ -1339,10 +1342,12 @@ export function galleryMembershipDevWriter() {
               try {
                 const data = JSON.parse(await readFile(path.join(projectsDir, file), 'utf8'));
                 const cover = coverForGalleryPage(data, grid);
+                const project = normalizeStandaloneProject(data);
                 pages.push({
                   slug,
                   title: String(data.title || slug),
-                  status: validateStatus(data.status, 'published'),
+                  status: validateStatus(project.status, 'published'),
+                  standalone: project.layout === 'standalone',
                   ...cover,
                 });
               } catch {

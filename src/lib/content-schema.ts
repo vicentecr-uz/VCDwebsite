@@ -2,6 +2,7 @@ import { z } from 'astro/zod';
 import { craftDemo } from './craftDemos';
 import { isHomeStageRatio } from './homeStageRatio.mjs';
 import { projectListError } from './projectLists.mjs';
+import { standalonePages } from './standalonePages.mjs';
 
 export const CONTENT_SCHEMA_VERSION = 1;
 const text = z.string();
@@ -135,7 +136,8 @@ const projectSchema = document.extend({
   title: text,
   slug: text.optional(),
   stack: z.enum(['modern', 'legacy']).optional(),
-  layout: z.enum(['case-study', 'writeup']).optional(),
+  layout: z.enum(['case-study', 'writeup', 'standalone']).optional(),
+  page: z.enum(standalonePages.map(({ key }) => key) as [string, ...string[]]).optional(),
   status: z.enum(['published', 'draft', 'teaser', 'image']).optional(),
   listings: z.record(text, listing).optional(),
   scrollFinale: z.boolean().optional(),

@@ -11,9 +11,10 @@ import fileTextIcon from 'lucide-static/icons/file-text.svg?raw';
 import layoutPanelTopIcon from 'lucide-static/icons/layout-panel-top.svg?raw';
 import filePenIcon from 'lucide-static/icons/file-pen.svg?raw';
 import globeIcon from 'lucide-static/icons/globe.svg?raw';
-import imageIcon from 'lucide-static/icons/image.svg?raw';
+import appWindowIcon from 'lucide-static/icons/app-window.svg?raw';
 import squareArrowRightEnterIcon from 'lucide-static/icons/square-arrow-right-enter.svg?raw';
 import { sizeIcon } from '../lib/icons';
+import { standalonePages } from '../lib/standalonePages.mjs';
 import { getTeaserPassword } from '../lib/teaserAuth';
 import { PLACEHOLDER_COVER, EMPTY_COVER_FILL } from '../lib/placeholderCover.mjs';
 
@@ -22,13 +23,11 @@ const statusIcons = {
   published: sizeIcon(globeIcon, 14),
   draft: sizeIcon(filePenIcon, 14),
   teaser: sizeIcon(eyeOffIcon, 14),
-  image: sizeIcon(imageIcon, 14),
 };
 /** Open page — Lucide `square-arrow-right-enter` (same as ProjectGridItem). */
 const openPageIconSvg = sizeIcon(squareArrowRightEnterIcon, 14);
 const visibilityOptions = [
   { value: 'published', label: 'Public', icon: globeIcon },
-  { value: 'image', label: 'Image', icon: imageIcon },
   { value: 'teaser', label: 'Teaser', icon: eyeOffIcon },
   { value: 'draft', label: 'Draft', icon: filePenIcon },
 ];
@@ -36,11 +35,13 @@ const galleryOptions = [
   { value: 'shown', label: 'Shown', icon: eyeIcon },
   { value: 'hidden', label: 'Hidden', icon: eyeOffIcon },
 ];
-const rowStatusLabels = Object.fromEntries(visibilityOptions.filter((option) => !['published', 'image'].includes(option.value)).map((option) => [option.value, option.label]));
+const rowStatusLabels = Object.fromEntries(visibilityOptions.filter((option) => option.value !== 'published').map((option) => [option.value, option.label]));
 const pageTypeOptions = [
   { value: 'case-study', label: 'Case study', icon: layoutPanelTopIcon },
   { value: 'writeup', label: 'Write-up', icon: fileTextIcon },
+  { value: 'standalone', label: 'Standalone', icon: appWindowIcon },
 ];
+const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: key, label }));
 ---
 
 <DevOverlay
@@ -103,6 +104,16 @@ const pageTypeOptions = [
         value="shown"
       />
     </div>
+
+    <SelectField
+      class="dev-project-settings__field"
+      label="Page"
+      data-ps-page
+      data-ps-page-wrap
+      options={standalonePageOptions}
+      value={standalonePageOptions[0].value}
+      hidden
+    />
 
     <div class="dev-project-settings__slug-wrap" data-ps-slug-wrap>
       <TextField class="dev-project-settings__field" label="Slug" prefix="vicentecr.uz/" autocomplete="off" spellcheck="false" data-ps-slug />
@@ -215,7 +226,7 @@ const pageTypeOptions = [
   };
 </script>
 
-<script define:vars={{ teaserPassword, statusIcons, openPageIconSvg, rowStatusLabels, placeholderCover: PLACEHOLDER_COVER, emptyCoverFill: EMPTY_COVER_FILL }} data-astro-rerun>
+<script define:vars={{ standalonePageKeys: standalonePages.map(({ key }) => key), teaserPassword, statusIcons, openPageIconSvg, rowStatusLabels, placeholderCover: PLACEHOLDER_COVER, emptyCoverFill: EMPTY_COVER_FILL }} data-astro-rerun>
   const mountProjectGridEditor = () => {
   window.__vcdProjectGridCleanup?.();
   const scope = window.__vcdProjectGridPageScope();
@@ -233,7 +244,8 @@ const pageTypeOptions = [
   const gallerySelect = settingsRoot?.querySelector('select[data-ps-gallery]');
   const layoutSelect = settingsRoot?.querySelector('select[data-ps-layout]');
   const galleryFields = settingsRoot?.querySelector('[data-ps-gallery-wrap]');
-  const layoutWrap = settingsRoot?.querySelector('[data-ps-layout-wrap]');
+  const pageSelect = settingsRoot?.querySelector('select[data-ps-page]');
+  const pageWrap = settingsRoot?.querySelector('[data-ps-page-wrap]');
   const listingFields = settingsRoot?.querySelector('[data-ps-listing-fields]');
   const slugInput = settingsRoot?.querySelector('[data-ps-slug]');
   const slugWrap = settingsRoot?.querySelector('[data-ps-slug-wrap]');
@@ -321,9 +333,9 @@ const pageTypeOptions = [
     if (bgSwatch instanceof HTMLButtonElement) bgSwatch.style.background = value;
   };
 
-  const settingsMatch = (a, b) => a.status === b.status && a.slug === b.slug && a.layout === b.layout && a.listing.bg === b.listing.bg;
+  const settingsMatch = (a, b) => a.status === b.status && a.slug === b.slug && a.layout === b.layout && a.page === b.page && a.listing.bg === b.listing.bg;
   const withSettings = (current, settings) => ({ ...structuredClone(current),
-    status: settings.status, slug: settings.slug, layout: settings.layout,
+    status: settings.status, slug: settings.slug, layout: settings.layout, page: settings.page,
     listing: { ...structuredClone(current.listing), bg: settings.listing.bg },
   });
   const restoreSettings = (entry, snapshot) => applyHistorySnapshot(entry, withSettings(entry.draft, snapshot), false);
@@ -582,7 +594,8 @@ const pageTypeOptions = [
     const listings = {};
     // A page opened from the Pages list without a card on this gallery must not gain one here.
     if (hasCard) listings[grid] = buildListingPayload(grid, draft.listing, draft.status);
-    const nextSlug = draft.status === 'image' ? slug : String(draft.slug || slug).trim();
+    const standalone = draft.layout === 'standalone';
+    const nextSlug = standalone ? slug : String(draft.slug || slug).trim();
     return {
       slug,
       ...(nextSlug && nextSlug !== slug ? { newSlug: nextSlug } : {}),
@@ -590,6 +603,7 @@ const pageTypeOptions = [
       description: draft.description,
       status: draft.status,
       layout: draft.layout,
+      ...(standalone ? { page: draft.page } : {}),
       listings,
       teaser: {
         label: draft.teaserLabel,
@@ -706,7 +720,7 @@ const pageTypeOptions = [
       card.classList.toggle('project-grid__card--teaser', isTeaser);
     }
     syncStatusChip(item, snapshot.status);
-    syncOpenPageChip(item, snapshot.status);
+    syncOpenPageChip(item, snapshot.status, snapshot.layout === 'standalone');
     enableCardEditing(item);
   };
 
@@ -738,12 +752,12 @@ const pageTypeOptions = [
     });
   };
 
-  const syncOpenPageChip = (item, status) => {
+  const syncOpenPageChip = (item, status, standalone = false) => {
     const slug = item.getAttribute('data-dev-project-slug');
     const rail = item.querySelector('.project-grid__chips--start');
     if (!(rail instanceof HTMLElement) || !slug) return;
     let chip = item.querySelector('[data-dev-project-open]');
-    const show = status === 'draft' || status === 'teaser';
+    const show = !standalone && (status === 'draft' || status === 'teaser');
     if (!show) {
       chip?.remove();
       return;
@@ -860,17 +874,8 @@ const pageTypeOptions = [
       }
     });
 
-    let card = item.querySelector('.project-grid__card');
-    if (status === 'image') {
-      if (card instanceof HTMLAnchorElement) {
-        const div = document.createElement('div');
-        div.className = card.className;
-        div.setAttribute('aria-disabled', 'true');
-        while (card.firstChild) div.appendChild(card.firstChild);
-        card.replaceWith(div);
-        card = div;
-      }
-    } else if (card instanceof HTMLAnchorElement) {
+    const card = item.querySelector('.project-grid__card');
+    if (card instanceof HTMLAnchorElement) {
       card.href = `/${slug}`;
       if (status === 'teaser') {
         card.classList.add('project-grid__card--teaser');
@@ -1080,7 +1085,8 @@ const pageTypeOptions = [
       teaserLabel: payload.teaser?.label ?? '',
       description: payload.description ?? '',
       status: payload.status ?? item?.dataset.devStatus ?? 'draft',
-      layout: payload.layout === 'writeup' ? 'writeup' : 'case-study',
+      layout: ['writeup', 'standalone'].includes(payload.layout) ? payload.layout : 'case-study',
+      page: payload.page || standalonePageKeys[0],
       legacy: payload.stack === 'legacy',
       slug,
       listing: {
@@ -1125,16 +1131,20 @@ const pageTypeOptions = [
     setSelect(gallerySelect, state.on ? 'shown' : 'hidden', false);
   };
 
+  const renderPageFields = (entry) => {
+    const standalone = entry.draft.layout === 'standalone';
+    if (slugWrap instanceof HTMLElement) slugWrap.hidden = standalone;
+    if (pageWrap instanceof HTMLElement) pageWrap.hidden = !standalone;
+  };
+
   const renderPanelFromEntry = (entry) => {
     if (statusSelect instanceof HTMLSelectElement) {
       statusSelect.value = entry.draft.status;
     }
-    if (slugWrap instanceof HTMLElement) {
-      slugWrap.hidden = entry.draft.status === 'image';
-    }
-    if (layoutWrap instanceof HTMLElement) layoutWrap.hidden = entry.draft.status === 'image';
+    renderPageFields(entry);
     // Legacy-stack pages keep their own renderer; layout does not apply.
     setSelect(layoutSelect, entry.draft.layout, entry.draft.legacy);
+    setSelect(pageSelect, entry.draft.page, false);
     if (listingFields instanceof HTMLElement) listingFields.hidden = !entry.item;
     renderGalleryFields();
     if (slugInput instanceof HTMLInputElement) {
@@ -1713,7 +1723,6 @@ const pageTypeOptions = [
       const entry = await ensureLoaded(slug, item);
       const before = structuredClone(entry.draft);
       entry.draft.status = status;
-      if (status === 'image') entry.draft.slug = slug;
       closeAllStatusMenus();
       syncPendingFor(slug);
       if (panelSlug === slug) {
@@ -2018,9 +2027,6 @@ const pageTypeOptions = [
       entry.draft.status = statusSelect instanceof HTMLSelectElement
         ? statusSelect.value
         : entry.draft.status;
-      if (entry.draft.status === 'image') entry.draft.slug = panelSlug;
-      if (slugWrap instanceof HTMLElement) slugWrap.hidden = entry.draft.status === 'image';
-      if (layoutWrap instanceof HTMLElement) layoutWrap.hidden = entry.draft.status === 'image';
       clearSlugError();
       applyListingPreview(entry.item, entry.draft, entry.grid);
       renderGalleryFields();
@@ -2028,7 +2034,16 @@ const pageTypeOptions = [
     } else if (target.matches('select[data-ps-layout]')) {
       const entry = panelSlug ? caches.get(panelSlug) : null;
       if (!entry || !(layoutSelect instanceof HTMLSelectElement)) return;
-      entry.draft.layout = layoutSelect.value === 'writeup' ? 'writeup' : 'case-study';
+      entry.draft.layout = ['writeup', 'standalone'].includes(layoutSelect.value) ? layoutSelect.value : 'case-study';
+      if (entry.draft.layout === 'standalone') entry.draft.slug = panelSlug;
+      renderPageFields(entry);
+      clearSlugError();
+      syncOpenPageChip(entry.item, entry.draft.status, entry.draft.layout === 'standalone');
+      syncPanelActionButtons();
+    } else if (target.matches('select[data-ps-page]') && pageSelect instanceof HTMLSelectElement) {
+      const entry = panelSlug ? caches.get(panelSlug) : null;
+      if (!entry) return;
+      entry.draft.page = pageSelect.value;
       syncPanelActionButtons();
     } else if (target.matches('select[data-ps-gallery]') && gallerySelect instanceof HTMLSelectElement) {
       const entry = caches.get(panelSlug);
@@ -2118,7 +2133,7 @@ const pageTypeOptions = [
     const entry = caches.get(panelSlug);
     if (!entry) return;
     const nextSlug = String(entry.draft.slug || '').trim();
-    if (entry.draft.status !== 'image' && !/^[a-z0-9-]+$/.test(nextSlug)) {
+    if (entry.draft.layout !== 'standalone' && !/^[a-z0-9-]+$/.test(nextSlug)) {
       shakeSlugError('Lowercase letters, numbers, hyphens.');
       return false;
     }
@@ -2222,7 +2237,7 @@ const pageTypeOptions = [
         .map(([slug, entry]) => [slug, entry, structuredClone(entry.draft)]);
       for (const [slug, entry, savedSnapshot] of submitted) {
         entry.saved = savedSnapshot;
-        const nextSlug = savedSnapshot.status === 'image'
+        const nextSlug = savedSnapshot.layout === 'standalone'
           ? slug
           : String(savedSnapshot.slug || slug).trim();
         if (nextSlug && nextSlug !== slug) {

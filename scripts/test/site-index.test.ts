@@ -26,7 +26,7 @@ const seed = () => {
   ];
   grids.play = [
     listing('building-sabi', { subtitle: '11/26' }),
-    listing('sabi-input', { href: '/sabi', status: 'image', image: '', subtitle: '11/26' }),
+    listing('sabi-input', { href: '/sabi', standalone: true, image: '', subtitle: '11/26' }),
     listing('loader'),
   ];
 };
@@ -62,7 +62,7 @@ test('wraps to the first project page and never offers a row that links elsewher
 test('has no next when no other project page shares the grid', () => {
   seed();
   grids.home = [listing('tapico')];
-  grids.play = [listing('building-sabi'), listing('sabi-input', { href: '/sabi', status: 'image' })];
+  grids.play = [listing('building-sabi'), listing('sabi-input', { href: '/sabi', standalone: true })];
   expect(siteIndexPosition('tapico')).toEqual({ entry: siteIndexEntries('home')[0], next: undefined });
   expect(siteIndexPosition('building-sabi')?.next).toBeUndefined();
 });

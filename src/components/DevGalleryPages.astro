@@ -75,6 +75,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
    *   slug: string,
    *   title: string,
    *   status: string,
+   *   standalone?: boolean,
    *   onGallery: boolean,
    *   hasCover: boolean,
    *   image: string,
@@ -603,8 +604,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
 
       const item = seed.cloneNode(true) as HTMLElement;
       const isTeaser = page.status === 'teaser';
-      const isImage = page.status === 'image';
-      const isUnlinked = isTeaser || isImage;
+      const isUnlinked = isTeaser || page.standalone;
       const defaultAspects = coverDefaultAspect(grid);
       const srcDims = imageSourceDims(page);
       const variants = page.variants;

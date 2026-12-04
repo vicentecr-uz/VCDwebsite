@@ -12,6 +12,7 @@ type PagesContext = {
 export async function onRequest({ request, next, env }: PagesContext): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === '/sabi' || url.pathname.startsWith('/sabi/')) {
+    if (!(await env.ASSETS.fetch(new URL('/sabi/', url))).ok) return next();
     const target = new URL(url.pathname.slice('/sabi'.length) || '/', `https://${SABI_HOST}`);
     target.search = url.search;
     return Response.redirect(target.href, 301);

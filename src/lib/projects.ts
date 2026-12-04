@@ -2,10 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ImageVariants } from './responsiveImage';
 import { EMPTY_COVER_FILL } from './placeholderCover.mjs';
+import { normalizeStandaloneProject, standalonePageByKey } from './standalonePages.mjs';
 import { validateContentVersion, validatePageDocument, validateProjectDocument, type StylesExamples } from './content-schema';
 import type { ProjectStackSpacing } from './projectStack';
 
-export type ProjectStatus = 'published' | 'draft' | 'teaser' | 'image';
+export type ProjectStatus = 'published' | 'draft' | 'teaser';
 export type ProjectStack = 'modern' | 'legacy';
 
 export type ProjectListingStage = {
@@ -47,7 +48,8 @@ export type ProjectDocument = {
   description?: string;
   status?: ProjectStatus;
   stack?: ProjectStack;
-  layout?: 'case-study' | 'writeup';
+  layout?: 'case-study' | 'writeup' | 'standalone';
+  page?: string;
   listings?: Partial<Record<'home' | 'play', ProjectListingCard>>;
   teaser?: ProjectTeaserConfig;
   trailingSpacing?: ProjectStackSpacing;
@@ -79,6 +81,7 @@ export type ProjectGridListing = {
   outline?: boolean;
   rounded?: boolean;
   writeup?: boolean;
+  standalone?: boolean;
   stage?: ProjectListingStage;
   stageRatio?: Partial<Record<'desktop' | 'tablet' | 'mobile', string>>;
 };
@@ -151,10 +154,11 @@ function projectPathToSlug(filePath: string): string {
 
 function normalizeProject(slug: string, doc: ProjectDocument): ProjectDocument {
   validateProjectDocument(doc, `src/content/projects/${slug}.json`);
+  const normalized = normalizeStandaloneProject(doc) as ProjectDocument;
   return {
-    ...doc,
+    ...normalized,
     slug: doc.slug ?? slug,
-    status: doc.status ?? 'published',
+    status: normalized.status ?? 'published',
     stack: doc.stack ?? 'modern',
   };
 }
@@ -211,7 +215,7 @@ export function shouldIncludeProjectInBuild(
 ): boolean {
   const dev = options.dev ?? import.meta.env.DEV;
   const status = project.status ?? 'published';
-  if (status === 'image') return false;
+  if (project.layout === 'standalone') return false;
   if (dev) return true;
   return status === 'published';
 }
@@ -233,12 +237,14 @@ function listingCardForGrid(
   if (!dev && status === 'draft') return undefined;
 
   const isTeaser = status === 'teaser';
-  const isImage = status === 'image';
+  const standalone = project.layout === 'standalone';
   const image = isTeaser
     ? (project.teaser?.coverImage ?? listing.image)
     : listing.image;
 
-  const defaultHref = listing.href ?? `/${project.slug}`;
+  const defaultHref = standalone
+    ? (standalonePageByKey(project.page)?.href ?? listing.href)
+    : (listing.href ?? `/${project.slug}`);
 
   return {
     slug: project.slug,
@@ -250,7 +256,7 @@ function listingCardForGrid(
     bg: listing.bg,
     dark: listing.dark,
     full: listing.full,
-    href: isImage ? listing.href : (isTeaser && !dev ? undefined : defaultHref),
+    href: isTeaser && !dev ? undefined : defaultHref,
     status,
     teaser: isTeaser,
     teaserLabel: project.teaser?.label ?? 'Coming soon',
@@ -263,6 +269,7 @@ function listingCardForGrid(
     outline: listing.outline,
     rounded: listing.rounded,
     writeup: isWriteupProject(project),
+    standalone,
     stage: listing.stage,
     stageRatio: listing.stageRatio,
   };
