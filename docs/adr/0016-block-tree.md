@@ -13,11 +13,12 @@ The editor's north star is Notion-like: anything can be dragged anywhere, includ
 - **Rows tidy themselves.** A column left empty is removed and a row left with one column unwraps into its parent, on a move, and after a Save that leaves a column empty (`tidyColumns`, the `tidy` operation). A save into a column never unwraps the row itself, so the other columns stay addressable for the rest of that Save.
 - **Placement rules are data.** `COLUMN_CHILD_TYPES` lists what may sit in a column; the schema, the insert writer, the move operations and the drop targets all read it. Rows do not nest and hold at most `MAX_COLUMNS`.
 - **Drop zones nest.** Each column is a secondary `[data-dev-project-drop-zone]` inside the page zone, so `queryZone` in `src/scripts/devSectionPaths.ts` scopes every path query to the zone that owns the node.
+- **The page previews the landing before the drop.** `previewBeside` and `previewMove` squeeze or shift the real blocks with inline styles and draw the slot the block will take; nothing is reparented until the server answers. While a side placement is previewed the target holds until the pointer leaves it or its slot, because the squeeze itself moves what is under the pointer. On release the block glides into the slot while the move is saved.
 - **Where a drag lands is a pure function.** `resolveBlockDrop` in `src/lib/blockDropTarget.ts` turns the pointer and measured rectangles into a move or a side placement; with no result the existing reorder proceeds untouched.
 
 ## Consequences
 - Blocks in a column are outside the page outline: a heading moved into a column leaves it, and `applyBlockOps` drops the orphan entry.
-- A move resets earlier undo steps, because the page is re-rendered. Redo of a move is not offered.
+- Moves undo and redo in order (`seedMoveHistory`, `pageHistory.seed`): each one restores the exact snapshot from the server and is refused if the page was saved differently since. Undo steps for other edits do not survive a move, because their handlers point at the replaced page.
 - Positional paths remain inside each container. Removing them needs every writer to address blocks by id.
 - Only project pages declare `data-dev-block-types`, so side placement is offered there and not on Home or the rail.
 - Undoing the view layer breaks every nested edit at once; `scripts/test/block-tree.test.mjs` exercises it through the real writers.

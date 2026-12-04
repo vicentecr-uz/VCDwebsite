@@ -576,17 +576,32 @@
 
   html.is-section-reorder-dragging .project-columns__column:has(> .is-section-lifted-session) { z-index: 71; }
 
-  .dev-block-drop-line {
+  .dev-block-drop-slot {
     position: fixed;
-    z-index: 90;
-    border-radius: calc(var(--dev-hit-inset) / 2);
-    background: var(--sys-color-on-srf-variant);
+    z-index: 69;
+    box-sizing: border-box;
+    border: 1px dashed color-mix(in srgb, var(--sys-color-on-srf-variant) 45%, transparent);
+    border-radius: var(--radius-control-smooth);
+    corner-shape: var(--squircle-shape);
+    background: color-mix(in srgb, var(--sys-color-srf-container-low) 85%, transparent);
     opacity: 0;
     pointer-events: none;
     transition: opacity 90ms ease-out;
   }
 
-  .dev-block-drop-line.is-visible { opacity: 1; }
+  .dev-block-drop-slot.is-visible { opacity: 1; }
+
+  .dev-block-drop-squeeze { transition: width 180ms ease-out, margin-left 180ms ease-out, padding-right 180ms ease-out, left 180ms ease-out; }
+
+  .dev-block-drop-shift { transition: margin-top 180ms ease-out, padding-bottom 180ms ease-out; }
+
+  .dev-block-drop-glide { transition: left 240ms cubic-bezier(0.2, 0, 0, 1), top 240ms cubic-bezier(0.2, 0, 0, 1), width 240ms cubic-bezier(0.2, 0, 0, 1); }
+
+  .is-dev-mode .project-columns:has(.dev-block-drop-glide) { z-index: 61; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dev-block-drop-squeeze, .dev-block-drop-shift, .dev-block-drop-glide { transition: none; }
+  }
 
   html.is-block-drop-target .dev-section-drop-indicator__body { opacity: 0; }
 

@@ -888,10 +888,11 @@ import '../styles/sectionReorderChrome.css';
     if (!controller.isActive() && !sessionButtonDown) return;
 
     const root = dragItem;
-    const blockDrop = blockDrops.stop();
+    const blockDrop = blockDrops.release();
     if (blockDrop) {
+      const from = root.getBoundingClientRect();
       abortActiveSession();
-      void commitBlockDrop(blockDrop.document, blockDrop.drop, root);
+      void commitBlockDrop(blockDrop, root, from);
       return;
     }
     const sessionId = activeSessionId;

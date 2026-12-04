@@ -16,12 +16,7 @@ const blocks: DropBlock[] = [
   { id: 'r1', container: 'right', rect: box(520, 300, 900, 600) },
   { id: 'hero', container: null, rect: box(100, 650, 900, 800), kind: 'fixed' },
 ];
-const at = (dragId: string, grabX: number, x: number, y: number) => {
-  const drop = resolveBlockDrop({ x, y, grabX, dragId, blocks, columns, page });
-  if (!drop) return null;
-  const { rect: _rect, ...rest } = drop;
-  return rest;
-};
+const at = (dragId: string, grabX: number, x: number, y: number) => resolveBlockDrop({ x, y, grabX, dragId, blocks, columns, page });
 
 test('a vertical drag in its own list stays an ordinary reorder', () => {
   expect(at('a', 70, 70, 200)).toBeNull();

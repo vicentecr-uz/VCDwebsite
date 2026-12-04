@@ -1,9 +1,9 @@
 import { navigate, transitionEnabledOnThisPage } from 'astro:transitions/client';
-import { pageHistory } from '../lib/devHistory';
+import { pageHistory, type HistoryCommand } from '../lib/devHistory';
 import { COLUMN_CHILD_TYPES } from '../lib/blockTree.mjs';
 import { BLOCK_REFRESH } from './persistentNavigation';
 import { getSectionRootsInDomOrder } from './devSectionPaths';
-import { resolveBlockDrop, type BlockDrop, type DropBlock, type DropColumn } from '../lib/blockDropTarget';
+import { resolveBlockDrop, sideBand, type BlockDrop, type Box, type DropBlock, type DropColumn } from '../lib/blockDropTarget';
 
 const blockTypes = (zone: HTMLElement): Record<string, string> => {
   try { return JSON.parse(zone.dataset.devBlockTypes || '{}'); } catch { return {}; }
@@ -11,13 +11,29 @@ const blockTypes = (zone: HTMLElement): Record<string, string> => {
 
 const placeable = (type: string | undefined) => type === undefined || COLUMN_CHILD_TYPES.includes(type);
 
+const SQUEEZE = 'dev-block-drop-squeeze';
+const SHIFT = 'dev-block-drop-shift';
+const EASE_MS = 180;
+
+const box = (rect: DOMRect): Box => ({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
+const px = (value: number) => `${value}px`;
+
+function spaceGroup(zone: HTMLElement) {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;visibility:hidden;width:var(--space-group)';
+  zone.append(probe);
+  const width = probe.offsetWidth;
+  probe.remove();
+  return width;
+}
+
 function readPage(dragRoot: HTMLElement) {
   const own = dragRoot.parentElement?.closest<HTMLElement>('[data-dev-project-drop-zone]');
   const page = own?.dataset.blockContainer ? own.parentElement?.closest<HTMLElement>('[data-dev-project-drop-zone]') : own;
   const dragId = dragRoot.dataset.devContentId;
   if (!own || !page?.dataset.devBlockTypes || !page.dataset.pageDocument || !dragId) return null;
   if (!placeable(blockTypes(own)[dragId])) return null;
-  return { page, dragId, document: page.dataset.pageDocument };
+  return { page, dragRoot, dragId, document: page.dataset.pageDocument, size: dragRoot.getBoundingClientRect(), gap: spaceGroup(page) };
 }
 
 function measure(page: HTMLElement) {
@@ -28,65 +44,227 @@ function measure(page: HTMLElement) {
     const id = root.dataset.devContentId;
     if (!id || root.classList.contains('dev-section-drop-indicator')) return;
     const isColumns = container === null && root.classList.contains('project-columns');
-    blocks.push({ id, container, rect: root.getBoundingClientRect(), ...(isColumns ? { kind: 'row' as const } : container !== null || placeable(types[id]) ? {} : { kind: 'fixed' as const }) });
+    blocks.push({ id, container, rect: box(root.getBoundingClientRect()), ...(isColumns ? { kind: 'row' as const } : container !== null || placeable(types[id]) ? {} : { kind: 'fixed' as const }) });
     if (!isColumns) return;
     root.querySelectorAll<HTMLElement>(':scope > [data-block-container]').forEach((column) => {
-      columns.push({ id: column.dataset.blockContainer!, owner: id, rect: column.getBoundingClientRect() });
+      columns.push({ id: column.dataset.blockContainer!, owner: id, rect: box(column.getBoundingClientRect()) });
       collect(column, column.dataset.blockContainer!);
     });
   });
   collect(page, null);
-  return { blocks, columns, page: page.getBoundingClientRect() };
+  return { blocks, columns, page: box(page.getBoundingClientRect()) };
 }
 
-export function createBlockDropTracker() {
-  let session: { context: NonNullable<ReturnType<typeof readPage>>; grabX: number; x: number; y: number } | null = null;
-  let drop: BlockDrop | null = null;
-  let frame = 0;
-  let line: HTMLElement | null = null;
-  const paint = () => {
-    document.documentElement.classList.toggle('is-block-drop-target', Boolean(drop));
-    if (!drop) { line?.classList.remove('is-visible'); return; }
-    if (!line) {
-      line = document.createElement('div');
-      line.className = 'dev-block-drop-line';
-      line.setAttribute('aria-hidden', 'true');
-      document.body.append(line);
+type Context = NonNullable<ReturnType<typeof readPage>>;
+type Preview = {
+  key: string;
+  slot: () => Box;
+  holds?: (x: number, y: number) => boolean;
+  shifted?: () => { ids: Set<string>; by: number };
+  clear: () => void;
+};
+
+const easing = new WeakMap<HTMLElement, number>();
+function ease(element: HTMLElement, className: string, from: Record<string, string>, to: Record<string, string>) {
+  const names = [...new Set([...Object.keys(from), ...Object.keys(to)])];
+  const previous = names.map((name) => [name, element.style.getPropertyValue(name), element.style.getPropertyPriority(name)] as const);
+  for (const [name, value] of Object.entries(from)) element.style.setProperty(name, value);
+  void element.offsetWidth;
+  const token = (easing.get(element) ?? 0) + 1;
+  easing.set(element, token);
+  element.classList.add(className);
+  for (const [name, value] of Object.entries(to)) element.style.setProperty(name, value);
+  return () => {
+    for (const [name, value, priority] of previous) {
+      if (value) element.style.setProperty(name, value, priority);
+      else element.style.removeProperty(name);
     }
-    Object.assign(line.style, {
-      left: `${drop.rect.left}px`, top: `${drop.rect.top}px`,
-      width: `${drop.rect.right - drop.rect.left}px`, height: `${drop.rect.bottom - drop.rect.top}px`,
-    });
-    line.classList.add('is-visible');
+    window.setTimeout(() => { if (easing.get(element) === token) element.classList.remove(className); }, EASE_MS + 40);
+  };
+}
+
+function fittedHeight({ dragRoot, size }: Context, width: number) {
+  if (!size.width || !width) return size.height;
+  return dragRoot.classList.contains('project-block--text')
+    ? Math.min(size.height * 3, size.height * size.width / width)
+    : size.height * width / size.width;
+}
+
+const blockById = (page: HTMLElement, id: string) => page.querySelector<HTMLElement>(`[data-dev-content-id="${CSS.escape(id)}"]`);
+
+function previewBeside(drop: Extract<BlockDrop, { kind: 'beside' }>, context: Context, key: string): Preview | null {
+  const target = blockById(context.page, drop.target);
+  if (!target) return null;
+  const left = drop.side === 'left';
+  const column = target.parentElement?.closest<HTMLElement>('[data-block-container]');
+  const row = column?.parentElement;
+  const anchor = column ?? target;
+  const frame = row ?? context.page;
+  const start = box(anchor.getBoundingClientRect());
+  const band = sideBand(start);
+  const undo: Array<() => void> = [];
+  let width: number;
+  let offset: number;
+  if (column && row) {
+    const columns = [...row.querySelectorAll<HTMLElement>(':scope > [data-block-container]')];
+    const gap = Number.parseFloat(getComputedStyle(row).columnGap) || context.gap;
+    const at = columns.indexOf(column) + (left ? 0 : 1);
+    width = (row.getBoundingClientRect().width - columns.length * gap) / (columns.length + 1);
+    offset = at * (width + gap);
+    undo.push(ease(row, SQUEEZE, { 'padding-right': '0px' }, { 'padding-right': px(width + gap) }));
+    columns.slice(at).forEach((entry) => undo.push(ease(entry, SQUEEZE, { position: 'relative', left: '0px' }, { left: px(width + gap) })));
+  } else {
+    const zone = context.page.getBoundingClientRect();
+    width = (zone.width - context.gap) / 2;
+    offset = left ? 0 : width + context.gap;
+    undo.push(ease(target, SQUEEZE,
+      { width: px(start.right - start.left), 'margin-left': px(start.left - zone.left), 'margin-right': 'auto' },
+      { width: px(width), 'margin-left': px(left ? width + context.gap : 0) }));
+  }
+  const height = fittedHeight(context, width);
+  const slot = () => {
+    const outer = frame.getBoundingClientRect();
+    const top = (row ?? target).getBoundingClientRect();
+    return { left: outer.left + offset, right: outer.left + offset + width, top: top.top, bottom: top.top + Math.max(top.height, height) };
+  };
+  return {
+    key,
+    slot,
+    holds: (x, y) => {
+      const area = slot();
+      if (y < area.top || y > Math.max(area.bottom, area.top + start.bottom - start.top)) return false;
+      return (x >= area.left - band && x <= area.right + band) || (left ? x <= start.left + band : x >= start.right - band);
+    },
+    clear: () => undo.forEach((restore) => restore()),
+  };
+}
+
+function previewMove(drop: Extract<BlockDrop, { kind: 'move' }>, context: Context, key: string): Preview | null {
+  const zone = drop.to === null ? context.page : context.page.querySelector<HTMLElement>(`[data-block-container="${CSS.escape(drop.to)}"]`);
+  if (!zone) return null;
+  const siblings = getSectionRootsInDomOrder(zone).filter((root) => root.dataset.devContentId && root !== context.dragRoot);
+  const height = fittedHeight(context, zone.getBoundingClientRect().width);
+  const room = height + context.gap;
+  const next = siblings[drop.index];
+  const last = siblings.at(-1);
+  const sides = () => { const rect = zone.getBoundingClientRect(); return { left: rect.left, right: rect.right, start: rect.top }; };
+  if (next) {
+    const margin = Number.parseFloat(getComputedStyle(next).marginTop) || 0;
+    const clear = ease(next, SHIFT, { 'margin-top': px(margin) }, { 'margin-top': px(margin + room) });
+    return {
+      key,
+      slot: () => {
+        const { left, right } = sides();
+        const top = next.getBoundingClientRect().top - room;
+        return { left, right, top, bottom: top + height };
+      },
+      shifted: () => ({
+        ids: new Set(siblings.slice(drop.index).map((root) => root.dataset.devContentId!)),
+        by: (Number.parseFloat(getComputedStyle(next).marginTop) || 0) - margin,
+      }),
+      clear,
+    };
+  }
+  const padding = Number.parseFloat(getComputedStyle(zone).paddingBottom) || 0;
+  const clear = ease(zone, SHIFT, { 'padding-bottom': px(padding) }, { 'padding-bottom': px(padding + room) });
+  return {
+    key,
+    slot: () => {
+      const { left, right, start } = sides();
+      const top = last ? last.getBoundingClientRect().bottom + context.gap : start;
+      return { left, right, top, bottom: top + height };
+    },
+    clear,
+  };
+}
+
+function unshift(measured: ReturnType<typeof measure>, { ids, by }: { ids: Set<string>; by: number }) {
+  if (!by) return;
+  const raise = (rect: Box) => ({ ...rect, top: rect.top - by, bottom: rect.bottom - by });
+  const moved = new Set(measured.columns.filter((column) => ids.has(column.owner)).map((column) => column.id));
+  measured.columns.forEach((column) => { if (moved.has(column.id)) column.rect = raise(column.rect); });
+  measured.blocks.forEach((block) => {
+    if (ids.has(block.id) || (block.container !== null && moved.has(block.container))) block.rect = raise(block.rect);
+  });
+}
+
+export type BlockDropRelease = { drop: BlockDrop; document: string; slot: () => Box; cancel: () => void };
+
+export function createBlockDropTracker() {
+  let session: { context: Context; grabX: number; x: number; y: number } | null = null;
+  let drop: BlockDrop | null = null;
+  let preview: Preview | null = null;
+  let frame = 0;
+  let slot: HTMLElement | null = null;
+  const removeSlot = () => {
+    const element = slot;
+    slot = null;
+    if (!element) return;
+    element.classList.remove('is-visible');
+    window.setTimeout(() => element.remove(), EASE_MS);
+  };
+  const paint = () => {
+    document.documentElement.classList.toggle('is-block-drop-target', Boolean(preview));
+    if (!preview) { slot?.classList.remove('is-visible'); return; }
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.className = 'dev-block-drop-slot';
+      slot.setAttribute('aria-hidden', 'true');
+      document.body.append(slot);
+    }
+    const area = preview.slot();
+    Object.assign(slot.style, { left: px(area.left), top: px(area.top), width: px(area.right - area.left), height: px(area.bottom - area.top) });
+    slot.classList.add('is-visible');
   };
   const tick = () => {
     frame = 0;
     if (!session) return;
-    const { context } = session;
-    drop = resolveBlockDrop({ x: session.x, y: session.y, grabX: session.grabX, dragId: context.dragId, ...measure(context.page) });
+    const { context, x, y, grabX } = session;
+    if (!preview?.holds?.(x, y)) {
+      const measured = measure(context.page);
+      if (preview?.shifted) unshift(measured, preview.shifted());
+      const next = resolveBlockDrop({ x, y, grabX, dragId: context.dragId, ...measured });
+      const key = JSON.stringify(next);
+      if (key !== preview?.key) {
+        preview?.clear();
+        preview = !next ? null : next.kind === 'beside' ? previewBeside(next, context, key) : previewMove(next, context, key);
+      }
+      drop = preview ? next : null;
+    }
     paint();
     frame = requestAnimationFrame(tick);
   };
+  const end = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    session = null;
+    drop = null;
+    preview = null;
+    document.documentElement.classList.remove('is-block-drop-target');
+  };
   return {
     start(dragRoot: HTMLElement, x: number, y: number) {
+      this.stop();
       const context = readPage(dragRoot);
       if (!context) return;
       session = { context, grabX: x, x, y };
-      frame ||= requestAnimationFrame(tick);
+      frame = requestAnimationFrame(tick);
     },
     setPointer(x: number, y: number) {
       if (session) Object.assign(session, { x, y });
     },
-    stop() {
-      const result = session && drop ? { drop, document: session.context.document } : null;
-      cancelAnimationFrame(frame);
-      frame = 0;
-      session = null;
-      drop = null;
-      line?.remove();
-      line = null;
-      document.documentElement.classList.remove('is-block-drop-target');
+    release(): BlockDropRelease | null {
+      if (!session || !drop || !preview) { this.stop(); return null; }
+      const held = preview;
+      const result = { drop, document: session.context.document, slot: held.slot, cancel: () => held.clear() };
+      end();
+      removeSlot();
       return result;
+    },
+    stop() {
+      preview?.clear();
+      end();
+      removeSlot();
     },
   };
 }
@@ -123,24 +301,53 @@ async function refreshPage(revealId?: string) {
   window.dispatchEvent(new Event('vcd:dev-content-written'));
 }
 
-export async function commitBlockDrop(documentKey: string, drop: BlockDrop, dragRoot: HTMLElement) {
-  const { rect: _rect, kind, ...op } = drop;
-  dragRoot.style.visibility = 'hidden';
+type Move = { document: string; id: string; before: unknown; after: unknown };
+const moves: Move[] = [];
+let applied = 0;
+
+const forgetMoves = () => { moves.length = 0; applied = 0; };
+document.addEventListener('astro:before-preparation', (event) => {
+  if ((event as Event & { info?: unknown }).info !== BLOCK_REFRESH) forgetMoves();
+});
+
+async function replay(move: Move, forward: boolean) {
+  await savePending();
+  await postBlocks({ document: move.document, restore: forward ? move.after : move.before, expect: forward ? move.before : move.after });
+  applied += forward ? 1 : -1;
+  await refreshPage(move.id);
+  window.setTimeout(seedMoveHistory);
+}
+
+function seedMoveHistory() {
+  const command = (move: Move): HistoryCommand => ({ label: 'Move block', undo: () => replay(move, false), redo: () => replay(move, true) });
+  pageHistory.seed(moves.slice(0, applied).map(command), moves.slice(applied).reverse().map(command));
+}
+
+const GLIDE = 'dev-block-drop-glide';
+const GLIDE_STYLES = ['position', 'left', 'top', 'width', 'margin', 'z-index', 'pointer-events'];
+
+export async function commitBlockDrop(release: BlockDropRelease, dragRoot: HTMLElement, from: DOMRect) {
+  const { drop, document: documentKey } = release;
+  Object.assign(dragRoot.style, { position: 'fixed', left: px(from.left), top: px(from.top), width: px(from.width), margin: '0', zIndex: '100', pointerEvents: 'none' });
+  void dragRoot.offsetWidth;
+  const to = release.slot();
+  dragRoot.classList.add(GLIDE);
+  Object.assign(dragRoot.style, { left: px(to.left), top: px(to.top), width: px(to.right - to.left) });
   let saved = false;
   try {
     await savePending();
     saved = true;
+    const { kind, ...op } = drop;
     const { before, after } = await postBlocks({ document: documentKey, ops: [{ op: kind, ...op }] });
-    await refreshPage(drop.id);
-    const undo = async () => {
-      await savePending();
-      await postBlocks({ document: documentKey, restore: before, expect: after });
-      await refreshPage(drop.id);
-      setTimeout(() => pageHistory.clear());
-    };
-    pageHistory.push({ label: 'Move block', undo, redo: () => {} });
+    moves.length = applied;
+    moves.push({ document: documentKey, id: drop.id, before, after });
+    applied = moves.length;
+    await refreshPage();
+    seedMoveHistory();
   } catch (error) {
-    dragRoot.style.visibility = '';
+    dragRoot.classList.remove(GLIDE);
+    GLIDE_STYLES.forEach((name) => dragRoot.style.removeProperty(name));
+    release.cancel();
     window.dispatchEvent(new CustomEvent('vcd:edit-toast', {
       detail: { message: error instanceof Error ? error.message : 'Could not move that block.', icon: 'warning' },
     }));
@@ -153,5 +360,6 @@ export async function tidyColumns() {
   const documentKey = empty?.parentElement?.closest<HTMLElement>('[data-dev-project-drop-zone]')?.dataset.pageDocument;
   if (!documentKey) return;
   await postBlocks({ document: documentKey, ops: [{ op: 'tidy' }] });
+  forgetMoves();
   await refreshPage();
 }

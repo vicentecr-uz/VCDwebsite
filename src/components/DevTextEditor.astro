@@ -6541,8 +6541,8 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     }, { signal: editorSignal });
 
     let savingForBlockMove = false;
-    const performSave = async (): Promise<PublishManifest | null> => {
-      if (actionsBusy || pageHistory.busy) return null;
+    const performSave = async (duringHistory = false): Promise<PublishManifest | null> => {
+      if (actionsBusy || (pageHistory.busy && !duringHistory)) return null;
       // Let open tuners finish their draft before collecting pending changes.
       if (!window.dispatchEvent(new Event('vcd:dev-before-save', { cancelable: true }))) return null;
       captureFieldHistory();
@@ -6991,7 +6991,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       window.dispatchEvent(new CustomEvent('vcd:dev-has-draft', { detail: draft }));
       if (!hasPendingEdits() && !draft.dirty) return;
       savingForBlockMove = true;
-      event.detail.result = performSave().then(Boolean).finally(() => { savingForBlockMove = false; });
+      event.detail.result = performSave(true).then(Boolean).finally(() => { savingForBlockMove = false; });
     }) as EventListener, { signal: editorSignal });
 
     saveButton.addEventListener('click', () => {

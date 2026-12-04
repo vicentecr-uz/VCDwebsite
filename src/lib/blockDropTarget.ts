@@ -1,15 +1,14 @@
-type Box = { left: number; top: number; right: number; bottom: number };
+export type Box = { left: number; top: number; right: number; bottom: number };
 export type DropBlock = { id: string; container: string | null; rect: Box; kind?: 'row' | 'fixed' };
 export type DropColumn = { id: string; owner: string; rect: Box };
 export type BlockDrop =
-  | { kind: 'beside'; id: string; target: string; side: 'left' | 'right'; rect: Box }
-  | { kind: 'move'; id: string; to: string | null; index: number; rect: Box };
+  | { kind: 'beside'; id: string; target: string; side: 'left' | 'right' }
+  | { kind: 'move'; id: string; to: string | null; index: number };
 
 const SIDE_INTENT_PX = 24;
-const LINE_PX = 4;
 const PAGE_REACH_PX = 96;
 
-const sideBand = (rect: Box) => Math.min(72, Math.max(24, (rect.right - rect.left) * 0.2));
+export const sideBand = (rect: Box) => Math.min(72, Math.max(24, (rect.right - rect.left) * 0.2));
 const within = (rect: Box, x: number, y: number) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 const middle = (rect: Box) => (rect.top + rect.bottom) / 2;
 const distance = (rect: Box, x: number) => Math.max(rect.left - x, x - rect.right, 0);
@@ -41,22 +40,10 @@ export function resolveBlockDrop(input: {
     const band = sideBand(anchor.rect);
     const left = x <= anchor.rect.left + band && (grabX - x >= SIDE_INTENT_PX || grabX > anchor.rect.left + band);
     const right = x >= anchor.rect.right - band;
-    if (left || right) {
-      const edge = left ? anchor.rect.left - LINE_PX * 2 : anchor.rect.right + LINE_PX;
-      return {
-        kind: 'beside', id: dragId, target: anchor.target, side: left ? 'left' : 'right',
-        rect: { left: edge, right: edge + LINE_PX, top: anchor.rect.top, bottom: anchor.rect.bottom },
-      };
-    }
+    if (left || right) return { kind: 'beside', id: dragId, target: anchor.target, side: left ? 'left' : 'right' };
   }
   const to = over ? over.id : null;
   if (to === dragged.container) return null;
   if (!over && row?.id === columns.find((entry) => entry.id === dragged.container)?.owner) return null;
-  const siblings = inside(to);
-  const index = siblings.filter((block) => middle(block.rect) < y).length;
-  const bounds = over?.rect ?? page;
-  const edge = index < siblings.length
-    ? siblings[index].rect.top - LINE_PX * 2
-    : (siblings.at(-1)?.rect.bottom ?? bounds.top) + LINE_PX;
-  return { kind: 'move', id: dragId, to, index, rect: { left: bounds.left, right: bounds.right, top: edge, bottom: edge + LINE_PX } };
+  return { kind: 'move', id: dragId, to, index: inside(to).filter((block) => middle(block.rect) < y).length };
 }

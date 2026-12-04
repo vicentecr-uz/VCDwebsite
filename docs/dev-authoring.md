@@ -27,7 +27,7 @@ Image uploads and inserted media sections are the important exception: the uploa
 
 A `columns` block holds up to four columns, each an ordered stack of blocks ([ADR 0016](adr/0016-block-tree.md)). On a project page in Edit mode, dragging a block to the left or right edge of another block places it beside that block; dragging it over a column moves it into that column, and dragging it out moves it back to the page. A row left with one column unwraps.
 
-These moves write to disk when the block is dropped: pending edits are saved first, `/api/content-blocks` applies the move, and the page re-renders in place. ⌘Z straight after undoes the move. Everything inside a column (text, spacing, order, insert, delete, media) saves through the usual routes with the column's document key, `slug:block:<columnId>`.
+These moves write to disk when the block is dropped: pending edits are saved first, `/api/content-blocks` applies the move, and the page re-renders in place. ⌘Z and ⇧⌘Z step back and forward through moves; undo steps for other edits made before a move are dropped. Everything inside a column (text, spacing, order, insert, delete, media) saves through the usual routes with the column's document key, `slug:block:<columnId>`.
 
 ### Calm HMR and stale transforms
 
