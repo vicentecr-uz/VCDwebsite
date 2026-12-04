@@ -13,6 +13,7 @@ const placeable = (type: string | undefined) => type === undefined || COLUMN_CHI
 
 const SQUEEZE = 'dev-block-drop-squeeze';
 const SHIFT = 'dev-block-drop-shift';
+const TARGET = 'is-block-drop-target';
 const EASE_MS = 180;
 const GLIDE_MS = 240;
 const HOLD_REACH_PX = 96;
@@ -62,6 +63,7 @@ type Preview = {
   key: string;
   slot: () => Box;
   holds?: (x: number, y: number) => boolean;
+  covers?: (x: number, y: number) => boolean;
   shifted?: () => { ids: Set<string>; by: number };
   clear: () => void;
 };
@@ -85,12 +87,48 @@ function ease(element: HTMLElement, className: string, from: Record<string, stri
   };
 }
 
+function remembered(element: HTMLElement) {
+  const first = box(element.getBoundingClientRect());
+  const scrolled = window.scrollY;
+  return () => {
+    const now = element.getBoundingClientRect();
+    const moved = scrolled - window.scrollY;
+    return {
+      left: Math.min(first.left, now.left), right: Math.max(first.right, now.right),
+      top: Math.min(first.top + moved, now.top), bottom: Math.max(first.bottom + moved, now.bottom),
+    };
+  };
+}
+
+function fillVacatedRow({ dragRoot, gap: fallback }: Context) {
+  const source = dragRoot.parentElement?.closest<HTMLElement>('[data-block-container]');
+  const row = source?.parentElement;
+  if (!source || !row || source.querySelectorAll(':scope > [data-dev-content-id]').length !== 1) return null;
+  const columns = [...row.querySelectorAll<HTMLElement>(':scope > [data-block-container]')];
+  const staying = columns.filter((entry) => entry !== source);
+  if (!staying.length) return null;
+  const gap = Number.parseFloat(getComputedStyle(row).columnGap) || fallback;
+  const total = row.getBoundingClientRect().width;
+  const before = (total - (columns.length - 1) * gap) / columns.length;
+  const after = (total - (staying.length - 1) * gap) / staying.length;
+  const undo = staying.map((entry, index) => ease(entry, SQUEEZE,
+    { position: 'relative', left: '0px', width: px(before) },
+    { left: px(index * (after + gap) - columns.indexOf(entry) * (before + gap)), width: px(after) }));
+  return { row, clear: () => undo.forEach((restore) => restore()) };
+}
+
 function fittedHeight({ dragRoot, size }: Context, width: number) {
   if (!size.width || !width) return size.height;
   return dragRoot.classList.contains('project-block--text')
     ? Math.min(size.height * 3, size.height * size.width / width)
     : size.height * width / size.width;
 }
+
+const rowOf = (block: HTMLElement | null) => block?.parentElement?.closest<HTMLElement>('[data-block-container]')?.parentElement ?? null;
+const sameRow = ({ page, dragRoot }: Context, target: string) => {
+  const row = rowOf(dragRoot);
+  return row !== null && row === rowOf(page.querySelector<HTMLElement>(`[data-dev-content-id="${CSS.escape(target)}"]`));
+};
 
 const blockById = (page: HTMLElement, id: string) => page.querySelector<HTMLElement>(`[data-dev-content-id="${CSS.escape(id)}"]`);
 
@@ -103,6 +141,7 @@ function previewBeside(drop: Extract<BlockDrop, { kind: 'beside' }>, context: Co
   const anchor = column ?? target;
   const frame = row ?? context.page;
   const start = box(anchor.getBoundingClientRect());
+  const reach = remembered(row ?? target);
   const band = sideBand(start);
   const undo: Array<() => void> = [];
   let width: number;
@@ -141,7 +180,8 @@ function previewBeside(drop: Extract<BlockDrop, { kind: 'beside' }>, context: Co
     slot,
     holds: (x, y) => {
       const area = slot();
-      if (y < area.top || y > Math.max(area.bottom, area.top + start.bottom - start.top)) return false;
+      const span = reach();
+      if (y < Math.min(area.top, span.top) || y > Math.max(area.bottom, span.bottom)) return false;
       const edge = left ? start.left : start.right;
       return (x >= area.left - band && x <= area.right + band) || (x >= edge - HOLD_REACH_PX && x <= edge + HOLD_REACH_PX);
     },
@@ -158,11 +198,17 @@ function previewMove(drop: Extract<BlockDrop, { kind: 'move' }>, context: Contex
   const next = siblings[drop.index];
   const last = siblings.at(-1);
   const sides = () => { const rect = zone.getBoundingClientRect(); return { left: rect.left, right: rect.right, start: rect.top }; };
+  const reach = remembered(zone);
+  const covers = drop.to === null ? undefined : (x: number, y: number) => {
+    const span = reach();
+    return x >= span.left && x <= span.right && y >= span.top && y <= span.bottom;
+  };
   if (next) {
     const margin = Number.parseFloat(getComputedStyle(next).marginTop) || 0;
     const clear = ease(next, SHIFT, { 'margin-top': px(margin) }, { 'margin-top': px(margin + room) });
     return {
       key,
+      covers,
       slot: () => {
         const { left, right } = sides();
         const top = next.getBoundingClientRect().top - room;
@@ -179,6 +225,7 @@ function previewMove(drop: Extract<BlockDrop, { kind: 'move' }>, context: Contex
   const clear = ease(zone, SHIFT, { 'padding-bottom': px(padding) }, { 'padding-bottom': px(padding + room) });
   return {
     key,
+    covers,
     slot: () => {
       const { left, right, start } = sides();
       const top = last ? last.getBoundingClientRect().bottom + context.gap : start;
@@ -198,12 +245,13 @@ function unshift(measured: ReturnType<typeof measure>, { ids, by }: { ids: Set<s
   });
 }
 
-export type BlockDropRelease = { drop: BlockDrop; document: string; slot: () => Box; cancel: () => void };
+export type BlockDropRelease = { drop: BlockDrop; document: string; slot: () => Box; settle: () => void; cancel: () => void };
 
 export function createBlockDropTracker() {
   let session: { context: Context; grabX: number; x: number; y: number } | null = null;
   let drop: BlockDrop | null = null;
   let preview: Preview | null = null;
+  let filled: ReturnType<typeof fillVacatedRow> = null;
   let frame = 0;
   let slot: HTMLElement | null = null;
   const removeSlot = () => {
@@ -214,7 +262,7 @@ export function createBlockDropTracker() {
     window.setTimeout(() => element.remove(), EASE_MS);
   };
   const paint = () => {
-    document.documentElement.classList.toggle('is-block-drop-target', Boolean(preview));
+    document.documentElement.classList.toggle(TARGET, Boolean(preview));
     if (!preview) { slot?.classList.remove('is-visible'); return; }
     if (!slot) {
       slot = document.createElement('div');
@@ -233,13 +281,19 @@ export function createBlockDropTracker() {
     if (!preview?.holds?.(x, y)) {
       const measured = measure(context.page);
       if (preview?.shifted) unshift(measured, preview.shifted());
-      const next = resolveBlockDrop({ x, y, grabX, dragId: context.dragId, ...measured });
+      const found = resolveBlockDrop({ x, y, grabX, dragId: context.dragId, ...measured });
+      const next = !found && drop?.kind === 'move' && preview?.covers?.(x, y)
+        ? { ...drop, index: measured.blocks.filter((block) => block.container === drop!.to && block.id !== context.dragId && (block.rect.top + block.rect.bottom) / 2 < y).length }
+        : found;
       const key = JSON.stringify(next);
       if (key !== preview?.key) {
         preview?.clear();
         preview = !next ? null : next.kind === 'beside' ? previewBeside(next, context, key) : previewMove(next, context, key);
       }
       drop = preview ? next : null;
+      const fills = Boolean(drop) && !(drop!.kind === 'beside' && sameRow(context, drop!.target));
+      if (fills && !filled) filled = fillVacatedRow(context);
+      if (!fills && filled) { filled.clear(); filled = null; }
     }
     paint();
     frame = requestAnimationFrame(tick);
@@ -250,7 +304,7 @@ export function createBlockDropTracker() {
     session = null;
     drop = null;
     preview = null;
-    document.documentElement.classList.remove('is-block-drop-target');
+    filled = null;
   };
   return {
     start(dragRoot: HTMLElement, x: number, y: number) {
@@ -266,15 +320,19 @@ export function createBlockDropTracker() {
     release(): BlockDropRelease | null {
       if (!session || !drop || !preview) { this.stop(); return null; }
       const held = preview;
-      const result = { drop, document: session.context.document, slot: held.slot, cancel: () => held.clear() };
+      const row = filled;
+      const settle = () => document.documentElement.classList.remove(TARGET);
+      const result = { drop, document: session.context.document, slot: held.slot, settle, cancel: () => { held.clear(); row?.clear(); settle(); } };
       end();
       removeSlot();
       return result;
     },
     stop() {
       preview?.clear();
+      filled?.clear();
       end();
       removeSlot();
+      document.documentElement.classList.remove(TARGET);
     },
   };
 }
@@ -357,6 +415,7 @@ export async function commitBlockDrop(release: BlockDropRelease, dragRoot: HTMLE
     moves.push({ document: documentKey, id: drop.id, before, after });
     applied = moves.length;
     await refreshPage();
+    release.settle();
     seedMoveHistory();
   } catch (error) {
     dragRoot.classList.remove(GLIDE);
