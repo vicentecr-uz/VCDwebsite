@@ -1,24 +1,23 @@
 export const SPOKE = { length: 5.4696, width: 2.5 };
 export const FLOOR_DROP = 30;
 export const FLOOR = 24 + FLOOR_DROP;
-export const STAGE = { minX: -6, maxX: 30, minY: -2, maxY: FLOOR };
 export const SAG = { y: 0.8, r: -4 };
 
 export const PHYSICS = {
   g: 420,
   dt: 1 / 240,
-  restitution: 0.35,
-  restitutionThreshold: 12,
+  restitution: 0.55,
+  restitutionThreshold: 16,
   friction: 0.6,
   iterations: 8,
   baumgarte: 0.2,
   slop: 0.02,
   maxPush: 30,
-  restDamping: { linear: 1, angular: 3 },
+  restDamping: { linear: 0.5, angular: 2 },
   sleepLinear: 6,
   sleepAngular: 0.6,
   sleepFor: 0.15,
-  cap: 3.2,
+  cap: 4.5,
   sampleHz: 60,
 };
 
@@ -164,8 +163,6 @@ export function simulate(seed: number): Trajectory {
         const x = e[s];
         const y = e[s + 1];
         if (y + R > FLOOR) add(stat, b, 0, -1, x, y + R, y + R - FLOOR, 1000 + k * 2 + s / 2, k);
-        if (x - R < STAGE.minX) add(stat, b, 1, 0, x - R, y, STAGE.minX - (x - R), 2000 + k * 2 + s / 2, k);
-        if (x + R > STAGE.maxX) add(stat, b, -1, 0, x + R, y, x + R - STAGE.maxX, 3000 + k * 2 + s / 2, k);
       }
     });
     for (let i = 0; i < list.length; i++) {

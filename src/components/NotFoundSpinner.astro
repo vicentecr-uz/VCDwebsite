@@ -21,6 +21,7 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
     inset: 0;
     display: grid;
     place-items: center;
+    overflow-x: clip;
     pointer-events: none;
   }
 
@@ -46,8 +47,8 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
   .not-found-spinner__floor {
     position: absolute;
     top: calc(100% + var(--floor-drop));
-    left: -48px;
-    width: 144px;
+    left: calc(24px - 50vw);
+    width: 100vw;
     height: 1px;
     background: var(--sys-color-on-srf-faint);
     mask-repeat: no-repeat;
@@ -58,7 +59,7 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
 
   .not-found-spinner__home {
     position: absolute;
-    top: calc(100% + var(--floor-drop) + var(--space-unit) * 2);
+    bottom: calc(100% + var(--space-unit) * 2);
     left: 0;
     right: 0;
     display: flex;

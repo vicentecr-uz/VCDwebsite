@@ -1,7 +1,8 @@
-import { FLOOR, FLOOR_DROP, SPOKE, STAGE, ringAngle, ringOrigin, simulate, type Trajectory } from './pileSim';
+import railReveal from './railReveal.json';
+import { FLOOR, FLOOR_DROP, SPOKE, ringAngle, ringOrigin, simulate, type Trajectory } from './pileSim';
 
-export { FLOOR, FLOOR_DROP, SPOKE, STAGE };
-export const TIMING = { hold: 1000, drop: 1100 };
+export { FLOOR, FLOOR_DROP, SPOKE };
+export const TIMING = { hold: 1000, drop: 1100, homeWithin: 3000 };
 export const AURA_RADIUS = 1.75 * SPOKE.length;
 
 export type Pose = { x: number; y: number };
@@ -51,7 +52,6 @@ function pulse(hits: number[], until: number): Keyframes {
 
 const UNIT = 48 / 24;
 
-const FLOOR_PAD = 48;
 
 export function mountNotFoundSpinner(
   root: HTMLElement,
@@ -61,7 +61,8 @@ export function mountNotFoundSpinner(
   const home = root.querySelector<HTMLElement>('[data-not-found-home]')!;
   const floor = root.querySelector<HTMLElement>('[data-not-found-floor]')!;
   const { bodies, sleep } = simulate(seed);
-  const end = TIMING.drop + sleep * 1000;
+  const settled = TIMING.drop + sleep * 1000;
+  const end = Math.min(settled, TIMING.drop + TIMING.homeWithin);
   const groups = [...svg.querySelectorAll<SVGGElement>(':scope > g')];
   groups.forEach((g, i) => {
     const o = ringOrigin(i);
@@ -73,10 +74,10 @@ export function mountNotFoundSpinner(
   floor.style.setProperty('mask-image', mask);
   floor.style.setProperty('-webkit-mask-image', mask);
   const aura = (i: number, cx: number, cy: number) => {
-    floor.style.setProperty(`--x${i}`, `${cx}px`);
+    floor.style.setProperty(`--x${i}`, `calc(50vw - 24px + ${cx}px)`);
     floor.style.setProperty(`--y${i}`, `${cy}px`);
   };
-  const place = (poses: Pose[]) => poses.forEach((p, i) => aura(bodies[i].index, p.x * UNIT + FLOOR_PAD, (p.y - FLOOR) * UNIT));
+  const place = (poses: Pose[]) => poses.forEach((p, i) => aura(bodies[i].index, p.x * UNIT, (p.y - FLOOR) * UNIT));
   const win = root.ownerDocument.defaultView!;
   place(bodies.map((b) => ringOrigin(b.index)));
 
@@ -108,14 +109,14 @@ export function mountNotFoundSpinner(
       : fall);
   });
   track(home, [
-    [end, { opacity: 0, transform: 'translateY(8px)', filter: 'blur(8px)', easing: EASE }],
-    [end + 600, { opacity: 1, transform: 'translateY(0)', filter: 'blur(0px)' }],
+    [end, { opacity: 0, transform: 'translateY(8px)', easing: EASE }],
+    [end + railReveal.duration, { opacity: 1, transform: 'translateY(0)' }],
   ]);
 
   let frame = 0;
   const follow = (began: number) => {
     const elapsed = win.performance.now() - began;
-    if (elapsed < end) {
+    if (elapsed < settled) {
       place(bodies.map((b) => sampleAt(b, (elapsed - TIMING.drop) / 1000)));
       frame = win.requestAnimationFrame(() => follow(began));
     } else place(bodies.map((b) => b.samples[b.samples.length - 1]));

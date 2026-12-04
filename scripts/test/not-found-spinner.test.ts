@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { AURA_RADIUS, FLOOR, FLOOR_DROP, SPOKE, auraAlpha, mountNotFoundSpinner } from '../../src/lib/notFoundSpinner';
-import { PHYSICS, STAGE, simulate, segmentGap } from '../../src/lib/pileSim';
+import { AURA_RADIUS, FLOOR, TIMING, FLOOR_DROP, SPOKE, auraAlpha, mountNotFoundSpinner } from '../../src/lib/notFoundSpinner';
+import { PHYSICS, simulate, segmentGap } from '../../src/lib/pileSim';
 
 const HALF = (SPOKE.length - SPOKE.width) / 2;
 const R = SPOKE.width / 2;
@@ -16,7 +16,7 @@ test('the same seed produces an identical trajectory and sleep time', () => {
   expect(simulate(1)).not.toEqual(simulate(2));
 });
 
-test('every pile ends at rest above the floor, inside the walls, without overlap', () => {
+test('every pile ends at rest above the floor without overlap', () => {
   let slept = 0;
   for (const seed of seeds) {
     const { bodies, sleep } = simulate(seed);
@@ -26,8 +26,6 @@ test('every pile ends at rest above the floor, inside the walls, without overlap
     for (const p of rest) {
       const [ax, ay, bx, by] = segment(p);
       expect(Math.max(ay, by) + R).toBeLessThanOrEqual(FLOOR + 0.3);
-      expect(Math.min(ax, bx) - R).toBeGreaterThanOrEqual(STAGE.minX - 0.3);
-      expect(Math.max(ax, bx) + R).toBeLessThanOrEqual(STAGE.maxX + 0.3);
     }
     for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) {
       expect(segmentGap(segment(rest[i]), segment(rest[j]))).toBeGreaterThanOrEqual(-0.3);
@@ -39,6 +37,12 @@ test('every pile ends at rest above the floor, inside the walls, without overlap
     }
   }
   expect(slept).toBeGreaterThanOrEqual(95);
+});
+
+test('the side boundary is gone: pieces regularly come to rest beyond the old wall distance', () => {
+  const OLD_WALL = 18;
+  const far = seeds.filter((seed) => simulate(seed).bodies.some((b) => Math.abs(b.samples[b.samples.length - 1].x - 12) > OLD_WALL));
+  expect(far.length).toBeGreaterThanOrEqual(50);
 });
 
 test('a falling body keeps its seeded angular velocity until its first contact', () => {
@@ -98,7 +102,7 @@ test('the animation runs and one floor element carries one aura mask layer per p
   const mask = floors[0].style.getPropertyValue('mask-image');
   expect(mask.match(/radial-gradient\(/g)).toHaveLength(8);
   for (let i = 0; i < 8; i++) {
-    expect(floors[0].style.getPropertyValue(`--x${i}`)).toMatch(/px$/);
+    expect(floors[0].style.getPropertyValue(`--x${i}`)).toMatch(/^calc\(50vw - 24px \+ .*px\)$/);
     expect(floors[0].style.getPropertyValue(`--y${i}`)).toMatch(/px$/);
   }
   expect(root.style.getPropertyValue('--floor-drop')).toBe(`${FLOOR_DROP * 2}px`);
@@ -112,8 +116,25 @@ test('the floor line is invisible by default and no per-pill shadows remain', ()
   expect(readFileSync('src/lib/notFoundSpinner.ts', 'utf8')).not.toMatch(/shadow/i);
 });
 
-test('the floor line uses the faint token and the home link sits two space units below it', () => {
+test('the floor line uses the faint token and the home link sits two space units above the stage', () => {
   const css = readFileSync('src/components/NotFoundSpinner.astro', 'utf8');
   expect(css).toMatch(/__floor \{[^}]*background: var\(--sys-color-on-srf-faint\)/);
-  expect(css).toContain('var(--floor-drop) + var(--space-unit) * 2');
+  expect(css).toMatch(/__home \{[^}]*bottom: calc\(100% \+ var\(--space-unit\) \* 2\)/);
+});
+
+test('the floor line spans the viewport and the stage clips horizontally only', () => {
+  const css = readFileSync('src/components/NotFoundSpinner.astro', 'utf8');
+  expect(css).toMatch(/__floor \{[^}]*left: calc\(24px - 50vw\);[^}]*width: 100vw/);
+  expect(css).toMatch(/\.not-found-spinner \{[^}]*overflow-x: clip/);
+  expect(css).not.toMatch(/overflow-y|overflow: (hidden|clip)/);
+});
+
+test('home reveals by fade and rise with the rail duration and no blur', () => {
+  const src = readFileSync('src/lib/notFoundSpinner.ts', 'utf8');
+  expect(src).toContain("railReveal.duration");
+  expect(src).toContain("{ opacity: 0, transform: 'translateY(8px)', easing: EASE }");
+  expect(src).toContain("{ opacity: 1, transform: 'translateY(0)' }");
+  expect(src).not.toMatch(/blur/);
+  expect(src).toContain("EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'");
+  expect(TIMING.homeWithin).toBe(3000);
 });
