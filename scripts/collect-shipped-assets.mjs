@@ -9,7 +9,7 @@ import {
   isDerivativeToken,
 } from './image-derivatives.mjs';
 import { prunePublicOutput } from './public-site-output.mjs';
-import { hiddenStandalonePages, normalizeStandaloneProject } from '../src/lib/standalonePages.mjs';
+import { hiddenStandalonePages } from '../src/lib/standalonePages.mjs';
 import { injectPublishedDemoAssets, readPublishedDemoAssets } from './public-demo-assets.mjs';
 
 const SCAN_EXTENSIONS = new Set(['.html', '.css', '.js']);
@@ -132,7 +132,7 @@ export function mediaCollectorIntegration(mediaDirName = 'media') {
         const publicRoutes = [];
         const projects = [];
         for (const file of (await readdir(projectsDir).catch(() => [])).filter((name) => name.endsWith('.json'))) {
-          const data = normalizeStandaloneProject(JSON.parse(await readFile(path.join(projectsDir, file), 'utf8')));
+          const data = JSON.parse(await readFile(path.join(projectsDir, file), 'utf8'));
           projects.push(data);
           if ((data.status ?? 'published') === 'published' && data.layout !== 'standalone') {
             publicRoutes.push(`/${path.basename(file, '.json')}/`);

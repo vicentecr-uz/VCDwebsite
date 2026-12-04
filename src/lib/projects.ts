@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ImageVariants } from './responsiveImage';
 import { EMPTY_COVER_FILL } from './placeholderCover.mjs';
-import { normalizeStandaloneProject, standalonePageByKey } from './standalonePages.mjs';
+import { standalonePageByKey } from './standalonePages.mjs';
 import { validateContentVersion, validatePageDocument, validateProjectDocument, type StylesExamples } from './content-schema';
 import type { ProjectStackSpacing } from './projectStack';
 
@@ -154,11 +154,10 @@ function projectPathToSlug(filePath: string): string {
 
 function normalizeProject(slug: string, doc: ProjectDocument): ProjectDocument {
   validateProjectDocument(doc, `src/content/projects/${slug}.json`);
-  const normalized = normalizeStandaloneProject(doc) as ProjectDocument;
   return {
-    ...normalized,
+    ...doc,
     slug: doc.slug ?? slug,
-    status: normalized.status ?? 'published',
+    status: doc.status ?? 'published',
     stack: doc.stack ?? 'modern',
   };
 }

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { hiddenStandalonePages, normalizeStandaloneProject } from '../../src/lib/standalonePages.mjs';
+import { hiddenStandalonePages } from '../../src/lib/standalonePages.mjs';
 
 const modules: Record<string, { default: unknown }> = {};
 let dev = false;
@@ -52,15 +52,6 @@ test('Public standalone row links to the registered page and generates no /slug 
   expect(shouldIncludeProjectInBuild(loadAllProjects()[0], { dev: true })).toBe(false);
 });
 
-test('legacy image status behaves as Public standalone with the listing href', () => {
-  dev = false;
-  load(project('sabi-input', { status: 'image', listings: { play: { ...listing, href: '/sabi' } } }));
-  const [legacy] = loadAllProjects();
-  expect([legacy.status, legacy.layout, legacy.page]).toEqual(['published', 'standalone', 'sabi']);
-  expect(rows()).toEqual([['sabi-input', '/sabi']]);
-  expect(getProjectSlugsForBuild()).toEqual([]);
-});
-
 test('Teaser standalone shows a static row publicly and stays reachable in dev', () => {
   load(standalone('teaser'));
   dev = false;
@@ -80,13 +71,7 @@ test('Draft standalone is hidden publicly and shown in dev', () => {
 test('only a Public owner keeps the Sabi site in the build', () => {
   const owner = (fields: Record<string, unknown>) => project('sabi-input', { listings: { play: { ...listing, href: '/sabi' } }, ...fields });
   expect(hiddenStandalonePages([owner({ status: 'published', layout: 'standalone', page: 'sabi' })])).toEqual([]);
-  expect(hiddenStandalonePages([owner({ status: 'image' })])).toEqual([]);
   expect(hiddenStandalonePages([owner({ status: 'teaser', layout: 'standalone', page: 'sabi' })]).map(({ key }) => key)).toEqual(['sabi']);
   expect(hiddenStandalonePages([owner({ status: 'draft', layout: 'standalone', page: 'sabi' })]).map(({ key }) => key)).toEqual(['sabi']);
   expect(hiddenStandalonePages([]).map(({ key }) => key)).toEqual(['sabi']);
-});
-
-test('normalisation leaves ordinary projects untouched', () => {
-  const doc = project('plain', { status: 'draft', layout: 'writeup' });
-  expect(normalizeStandaloneProject(doc)).toBe(doc);
 });
