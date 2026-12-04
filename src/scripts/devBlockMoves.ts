@@ -9,12 +9,14 @@ const blockTypes = (zone: HTMLElement): Record<string, string> => {
   try { return JSON.parse(zone.dataset.devBlockTypes || '{}'); } catch { return {}; }
 };
 
+const placeable = (type: string | undefined) => type === undefined || COLUMN_CHILD_TYPES.includes(type);
+
 function readPage(dragRoot: HTMLElement) {
   const own = dragRoot.parentElement?.closest<HTMLElement>('[data-dev-project-drop-zone]');
   const page = own?.dataset.blockContainer ? own.parentElement?.closest<HTMLElement>('[data-dev-project-drop-zone]') : own;
   const dragId = dragRoot.dataset.devContentId;
   if (!own || !page?.dataset.devBlockTypes || !page.dataset.pageDocument || !dragId) return null;
-  if (!COLUMN_CHILD_TYPES.includes(blockTypes(own)[dragId])) return null;
+  if (!placeable(blockTypes(own)[dragId])) return null;
   return { page, dragId, document: page.dataset.pageDocument };
 }
 
@@ -26,8 +28,7 @@ function measure(page: HTMLElement) {
     const id = root.dataset.devContentId;
     if (!id || root.classList.contains('dev-section-drop-indicator')) return;
     const isColumns = container === null && root.classList.contains('project-columns');
-    const placeable = container !== null || COLUMN_CHILD_TYPES.includes(types[id]);
-    blocks.push({ id, container, rect: root.getBoundingClientRect(), ...(isColumns ? { kind: 'row' as const } : placeable ? {} : { kind: 'fixed' as const }) });
+    blocks.push({ id, container, rect: root.getBoundingClientRect(), ...(isColumns ? { kind: 'row' as const } : container !== null || placeable(types[id]) ? {} : { kind: 'fixed' as const }) });
     if (!isColumns) return;
     root.querySelectorAll<HTMLElement>(':scope > [data-block-container]').forEach((column) => {
       columns.push({ id: column.dataset.blockContainer!, owner: id, rect: column.getBoundingClientRect() });
@@ -103,7 +104,7 @@ const savePending = async () => {
   if (detail.result && !(await detail.result)) throw new Error('Save your changes before moving that block.');
 };
 
-export async function refreshPage(revealId?: string) {
+async function refreshPage(revealId?: string) {
   const scrollY = window.scrollY;
   if (!transitionEnabledOnThisPage()) {
     sessionStorage.setItem('vcd-dev-scroll-y', String(scrollY));
@@ -145,4 +146,12 @@ export async function commitBlockDrop(documentKey: string, drop: BlockDrop, drag
     }));
     if (saved) await refreshPage();
   }
+}
+
+export async function tidyColumns() {
+  const empty = document.querySelector<HTMLElement>('[data-block-container]:not(:has(> [data-dev-content-id]))');
+  const documentKey = empty?.parentElement?.closest<HTMLElement>('[data-dev-project-drop-zone]')?.dataset.pageDocument;
+  if (!documentKey) return;
+  await postBlocks({ document: documentKey, ops: [{ op: 'tidy' }] });
+  await refreshPage();
 }

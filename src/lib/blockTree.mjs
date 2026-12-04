@@ -58,7 +58,6 @@ export function applyContainerView(data, containerId, view) {
   const column = findColumn(data, containerId);
   column.blocks = view.sections;
   if (view.trailingSpacing !== undefined) column.trailingSpacing = view.trailingSpacing;
-  normalizeColumns(data);
   return data;
 }
 
@@ -144,20 +143,24 @@ export function placeBeside(data, { id, target, side }) {
   return data;
 }
 
-function pruneOutline(data) {
-  if (!Array.isArray(data.outline)) return;
-  const targets = new Set(data.sections.filter(isObject).map((block) => String(block.sectionId || block.id || '').trim()));
-  data.outline = data.outline.filter((entry) => isObject(entry) && targets.has(String(entry.anchor || entry.id || '').trim()));
-}
+const outlineTargets = (data) => new Set(data.sections.filter(isObject).map((block) => String(block.sectionId || block.id || '').trim()));
 
 export function applyBlockOps(data, ops) {
   if (!Array.isArray(ops) || ops.length === 0 || ops.length > 20) throw new Error('Invalid block operations.');
+  const before = outlineTargets(data);
   for (const op of ops) {
     if (!isObject(op)) throw new Error('Invalid block operation.');
     if (op.op === 'move') moveBlock(data, op);
     else if (op.op === 'beside') placeBeside(data, op);
+    else if (op.op === 'tidy') normalizeColumns(data);
     else throw new Error('Unsupported block operation.');
   }
-  pruneOutline(data);
+  if (Array.isArray(data.outline)) {
+    const after = outlineTargets(data);
+    data.outline = data.outline.filter((entry) => {
+      const target = String(entry?.anchor || entry?.id || '').trim();
+      return !before.has(target) || after.has(target);
+    });
+  }
   return data;
 }

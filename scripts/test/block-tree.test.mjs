@@ -67,7 +67,7 @@ test('blocks that depend on the page column stay out of columns and rows cap at 
   assert.throws(() => applyBlockOps(page(), [{ op: 'move', id: 'a', to: 'missing', index: 0 }]), /no longer exists/);
 });
 
-test('a column is an editable document view over its blocks, and emptying it tidies the row', () => {
+test('a column stays addressable while a save empties its neighbour, then the row tidies', () => {
   const data = applyBlockOps(page(), [{ op: 'beside', id: 'a', target: 'c', side: 'left' }]);
   const column = data.sections[1].columns[1];
   const key = blockDocumentKey('fixture', column.id);
@@ -77,15 +77,19 @@ test('a column is an editable document view over its blocks, and emptying it tid
   applyContainerView(data, column.id, { sections: [...view.sections, text('new')] });
   assert.deepEqual(shape(data), ['b', [['a'], ['c', 'new']], 'hero']);
   applyContainerView(data, column.id, { sections: [] });
-  assert.deepEqual(shape(data), ['b', 'a', 'hero']);
+  assert.deepEqual(shape(data), ['b', [['a'], []], 'hero']);
+  applyContainerView(data, data.sections[1].columns[0].id, { sections: [text('a'), text('kept')] });
+  applyBlockOps(data, [{ op: 'tidy' }]);
+  assert.deepEqual(shape(data), ['b', 'a', 'kept', 'hero']);
 });
 
 test('a heading moved into a column leaves the page outline without an orphan entry', () => {
   const data = page();
   data.sections.unshift({ type: 'sectionTitle', id: 'intro', sectionId: 'intro', title: 'Intro' });
-  data.outline = [{ kind: 'section', id: 'intro', label: 'Intro', anchor: 'intro' }];
+  const group = { kind: 'group', id: 'group-1', label: 'Part one' };
+  data.outline = [group, { kind: 'section', id: 'intro', label: 'Intro', anchor: 'intro' }];
   applyBlockOps(data, [{ op: 'beside', id: 'intro', target: 'a', side: 'left' }]);
-  assert.deepEqual(data.outline, []);
+  assert.deepEqual(data.outline, [group]);
 });
 
 const handlerFor = (plugin) => {
