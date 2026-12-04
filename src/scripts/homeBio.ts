@@ -2,6 +2,17 @@ import { createPageScope } from '../lib/pageLifecycle';
 import { BIO_REVEAL_DURATION, bioCollapseProgress, bioLineAlpha, bioLineEnvelope, bioLineIndexes, bioMaskFade, bioRevealEnd, easeOutCubic } from '../lib/homeMotion';
 
 export const HOME_BIO_TOGGLE_EVENT = 'vcd:home-bio-toggle';
+const NUDGE_SEEN_KEY = 'vcd:home-bio-nudge-seen';
+const NUDGE_MIN_MS = 5000;
+const NUDGE_SPREAD_MS = 5000;
+
+const claimNudge = () => {
+  try {
+    if (window.sessionStorage.getItem(NUDGE_SEEN_KEY) === 'true') return false;
+    window.sessionStorage.setItem(NUDGE_SEEN_KEY, 'true');
+  } catch {}
+  return true;
+};
 
 
 export function mountHomeBio(root: HTMLElement): () => void {
@@ -204,8 +215,30 @@ export function mountHomeBio(root: HTMLElement): () => void {
   summary.inert = isExpanded();
   full.inert = !isExpanded();
 
+  const nudgeTarget = toggle(summary);
+  let nudgeTimer = 0;
+  const stopNudge = () => {
+    window.clearTimeout(nudgeTimer);
+    nudgeTimer = 0;
+    nudgeTarget?.removeAttribute('data-nudge');
+  };
+  const scheduleNudge = () => {
+    nudgeTimer = window.setTimeout(() => {
+      const idle = !isExpanded() && !document.hidden && !reducedMotion.matches && !root.dataset.animating
+        && !nudgeTarget?.matches(':hover, :focus-visible');
+      if (idle) nudgeTarget?.setAttribute('data-nudge', '');
+      scheduleNudge();
+    }, NUDGE_MIN_MS + Math.random() * NUDGE_SPREAD_MS);
+  };
+  if (nudgeTarget && claimNudge()) {
+    scope.listen(nudgeTarget, 'animationend', () => nudgeTarget.removeAttribute('data-nudge'));
+    scheduleNudge();
+  }
+
   scope.listen(root, 'click', (event) => {
-    if (event.target instanceof Element && event.target.closest('[data-bio-toggle]')) setExpanded(!isExpanded(), true);
+    if (!(event.target instanceof Element && event.target.closest('[data-bio-toggle]'))) return;
+    stopNudge();
+    setExpanded(!isExpanded(), true);
   });
   scope.listen(window, 'resize', () => {
     if (frame) settle();
@@ -214,6 +247,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
   openFromHash(false);
 
   return () => {
+    stopNudge();
     settle();
     scope.destroy();
   };

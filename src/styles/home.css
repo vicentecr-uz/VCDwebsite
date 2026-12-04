@@ -110,7 +110,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--sys-color-on-srf-subtle);
+  color: var(--sys-color-on-srf-faint);
   font: inherit;
   letter-spacing: inherit;
   cursor: pointer;
@@ -130,6 +130,22 @@
   vertical-align: -0.15em;
   overflow: visible;
   pointer-events: none;
+}
+
+.home-bio__toggle[data-nudge] svg {
+  transform-origin: 50% 100%;
+  animation: home-bio-nudge 1200ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+@keyframes home-bio-nudge {
+  0% { transform: none; color: var(--sys-color-on-srf-faint); }
+  12% { transform: translateY(-0.24em) rotate(-10deg); color: var(--sys-color-on-srf-subtle); }
+  24% { transform: none; }
+  36% { transform: translateY(-0.16em) rotate(8deg); }
+  48% { transform: none; }
+  60% { transform: translateY(-0.08em) rotate(-5deg); }
+  72% { transform: none; color: var(--sys-color-on-srf-subtle); }
+  100% { transform: none; color: var(--sys-color-on-srf-faint); }
 }
 
 .home-bio__toggle:focus-visible {
