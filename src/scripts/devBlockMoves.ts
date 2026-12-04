@@ -112,7 +112,7 @@ function previewBeside(drop: Extract<BlockDrop, { kind: 'beside' }>, context: Co
     const source = context.dragRoot.parentElement?.closest<HTMLElement>('[data-block-container]');
     const vacated = source?.parentElement === row && source.querySelectorAll(':scope > [data-dev-content-id]').length === 1 ? source : null;
     const staying = columns.filter((entry) => entry !== vacated);
-    if (staying.length >= MAX_COLUMNS) return null;
+    if (staying.filter((entry) => entry.querySelector(':scope > [data-dev-content-id]')).length >= MAX_COLUMNS) return null;
     const gap = Number.parseFloat(getComputedStyle(row).columnGap) || context.gap;
     const at = staying.indexOf(column) + (left ? 0 : 1);
     width = (row.getBoundingClientRect().width - staying.length * gap) / (staying.length + 1);
