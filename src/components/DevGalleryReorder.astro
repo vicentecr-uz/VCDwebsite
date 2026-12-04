@@ -83,6 +83,10 @@
   };
 
   const syncPending = (grid: HTMLElement) => {
+    if (grid.dataset.homeListId) {
+      window.dispatchEvent(new CustomEvent('vcd:dev-list-order-change', { detail: { listId: grid.dataset.homeListId } }));
+      return;
+    }
     const gridId = gridIdOf(grid);
     if (!gridId || !['home', 'play'].includes(gridId)) return;
 

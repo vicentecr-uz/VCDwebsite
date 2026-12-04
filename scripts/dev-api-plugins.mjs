@@ -1232,7 +1232,6 @@ function seedListingCard(grid, data, order) {
   };
 }
 
-/** Adding a project to a list needs card data in the list's grid: copy it from its other-grid listing. */
 export async function seedProjectListings(grid, slugs) {
   const projectsDir = path.join(process.cwd(), 'src/content/projects');
   const files = readdirSync(projectsDir).filter((file) => file.endsWith('.json') && !file.endsWith('-old.json'));
@@ -1284,7 +1283,7 @@ function coverForGalleryPage(data, grid) {
     bg: String(listing.bg || '#efefef'),
     dark: Boolean(listing.dark),
     full: Boolean(listing.full),
-    subtitle: String(grid === 'play' ? (listing.meta || '') : (listing.year || '')),
+    subtitle: String(grid === 'play' ? (listing.meta || listing.year || '') : (listing.year || listing.meta || '')),
     mobileInset: listing.mobileInset === true,
     ...(typeof listing.outline === 'boolean' ? { outline: listing.outline } : {}),
     ...(typeof listing.rounded === 'boolean' ? { rounded: listing.rounded } : {}),

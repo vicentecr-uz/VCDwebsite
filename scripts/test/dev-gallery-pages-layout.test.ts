@@ -93,3 +93,16 @@ test('thumbnail columns exactly fill the inner width at default and narrow viewp
     expect(width * 3 + 2 * 8).toBeCloseTo(Math.min(573, viewportWidth - 24), 8);
   }
 });
+
+test('the Pages panel edits one list at a time and saves a list as its ordered projects, never by deleting listings', () => {
+  expect(source).toContain('data-gallery-lists');
+  expect(source).toContain('const listKey = ');
+  expect(source).toMatch(/payload: list\?\.dataset\.homeListId\s*\? \{ document: list\.dataset\.devSpacingDocument, sectionId: list\.dataset\.homeListId, grid: gridOfKey\(grid\), projects: slugs, slugs \}/);
+  expect(source).toMatch(/moveProject\(\{ \[activeGrid\]: current \}, page\.slug/);
+  expect(source).toMatch(/filter === 'off'\) return !inAnyList\(page\.slug\)/);
+  const reorder = readFileSync(new URL('../../src/components/DevGalleryReorder.astro', import.meta.url), 'utf8');
+  expect(reorder).toContain("grid.dataset.homeListId");
+  expect(reorder).toContain("'vcd:dev-list-order-change'");
+  const editor = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
+  expect(editor).toMatch(/lists: \[\{ document: membership\.document, target: \{ sectionId: serverId \}, projects: membership\.projects \}\]/);
+});

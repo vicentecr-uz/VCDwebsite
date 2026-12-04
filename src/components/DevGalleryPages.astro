@@ -29,9 +29,10 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
     data-eye-off-icon={eyeOffIconSvg}
     data-ellipsis-icon={ellipsisIconSvg}
   >
+    <div class="dev-gallery-pages__lists dev-segmented" role="group" aria-label="List" data-gallery-lists hidden></div>
     <div class="dev-gallery-pages__filters dev-segmented" role="group" aria-label="Gallery filter" data-slide-selection>
       <button type="button" data-gallery-filter="all" class="dev-btn dev-btn--ghost is-active">All</button>
-      <button type="button" data-gallery-filter="on" class="dev-btn dev-btn--ghost">On this page</button>
+      <button type="button" data-gallery-filter="on" class="dev-btn dev-btn--ghost">In this list</button>
       <button type="button" data-gallery-filter="off" class="dev-btn dev-btn--ghost">Not on page</button>
     </div>
 
@@ -59,6 +60,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
     type ImageVariants,
   } from '../lib/responsiveImage';
   import { pageHistory, registerHistoryScope } from '../lib/devHistory';
+  import { moveProject } from '../lib/projectLists.mjs';
 
   const dispose = onPageLoad(() => {
     const scope = createPageScope();
@@ -103,6 +105,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
     const countEl = root.querySelector<HTMLElement>('[data-gallery-count]');
     const overlayTitle = panel.querySelector<HTMLElement>('.dev-overlay__title');
     const filterButtons = root.querySelectorAll<HTMLButtonElement>('[data-gallery-filter]');
+    const listTabsEl = root.querySelector<HTMLElement>('[data-gallery-lists]');
     const eyeIconHtml = root.dataset.eyeIcon || '';
     const eyeOffIconHtml = root.dataset.eyeOffIcon || '';
     const ellipsisIconHtml = root.dataset.ellipsisIcon || '';
@@ -123,7 +126,6 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
     let baselinePagesOrder: string[] = [];
     /** @type {'all' | 'on' | 'off'} */
     let filter = 'all';
-    /** @type {'home' | 'play' | ''} */
     let activeGrid = '';
     let loadedGrid = '';
     let loadPromise: Promise<void> | null = null;
@@ -263,18 +265,53 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       listingCoverDefaultAspects(grid as 'home' | 'play');
 
     const LIST_SELECTOR = '[data-dev-project-grid], [data-home-list]';
-    const listId = (list: HTMLElement | null | undefined) => list?.dataset.devProjectGrid ?? list?.dataset.homeList ?? '';
     const isRowList = (list: HTMLElement) => list.hasAttribute('data-home-list');
     const listItems = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>(
       isRowList(list) ? '[data-site-row]' : '.project-grid__item:not(.project-grid__item--new)',
     )];
+    const allLists = () => [...document.querySelectorAll<HTMLElement>(LIST_SELECTOR)];
+    const listKey = (list: HTMLElement | null | undefined) =>
+      list?.dataset.homeListId ?? list?.dataset.devProjectGrid ?? list?.dataset.homeList ?? '';
+    const gridOfList = (list: HTMLElement | null | undefined) =>
+      list?.dataset.devProjectGrid ?? list?.dataset.homeList ?? '';
+    const listByKey = (key: string) => allLists().find((list) => listKey(list) === key) ?? null;
+    const gridOfKey = (key: string) => gridOfList(listByKey(key));
+    const resolveKey = (value?: string) => {
+      if (!value) return activeGrid || currentGrid();
+      if (listByKey(value)) return value;
+      return listKey(allLists().find((list) => gridOfList(list) === value));
+    };
+    const slugOf = (item: HTMLElement) => item.dataset.devProjectSlug ?? '';
+    const liveSlugs = (list: HTMLElement) => listItems(list)
+      .filter((item) => !item.hasAttribute('data-dev-hidden'))
+      .map(slugOf)
+      .filter(Boolean);
 
-    const currentGrid = (): 'home' | 'play' | '' => {
-      const id = listId(document.querySelector<HTMLElement>(LIST_SELECTOR));
-      return id === 'home' || id === 'play' ? id : '';
+    const currentGrid = (): string => listKey(allLists()[0]);
+
+    const orderOf = (list: HTMLElement): GridOrderEntry[] => listItems(list)
+      .filter((item) => !item.hasAttribute('data-dev-hidden'))
+      .flatMap((item, index) => {
+        const slug = item.dataset.devProjectSlug;
+        const full = item.classList.contains('project-grid__item--full') || item.dataset.devListingFull === 'true';
+        return slug ? [{ type: 'project' as const, slug, order: index + 1, full }] : [];
+      });
+
+    const newState = (list: HTMLElement) => {
+      const order = orderOf(list);
+      return {
+        pages: [] as GalleryPage[],
+        selected: new Set(order.map((entry) => entry.slug)),
+        baseline: new Set(order.map((entry) => entry.slug)),
+        baselineOrder: order,
+        baselinePagesOrder: [] as string[],
+        detachedItems: new Map<string, HTMLElement>(),
+        createdItems: new Map<string, HTMLElement>(),
+        loaded: false,
+      };
     };
 
-    const useGrid = (grid: 'home' | 'play' | '') => {
+    const useGrid = (grid: string) => {
       if (grid === activeGrid) return;
       if (activeGrid) {
         gridStates.set(activeGrid, {
@@ -282,7 +319,8 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
           loaded: loadedGrid === activeGrid,
         });
       }
-      const next = grid ? gridStates.get(grid) : undefined;
+      const list = grid ? listByKey(grid) : null;
+      const next = grid ? (gridStates.get(grid) ?? (list ? newState(list) : undefined)) : undefined;
       activeGrid = grid;
       pages = next?.pages ?? [];
       selected = next?.selected ?? new Set();
@@ -294,7 +332,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       loadedGrid = next?.loaded ? grid : '';
     };
 
-    const withGrid = <T,>(grid: 'home' | 'play', run: () => T): T => {
+    const withGrid = <T,>(grid: string, run: () => T): T => {
       const previous = activeGrid;
       useGrid(grid);
       try {
@@ -304,9 +342,11 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       }
     };
 
-    const gridLabel = (grid: string) => (
-      grid === 'home' ? 'Home' : grid === 'play' ? 'Play' : 'Gallery'
-    );
+    const gridLabel = (key: string) => {
+      const list = listByKey(key);
+      if (list && isRowList(list)) return list.querySelector('h2')?.textContent?.trim() || 'List';
+      return key === 'home' ? 'Home' : key === 'play' ? 'Play' : 'Gallery';
+    };
 
     const setStatus = (message: string) => {
       if (statusEl) statusEl.textContent = message;
@@ -323,22 +363,11 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
     const ordersEqual = (left: GridOrderEntry[], right: GridOrderEntry[]) =>
       JSON.stringify(left) === JSON.stringify(right);
 
-    const listingGrid = () => document.querySelector<HTMLElement>(
-      activeGrid ? `[data-dev-project-grid="${activeGrid}"], [data-home-list="${activeGrid}"]` : LIST_SELECTOR,
-    );
+    const listingGrid = () => (activeGrid ? listByKey(activeGrid) : null) ?? document.querySelector<HTMLElement>(LIST_SELECTOR);
 
     const captureGridOrder = (): GridOrderEntry[] => {
       const grid = listingGrid();
-      if (!grid) return [];
-      return listItems(grid)
-        .filter((item) => !item.hasAttribute('data-dev-hidden'))
-        .map((item, index) => {
-          const slug = item.dataset.devProjectSlug;
-          const full = item.classList.contains('project-grid__item--full') || item.dataset.devListingFull === 'true';
-          if (slug) return { type: 'project' as const, slug, order: index + 1, full };
-          return null;
-        })
-        .filter((entry): entry is GridOrderEntry => entry !== null);
+      return grid ? orderOf(grid) : [];
     };
 
     const isDirty = () =>
@@ -554,7 +583,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       const list = listingGrid();
       if (list && isRowList(list)) {
         const row = window.__vcdBuildListRow?.({
-          slug: page.slug, title: page.title, status: page.status, subtitle: page.subtitle, grid: activeGrid,
+          slug: page.slug, title: page.title, status: page.status, subtitle: page.subtitle, grid: gridOfKey(activeGrid),
         }) ?? null;
         if (row) row.dataset.devListingFull = page.full ? 'true' : 'false';
         return row;
@@ -566,7 +595,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
         return null;
       }
 
-      const grid = activeGrid;
+      const grid = gridOfKey(activeGrid);
       if (grid !== 'home' && grid !== 'play') {
         console.warn('[DevGalleryPages] No active grid when building card.');
         return null;
@@ -752,6 +781,13 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       }
     };
 
+    const syncEmptyList = (list: HTMLElement) => {
+      if (!isRowList(list)) return;
+      const empty = !liveSlugs(list).length;
+      list.toggleAttribute('data-dev-mode-only', empty);
+      if (!empty) list.hidden = false;
+    };
+
     const applyMembershipPreview = () => {
       const grid = listingGrid();
       if (!grid || !activeGrid) return;
@@ -787,6 +823,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
 
       if (rowParent) {
         markRowsHidden(grid);
+        syncEmptyList(grid);
         return;
       }
 
@@ -839,6 +876,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       }
       if (rowParent) {
         markRowsHidden(grid);
+        syncEmptyList(grid);
         return;
       }
       for (const item of [...grid.querySelectorAll<HTMLElement>('[data-dev-project-slug]')]) {
@@ -851,6 +889,8 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       if (!activeGrid) return;
       const grid = activeGrid;
       const pendingId = `gallery-membership:${grid}`;
+      const list = listingGrid();
+      const slugs = captureGridOrder().map((entry) => entry.slug);
       if (!isDirty()) {
         window.dispatchEvent(new CustomEvent('vcd:dev-pending-remove', { detail: { id: pendingId } }));
         return;
@@ -859,11 +899,9 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
         detail: {
           id: pendingId,
           kind: 'gallery-membership',
-          payload: {
-            grid: activeGrid,
-            slugs: [...selected],
-            items: captureGridOrder(),
-          },
+          payload: list?.dataset.homeListId
+            ? { document: list.dataset.devSpacingDocument, sectionId: list.dataset.homeListId, grid: gridOfKey(grid), projects: slugs, slugs }
+            : { grid: activeGrid, slugs: [...selected], items: captureGridOrder() },
           revert: () => {
             withGrid(grid, restoreMembershipPreview);
             renderGrid();
@@ -905,10 +943,13 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       });
     };
 
+    const inAnyList = (slug: string) => selected.has(slug)
+      || allLists().some((list) => listKey(list) !== activeGrid && isRowList(list) && liveSlugs(list).includes(slug));
+
     const visiblePages = () => pages.filter((page) => {
       const on = selected.has(page.slug);
       if (filter === 'on') return on;
-      if (filter === 'off') return !on;
+      if (filter === 'off') return !inAnyList(page.slug);
       return true;
     });
 
@@ -923,8 +964,10 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
 
     const toggleMembership = (page: GalleryPage) => {
       const before = gallerySnapshot();
-      if (selected.has(page.slug)) selected.delete(page.slug);
-      else selected.add(page.slug);
+      const listing = listingGrid();
+      const current = listing ? liveSlugs(listing) : [...selected];
+      const moved = moveProject({ [activeGrid]: current }, page.slug, selected.has(page.slug) ? activeGrid : null, selected.has(page.slug) ? null : activeGrid);
+      selected = new Set(moved[activeGrid]);
       sortPagesByMembership();
       applyMembershipPreview();
       renderGrid();
@@ -949,7 +992,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
         more.title = 'Page settings';
         scope.listen(more, 'click', () => {
           window.dispatchEvent(new CustomEvent('vcd:dev-project-settings-open', {
-            detail: { slug: page.slug, grid: activeGrid, trigger: more },
+            detail: { slug: page.slug, grid: gridOfKey(activeGrid), trigger: more },
           }));
         });
         row.append(name, more);
@@ -975,9 +1018,9 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
 
       if (!list.length) {
         setStatus(filter === 'on'
-          ? 'No pages on this gallery yet.'
+          ? 'No pages in this list yet.'
           : filter === 'off'
-            ? 'Every project page is already on this gallery.'
+            ? 'Every project page is in a list.'
             : 'No project pages found.');
         syncCount();
         scheduleLayoutCaps();
@@ -1047,27 +1090,36 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       scheduleLayoutCaps();
     };
 
-    const loadPages = async () => {
+    const loadPages = async (): Promise<void> => {
       if (!activeGrid) return;
       if (loadedGrid === activeGrid) {
         renderGrid();
         return;
       }
-      if (loadPromise) return loadPromise;
+      if (loadPromise) {
+        await loadPromise.catch(() => {});
+        return loadedGrid === activeGrid ? renderGrid() : loadPages();
+      }
       setStatus('Loading…');
       const requestedGrid = activeGrid;
       loadPromise = (async () => {
-        const response = await pageFetch(`/api/gallery-membership?grid=${encodeURIComponent(requestedGrid)}`);
+        const response = await pageFetch(`/api/gallery-membership?grid=${encodeURIComponent(gridOfKey(requestedGrid))}`);
         const payload = await response.json();
       scope.signal.throwIfAborted();
         if (!response.ok) throw new Error(payload.error || 'Could not load gallery pages.');
         if (activeGrid !== requestedGrid) return;
         pages = Array.isArray(payload.pages) ? payload.pages : [];
-        selected = new Set(pages.filter((page) => page.onGallery).map((page) => page.slug));
-        baseline = new Set(selected);
-        detachedItems.clear();
-        createdItems.clear();
-        baselineOrder = captureGridOrder();
+        const list = listingGrid();
+        if (list && isRowList(list)) {
+          applyPagesOrder(liveSlugs(list));
+          sortPagesByMembership();
+        } else {
+          selected = new Set(pages.filter((page) => page.onGallery).map((page) => page.slug));
+          baseline = new Set(selected);
+          detachedItems.clear();
+          createdItems.clear();
+          baselineOrder = captureGridOrder();
+        }
         baselinePagesOrder = pages.map((page) => page.slug);
         loadedGrid = requestedGrid;
         renderGrid();
@@ -1079,8 +1131,33 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       }
     };
 
+    const renderListTabs = () => {
+      if (!listTabsEl) return;
+      const lists = allLists().filter(isRowList);
+      listTabsEl.hidden = lists.length < 2;
+      listTabsEl.replaceChildren(...lists.map((list) => {
+        const key = listKey(list);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'dev-btn dev-btn--ghost';
+        button.classList.toggle('is-active', key === activeGrid);
+        button.textContent = gridLabel(key);
+        scope.listen(button, 'click', () => {
+          if (key === activeGrid) return;
+          if (drag) drag.cancel();
+          useGrid(key);
+          if (overlayTitle) overlayTitle.textContent = resolveDevPanelTitle('gallery-pages', { suffix: gridLabel(key) });
+          renderListTabs();
+          void loadPages().catch((error) => {
+            setStatus(error instanceof Error ? error.message : 'Could not load gallery pages.');
+          });
+        });
+        return button;
+      }));
+    };
+
     const openPanel = () => {
-      const grid = activeGrid || currentGrid();
+      const grid = listByKey(activeGrid) ? activeGrid : currentGrid();
       if (!grid) return;
       userSized = false;
       defaultHeightApplied = false;
@@ -1090,6 +1167,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       unregisterHistoryScope?.();
       unregisterHistoryScope = registerHistoryScope(panel, historyScope, { owns: (target) => panel.contains(target) });
       if (overlayTitle) overlayTitle.textContent = resolveDevPanelTitle('gallery-pages', { suffix: gridLabel(grid) });
+      renderListTabs();
       window.dispatchEvent(new CustomEvent('vcd:dev-mode-request', { detail: { active: true } }));
       panel.hidden = false;
       window.dispatchEvent(new CustomEvent('vcd:dev-edit-open', { detail: { panel } }));
@@ -1121,7 +1199,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
     // pending save, and undo keep one owner.
     window.__vcdGalleryPages = {
       load: async (grid?: string) => {
-        const target = grid === 'home' || grid === 'play' ? grid : activeGrid || currentGrid();
+        const target = resolveKey(grid);
         if (target !== activeGrid) {
           useGrid(target);
           if (!panel.hidden && overlayTitle) overlayTitle.textContent = resolveDevPanelTitle('gallery-pages', { suffix: gridLabel(target) });
@@ -1137,7 +1215,8 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
           if (!page || loadedGrid !== activeGrid) return null;
           return { on: selected.has(slug) };
         };
-        return grid === 'home' || grid === 'play' ? withGrid(grid, read) : read();
+        const key = grid ? resolveKey(grid) : '';
+        return key ? withGrid(key, read) : read();
       },
       set: (slug: string, next: { on?: boolean }, grid?: string) => {
         const apply = () => {
@@ -1145,7 +1224,8 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
           if (!page) return;
           if (next.on !== undefined && next.on !== selected.has(slug)) toggleMembership(page);
         };
-        if (grid === 'home' || grid === 'play') withGrid(grid, apply);
+        const key = grid ? resolveKey(grid) : '';
+        if (key) withGrid(key, apply);
         else apply();
         if (!panel.hidden) renderGrid();
       },
@@ -1189,7 +1269,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
 
     scope.listen(window, 'vcd:dev-pending-committed', ((event: CustomEvent<{ ids?: string[] }>) => {
       const ids = event.detail?.ids;
-      const grids = new Set([activeGrid, ...gridStates.keys()].filter((grid): grid is 'home' | 'play' => grid === 'home' || grid === 'play'));
+      const grids = new Set([activeGrid, ...gridStates.keys()].filter((key) => key && listByKey(key)));
       for (const grid of grids) {
         if (Array.isArray(ids) && !ids.includes(`gallery-membership:${grid}`)) continue;
         withGrid(grid, () => {
@@ -1206,6 +1286,16 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       if (!panel.hidden) renderGrid();
     }) as EventListener);
 
+    scope.listen(window, 'vcd:dev-list-order-change', ((event: CustomEvent<{ listId?: string }>) => {
+      const key = event.detail?.listId;
+      if (!key || !listByKey(key)) return;
+      withGrid(key, () => {
+        syncPending();
+        if (key === activeGrid) syncCount();
+      });
+      if (!panel.hidden && key === activeGrid) renderGrid();
+    }) as EventListener);
+
     scope.listen(window, 'vcd:dev-mode-change', ((event: CustomEvent<{ active?: boolean }>) => {
       if (event.detail?.active) return;
       if (drag) drag.cancel();
@@ -1217,6 +1307,8 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       scheduleLayoutCaps();
     }) as EventListener);
     scope.listen(panel, 'vcd:dev-overlay-layout', applyLayoutCaps);
+
+    for (const list of allLists().filter(isRowList)) gridStates.set(listKey(list), newState(list));
 
     ownObserver(new MutationObserver(() => {
       if (panel.classList.contains('is-resizing')) userSized = true;
@@ -1255,9 +1347,14 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
     color: var(--sys-color-on-srf-variant);
   }
 
-  .dev-gallery-pages__filters {
+.dev-gallery-pages__filters,
+  .dev-gallery-pages__lists {
     flex-wrap: wrap;
     align-self: flex-start;
+  }
+
+  .dev-gallery-pages__lists[hidden] {
+    display: none;
   }
 
   .dev-gallery-pages__grid {

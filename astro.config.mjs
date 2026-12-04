@@ -1489,7 +1489,6 @@ function contentBatchDevWriter() {
             });
           }
 
-          // A list owns its ordered projects: validate every list before any file is written.
           const listTargets = [];
           for (const change of listChanges) {
             const relativeFile = resolveEditableDocument(String(change?.document || ''));

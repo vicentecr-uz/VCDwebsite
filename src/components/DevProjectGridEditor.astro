@@ -328,7 +328,7 @@ const pageTypeOptions = [
   });
   const restoreSettings = (entry, snapshot) => applyHistorySnapshot(entry, withSettings(entry.draft, snapshot), false);
 
-  const settingsVisible = (entry) => entry ? window.__vcdGalleryPages?.state(panelSlug, entry.grid)?.on ?? null : null;
+  const settingsVisible = (entry) => entry ? window.__vcdGalleryPages?.state(panelSlug, entry.list ?? entry.grid)?.on ?? null : null;
   const visibilityDirty = (entry) => settingsVisibleOpening !== null && settingsVisible(entry) !== settingsVisibleOpening;
 
   const syncPanelActionButtons = () => {
@@ -779,7 +779,7 @@ const pageTypeOptions = [
   };
 
   const buildListRow = ({ slug, title, status, subtitle, grid }) => {
-    const seed = listForGrid(grid)?.querySelector('[data-dev-row-template]')?.content?.firstElementChild;
+    const seed = (listForGrid(grid)?.querySelector('[data-dev-row-template]') ?? document.querySelector('[data-dev-row-template]'))?.content?.firstElementChild;
     if (!(seed instanceof HTMLElement)) return null;
     const row = seed.cloneNode(true);
     rewriteTemplateSlug(row, slug);
@@ -1058,8 +1058,10 @@ const pageTypeOptions = [
 
   const ensureLoaded = async (slug, item, fallbackGrid = 'home') => {
     const existing = caches.get(slug);
+    const list = item?.closest('[data-home-list-id]')?.getAttribute('data-home-list-id') ?? undefined;
     if (existing) {
       existing.item = item;
+      existing.list = list;
       return existing;
     }
     const grid = item ? gridForItem(item) : fallbackGrid;
@@ -1098,6 +1100,7 @@ const pageTypeOptions = [
     };
     const entry = {
       grid,
+      list,
       item,
       saved: structuredClone(snapshot),
       draft: structuredClone(snapshot),
@@ -1116,7 +1119,7 @@ const pageTypeOptions = [
   // Visibility is owned by the Pages panel (gallery membership).
   const renderGalleryFields = () => {
     const entry = panelSlug ? caches.get(panelSlug) : null;
-    const state = entry ? window.__vcdGalleryPages?.state(panelSlug, entry.grid) : null;
+    const state = entry ? window.__vcdGalleryPages?.state(panelSlug, entry.list ?? entry.grid) : null;
     if (galleryFields instanceof HTMLElement) galleryFields.hidden = !state;
     if (!entry || !state) return;
     setSelect(gallerySelect, state.on ? 'shown' : 'hidden', false);
@@ -1191,7 +1194,7 @@ const pageTypeOptions = [
     try {
       const [entry] = await Promise.all([
         ensureLoaded(slug, item, listGrid),
-        window.__vcdGalleryPages?.load(listGrid),
+        window.__vcdGalleryPages?.load(item?.closest('[data-home-list-id]')?.getAttribute('data-home-list-id') ?? listGrid),
       ]);
       panelSlug = slug;
       settingsEntry = entry;
@@ -2029,7 +2032,7 @@ const pageTypeOptions = [
       syncPanelActionButtons();
     } else if (target.matches('select[data-ps-gallery]') && gallerySelect instanceof HTMLSelectElement) {
       const entry = caches.get(panelSlug);
-      if (entry) window.__vcdGalleryPages?.set(panelSlug, { on: gallerySelect.value === 'shown' }, entry.grid);
+      if (entry) window.__vcdGalleryPages?.set(panelSlug, { on: gallerySelect.value === 'shown' }, entry.list ?? entry.grid);
     }
   });
 
@@ -2106,7 +2109,7 @@ const pageTypeOptions = [
     lastSettingsDraft = structuredClone(settingsOpening);
     settingsHistory?.clear();
     restoreSettings(settingsEntry, settingsOpening);
-    if (settingsVisibleOpening !== null) window.__vcdGalleryPages?.set(panelSlug, { on: settingsVisibleOpening }, settingsEntry.grid);
+    if (settingsVisibleOpening !== null) window.__vcdGalleryPages?.set(panelSlug, { on: settingsVisibleOpening }, settingsEntry.list ?? settingsEntry.grid);
     syncPanelActionButtons();
   });
 

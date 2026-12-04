@@ -6615,11 +6615,27 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         }
         // Membership before order — listing-order skips slugs that lack listings[grid].
         for (const change of galleryMembershipChanges) {
-          const response = await fetch('/api/gallery-membership', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(change.payload),
-          });
+          const membership = change.payload as { document?: string; sectionId?: string; projects?: string[] };
+          let response: Response;
+          if (membership.sectionId) {
+            const serverId = serverSectionIds.get(String(membership.document))?.get(membership.sectionId) ?? membership.sectionId;
+            const listStillExists = [membership.sectionId, serverId].some((id) => document.querySelector(`[data-home-list-id="${CSS.escape(id)}"]`));
+            if (!listStillExists) {
+              acknowledge([change]);
+              continue;
+            }
+            response = await fetch('/api/content-batch', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ lists: [{ document: membership.document, target: { sectionId: serverId }, projects: membership.projects }] }),
+            });
+          } else {
+            response = await fetch('/api/gallery-membership', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(change.payload),
+            });
+          }
           const payload = await response.json();
           if (!response.ok) throw new Error(payload.error || 'Could not save gallery pages.');
           acknowledge([change]);
