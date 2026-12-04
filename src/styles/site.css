@@ -205,3 +205,67 @@
     animation-range: 0 var(--site-scroll-fade-size), calc(100% - var(--site-scroll-fade-size)) 100%;
   }
 }
+
+.site-top-edge {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .site-top-edge:not([data-variant='native']) {
+    --top-edge-solid: calc(100px + env(safe-area-inset-top, 0px));
+    --top-edge-reach: calc(var(--space-unit) * 3);
+    --top-edge-fade-reach: var(--top-edge-reach);
+    display: block;
+    position: fixed;
+    z-index: 40;
+    top: -100px;
+    left: 0;
+    width: 100%;
+    height: calc(var(--top-edge-solid) + var(--top-edge-reach));
+    pointer-events: none;
+  }
+
+  .site-top-edge i {
+    position: absolute;
+    inset: 0;
+    -webkit-backdrop-filter: blur(var(--top-edge-blur));
+    backdrop-filter: blur(var(--top-edge-blur));
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      #000 calc(var(--top-edge-solid) + var(--top-edge-reach) * var(--top-edge-from)),
+      transparent calc(var(--top-edge-solid) + var(--top-edge-reach) * var(--top-edge-to))
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      #000 calc(var(--top-edge-solid) + var(--top-edge-reach) * var(--top-edge-from)),
+      transparent calc(var(--top-edge-solid) + var(--top-edge-reach) * var(--top-edge-to))
+    );
+  }
+
+  .site-top-edge i:nth-child(1) { --top-edge-blur: 1px; --top-edge-from: 0.5; --top-edge-to: 1; }
+  .site-top-edge i:nth-child(2) { --top-edge-blur: 2px; --top-edge-from: 0.25; --top-edge-to: 0.75; }
+  .site-top-edge i:nth-child(3) { --top-edge-blur: 4px; --top-edge-from: 0; --top-edge-to: 0.5; }
+  .site-top-edge i:nth-child(4) { --top-edge-blur: 8px; --top-edge-from: 0; --top-edge-to: 0.25; }
+
+  .site-top-edge[data-variant='fade'] i {
+    display: none;
+  }
+
+  .site-top-edge[data-variant='both'] {
+    --top-edge-fade-reach: calc(var(--top-edge-reach) * 0.4);
+  }
+
+  .site-top-edge:is([data-variant='fade'], [data-variant='both'])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(
+      to bottom,
+      var(--sys-color-srf) var(--top-edge-solid),
+      color-mix(in srgb, var(--sys-color-srf) 82%, transparent) calc(var(--top-edge-solid) + var(--top-edge-fade-reach) * 0.25),
+      color-mix(in srgb, var(--sys-color-srf) 54%, transparent) calc(var(--top-edge-solid) + var(--top-edge-fade-reach) * 0.5),
+      color-mix(in srgb, var(--sys-color-srf) 22%, transparent) calc(var(--top-edge-solid) + var(--top-edge-fade-reach) * 0.75),
+      transparent calc(var(--top-edge-solid) + var(--top-edge-fade-reach))
+    );
+  }
+}

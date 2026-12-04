@@ -12,6 +12,7 @@ import spinnerMarkup from '../components/ui/LoadingSpinner.svg?raw';
 import DevModeController from '../components/DevModeController.astro';
 import DevTextEditor from '../components/DevTextEditor.astro';
 import ToastStack from '../components/ui/ToastStack.astro';
+import DevVariantPicker from '../components/DevVariantPicker.astro';
 import CommandMenu from '../components/reports/CommandMenu.astro';
 import DevComponentNotes from '../components/DevComponentNotes.astro';
 import DevVideoEditor from '../components/DevVideoEditor.astro';
@@ -341,6 +342,20 @@ const initialThemeColor = resolveToken('sys.color.srf');
     <div id="site-wrapper">
       <Fragment set:html={pageHtml} />
     </div>
+
+    <div class="site-top-edge" data-variant="native" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    {showDevTools && (
+      <DevVariantPicker
+        label="Top edge"
+        target=".site-top-edge"
+        variants={[
+          { id: 'native', label: 'Native' },
+          { id: 'blur', label: 'Blur' },
+          { id: 'fade', label: 'Fade' },
+          { id: 'both', label: 'Blur + fade' },
+        ]}
+      />
+    )}
 
     <script is:inline>
       (() => {
