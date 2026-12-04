@@ -4,7 +4,7 @@ import { writeAtomicJson } from './dev-api-plugins.mjs';
 
 export const DEV_PANELS = {
   'rail-reveal': { file: 'src/lib/railReveal.json', bounds: { stagger: [0, 120], duration: [100, 1200] } },
-  '404-physics': { file: 'src/lib/pileTuning.json', bounds: { bounce: [0, 0.9], gravity: [100, 1200], drag: [0, 4] } },
+  '404-physics': { file: 'src/lib/pileTuning.json', bounds: { bounce: [0, 0.9], gravity: [100, 1200], drag: [0, 4] }, booleans: ['live'] },
 };
 
 const panelFor = (key) => {
@@ -14,13 +14,17 @@ const panelFor = (key) => {
 
 export function validateDevPanelState(key, value) {
   const panel = panelFor(key);
-  const keys = Object.keys(panel.bounds);
+  const booleans = panel.booleans ?? [];
+  const keys = [...Object.keys(panel.bounds), ...booleans];
   if (!value || typeof value !== 'object' || Array.isArray(value)
     || Object.keys(value).length !== keys.length
     || !keys.every((name) => Object.hasOwn(value, name))) {
     throw new Error('Invalid dev panel state.');
   }
-  for (const name of keys) {
+  for (const name of booleans) {
+    if (typeof value[name] !== 'boolean') throw new Error('Invalid dev panel state.');
+  }
+  for (const name of Object.keys(panel.bounds)) {
     const number = value[name];
     const [min, max] = panel.bounds[name];
     if (typeof number !== 'number' || !Number.isFinite(number) || number < min || number > max) {

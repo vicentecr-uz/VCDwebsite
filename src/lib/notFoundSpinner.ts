@@ -1,8 +1,10 @@
 import railReveal from './railReveal.json';
-import { FLOOR, FLOOR_DROP, SPOKE, ringAngle, ringOrigin, simulate, type Trajectory } from './pileSim';
+import tuning from './pileTuning.json';
+import { FLOOR, FLOOR_DROP, PHYSICS, SPOKE, createPileSim, ringAngle, ringOrigin, simulate, type Trajectory } from './pileSim';
 
 export { FLOOR, FLOOR_DROP, SPOKE };
 export const TIMING = { hold: 1000, drop: 1100, homeWithin: 3000 };
+export const LIVE = { maxSteps: 8 };
 export const AURA_RADIUS = 1.75 * SPOKE.length;
 
 export type Pose = { x: number; y: number };
@@ -55,8 +57,9 @@ const UNIT = 48 / 24;
 
 export function mountNotFoundSpinner(
   root: HTMLElement,
-  { seed = Math.floor(Math.random() * 2 ** 32), bounce, drag, gravity }: { seed?: number; bounce?: number; drag?: number; gravity?: number } = {},
+  { seed = Math.floor(Math.random() * 2 ** 32), bounce, drag, gravity, live = tuning.live }: { seed?: number; bounce?: number; drag?: number; gravity?: number; live?: boolean } = {},
 ) {
+  if (live) return mountLive(root, seed, { bounce, drag, gravity });
   const svg = root.querySelector('svg')!;
   const home = root.querySelector<HTMLElement>('[data-not-found-home]')!;
   const floor = root.querySelector<HTMLElement>('[data-not-found-floor]')!;
@@ -127,6 +130,114 @@ export function mountNotFoundSpinner(
       animations.forEach((a) => a.play());
       const began = win.performance.now();
       frame = win.requestAnimationFrame(() => follow(began));
+    },
+    cleanup() {
+      win.cancelAnimationFrame(frame);
+      animations.forEach((a) => a.cancel());
+    },
+  };
+}
+
+const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
+
+function mountLive(root: HTMLElement, seed: number, options: { bounce?: number; drag?: number; gravity?: number }) {
+  const svg = root.querySelector('svg')!;
+  const home = root.querySelector<HTMLElement>('[data-not-found-home]')!;
+  const floor = root.querySelector<HTMLElement>('[data-not-found-floor]')!;
+  const sim = createPileSim(seed, options);
+  const { dt, cap } = PHYSICS;
+  const groups = [...svg.querySelectorAll<SVGGElement>(':scope > g')];
+  groups.forEach((g, i) => {
+    const o = ringOrigin(i);
+    g.style.transformOrigin = `${o.x}px ${o.y}px`;
+  });
+
+  root.style.setProperty('--floor-drop', `${FLOOR_DROP * UNIT}px`);
+  const mask = sim.info.map((_, i) => `radial-gradient(circle ${AURA_RADIUS * UNIT}px at var(--x${i}) var(--y${i}), #000, transparent)`).join(', ');
+  floor.style.setProperty('mask-image', mask);
+  floor.style.setProperty('-webkit-mask-image', mask);
+  const win = root.ownerDocument.defaultView!;
+
+  const origins = sim.info.map((n) => ringOrigin(n.index));
+  const bases = sim.info.map((n) => ringAngle(n.index));
+  const aura = (k: number, x: number, y: number) => {
+    floor.style.setProperty(`--x${sim.info[k].index}`, `calc(50vw - 24px + ${x * UNIT}px)`);
+    floor.style.setProperty(`--y${sim.info[k].index}`, `${(y - FLOOR) * UNIT}px`);
+  };
+  const draw = (poses: Array<{ x: number; y: number; angle: number }>) => poses.forEach((p, k) => {
+    groups[sim.info[k].index].style.transform = transform({ x: p.x - origins[k].x, y: p.y - origins[k].y, r: (p.angle - bases[k]) * DEG });
+    aura(k, p.x, p.y);
+  });
+  const poseOf = (k: number) => ({ x: sim.bodies[k].x, y: sim.bodies[k].y, angle: sim.bodies[k].a });
+  origins.forEach((o, k) => aura(k, o.x, o.y));
+
+  const animations: Animation[] = [];
+  const track = (el: Element, keyframes: Keyframes) => {
+    const total = keyframes[keyframes.length - 1][0];
+    const animation = el.animate(keyframes.map(([t, props]) => ({ ...props, offset: t / total })), { duration: total, fill: 'both', easing: 'linear' });
+    animation.pause();
+    animations.push(animation);
+    return animation;
+  };
+  sim.info.forEach((n, k) => {
+    const lit = k === 0 ? TIMING.hold : TIMING.drop + n.release * 1000;
+    const hits = [START + n.index * STEP, ...(SECOND_LAP[n.index] ? [SECOND_LAP[n.index]] : [])];
+    track(groups[n.index].firstElementChild!, [...pulse(hits, lit - RISE), [lit, { opacity: 1 }]]);
+  });
+  const reveal = track(home, [
+    [0, { opacity: 0, transform: 'translateY(8px)', easing: EASE }],
+    [railReveal.duration, { opacity: 1, transform: 'translateY(0)' }],
+  ]);
+
+  const sagged = (ms: number) => {
+    const s = sim.info[0].start;
+    const o = origins[0];
+    const u = Math.min(1, Math.max(0, (ms - TIMING.hold) / 80));
+    const v = Math.min(1, Math.max(0, (ms - TIMING.hold - 80) / (TIMING.drop - TIMING.hold - 80)));
+    return { x: o.x + lerp(0, s.x - o.x, v), y: o.y + lerp(0.5 * u, s.y - o.y, v), angle: bases[0] + lerp((7 / DEG) * u, s.angle - bases[0], v) };
+  };
+  let frame = 0;
+  let revealed = false;
+  let prev = sim.bodies.map((_, k) => poseOf(k));
+  let began = 0;
+
+  const tick = () => {
+    const now = win.performance.now();
+    const elapsed = now - began;
+    if (elapsed < TIMING.drop) {
+      if (elapsed >= TIMING.hold) draw(sim.info.map((n, k) => (k === 0 ? sagged(elapsed) : n.start)));
+      frame = win.requestAnimationFrame(tick);
+      return;
+    }
+    const target = (elapsed - TIMING.drop) / 1000;
+    let steps = 0;
+    while (!sim.asleep && sim.time < cap && sim.time + dt <= target && steps < LIVE.maxSteps) {
+      prev = sim.bodies.map((_, k) => poseOf(k));
+      sim.step();
+      steps++;
+    }
+    if (steps === LIVE.maxSteps && sim.time + dt <= target) began += (target - sim.time) * 1000;
+    const done = sim.asleep || sim.time >= cap;
+    if (!revealed && (sim.asleep || target >= TIMING.homeWithin / 1000)) { revealed = true; reveal.play(); }
+    if (done) {
+      draw(sim.bodies.map((_, k) => poseOf(k)));
+      return;
+    }
+    const alpha = Math.min(1, Math.max(0, (target - (sim.time - dt)) / dt));
+    draw(sim.bodies.map((_, k) => {
+      const a = prev[k];
+      const b = poseOf(k);
+      return { x: lerp(a.x, b.x, alpha), y: lerp(a.y, b.y, alpha), angle: lerp(a.angle, b.angle, alpha) };
+    }));
+    frame = win.requestAnimationFrame(tick);
+  };
+
+  return {
+    start() {
+      animations.forEach((a) => a.play());
+      reveal.pause();
+      began = win.performance.now();
+      frame = win.requestAnimationFrame(tick);
     },
     cleanup() {
       win.cancelAnimationFrame(frame);

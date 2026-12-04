@@ -2,6 +2,7 @@
 import DevOverlay from '../DevOverlay.astro';
 import RangeField from '../ui/RangeField.astro';
 import Button from '../ui/Button.astro';
+import SegmentedControl from '../ui/SegmentedControl.astro';
 import PanelActions from '../ui/PanelActions.astro';
 import tuning from '../../lib/pileTuning.json';
 ---
@@ -11,6 +12,10 @@ import tuning from '../../lib/pileTuning.json';
     <RangeField variant="compact" label="Bounce" id="pile-tuning-bounce" min="0" max="0.9" step="0.05" value={tuning.bounce} data-pile-tuning-field="bounce" />
     <RangeField variant="compact" label="Gravity" id="pile-tuning-gravity" min="100" max="1200" step="10" value={tuning.gravity} data-pile-tuning-field="gravity" />
     <RangeField variant="compact" label="Drag" id="pile-tuning-drag" min="0" max="4" step="0.1" value={tuning.drag} unit="×" data-pile-tuning-field="drag" />
+    <SegmentedControl label="Playback" data-pile-tuning-live>
+      <Button emphasis="ghost" width="fill" label="Recorded" class={tuning.live ? undefined : 'is-active'} aria-pressed={String(!tuning.live)} data-pile-tuning-mode="recorded" />
+      <Button emphasis="ghost" width="fill" label="Live" class={tuning.live ? 'is-active' : undefined} aria-pressed={String(tuning.live)} data-pile-tuning-mode="live" />
+    </SegmentedControl>
     <Button label="Replay" width="fill" data-pile-tuning-replay />
     <PanelActions>
       <Button emphasis="ghost" label="Revert" data-pile-tuning-revert />
@@ -27,7 +32,7 @@ import tuning from '../../lib/pileTuning.json';
   import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
   import { createHistory, registerHistoryScope } from '../../lib/devHistory';
 
-  type Tuning = { bounce: number; gravity: number; drag: number };
+  type Tuning = { bounce: number; gravity: number; drag: number; live: boolean };
   const KEY = '404-physics';
   const toast = (message: string, icon: 'success' | 'warning' | 'info', action?: { label: string; run: () => void }) =>
     window.dispatchEvent(new CustomEvent('vcd:edit-toast', { detail: { message, icon, action } }));
@@ -55,9 +60,11 @@ import tuning from '../../lib/pileTuning.json';
     };
     if (!root || !overlay || !inputs.bounce || !inputs.gravity || !inputs.drag) return;
     const { bounce, gravity, drag } = inputs;
+    const modes = [...root.querySelectorAll<HTMLButtonElement>('[data-pile-tuning-mode]')];
     const scope = createPageScope();
     const history = createHistory();
-    const read = (): Tuning => ({ bounce: Number(bounce.value), gravity: Number(gravity.value), drag: Number(drag.value) });
+    let live = modes.some((m) => m.dataset.pileTuningMode === 'live' && m.classList.contains('is-active'));
+    const read = (): Tuning => ({ bounce: Number(bounce.value), gravity: Number(gravity.value), drag: Number(drag.value), live });
     let saved = read();
     let current = saved;
     const apply = (next: Tuning) => {
@@ -68,6 +75,12 @@ import tuning from '../../lib/pileTuning.json';
       bounce.dispatchEvent(new Event('vcd:range-refresh'));
       gravity.dispatchEvent(new Event('vcd:range-refresh'));
       drag.dispatchEvent(new Event('vcd:range-refresh'));
+      live = next.live;
+      for (const m of modes) {
+        const on = (m.dataset.pileTuningMode === 'live') === live;
+        m.classList.toggle('is-active', on);
+        m.setAttribute('aria-pressed', String(on));
+      }
     };
     const fail = (error: unknown) => toast(error instanceof Error ? error.message : 'Could not save.', 'warning');
 
@@ -77,12 +90,21 @@ import tuning from '../../lib/pileTuning.json';
       apply(state);
     }).catch(() => {});
 
-    for (const [name, input] of Object.entries(inputs) as [keyof Tuning, HTMLInputElement][]) {
+    for (const [name, input] of Object.entries(inputs) as [keyof typeof inputs, HTMLInputElement][]) {
       scope.listen(input, 'input', () => {
         const before = current;
         const after = read();
         apply(after);
         history.push({ label: `404 ${name}`, mergeKey: `pile-${name}`, undo: () => apply(before), redo: () => apply(after) });
+      });
+    }
+    for (const mode of modes) {
+      scope.listen(mode, 'click', () => {
+        const before = current;
+        const after = { ...before, live: mode.dataset.pileTuningMode === 'live' };
+        if (before.live === after.live) return;
+        apply(after);
+        history.push({ label: '404 playback', mergeKey: 'pile-live', undo: () => apply(before), redo: () => apply(after) });
       });
     }
     scope.listen(root.querySelector('[data-pile-tuning-replay]')!, 'click', () => {

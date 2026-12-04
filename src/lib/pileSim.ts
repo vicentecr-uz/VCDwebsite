@@ -104,7 +104,10 @@ export function segmentGap(a: readonly number[], b: readonly number[]) {
   return d - 2 * R;
 }
 
-export function simulate(seed: number, { bounce = tuning.bounce, drag = tuning.drag, gravity = tuning.gravity }: { bounce?: number; drag?: number; gravity?: number } = {}): Trajectory {
+type Options = { bounce?: number; drag?: number; gravity?: number };
+export type PileBody = Body;
+
+export function createPileSim(seed: number, { bounce = tuning.bounce, drag = tuning.drag, gravity = tuning.gravity }: Options = {}) {
   const g = gravity;
   const restitution = bounce;
   const damping = { linear: 0.5 * drag, angular: 2 * drag };
@@ -134,18 +137,12 @@ export function simulate(seed: number, { bounce = tuning.bounce, drag = tuning.d
   const released = list.map(() => false);
 
   let prev = new Map<number, [number, number]>();
-  let step = 0;
+  let ticks = 0;
   let calm = 0;
-  let sleep = PHYSICS.cap;
-  const every = Math.round(1 / dt / PHYSICS.sampleHz);
+  const sim = { bodies: list, info, asleep: false, time: 0, ticks: 0, step };
 
-  const record = (t: number) => info.forEach((n, k) => n.samples.push({ t, x: list[k].x, y: list[k].y, angle: list[k].a }));
-
-  for (;;) {
-    const t = step * dt;
-    if (step % every === 0) record(t);
-    if (t >= PHYSICS.cap) break;
-
+  function step() {
+    const t = ticks * dt;
     list.forEach((b, k) => {
       if (released[k] || t < release[k]) return;
       released[k] = true;
@@ -251,16 +248,31 @@ export function simulate(seed: number, { bounce = tuning.bounce, drag = tuning.d
       b.y += b.vy * dt;
       b.a += b.w * dt;
     }
-    step++;
+    ticks++;
+    sim.ticks = ticks;
+    sim.time = ticks * dt;
 
-    if (step * dt >= last) {
+    if (sim.time >= last) {
       const still = list.every((b) => Math.hypot(b.vx, b.vy) < PHYSICS.sleepLinear && Math.abs(b.w) < PHYSICS.sleepAngular);
       calm = still ? calm + dt : 0;
-      if (calm >= PHYSICS.sleepFor) { sleep = step * dt; break; }
+      if (calm >= PHYSICS.sleepFor) sim.asleep = true;
     }
   }
-  if (step % every !== 0 || sleep < PHYSICS.cap) record(step * dt);
-  return { bodies: info, sleep };
+  return sim;
+}
+
+export function simulate(seed: number, options: Options = {}): Trajectory {
+  const sim = createPileSim(seed, options);
+  const every = Math.round(1 / PHYSICS.dt / PHYSICS.sampleHz);
+  const record = () => sim.info.forEach((n, k) => n.samples.push({ t: sim.time, x: sim.bodies[k].x, y: sim.bodies[k].y, angle: sim.bodies[k].a }));
+  for (;;) {
+    if (sim.ticks % every === 0) record();
+    if (sim.time >= PHYSICS.cap) break;
+    sim.step();
+    if (sim.asleep) break;
+  }
+  if (sim.ticks % every !== 0 || sim.asleep) record();
+  return { bodies: sim.info, sleep: sim.asleep ? sim.time : PHYSICS.cap };
 }
 
 function relative(c: Contact, nx: number, ny: number) {

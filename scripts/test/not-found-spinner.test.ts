@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { AURA_RADIUS, FLOOR, TIMING, FLOOR_DROP, SPOKE, auraAlpha, mountNotFoundSpinner } from '../../src/lib/notFoundSpinner';
 import tuning from '../../src/lib/pileTuning.json';
-import { PHYSICS, simulate, segmentGap } from '../../src/lib/pileSim';
+import { PHYSICS, createPileSim, ringOrigin, simulate, segmentGap } from '../../src/lib/pileSim';
 
 const HALF = (SPOKE.length - SPOKE.width) / 2;
 const R = SPOKE.width / 2;
@@ -180,4 +180,78 @@ test('a higher bounce yields more bounces on average', () => {
 test('the dev panel is mounted only in dev and replays through the spinner', () => {
   expect(readFileSync('src/components/NotFoundSpinner.astro', 'utf8')).toContain('{import.meta.env.DEV && <DevPileTuning />}');
   expect(readFileSync('src/components/dev/DevPileTuning.astro', 'utf8')).toContain("'404-physics'");
+});
+
+test('stepping the engine reproduces simulate() sample for sample and the sleep time', () => {
+  for (const seed of [1, 7, 42]) for (const options of [{}, { bounce: 0.8, drag: 2, gravity: 250 }]) {
+    const { bodies, sleep } = simulate(seed, options);
+    const sim = createPileSim(seed, options);
+    const every = Math.round(1 / PHYSICS.dt / PHYSICS.sampleHz);
+    const seen = bodies.map(() => 0);
+    const check = () => bodies.forEach((b, k) => {
+      const s = b.samples[seen[k]];
+      if (!s || Math.abs(s.t - sim.time) > 1e-9) return;
+      expect(sim.bodies[k]).toMatchObject({ x: s.x, y: s.y, a: s.angle });
+      seen[k]++;
+    });
+    check();
+    while (!sim.asleep && sim.time < PHYSICS.cap) {
+      sim.step();
+      if (sim.ticks % every === 0 || sim.asleep) check();
+    }
+    expect(sim.asleep ? sim.time : PHYSICS.cap).toBe(sleep);
+    expect(seen.every((n) => n === bodies[0].samples.length)).toBe(true);
+  }
+});
+
+const liveHarness = () => {
+  const window = new Window();
+  const document = window.document;
+  document.body.innerHTML = `<div id="root"><svg>${Array.from({ length: 8 }, () => '<g><rect></rect></g>').join('')}</svg><div data-not-found-floor></div><div data-not-found-home></div></div>`;
+  const root = document.getElementById('root') as unknown as HTMLElement;
+  const animated: Element[] = [];
+  const stub = function (this: Element) { animated.push(this); return { pause() {}, play() {}, cancel() {} }; };
+  root.querySelectorAll('*').forEach((el) => { (el as any).animate = stub; });
+  let now = 0;
+  const queue: Array<() => void> = [];
+  let cancelled = 0;
+  (window as any).performance = { now: () => now };
+  (window as any).requestAnimationFrame = (cb: () => void) => { queue.push(cb); return queue.length; };
+  (window as any).cancelAnimationFrame = () => { cancelled++; queue.length = 0; };
+  const frame = (to: number) => { now = to; queue.splice(0).forEach((cb) => cb()); };
+  return { root, animated, queue, frame, cancelled: () => cancelled };
+};
+
+test('live mode animates no pill transforms, drives them from rAF, and sleeps to a final pose', () => {
+  const h = liveHarness();
+  const spinner = mountNotFoundSpinner(h.root, { seed: 7, live: true });
+  const groups = [...h.root.querySelectorAll('svg > g')];
+  spinner.start();
+  expect(h.animated.some((el) => groups.includes(el))).toBe(false);
+  expect(h.animated.filter((el) => groups.includes(el.parentElement!))).toHaveLength(8);
+  expect(h.queue).toHaveLength(1);
+  for (let t = 0; h.queue.length && t < 40000; t += 16) h.frame(t);
+  expect(h.queue).toHaveLength(0);
+  const final = groups.map((g) => (g as HTMLElement).style.transform);
+  expect(final.every((v) => /^translate\(.*px, .*px\) rotate\(.*deg\)$/.test(v))).toBe(true);
+  const floor = h.root.querySelector<HTMLElement>('[data-not-found-floor]')!;
+  expect(floor.style.getPropertyValue('--y0')).toMatch(/px$/);
+  spinner.cleanup();
+});
+
+test('live mode lands where the recorded simulation does and cleanup cancels the loop', () => {
+  const h = liveHarness();
+  const spinner = mountNotFoundSpinner(h.root, { seed: 3, live: true });
+  spinner.start();
+  for (let t = 0; h.queue.length && t < 40000; t += 16) h.frame(t);
+  const { bodies } = simulate(3);
+  const last = bodies[0].samples.at(-1)!;
+  const g = h.root.querySelectorAll<HTMLElement>('svg > g')[bodies[0].index];
+  expect(g.style.transform).toContain(`translate(${last.x - ringOrigin(bodies[0].index).x}px`);
+  const again = mountNotFoundSpinner(h.root, { seed: 3, live: true });
+  again.start();
+  expect(h.queue).toHaveLength(1);
+  again.cleanup();
+  expect(h.cancelled()).toBeGreaterThan(0);
+  expect(h.queue).toHaveLength(0);
 });
