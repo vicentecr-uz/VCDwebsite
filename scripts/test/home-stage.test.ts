@@ -278,6 +278,8 @@ test('refresh re-reads the stage media of the active slide', async () => {
   expect(video.getAttribute('src')).toBe('/images/clip.mp4');
   expect(video.muted && video.loop && video.hasAttribute('playsinline')).toBe(true);
   expect(video.parentElement?.hasAttribute('data-stage-inner')).toBe(true);
+  expect(video.poster).toContain('/images/clip.mp4.poster.webp');
+  expect(video.hasAttribute('data-visible')).toBe(true);
   slide.dataset.stageMode = 'image';
   stage.refresh('tapico');
   expect(slide.querySelector('video')?.hasAttribute('data-visible')).toBe(false);

@@ -9,6 +9,7 @@ import {
 import { HOME_BIO_TOGGLE_EVENT } from './homeBio';
 import { clampStageDelay } from '../lib/listingStage.mjs';
 import { homeStageRatioVars } from '../lib/homeStageRatio.mjs';
+import { projectVideoPoster } from '../lib/images';
 
 export type HomeStageController = {
   activate(slug: string, options?: { instant?: boolean }): void;
@@ -328,7 +329,11 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       host.append(created);
       video = created;
     }
-    if (video.getAttribute('src') !== media.video) video.src = media.video;
+    if (video.getAttribute('src') !== media.video) {
+      video.src = media.video;
+      video.poster = projectVideoPoster(media.video) ?? '';
+    }
+    if (media.mode === 'video') video.dataset.visible = 'true';
     const player = video;
     const play = () => {
       videoTimer = 0;
