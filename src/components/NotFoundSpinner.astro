@@ -1,7 +1,6 @@
 ---
 import spinnerMarkup from './ui/LoadingSpinner.svg?raw';
 import WriteupBacklink from './WriteupBacklink.astro';
-import DevPileTuning from './dev/DevPileTuning.astro';
 
 const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-spinner not-found-spinner__svg"');
 ---
@@ -15,8 +14,6 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
     </div>
   </div>
 </div>
-
-{import.meta.env.DEV && <DevPileTuning />}
 
 <style>
   .not-found-spinner {
@@ -87,13 +84,8 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
     } else {
       window.addEventListener('vcd:initial-reveal-complete', begin, { once: true });
     }
-    const replay = ((event: CustomEvent<{ bounce: number; gravity: number; drag: number; live: boolean }>) => {
-      spinner.replay(event.detail);
-    }) as EventListener;
-    if (import.meta.env.DEV) window.addEventListener('vcd:not-found-replay', replay);
     return () => {
       window.removeEventListener('vcd:initial-reveal-complete', begin);
-      window.removeEventListener('vcd:not-found-replay', replay);
       spinner.cleanup();
     };
   });

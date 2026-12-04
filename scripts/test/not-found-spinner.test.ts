@@ -177,11 +177,6 @@ test('a higher bounce yields more bounces on average', () => {
   expect(mean(0.8)).toBeGreaterThan(mean(0.2));
 });
 
-test('the dev panel is mounted only in dev and replays through the spinner', () => {
-  expect(readFileSync('src/components/NotFoundSpinner.astro', 'utf8')).toContain('{import.meta.env.DEV && <DevPileTuning />}');
-  expect(readFileSync('src/components/dev/DevPileTuning.astro', 'utf8')).toContain("'404-physics'");
-});
-
 test('stepping the engine reproduces simulate() sample for sample and the sleep time', () => {
   for (const seed of [1, 7, 42]) for (const options of [{}, { bounce: 0.8, drag: 2, gravity: 250 }]) {
     const { bodies, sleep } = simulate(seed, options);
