@@ -78,7 +78,8 @@ function ease(element: HTMLElement, className: string, from: Record<string, stri
   easing.set(element, token);
   element.classList.add(className);
   for (const [name, value] of Object.entries(to)) element.style.setProperty(name, value);
-  return () => {
+  return (instant = false) => {
+    if (instant) element.classList.remove(className);
     for (const [name, value, priority] of previous) {
       if (value) element.style.setProperty(name, value, priority);
       else element.style.removeProperty(name);
@@ -104,6 +105,7 @@ function fillVacatedRow({ dragRoot, gap: fallback }: Context) {
   const source = dragRoot.parentElement?.closest<HTMLElement>('[data-block-container]');
   const row = source?.parentElement;
   if (!source || !row || source.querySelectorAll(':scope > [data-dev-content-id]').length !== 1) return null;
+  if (window.matchMedia('(max-width: 40em)').matches) return null;
   const columns = [...row.querySelectorAll<HTMLElement>(':scope > [data-block-container]')];
   const staying = columns.filter((entry) => entry !== source);
   if (!staying.length) return null;
@@ -114,7 +116,7 @@ function fillVacatedRow({ dragRoot, gap: fallback }: Context) {
   const undo = staying.map((entry, index) => ease(entry, SQUEEZE,
     { position: 'relative', left: '0px', width: px(before) },
     { left: px(index * (after + gap) - columns.indexOf(entry) * (before + gap)), width: px(after) }));
-  return { row, clear: () => undo.forEach((restore) => restore()) };
+  return { row, clear: (instant = false) => undo.forEach((restore) => restore(instant)) };
 }
 
 function fittedHeight({ dragRoot, size }: Context, width: number) {
@@ -286,14 +288,15 @@ export function createBlockDropTracker() {
         ? { ...drop, index: measured.blocks.filter((block) => block.container === drop!.to && block.id !== context.dragId && (block.rect.top + block.rect.bottom) / 2 < y).length }
         : found;
       const key = JSON.stringify(next);
+      const fills = Boolean(next) && !(next!.kind === 'beside' && sameRow(context, next!.target));
+      if (!fills && filled) { filled.clear(Boolean(next)); filled = null; }
       if (key !== preview?.key) {
         preview?.clear();
         preview = !next ? null : next.kind === 'beside' ? previewBeside(next, context, key) : previewMove(next, context, key);
       }
       drop = preview ? next : null;
-      const fills = Boolean(drop) && !(drop!.kind === 'beside' && sameRow(context, drop!.target));
-      if (fills && !filled) filled = fillVacatedRow(context);
-      if (!fills && filled) { filled.clear(); filled = null; }
+      if (drop && fills && !filled) filled = fillVacatedRow(context);
+      if (!drop && filled) { filled.clear(); filled = null; }
     }
     paint();
     frame = requestAnimationFrame(tick);
@@ -328,6 +331,7 @@ export function createBlockDropTracker() {
       return result;
     },
     stop() {
+      if (!session) return;
       preview?.clear();
       filled?.clear();
       end();
