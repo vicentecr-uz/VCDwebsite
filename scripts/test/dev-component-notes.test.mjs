@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createComponentNotesStore, componentNotesDevApi } from '../dev-component-notes.mjs';
 
-const readDocument = async (key) => key === 'sabi' ? { sections: [{ id: 'one' }, { id: 'two' }] } : null;
+const readDocument = async (key) => key === 'sabi' ? { sections: [{ id: 'one' }, { id: 'two' }] }
+  : key === 'sabi:rail' ? { sections: [{ id: 'rail-outline' }] } : null;
 const payload = (extra = {}) => ({ document: 'sabi', sectionId: 'one', text: 'Adjust framing', revision: 0, ...extra });
 async function fixture(run) {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'vcd-notes-'));
@@ -84,4 +85,12 @@ test('HTTP contract covers no-query save, conflict, validation, limits and cache
     expect((await fetch(url + '?document=missing')).status).toBe(404);
     expect((await (await fetch(url + '?document=sabi')).json()).notes.one.text).toBe('Adjust framing');
   } finally { await new Promise((resolve) => server.close(resolve)); }
+}));
+
+test('rail blocks keep notes in their own file', () => fixture(async (directory, store) => {
+  await store.set(payload({ document: 'sabi:rail', sectionId: 'rail-outline' }));
+  expect((await store.get('sabi:rail')).notes['rail-outline'].text).toBe('Adjust framing');
+  expect((await store.get('sabi')).notes).toEqual({});
+  expect(JSON.parse(await readFile(path.join(directory, 'sabi.rail.json'), 'utf8')).notes['rail-outline'].revision).toBe(1);
+  await expect(store.get('sabi:other')).rejects.toMatchObject({ code: 'bad' });
 }));

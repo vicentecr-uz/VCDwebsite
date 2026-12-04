@@ -50,25 +50,40 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
 
   onPageLoad(() => {
     const scope = createPageScope();
-    const outline = document.querySelector<HTMLElement>('.project-rail [data-site-outline]');
-    if (outline) scope.add(mountSectionOutline(outline));
-    const editButton = outline?.querySelector<HTMLButtonElement>('[data-section-nav-edit]');
-    if (editButton) {
+    let mounted: HTMLElement | null = null;
+    let outlineScope: ReturnType<typeof createPageScope> | null = null;
+    const mountOutline = () => {
+      const outline = document.querySelector<HTMLElement>('.project-rail [data-site-outline]');
+      if (outline === mounted) return;
+      outlineScope?.destroy();
+      outlineScope = null;
+      mounted = outline;
+      if (!outline) return;
+      const local = createPageScope();
+      outlineScope = local;
+      local.add(mountSectionOutline(outline));
+      const editButton = outline.querySelector<HTMLButtonElement>('[data-section-nav-edit]');
+      if (!editButton) return;
       const syncButton = () => {
         const active = document.documentElement.classList.contains('show-section-nav-editor')
           && document.documentElement.classList.contains('is-dev-mode');
         editButton.setAttribute('aria-pressed', String(active));
         editButton.classList.toggle('is-selected', active);
       };
-      scope.listen(editButton, 'click', () => {
+      local.listen(editButton, 'click', () => {
         const active = document.documentElement.classList.contains('show-section-nav-editor');
         window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-request', { detail: { active: !active } }));
       });
-      scope.listen(window, 'vcd:section-nav-editor-change', syncButton);
-      scope.listen(window, 'vcd:dev-mode-change', syncButton);
+      local.listen(window, 'vcd:section-nav-editor-change', syncButton);
+      local.listen(window, 'vcd:dev-mode-change', syncButton);
       syncButton();
-    }
-    return () => scope.destroy();
+    };
+    mountOutline();
+    scope.listen(window, 'vcd:dev-section-structure-changed', mountOutline);
+    return () => {
+      outlineScope?.destroy();
+      scope.destroy();
+    };
   });
 </script>
 
