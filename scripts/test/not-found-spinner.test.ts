@@ -94,7 +94,7 @@ test('the animation runs and one floor element carries one aura mask layer per p
   (window.HTMLElement.prototype as any).animate = stub;
   (window.SVGElement.prototype as any).animate = stub;
   root.querySelectorAll('*').forEach((el) => { (el as any).animate = stub; });
-  const spinner = mountNotFoundSpinner(root, { seed: 7 });
+  const spinner = mountNotFoundSpinner(root, { seed: 7, live: false });
   spinner.start();
   expect(animated.length).toBe(8 * 2 + 1);
   const floors = root.querySelectorAll<HTMLElement>('[data-not-found-floor]');
