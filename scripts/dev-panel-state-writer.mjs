@@ -4,7 +4,7 @@ import { writeAtomicJson } from './dev-api-plugins.mjs';
 
 export const DEV_PANELS = {
   'rail-reveal': { file: 'src/lib/railReveal.json', bounds: { stagger: [0, 120], duration: [100, 1200] } },
-  '404-physics': { file: 'src/lib/pileTuning.json', bounds: { bounce: [0, 0.9], drag: [0, 4] } },
+  '404-physics': { file: 'src/lib/pileTuning.json', bounds: { bounce: [0, 0.9], gravity: [100, 1200], drag: [0, 4] } },
 };
 
 const panelFor = (key) => {

@@ -146,7 +146,8 @@ const bounces = (bodies: ReturnType<typeof simulate>['bodies']) =>
 test('pileSim defaults come from pileTuning.json', () => {
   expect(PHYSICS.restitution).toBe(tuning.bounce);
   expect(PHYSICS.restDamping).toEqual({ linear: 0.5 * tuning.drag, angular: 2 * tuning.drag });
-  expect(simulate(5)).toEqual(simulate(5, { bounce: tuning.bounce, drag: tuning.drag }));
+  expect(PHYSICS.g).toBe(tuning.gravity);
+  expect(simulate(5)).toEqual(simulate(5, { bounce: tuning.bounce, drag: tuning.drag, gravity: tuning.gravity }));
 });
 
 test('overrides change the outcome and stay deterministic', () => {
@@ -154,6 +155,21 @@ test('overrides change the outcome and stay deterministic', () => {
   expect(simulate(3, o)).toEqual(simulate(3, o));
   expect(simulate(3, o)).not.toEqual(simulate(3));
   expect(simulate(3, { bounce: 0.2 })).not.toEqual(simulate(3, { bounce: 0.8 }));
+});
+
+test('gravity overrides are deterministic and higher gravity lands earlier', () => {
+  const o = { gravity: 250 };
+  expect(simulate(3, o)).toEqual(simulate(3, o));
+  const first = (gravity: number, s: number) => Math.min(...simulate(s, { gravity }).bodies.map((b) => b.firstContact ?? Infinity));
+  for (const s of seeds.slice(0, 10)) expect(first(900, s)).toBeLessThan(first(150, s));
+});
+
+test('the simulation ends by the cap across the gravity range', () => {
+  for (const gravity of [100, 420, 1200]) for (const s of seeds.slice(0, 10)) {
+    const { bodies, sleep } = simulate(s, { gravity });
+    expect(sleep).toBeLessThanOrEqual(PHYSICS.cap);
+    expect(bodies[0].samples.at(-1)!.t).toBeLessThanOrEqual(PHYSICS.cap + PHYSICS.dt);
+  }
 });
 
 test('a higher bounce yields more bounces on average', () => {

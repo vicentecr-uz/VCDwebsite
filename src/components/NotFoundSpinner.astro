@@ -87,7 +87,7 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
     } else {
       window.addEventListener('vcd:initial-reveal-complete', begin, { once: true });
     }
-    const replay = ((event: CustomEvent<{ bounce: number; drag: number }>) => {
+    const replay = ((event: CustomEvent<{ bounce: number; gravity: number; drag: number }>) => {
       spinner.cleanup();
       spinner = mountNotFoundSpinner(root, event.detail);
       spinner.start();

@@ -55,12 +55,12 @@ const UNIT = 48 / 24;
 
 export function mountNotFoundSpinner(
   root: HTMLElement,
-  { seed = Math.floor(Math.random() * 2 ** 32), bounce, drag }: { seed?: number; bounce?: number; drag?: number } = {},
+  { seed = Math.floor(Math.random() * 2 ** 32), bounce, drag, gravity }: { seed?: number; bounce?: number; drag?: number; gravity?: number } = {},
 ) {
   const svg = root.querySelector('svg')!;
   const home = root.querySelector<HTMLElement>('[data-not-found-home]')!;
   const floor = root.querySelector<HTMLElement>('[data-not-found-floor]')!;
-  const { bodies, sleep } = simulate(seed, { bounce, drag });
+  const { bodies, sleep } = simulate(seed, { bounce, drag, gravity });
   const settled = TIMING.drop + sleep * 1000;
   const end = Math.min(settled, TIMING.drop + TIMING.homeWithin);
   const groups = [...svg.querySelectorAll<SVGGElement>(':scope > g')];

@@ -1,4 +1,5 @@
 {
   "bounce": 0.55,
+  "gravity": 420,
   "drag": 1
 }

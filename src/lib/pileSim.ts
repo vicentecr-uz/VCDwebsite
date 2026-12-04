@@ -6,7 +6,7 @@ export const FLOOR = 24 + FLOOR_DROP;
 export const SAG = { y: 0.8, r: -4 };
 
 export const PHYSICS = {
-  g: 420,
+  g: tuning.gravity,
   dt: 1 / 240,
   restitution: tuning.bounce,
   restitutionThreshold: 16,
@@ -104,10 +104,11 @@ export function segmentGap(a: readonly number[], b: readonly number[]) {
   return d - 2 * R;
 }
 
-export function simulate(seed: number, { bounce = tuning.bounce, drag = tuning.drag }: { bounce?: number; drag?: number } = {}): Trajectory {
+export function simulate(seed: number, { bounce = tuning.bounce, drag = tuning.drag, gravity = tuning.gravity }: { bounce?: number; drag?: number; gravity?: number } = {}): Trajectory {
+  const g = gravity;
   const restitution = bounce;
   const damping = { linear: 0.5 * drag, angular: 2 * drag };
-  const { g, dt, restitutionThreshold, friction, iterations, baumgarte, slop, maxPush } = PHYSICS;
+  const { dt, restitutionThreshold, friction, iterations, baumgarte, slop, maxPush } = PHYSICS;
   const random = mulberry32(seed);
   const between = (min: number, max: number) => min + random() * (max - min);
   const stat: Body = { x: 0, y: 0, a: 0, vx: 0, vy: 0, w: 0, im: 0, ii: 0 };

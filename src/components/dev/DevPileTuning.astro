@@ -8,8 +8,9 @@ import tuning from '../../lib/pileTuning.json';
 
 <DevOverlay title="404 physics" storageKey="404-physics">
   <div class="pile-tuning" data-pile-tuning>
-    <RangeField label="Bounce" id="pile-tuning-bounce" min="0" max="0.9" step="0.05" value={tuning.bounce} data-pile-tuning-field="bounce" />
-    <RangeField label="Drag" id="pile-tuning-drag" min="0" max="4" step="0.1" value={tuning.drag} unit="×" data-pile-tuning-field="drag" />
+    <RangeField variant="compact" label="Bounce" id="pile-tuning-bounce" min="0" max="0.9" step="0.05" value={tuning.bounce} data-pile-tuning-field="bounce" />
+    <RangeField variant="compact" label="Gravity" id="pile-tuning-gravity" min="100" max="1200" step="10" value={tuning.gravity} data-pile-tuning-field="gravity" />
+    <RangeField variant="compact" label="Drag" id="pile-tuning-drag" min="0" max="4" step="0.1" value={tuning.drag} unit="×" data-pile-tuning-field="drag" />
     <Button label="Replay" width="fill" data-pile-tuning-replay />
     <PanelActions>
       <Button emphasis="ghost" label="Revert" data-pile-tuning-revert />
@@ -26,7 +27,7 @@ import tuning from '../../lib/pileTuning.json';
   import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
   import { createHistory, registerHistoryScope } from '../../lib/devHistory';
 
-  type Tuning = { bounce: number; drag: number };
+  type Tuning = { bounce: number; gravity: number; drag: number };
   const KEY = '404-physics';
   const toast = (message: string, icon: 'success' | 'warning' | 'info', action?: { label: string; run: () => void }) =>
     window.dispatchEvent(new CustomEvent('vcd:edit-toast', { detail: { message, icon, action } }));
@@ -49,20 +50,23 @@ import tuning from '../../lib/pileTuning.json';
     const overlay = root?.closest<HTMLElement>('[data-dev-overlay]');
     const inputs = {
       bounce: root?.querySelector<HTMLInputElement>('[data-pile-tuning-field="bounce"]'),
+      gravity: root?.querySelector<HTMLInputElement>('[data-pile-tuning-field="gravity"]'),
       drag: root?.querySelector<HTMLInputElement>('[data-pile-tuning-field="drag"]'),
     };
-    if (!root || !overlay || !inputs.bounce || !inputs.drag) return;
-    const { bounce, drag } = inputs;
+    if (!root || !overlay || !inputs.bounce || !inputs.gravity || !inputs.drag) return;
+    const { bounce, gravity, drag } = inputs;
     const scope = createPageScope();
     const history = createHistory();
-    const read = (): Tuning => ({ bounce: Number(bounce.value), drag: Number(drag.value) });
+    const read = (): Tuning => ({ bounce: Number(bounce.value), gravity: Number(gravity.value), drag: Number(drag.value) });
     let saved = read();
     let current = saved;
     const apply = (next: Tuning) => {
       current = next;
       bounce.value = String(next.bounce);
+      gravity.value = String(next.gravity);
       drag.value = String(next.drag);
       bounce.dispatchEvent(new Event('vcd:range-refresh'));
+      gravity.dispatchEvent(new Event('vcd:range-refresh'));
       drag.dispatchEvent(new Event('vcd:range-refresh'));
     };
     const fail = (error: unknown) => toast(error instanceof Error ? error.message : 'Could not save.', 'warning');
