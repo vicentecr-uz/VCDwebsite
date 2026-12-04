@@ -239,6 +239,10 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     padding-inline-start: calc(var(--space-unit) * 2);
   }
 
+  .is-dev-mode .project-rail__outline .site-outline__link[data-dev-outline-label] {
+    border-radius: 0;
+  }
+
   .project-rail__outline .site-outline__link[aria-current] {
     border-inline-start-color: var(--sys-color-on-srf-variant);
   }
