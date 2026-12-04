@@ -176,15 +176,11 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     margin: 0;
   }
 
-  .project-rail__detail :is(dt, dd):empty::before {
-    content: '\200b';
-  }
-
   .project-rail__detail {
     display: grid;
     grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr);
     column-gap: var(--space-unit);
-    align-items: baseline;
+    align-items: start;
     padding-block: calc(var(--space-unit) * 0.5);
     position: relative;
   }
