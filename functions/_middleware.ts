@@ -12,7 +12,6 @@ type PagesContext = {
 
 export async function onRequest({ request, next, env }: PagesContext): Promise<Response> {
   const url = new URL(request.url);
-  // The playground repo (vicentecr-uz/playground) deploys its own Pages project and gates itself.
   if (url.hostname !== SABI_HOST && (url.pathname === '/playground' || url.pathname.startsWith('/playground/'))) {
     return fetch(new Request(new URL(url.pathname + url.search, PLAYGROUND_ORIGIN), request), { redirect: 'manual' });
   }
