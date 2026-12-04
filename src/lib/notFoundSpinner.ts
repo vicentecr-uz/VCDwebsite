@@ -55,9 +55,11 @@ function pulse(hits: number[], until: number): Keyframes {
 const UNIT = 48 / 24;
 
 
-export function mountNotFoundSpinner(
+type Options = { seed?: number; bounce?: number; drag?: number; gravity?: number; live?: boolean };
+
+function mountRun(
   root: HTMLElement,
-  { seed = Math.floor(Math.random() * 2 ** 32), bounce, drag, gravity, live = tuning.live }: { seed?: number; bounce?: number; drag?: number; gravity?: number; live?: boolean } = {},
+  { seed = Math.floor(Math.random() * 2 ** 32), bounce, drag, gravity, live = tuning.live }: Options = {},
 ) {
   if (live) return mountLive(root, seed, { bounce, drag, gravity });
   const svg = root.querySelector('svg')!;
@@ -242,6 +244,56 @@ function mountLive(root: HTMLElement, seed: number, options: { bounce?: number; 
     cleanup() {
       win.cancelAnimationFrame(frame);
       animations.forEach((a) => a.cancel());
+    },
+  };
+}
+
+export const RETURN = { duration: 500, stagger: 20 };
+
+function readPose(el: Element, win: Window) {
+  const t = win.getComputedStyle(el).transform || '';
+  const m = t.match(/^matrix\(([^)]+)\)$/);
+  if (m) {
+    const [a, b, , , e, f] = m[1].split(',').map(Number);
+    return { x: e, y: f, r: Math.atan2(b, a) * DEG };
+  }
+  const n = (re: RegExp, i = 1) => parseFloat(t.match(re)?.[i] ?? '0') || 0;
+  return { x: n(/translate\(([-\d.e]+)px/), y: n(/translate\([^,]+,\s*([-\d.e]+)px/), r: n(/rotate\(([-\d.e]+)deg/) };
+}
+
+export function mountNotFoundSpinner(root: HTMLElement, initial: Options = {}) {
+  const win = root.ownerDocument.defaultView!;
+  const groups = [...root.querySelectorAll<SVGGElement>('svg > g')];
+  const home = root.querySelector<HTMLElement>('[data-not-found-home]')!;
+  const floor = root.querySelector<HTMLElement>('[data-not-found-floor]')!;
+  let run = mountRun(root, initial);
+  let lifting: Animation[] = [];
+  const settle = () => { lifting.forEach((a) => (a.onfinish = null, a.cancel())); lifting = []; };
+
+  return {
+    start: () => run.start(),
+    cleanup() {
+      settle();
+      run.cleanup();
+    },
+    replay(options: Options = {}) {
+      const poses = groups.map((g) => readPose(g, win));
+      const fades = [home, floor].map((el) => parseFloat(win.getComputedStyle(el).opacity));
+      settle();
+      run.cleanup();
+      const opts = { ...initial, ...options };
+      const ease = { duration: RETURN.duration, easing: EASE, fill: 'both' as const };
+      lifting = groups.map((g, i) => g.animate(
+        [{ transform: transform(poses[i]) }, { transform: transform({ x: 0, y: 0, r: 0 }) }],
+        { ...ease, delay: i * RETURN.stagger },
+      ));
+      [home, floor].forEach((el, i) => lifting.push(el.animate([{ opacity: Number.isNaN(fades[i]) ? 1 : fades[i] }, { opacity: 0 }], ease)));
+      lifting[groups.length - 1].onfinish = () => {
+        settle();
+        groups.forEach((g) => { g.style.transform = ''; });
+        run = mountRun(root, opts);
+        run.start();
+      };
     },
   };
 }

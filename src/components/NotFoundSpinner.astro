@@ -79,7 +79,7 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
   onPageLoad(() => {
     const root = document.querySelector<HTMLElement>('[data-not-found-spinner]');
     if (!root) return;
-    let spinner = mountNotFoundSpinner(root);
+    const spinner = mountNotFoundSpinner(root);
     const begin = () => spinner.start();
     const overlay = document.getElementById('transition-overlay');
     if (!overlay || overlay.dataset.vcdInitialReveal === 'complete') {
@@ -88,9 +88,7 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
       window.addEventListener('vcd:initial-reveal-complete', begin, { once: true });
     }
     const replay = ((event: CustomEvent<{ bounce: number; gravity: number; drag: number; live: boolean }>) => {
-      spinner.cleanup();
-      spinner = mountNotFoundSpinner(root, event.detail);
-      spinner.start();
+      spinner.replay(event.detail);
     }) as EventListener;
     if (import.meta.env.DEV) window.addEventListener('vcd:not-found-replay', replay);
     return () => {

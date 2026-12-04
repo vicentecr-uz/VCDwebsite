@@ -255,3 +255,71 @@ test('live mode lands where the recorded simulation does and cleanup cancels the
   expect(h.cancelled()).toBeGreaterThan(0);
   expect(h.queue).toHaveLength(0);
 });
+
+const replayHarness = () => {
+  const h = liveHarness();
+  const log: Array<{ el: Element; keyframes: any[]; options: any; cancelled: boolean; onfinish: null | (() => void) }> = [];
+  h.root.querySelectorAll('*').forEach((el) => {
+    (el as any).animate = (keyframes: any[], options: any) => {
+      const entry: any = { el, keyframes, options, cancelled: false, onfinish: null };
+      log.push(entry);
+      return { pause() {}, play() {}, cancel() { entry.cancelled = true; }, set onfinish(f: any) { entry.onfinish = f; }, get onfinish() { return entry.onfinish; } };
+    };
+  });
+  return { ...h, log };
+};
+const isReturn = (e: { options: any }) => e.options.duration === 500;
+
+test('replay returns every spoke to its ring pose before the pulse lap restarts', () => {
+  const h = replayHarness();
+  const spinner = mountNotFoundSpinner(h.root, { seed: 7, live: true });
+  spinner.start();
+  const groups = [...h.root.querySelectorAll<HTMLElement>('svg > g')];
+  groups.forEach((g, i) => { g.style.transform = `translate(${i + 1}px, ${i + 2}px) rotate(${i + 3}deg)`; });
+  const before = h.log.length;
+  spinner.replay();
+  const lift = h.log.slice(before);
+  const spokes = lift.filter((e) => groups.includes(e.el as HTMLElement));
+  expect(spokes).toHaveLength(8);
+  spokes.forEach((e, i) => {
+    expect(e.keyframes[0].transform).toBe(`translate(${i + 1}px, ${i + 2}px) rotate(${i + 3}deg)`);
+    expect(e.keyframes[1].transform).toBe('translate(0px, 0px) rotate(0deg)');
+    expect(e.options).toMatchObject({ duration: 500, delay: i * 20, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  });
+  expect(lift.filter((e) => !groups.includes(e.el as HTMLElement)).map((e) => e.keyframes[1].opacity)).toEqual([0, 0]);
+  expect(lift.every(isReturn)).toBe(true);
+  spokes[7].onfinish!();
+  const lap = h.log.slice(before + lift.length);
+  expect(lap.length).toBeGreaterThan(0);
+  expect(lap.some(isReturn)).toBe(false);
+  expect(lift.every((e) => e.cancelled)).toBe(true);
+  spinner.cleanup();
+});
+
+test('a second replay mid-return starts from the current pose', () => {
+  const h = replayHarness();
+  const spinner = mountNotFoundSpinner(h.root, { seed: 7, live: true });
+  const groups = [...h.root.querySelectorAll<HTMLElement>('svg > g')];
+  groups[0].style.transform = 'translate(10px, 20px) rotate(30deg)';
+  const first = h.log.length;
+  spinner.replay();
+  const firstLift = h.log.slice(first);
+  groups[0].style.transform = 'translate(4px, 5px) rotate(6deg)';
+  const second = h.log.length;
+  spinner.replay();
+  expect(firstLift.every((e) => e.cancelled)).toBe(true);
+  expect(h.log[second].keyframes[0].transform).toBe('translate(4px, 5px) rotate(6deg)');
+  expect(h.log.slice(second).some((e) => !isReturn(e))).toBe(false);
+  spinner.cleanup();
+});
+
+test('cleanup cancels the return and the running sequence', () => {
+  const h = replayHarness();
+  const spinner = mountNotFoundSpinner(h.root, { seed: 7, live: true });
+  spinner.start();
+  spinner.replay();
+  expect(h.log.some((e) => !e.cancelled)).toBe(true);
+  spinner.cleanup();
+  expect(h.log.every((e) => e.cancelled)).toBe(true);
+  expect(h.queue).toHaveLength(0);
+});
