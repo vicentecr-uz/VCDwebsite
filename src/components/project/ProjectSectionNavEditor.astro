@@ -122,7 +122,8 @@ import SelectField from '../ui/EditorSelectField.astro';
     const titleVis = panel.querySelector<HTMLElement>('[data-nav-title-vis]')!;
     const undoButton = panel.querySelector<HTMLButtonElement>('[data-nav-undo]')!;
     const redoButton = panel.querySelector<HTMLButtonElement>('[data-nav-redo]')!;
-    const outlineList = document.querySelector<HTMLElement>('[data-site-outline-list]');
+    const outlineList = () => document.querySelector<HTMLElement>('[data-site-outline-list]');
+    const inOutline = (event: Event) => (event.target as Element).closest?.('[data-site-outline-list]');
     const main = document.querySelector<HTMLElement>('[data-section-nav-main]');
     const pendingId = `section-nav:${documentKey}`;
     const touched = new Map<HTMLElement, BlockState>();
@@ -139,7 +140,7 @@ import SelectField from '../ui/EditorSelectField.astro';
     const isActive = () => document.documentElement.classList.contains('show-section-nav-editor')
       && document.documentElement.classList.contains('is-dev-mode');
     const ownsHistoryTarget = (target: Element | null) => isActive()
-      && Boolean(target?.closest('[data-section-nav-block]') || outlineList?.contains(target));
+      && Boolean(target?.closest('[data-section-nav-block]') || target?.closest('[data-site-outline-list]'));
     const closePanel = () => {
       panel.hidden = true;
       window.dispatchEvent(new CustomEvent('vcd:dev-edit-close', { detail: { panel } }));
@@ -323,7 +324,7 @@ import SelectField from '../ui/EditorSelectField.astro';
       const owned = activeBlock ? owningOutlineSection(
         getDevSectionOutline(), activeBlock.id || blockKey(activeBlock), order.map((block) => block.id || blockKey(block)),
       ) : null;
-      outlineList?.querySelectorAll<HTMLElement>('[data-outline-id]').forEach((row) => {
+      outlineList()?.querySelectorAll<HTMLElement>('[data-outline-id]').forEach((row) => {
         const selected = isActive() && (row.dataset.outlineKind === 'group'
           ? row.dataset.outlineId === (group || owned?.group)?.id
           : row.dataset.outlineId === (section || owned?.section)?.id);
@@ -426,7 +427,7 @@ import SelectField from '../ui/EditorSelectField.astro';
     };
     const syncOutlineLabels = () => {
       const editable = document.documentElement.classList.contains('is-dev-mode') && !isActive();
-      outlineList?.querySelectorAll<HTMLElement>('.site-outline__link').forEach((link) => {
+      outlineList()?.querySelectorAll<HTMLElement>('.site-outline__link').forEach((link) => {
         link.toggleAttribute('data-dev-outline-label', editable);
         if (editable) link.setAttribute('contenteditable', 'plaintext-only');
         else link.removeAttribute('contenteditable');
@@ -446,21 +447,21 @@ import SelectField from '../ui/EditorSelectField.astro';
       syncDevSectionOutlineSidebar();
       renderSelection();
     };
-    outlineList?.addEventListener('click', (event) => {
-      if (!(event.target as Element).closest('[data-dev-outline-label]')) return;
+    document.addEventListener('click', (event) => {
+      if (!inOutline(event) || !(event.target as Element).closest('[data-dev-outline-label]')) return;
       event.preventDefault();
       event.stopPropagation();
     }, { capture: true, signal });
-    outlineList?.addEventListener('keydown', (event) => {
-      const link = (event.target as Element).closest<HTMLElement>('[data-dev-outline-label]');
+    document.addEventListener('keydown', (event) => {
+      const link = inOutline(event) && (event.target as Element).closest<HTMLElement>('[data-dev-outline-label]');
       if (!link || event.isComposing) return;
       if (event.key === 'Escape') link.textContent = outlineLabelEntry(link)?.label ?? link.textContent;
       if (event.key !== 'Enter' && event.key !== 'Escape') return;
       event.preventDefault();
       link.blur();
     }, { signal });
-    outlineList?.addEventListener('focusout', (event) => {
-      const link = (event.target as Element).closest<HTMLElement>('[data-dev-outline-label]');
+    document.addEventListener('focusout', (event) => {
+      const link = inOutline(event) && (event.target as Element).closest<HTMLElement>('[data-dev-outline-label]');
       if (link) commitOutlineLabel(link);
     }, { signal });
     const syncMode = () => {
@@ -515,8 +516,8 @@ import SelectField from '../ui/EditorSelectField.astro';
     undoButton.addEventListener('click', undo, { signal });
     redoButton.addEventListener('click', () => { void historyScope?.redo().catch(reportHistoryError); }, { signal });
     panel.querySelector('[data-nav-done]')!.addEventListener('click', closePanel, { signal });
-    outlineList?.addEventListener('click', (event) => {
-      if (!isActive()) return;
+    document.addEventListener('click', (event) => {
+      if (!isActive() || !inOutline(event)) return;
       const target = event.target as Element;
       const row = target.closest<HTMLElement>('[data-outline-id]');
       if (!row) return;
@@ -582,7 +583,7 @@ import SelectField from '../ui/EditorSelectField.astro';
     }) as EventListener, { signal });
     window.addEventListener('vcd:dev-pending-reverted', () => { syncDevSectionOutlineSidebar(); renderSelection(); }, { signal });
     window.addEventListener('vcd:dev-section-structure-changed', () => {
-      inputSession = null; renderSelection(); if (dirty) stage();
+      inputSession = null; syncDevSectionOutlineSidebar(); renderSelection(); if (dirty) stage();
     }, { signal });
     const dispose = () => {
       controller.abort();
@@ -590,7 +591,7 @@ import SelectField from '../ui/EditorSelectField.astro';
       panel.inert = false;
       if (dirty) revert();
       syncSelectableBlocks(false);
-      outlineList?.querySelectorAll<HTMLElement>('[data-dev-outline-label]').forEach((link) => {
+      outlineList()?.querySelectorAll<HTMLElement>('[data-dev-outline-label]').forEach((link) => {
         link.removeAttribute('data-dev-outline-label');
         link.removeAttribute('contenteditable');
         link.removeAttribute('spellcheck');
