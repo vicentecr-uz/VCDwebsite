@@ -25,7 +25,7 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
 ---
 
 <Layout persistentNavigation title="Vicente Cruz">
-  <div data-page-shell data-site-page="home" data-variant="pinned" class="site-shell home-shell">
+  <div data-page-shell data-site-page="home" data-variant="pinned" data-effect="none" class="site-shell home-shell">
     <div class="site-frame home-frame">
       <div
         class="site-columns home-columns listing-main"
@@ -62,6 +62,21 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
         { id: 'dock', label: 'Dock' },
         { id: 'filmstrip', label: 'Filmstrip' },
         { id: 'tray', label: 'Tray' },
+      ]}
+    />
+  )}
+  {import.meta.env.DEV && (
+    <DevVariantPicker
+      label="Carousel effect"
+      target='[data-site-page="home"]'
+      attribute="effect"
+      param="fx"
+      variants={[
+        { id: 'none', label: 'None' },
+        { id: 'fade', label: 'Fade' },
+        { id: 'scale', label: 'Scale' },
+        { id: 'focus', label: 'Focus' },
+        { id: 'drift', label: 'Drift' },
       ]}
     />
   )}

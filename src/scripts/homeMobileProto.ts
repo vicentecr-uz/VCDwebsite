@@ -10,15 +10,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const compact = window.matchMedia('(max-width: 55.999em)');
   if (!stage || !stack) return scope.destroy;
 
-  const caption = document.createElement('div');
-  caption.className = 'home-proto-caption';
-  caption.setAttribute('aria-hidden', 'true');
-  const title = Object.assign(document.createElement('span'), { className: 'home-list__title' });
-  const date = Object.assign(document.createElement('span'), { className: 'home-list__date' });
-  caption.append(title, date);
-  stage.append(caption);
-  scope.add(() => caption.remove());
-
   let frame = 0;
   const strip = () => compact.matches && STRIP_VARIANTS.has(root.dataset.variant ?? '');
   const rowFor = (slug: string | undefined) =>
@@ -30,11 +21,17 @@ export function mountHomeMobileProto(root: HTMLElement) {
     return rect.left + rect.width / 2 - (box.left + box.width / 2);
   };
 
-  const describe = (slug: string | undefined) => {
-    const row = rowFor(slug);
-    title.textContent = row?.querySelector('.home-list__title')?.textContent ?? '';
-    date.textContent = row?.querySelector('.home-list__date')?.textContent ?? '';
-  };
+  slides().forEach((slide) => {
+    const row = rowFor(slide.dataset.stageSlide);
+    const caption = document.createElement('div');
+    caption.className = 'home-proto-caption';
+    caption.append(
+      Object.assign(document.createElement('span'), { className: 'home-list__title', textContent: row?.querySelector('.home-list__title')?.textContent ?? '' }),
+      Object.assign(document.createElement('span'), { className: 'home-list__date', textContent: row?.querySelector('.home-list__date')?.textContent ?? '' }),
+    );
+    slide.append(caption);
+    scope.add(() => caption.remove());
+  });
 
   const follow = () => {
     frame = 0;
@@ -45,7 +42,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const controller = currentHomeStage();
     if (!slug || !controller) return;
     if (slug !== controller.activeSlug) controller.activate(slug, { instant: true });
-    describe(slug);
   };
 
   const sync = () => {
@@ -55,7 +51,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const slug = currentHomeStage()?.activeSlug;
     const active = slides().find((slide) => slide.dataset.stageSlide === slug && !slide.hasAttribute('data-proto-hidden'));
     if (active) stack.scrollLeft += centreOffset(active);
-    describe(slug);
     follow();
   };
 
