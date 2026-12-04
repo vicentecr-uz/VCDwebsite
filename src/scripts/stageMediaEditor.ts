@@ -17,11 +17,11 @@ import {
 import { currentHomeStage } from './homeStage';
 
 type StageMode = 'image' | 'video' | 'sequence';
-type StageDraft = { mode: StageMode; video: string; delay: number; delaySet: boolean };
+type StageDraft = { mode: StageMode; video: string; delay: number; delaySet: boolean; bg: string };
 type CropAction = 'commit' | 'revert' | 'undo' | 'redo' | 'dirty';
 type ListingStageApi = {
-  read(slug: string, grid: string): Promise<unknown>;
-  write(slug: string, grid: string, stage: unknown): Promise<void>;
+  read(slug: string, grid: string): Promise<{ stage: unknown; bg: string }>;
+  write(slug: string, grid: string, stage: unknown, bg: string): Promise<void>;
 };
 type ListingCoverApi = { replace(slug: string, grid: string, file: File | undefined, src?: string): Promise<void> };
 
@@ -39,12 +39,17 @@ const cropAction = (action: CropAction) => {
   return detail;
 };
 
-export function writeStageSlide(slide: HTMLElement, draft: StageDraft) {
+export function writeStageSlide(slide: HTMLElement, draft: Omit<StageDraft, 'bg'>) {
   slide.dataset.stageMode = draft.mode;
   const video = stageVideoUrl(draft.video, projectImage);
   if (video) slide.dataset.stageVideo = video;
   else delete slide.dataset.stageVideo;
   slide.dataset.stageDelay = String(draft.delay);
+}
+
+export function writeStageBackground(slide: HTMLElement, bg: string) {
+  if (!bg || slide.dataset.stageKind !== 'cover') return;
+  slide.querySelectorAll<HTMLElement>('.home-stage__media').forEach((media) => { media.style.backgroundColor = bg; });
 }
 
 export function previewStageCover(slide: HTMLElement, image: string) {
@@ -109,10 +114,12 @@ export function mountStageMediaEditor(panel: HTMLElement) {
   const chooseButton = panel.querySelector<HTMLButtonElement>('[data-stage-media-choose]');
   const removeButton = panel.querySelector<HTMLButtonElement>('[data-stage-media-remove]');
   const delay = panel.querySelector<HTMLInputElement>('[data-stage-media-delay]');
+  const bgInput = panel.querySelector<HTMLInputElement>('[data-stage-media-bg]');
+  const bgField = bgInput?.closest<HTMLElement>('.dev-field');
   const revertButton = panel.querySelector<HTMLButtonElement>('[data-stage-media-revert]');
   const saveButton = panel.querySelector<HTMLButtonElement>('[data-stage-media-save]');
   if (!root || !single || !sequence || !imagePart || !videoPart || !imageSlot || !coverWell || !videoSlot || !source || !error
-    || !fileInput || !chooseButton || !removeButton || !delay || !revertButton || !saveButton) {
+    || !fileInput || !chooseButton || !removeButton || !delay || !bgInput || !bgField || !revertButton || !saveButton) {
     scope.destroy();
     return () => {};
   }
@@ -137,7 +144,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
   const tuner = () => imagePart.querySelector<HTMLElement>('[data-project-image-crop-tuner]');
   const cropHosted = () => Boolean(session?.cropTarget && tuner());
   const cropDirty = () => cropHosted() && cropAction('dirty').dirty === true;
-  const stageDirty = () => Boolean(session && !stageDraftsMatch(session.draft, session.opening));
+  const stageDirty = () => Boolean(session && (!stageDraftsMatch(session.draft, session.opening) || session.draft.bg !== session.opening.bg));
 
   const render = () => {
     if (!session) return;
@@ -156,6 +163,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     coverWell.hidden = Boolean(session.cropTarget);
     videoPart.hidden = draft.mode === 'image';
     if (document.activeElement !== source) source.value = draft.video;
+    if (document.activeElement !== bgInput) syncBg();
     const message = stageMediaError(draft);
     error.textContent = message;
     source.toggleAttribute('aria-invalid', Boolean(message));
@@ -179,15 +187,23 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     });
   };
 
+  const syncBg = () => {
+    if (!session || bgInput.value === session.draft.bg) return;
+    bgInput.value = session.draft.bg;
+    bgField.dispatchEvent(new Event('vcd:color-refresh'));
+  };
+
   const preview = () => {
     if (!session) return;
     writeStageSlide(session.slide, session.draft);
+    writeStageBackground(session.slide, session.draft.bg);
     currentHomeStage()?.refresh(session.slug);
   };
 
   const restore = (snapshot: StageDraft) => {
     if (!session) return;
     session.draft = structuredClone(snapshot);
+    syncBg();
     preview();
     render();
   };
@@ -253,7 +269,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     stage.pin(slug);
     pinned = true;
     const grid = slide.dataset.devListingGrid || 'home';
-    let stored: unknown;
+    let stored: Awaited<ReturnType<ListingStageApi['read']>>;
     try {
       stored = await api.read(slug, grid);
     } catch (reason) {
@@ -264,7 +280,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
       return;
     }
     if (request !== openRequest || panel.hidden) return;
-    const saved = stageDraft(stored as Parameters<typeof stageDraft>[0]) as StageDraft;
+    const saved = { ...stageDraft(stored.stage as Parameters<typeof stageDraft>[0]), bg: stored.bg } as StageDraft;
     session = {
       slug,
       grid,
@@ -348,7 +364,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
       const api = listingStageApi();
       if (!api) return false;
       try {
-        await api.write(current.slug, current.grid, stagePayload(current.draft));
+        await api.write(current.slug, current.grid, stagePayload(current.draft), current.draft.bg);
       } catch (reason) {
         toast(reason instanceof Error ? reason.message : 'Could not stage the stage media.');
         return false;
@@ -393,9 +409,8 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     if (!slide) return;
     if (typeof image === 'string' && previewStageCover(slide, image)) currentHomeStage()?.refresh(slug);
     if (session?.slug === slug) return;
-    const media = slide.querySelector<HTMLElement>('.home-stage__media');
-    if (media && bg && slide.dataset.stageKind === 'cover') media.style.backgroundColor = bg;
-    const next = stageDraft(stage as Parameters<typeof stageDraft>[0]) as StageDraft;
+    if (bg) writeStageBackground(slide, bg);
+    const next = stageDraft(stage as Parameters<typeof stageDraft>[0]) as Omit<StageDraft, 'bg'>;
     const current = { mode: slide.dataset.stageMode, video: slide.dataset.stageVideo ?? '', delay: slide.dataset.stageDelay };
     writeStageSlide(slide, next);
     if (current.mode !== slide.dataset.stageMode || current.video !== (slide.dataset.stageVideo ?? '')
@@ -412,7 +427,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     const api = listingStageApi();
     if (!api) return;
     const current = session;
-    void api.write(current.slug, current.grid, stagePayload(current.draft)).then(() => {
+    void api.write(current.slug, current.grid, stagePayload(current.draft), current.draft.bg).then(() => {
       if (session !== current) return;
       current.opening = structuredClone(current.draft);
       current.history.clear();
@@ -500,6 +515,10 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     }, 'Change delay', { mergeKey: 'delay', live: false });
   });
   scope.listen(delay, 'change', preview);
+  scope.listen(bgField, 'vcd:color-input', ((event: CustomEvent<{ value?: string }>) => {
+    const value = event.detail?.value;
+    if (value) change((draft) => { draft.bg = value; }, 'Edit stage background', { mergeKey: 'bg' });
+  }) as EventListener);
   scope.listen(saveButton, 'click', () => { void save(); });
   scope.listen(revertButton, 'click', revert);
 

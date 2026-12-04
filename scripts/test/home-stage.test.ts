@@ -290,6 +290,22 @@ test('a specimen slide previews its first cover and reverts to the specimen', as
   expect(slide.querySelector('[data-stage-cover-preview]')).toBeNull();
 });
 
+test('a cover slide previews a background colour on its media and a specimen slide ignores it', async () => {
+  const { root } = fixture();
+  const { writeStageBackground } = await import('../../src/scripts/stageMediaEditor');
+  const slide = root.querySelector<HTMLElement>('[data-stage-slide="sabi-input"]')!;
+  slide.innerHTML = '<div class="home-stage__media"></div>';
+  const media = slide.querySelector<HTMLElement>('.home-stage__media')!;
+  slide.dataset.stageKind = 'specimen';
+  writeStageBackground(slide, '#ff0000');
+  expect(media.style.backgroundColor).toBe('');
+  slide.dataset.stageKind = 'cover';
+  writeStageBackground(slide, '#ff0000');
+  expect(media.style.backgroundColor).toBe('rgb(255, 0, 0)');
+  writeStageBackground(slide, '');
+  expect(media.style.backgroundColor).toBe('rgb(255, 0, 0)');
+});
+
 test('activating a slide morphs a resizing window instead of a clip-path, or just sets the ratio when motion is reduced', () => {
   const { root, frame, animations } = fixture();
   const stage = mountHomeStage(root);

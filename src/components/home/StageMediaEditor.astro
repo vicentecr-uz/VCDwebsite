@@ -1,6 +1,7 @@
 ---
 import DevOverlay from '../DevOverlay.astro';
 import Button from '../ui/Button.astro';
+import ColorField from '../ui/ColorField.astro';
 import Field from '../ui/Field.astro';
 import FieldGroup from '../ui/FieldGroup.astro';
 import ImageReplaceControls from '../project/ImageReplaceControls.astro';
@@ -63,6 +64,8 @@ import { STAGE_DELAY } from '../../lib/listingStage.mjs';
         data-stage-media-delay
       />
     </div>
+
+    <ColorField label="Background" value="#efefef" data-stage-media-bg />
 
     <PanelActions>
       <Button emphasis="ghost" label="Revert" data-stage-media-revert disabled />

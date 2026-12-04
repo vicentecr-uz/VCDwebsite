@@ -53,29 +53,6 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     <p class="dev-project-settings__hint" hidden></p>
 
     <div class="dev-project-settings__top-row">
-      <div class="dev-project-settings__listing" data-ps-listing-fields>
-        <label class="dev-project-settings__field dev-field">
-          <span class="dev-field__label">Card background</span>
-          <div class="dev-field__value dev-project-settings__hex-value">
-            <input
-              type="text"
-              class="dev-project-settings__hex-input dev-field__input"
-              inputmode="text"
-              maxlength="7"
-              autocomplete="off"
-              spellcheck="false"
-              data-ps-bg
-            />
-            <button
-              type="button"
-              class="dev-project-settings__swatch"
-              aria-label="Open colour picker"
-              data-ps-bg-swatch
-            ></button>
-          </div>
-        </label>
-      </div>
-
       <SelectField
         class="dev-project-settings__field dev-project-settings__field--visibility"
         label="Page type"
@@ -120,16 +97,6 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
       <p class="dev-project-settings__slug-error" data-ps-slug-error aria-live="polite"></p>
     </div>
 
-    <color-picker
-      data-ps-bg-picker
-      label-title="Colour"
-      label-hue="Hue"
-      label-saturation="Saturation"
-      label-lightness="Lightness"
-      label-opacity="Opacity"
-      label-ok="Done"
-    ></color-picker>
-
     <PanelActions class="dev-project-settings__actions">
       <Button type="button" emphasis="danger" label="Delete project" data-ps-delete />
       <Button type="button" emphasis="ghost" label="Revert changes" data-ps-revert disabled />
@@ -159,7 +126,6 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
   import { resolveDevPanelTitle } from '../lib/devPanelTitles';
   import { placeBeside } from '../lib/floatingLayer';
   import { isAcceptedImageFile, isHeicUpload } from '../lib/imageUpload.mjs';
-  import 'color-dialog-box';
   import { createPageScope } from '../lib/pageLifecycle';
   window.__vcdProjectGridPageScope = createPageScope;
   import.meta.hot?.dispose(() => window.__vcdProjectGridCleanup?.());
@@ -237,16 +203,12 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
   const settingsPanel = document.querySelector('[data-dev-panel-key="project-settings"]');
   const settingsRoot = document.querySelector('[data-dev-project-settings-root]');
 
-  const bgInput = settingsRoot?.querySelector('[data-ps-bg]');
-  const bgSwatch = settingsRoot?.querySelector('[data-ps-bg-swatch]');
-  const bgPicker = settingsRoot?.querySelector('[data-ps-bg-picker]');
   const statusSelect = settingsRoot?.querySelector('select[data-ps-status]');
   const gallerySelect = settingsRoot?.querySelector('select[data-ps-gallery]');
   const layoutSelect = settingsRoot?.querySelector('select[data-ps-layout]');
   const galleryFields = settingsRoot?.querySelector('[data-ps-gallery-wrap]');
   const pageSelect = settingsRoot?.querySelector('select[data-ps-page]');
   const pageWrap = settingsRoot?.querySelector('[data-ps-page-wrap]');
-  const listingFields = settingsRoot?.querySelector('[data-ps-listing-fields]');
   const slugInput = settingsRoot?.querySelector('[data-ps-slug]');
   const slugWrap = settingsRoot?.querySelector('[data-ps-slug-wrap]');
   const slugError = settingsRoot?.querySelector('[data-ps-slug-error]');
@@ -315,28 +277,9 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
   let settingsVisibleOpening = null;
   let settingsEntry = null;
 
-  const normalizeHex = (raw) => {
-    const value = String(raw || '').trim().startsWith('#') ? String(raw).trim() : `#${String(raw || '').trim()}`;
-    const short = /^#([0-9a-f]{3})$/i.exec(value);
-    if (short) {
-      return `#${[...short[1]].map((digit) => digit.repeat(2)).join('')}`.toLowerCase();
-    }
-    const long = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(value);
-    return long ? `#${long[1].toLowerCase()}` : null;
-  };
-
-  const toPickerHex = (hex) => `${hex}ff`;
-
-  const syncBgField = (value) => {
-    if (!(bgInput instanceof HTMLInputElement)) return;
-    bgInput.value = value;
-    if (bgSwatch instanceof HTMLButtonElement) bgSwatch.style.background = value;
-  };
-
-  const settingsMatch = (a, b) => a.status === b.status && a.slug === b.slug && a.layout === b.layout && a.page === b.page && a.listing.bg === b.listing.bg;
+  const settingsMatch = (a, b) => a.status === b.status && a.slug === b.slug && a.layout === b.layout && a.page === b.page;
   const withSettings = (current, settings) => ({ ...structuredClone(current),
     status: settings.status, slug: settings.slug, layout: settings.layout, page: settings.page,
-    listing: { ...structuredClone(current.listing), bg: settings.listing.bg },
   });
   const restoreSettings = (entry, snapshot) => applyHistorySnapshot(entry, withSettings(entry.draft, snapshot), false);
 
@@ -356,29 +299,13 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
           restoreSettings(entry, snapshot);
         };
         settingsHistory.push({ label: 'Edit project settings',
-          mergeKey: document.activeElement === slugInput ? 'slug' : document.activeElement === bgInput ? 'background' : undefined,
+          mergeKey: document.activeElement === slugInput ? 'slug' : undefined,
           undo: () => restore(before), redo: () => restore(after),
         });
       }
     }
     if (revertButton instanceof HTMLButtonElement) revertButton.disabled = !dirty;
     if (saveButton instanceof HTMLButtonElement) saveButton.disabled = !dirty;
-  };
-
-  const previewCardBg = (value) => {
-    if (!panelSlug) return;
-    const entry = caches.get(panelSlug);
-    if (!entry) return;
-    entry.draft.listing.bg = value;
-    applyListingPreview(entry.item, entry.draft, entry.grid);
-    syncPanelActionButtons();
-  };
-
-  const openBgPicker = (hex) => {
-    if (!(bgPicker instanceof HTMLElement)) return;
-    bgPicker.setAttribute('hex', toPickerHex(hex));
-    if (bgPicker.getAttribute('open') === 'true') bgPicker.removeAttribute('open');
-    bgPicker.setAttribute('open', 'true');
   };
 
   const pendingId = (slug, grid) => `project-settings:${slug}:${grid}`;
@@ -962,12 +889,13 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     async read(slug, grid) {
       const found = gridItemForSlug(slug);
       const entry = await ensureLoaded(slug, found instanceof HTMLElement ? found : null, grid);
-      return structuredClone(entry.draft.listing.stage ?? null);
+      return { stage: structuredClone(entry.draft.listing.stage ?? null), bg: entry.draft.listing.bg || '#efefef' };
     },
-    write(slug, grid, stage) {
+    write(slug, grid, stage, bg) {
       const apply = (entry) => {
         const before = structuredClone(entry.draft);
         entry.draft.listing.stage = stage ?? undefined;
+        if (bg) entry.draft.listing.bg = bg;
         syncPendingFor(slug);
         pushEntryHistory(entry, before, structuredClone(entry.draft), 'Edit stage media');
       };
@@ -1145,12 +1073,10 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     // Legacy-stack pages keep their own renderer; layout does not apply.
     setSelect(layoutSelect, entry.draft.layout, entry.draft.legacy);
     setSelect(pageSelect, entry.draft.page, false);
-    if (listingFields instanceof HTMLElement) listingFields.hidden = !entry.item;
     renderGalleryFields();
     if (slugInput instanceof HTMLInputElement) {
       slugInput.value = entry.draft.slug || panelSlug || '';
     }
-    syncBgField(entry.draft.listing.bg || '#efefef');
     const gridLabel = entry.grid === 'home' ? 'Home' : 'Play';
     if (overlayTitle instanceof HTMLElement) {
       overlayTitle.textContent = window.__vcdResolveDevPanelTitle('project-settings', { suffix: gridLabel });
@@ -1997,26 +1923,6 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     clearAllCoverDropActive();
   });
 
-  scope.listen(settingsRoot, 'input', (event) => {
-    const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
-    if (!target.matches('[data-ps-bg]')) return;
-    if (!panelSlug) return;
-    const value = normalizeHex(bgInput instanceof HTMLInputElement ? bgInput.value : '');
-    if (!value) return;
-    if (bgSwatch instanceof HTMLButtonElement) bgSwatch.style.background = value;
-    previewCardBg(value);
-  });
-
-  scope.listen(settingsRoot, 'blur', (event) => {
-    const target = event.target;
-    if (!(target instanceof HTMLElement) || !target.matches('[data-ps-bg]')) return;
-    const value = normalizeHex(bgInput instanceof HTMLInputElement ? bgInput.value : '');
-    if (!value) return;
-    syncBgField(value);
-    if (bgPicker instanceof HTMLElement) bgPicker.setAttribute('hex', toPickerHex(value));
-  }, true);
-
   scope.listen(settingsRoot, 'change', (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
@@ -2069,23 +1975,9 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     syncPanelActionButtons();
   });
 
-  scope.listen(bgSwatch, 'click', () => {
-    const value = normalizeHex(bgInput instanceof HTMLInputElement ? bgInput.value : '')
-      || '#efefef';
-    openBgPicker(value);
-  });
-
-  scope.listen(bgPicker, 'update-color', (event) => {
-    const value = normalizeHex(event.detail?.hex || '');
-    if (!value) return;
-    syncBgField(value);
-    previewCardBg(value);
-  });
-
   scope.listen(window, 'vcd:dev-edit-close', (event) => {
     const panel = event.detail?.panel;
     if (panel?.dataset?.devPanelKey !== 'project-settings') return;
-    if (bgPicker instanceof HTMLElement) bgPicker.removeAttribute('open');
     if (settingsEntry && settingsOpening) restoreSettings(settingsEntry, settingsOpening);
     settingsEntry = null;
     settingsOpening = null;
@@ -2362,8 +2254,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     width: 100%;
   }
 
-  .dev-project-settings__top-row > .dev-project-settings__field--visibility,
-  .dev-project-settings__top-row > .dev-project-settings__listing {
+  .dev-project-settings__top-row > .dev-project-settings__field--visibility {
     flex: 1 1 0;
     min-width: 0;
   }
@@ -2371,45 +2262,6 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
   .dev-project-settings__field {
     flex: 1 1 0;
     min-width: 0;
-  }
-
-  /* 4px inset swatch. */
-  .dev-project-settings__hex-value {
-    gap: 6px;
-    padding: 4px;
-  }
-
-  .dev-project-settings__hex-value .dev-field__input {
-    margin: 0;
-    /* 4px box pad + 4px = 8px text inset, matching other fields. */
-    padding: 4px;
-    width: auto;
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .dev-project-settings__hex-input {
-    font-family: ui-monospace, monospace;
-  }
-
-  .dev-project-settings__swatch {
-    box-sizing: border-box;
-    flex: 0 0 auto;
-    align-self: stretch;
-    aspect-ratio: 1;
-    width: auto;
-    height: auto;
-    border: 1px solid var(--sys-color-outline);
-    border-radius: calc(max(0px, calc(var(--dev-radius-control) - 4px)) * var(--continuous-corner-scale, 1));
- corner-shape: var(--squircle-shape);
-    padding: 0;
-    cursor: pointer;
-  }
-
-  .dev-project-settings__listing {
-    display: grid;
-    gap: 0.55em;
-    width: 100%;
   }
 
   .dev-project-settings__slug-wrap {
@@ -2536,22 +2388,5 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
       background-size: 100% 100%;
       background-color: var(--comp-button-danger-container-selected);
     }
-  }
-
-  color-picker[data-ps-bg-picker] {
-    position: absolute;
-    width: 0;
-    height: 0;
-    overflow: visible;
-  }
-
-  color-picker {
-    --font: var(--font-sans);
-    --bg-primary: var(--sys-color-srf);
-    --bg-secondary: var(--sys-color-srf-container-low);
-    --bg-header: var(--sys-color-srf-container-high);
-    --border-color-primary: var(--sys-color-outline-variant);
-    --border-color-secondary: var(--sys-color-on-srf);
-    --txt-color-primary: var(--sys-color-on-srf);
   }
 </style>
