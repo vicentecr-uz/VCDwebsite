@@ -172,7 +172,8 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
   }
 
   .is-dev-mode .project-rail__description,
-  .is-dev-mode .project-rail__detail :is(dt, dd) {
+  .is-dev-mode .project-rail__detail :is(dt, dd),
+  .is-dev-mode .project-rail-block[data-rail-empty] {
     min-height: 1lh;
   }
 
