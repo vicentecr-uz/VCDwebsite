@@ -4,11 +4,13 @@ import { hasWriteupTitleBlock, markWriteupTitleBlock, splitLeadingAssets } from 
 test('a leading title and date paragraph or a leading section title is the title block', () => {
   expect(hasWriteupTitleBlock([{ type: 'bodyText', paragraphs: ['Sabi<br><span class="text-subtle">16 November 2026</span>'] }])).toBe(true);
   expect(hasWriteupTitleBlock([{ type: 'sectionTitle', title: 'Rediscovering respect' }])).toBe(true);
+  expect(hasWriteupTitleBlock([{ type: 'bodyText', paragraphs: ['<span class="text-emphasis">Rediscovering respect</span>'] }])).toBe(true);
 });
 
 test('plain opening paragraphs, media and empty pages have no title block', () => {
   expect(hasWriteupTitleBlock([{ type: 'bodyText', paragraphs: ['Just an opening paragraph.'] }])).toBe(false);
   expect(hasWriteupTitleBlock([{ type: 'bodyText', paragraphs: ['First', 'Later <span class="text-subtle">aside</span>'] }])).toBe(false);
+  expect(hasWriteupTitleBlock([{ type: 'bodyText', paragraphs: ['Opening with <span class="text-emphasis">a stressed phrase</span>.'] }])).toBe(false);
   expect(hasWriteupTitleBlock([{ type: 'image' }, { type: 'sectionTitle', title: 'Later' }])).toBe(false);
   expect(hasWriteupTitleBlock([])).toBe(false);
 });
