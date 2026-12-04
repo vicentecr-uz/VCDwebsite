@@ -212,9 +212,25 @@ test('mouse hover waits for intent, then regroups instantly, and yields while th
   const bio = root.querySelector<HTMLElement>('[data-home-bio]')!;
   cleanups.push(mountHomeBio(bio));
   bio.querySelector<HTMLElement>('[data-bio-toggle]')!.dispatchEvent(new win.Event('click', { bubbles: true }) as never);
+  const rail = root.querySelector<HTMLElement>('[data-site-rail-body]')!;
+  expect(rail.hasAttribute('data-hover-suspended')).toBe(true);
   over(0);
   await wait(110);
   expect(stage.activeSlug).toBe('loader');
+  expect(rail.hasAttribute('data-hover-suspended')).toBe(true);
+  bio.dataset.animating = 'true';
+  over(1);
+  await wait(110);
+  expect(stage.activeSlug).toBe('loader');
+  expect(rail.hasAttribute('data-hover-suspended')).toBe(true);
+  delete bio.dataset.animating;
+  await wait(700);
+  over(1);
+  expect(rail.hasAttribute('data-hover-suspended')).toBe(true);
+  over(2);
+  expect(rail.hasAttribute('data-hover-suspended')).toBe(false);
+  await wait(110);
+  expect(stage.activeSlug).toBe('sabi-input');
 });
 
 test('below the desktop breakpoint the row under the stage drives it', () => {
@@ -246,6 +262,37 @@ test('refresh re-reads the stage media of the active slide', async () => {
   expect(slide.querySelector('video')?.hasAttribute('data-visible')).toBe(false);
   await wait(460);
   expect(slide.querySelector('video')).toBeNull();
+});
+
+test('an outgoing video covers its cover until the slide fades, and video mode keeps it on screen after', () => {
+  const { root, animations } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  const slide = (slug: string) => root.querySelector<HTMLElement>(`[data-stage-slide="${slug}"]`)!;
+  const finishEnter = (slug: string) => animations
+    .filter((entry) => entry.target === slide(slug) && entry.keyframes.some((frame) => 'opacity' in frame))
+    .at(-1)!.onfinish?.();
+  const playVideo = (slug: string, mode: string) => {
+    slide(slug).dataset.stageMode = mode;
+    slide(slug).dataset.stageVideo = '/images/clip.mp4';
+    stage.refresh(slug);
+    const video = slide(slug).querySelector('video')!;
+    video.dataset.visible = 'true';
+    return video;
+  };
+
+  const sequence = playVideo('tapico', 'sequence');
+  stage.activate('knife');
+  expect(slide('tapico').hasAttribute('data-leaving')).toBe(true);
+  expect(sequence.hasAttribute('data-visible')).toBe(true);
+  finishEnter('knife');
+  expect(sequence.hasAttribute('data-visible')).toBe(false);
+
+  const video = playVideo('knife', 'video');
+  stage.activate('loader');
+  expect(video.hasAttribute('data-visible')).toBe(true);
+  finishEnter('loader');
+  expect(video.hasAttribute('data-visible')).toBe(true);
 });
 
 test('the bio opens from its hash with the collapsed pane inert, and toggles back', () => {

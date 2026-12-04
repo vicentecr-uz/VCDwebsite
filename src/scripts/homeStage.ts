@@ -30,7 +30,6 @@ const HOVER_INTENT_MS = 80;
 const HOVER_GROUP_MS = 300;
 const TOUCH_HOVER_MS = 50;
 const SCROLL_HOVER_MS = 120;
-const LAYOUT_SHIFT_LOCK_MS = 600;
 const FOCUS_HANDOFF_PX = 16;
 const FOCUS_HYSTERESIS_PX = 8;
 const SCROLL_END_MS = 150;
@@ -46,6 +45,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   const frame = root.querySelector<HTMLElement>('[data-site-stage]');
   const sticky = root.querySelector<HTMLElement>('[data-home-stage]');
   const rail = root.querySelector<HTMLElement>('[data-site-rail-body]');
+  const bio = root.querySelector<HTMLElement>('[data-home-bio]');
   const desktop = window.matchMedia('(min-width: 56em)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const animations = new WeakMap<HTMLElement, Animation[]>();
@@ -66,9 +66,8 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   let autoTimer = 0;
   let hoverTimer = 0;
   let hoveredRow: HTMLElement | null = null;
-  let lockedRow: HTMLElement | null = null;
   let hoverGroupUntil = 0;
-  let hoverLockUntil = 0;
+  let hoverSuspended = false;
   let lastTouchAt = Number.NEGATIVE_INFINITY;
   let lastScrollAt = Number.NEGATIVE_INFINITY;
   let pointerInRail = false;
@@ -89,10 +88,25 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     animations.delete(slide);
   };
 
+  const readMedia = (slide: HTMLElement): StageMedia => {
+    const { stageMode, stageVideo = '', stageDelay } = slide.dataset;
+    return {
+      mode: (stageMode === 'video' || stageMode === 'sequence') && stageVideo ? stageMode : 'image',
+      video: stageVideo,
+      delay: clampStageDelay(stageDelay),
+    };
+  };
+
+  const keepsVideo = (slide: HTMLElement) => readMedia(slide).mode === 'video' && !reducedMotion.matches;
+
   const rest = (slide: HTMLElement) => {
     cancelAnimations(slide);
     slide.removeAttribute('data-leaving');
     slide.style.zIndex = '';
+    const video = slide.hasAttribute('data-active') ? null : slide.querySelector('video');
+    if (!video) return;
+    if (!keepsVideo(slide)) video.removeAttribute('data-visible');
+    else if (video.readyState > 0) video.currentTime = 0;
   };
 
   const columns = root.matches('.home-columns') ? root : root.querySelector<HTMLElement>('.home-columns');
@@ -263,21 +277,13 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     };
   };
 
-  const readMedia = (slide: HTMLElement): StageMedia => {
-    const { stageMode, stageVideo = '', stageDelay } = slide.dataset;
-    return {
-      mode: (stageMode === 'video' || stageMode === 'sequence') && stageVideo ? stageMode : 'image',
-      video: stageVideo,
-      delay: clampStageDelay(stageDelay),
-    };
-  };
-
   const stopVideos = () => {
     window.clearTimeout(videoTimer);
     videoTimer = 0;
     frame?.querySelectorAll<HTMLVideoElement>('video').forEach((video) => {
       video.pause();
-      video.removeAttribute('data-visible');
+      const slide = video.closest<HTMLElement>('[data-stage-slide]');
+      if (!slide || !(slide.hasAttribute('data-leaving') || keepsVideo(slide))) video.removeAttribute('data-visible');
     });
   };
 
@@ -359,12 +365,8 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   };
 
   const enterRow = (row: HTMLElement) => {
+    if (hoverSuspended) return;
     const now = performance.now();
-    if (now < hoverLockUntil) {
-      lockedRow = row;
-      return;
-    }
-    if (lockedRow === row) return;
     if (now - lastTouchAt < TOUCH_HOVER_MS || now - lastScrollAt < SCROLL_HOVER_MS) return;
     clearHoverIntent();
     const slug = row.dataset.siteRow;
@@ -380,8 +382,13 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     }, HOVER_INTENT_MS);
   };
 
-  const leaveRow = (row: HTMLElement) => {
-    if (lockedRow === row) lockedRow = null;
+  const suspendHover = (suspended: boolean) => {
+    hoverSuspended = suspended;
+    rail?.toggleAttribute('data-hover-suspended', suspended);
+  };
+
+  const leaveRow = () => {
+    if (hoverSuspended && !bio?.hasAttribute('data-animating')) suspendHover(false);
     clearHoverIntent();
     hoverGroupUntil = performance.now() + HOVER_GROUP_MS;
   };
@@ -468,7 +475,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   };
 
   const syncHover = () => {
-    if (!desktop.matches || pinned !== null) return;
+    if (!desktop.matches || pinned !== null || hoverSuspended) return;
     const row = root.querySelector<HTMLElement>('[data-site-row]:hover');
     if (!row || row.dataset.siteRow === activeSlug) return;
     clearHoverIntent();
@@ -516,22 +523,22 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   scope.listen(root, HOME_BIO_TOGGLE_EVENT, () => {
     clearHoverIntent();
-    hoverLockUntil = performance.now() + LAYOUT_SHIFT_LOCK_MS;
-    lockedRow = null;
+    suspendHover(true);
   });
 
   scope.listen(rail, 'pointerover', (event) => {
     if (event.pointerType !== 'mouse') return;
     const row = rowOf(event.target);
     if (row === hoveredRow) return;
-    if (hoveredRow) leaveRow(hoveredRow);
+    if (hoveredRow) leaveRow();
     hoveredRow = row;
     if (row) enterRow(row);
   });
   scope.listen(rail, 'pointerenter', () => { pointerInRail = true; });
   scope.listen(rail, 'pointerleave', () => {
-    if (hoveredRow) leaveRow(hoveredRow);
+    if (hoveredRow) leaveRow();
     hoveredRow = null;
+    suspendHover(false);
     pointerInRail = false;
     restartAutoAdvance();
   });
