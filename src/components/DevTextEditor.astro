@@ -24,6 +24,7 @@ import { getProjectSlugsForBuild } from '../lib/projects';
 import Menu from './ui/Menu.astro';
 import ProjectSidenotes from './project/ProjectSidenotes.astro';
 import Button from './ui/Button.astro';
+import DetailsSeam from './project/DetailsSeam.astro';
 
 const publishWarnSvg = sizeIcon(triangleAlertIcon, 16);
 const formatBoldSvg = sizeIcon(boldIcon, 16);
@@ -40,8 +41,10 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 
 <template data-divider-template><ProjectDivider documentKey="divider-template" sectionPath={['sections', 0]} spacing="group" /></template>
 <template data-project-details-trigger-template><Button label="" emphasis="ghost" class="project-details__actions" data-project-details-actions data-dev-mode-only aria-label="Row actions" aria-haspopup="menu" aria-expanded="false"><span slot="icon" aria-hidden="true" set:html={sizeIcon(ellipsisIcon, 16)} /></Button></template>
+<template data-details-seam-template><DetailsSeam /></template>
 <template data-project-details-menu-template>
   <Menu class="dev-menu project-details-row-menu" role="menu" aria-label="Row actions" popover="manual">
+    <Button label="Add row below" emphasis="ghost" align="start" width="fill" class="dev-menu__item" role="menuitem" data-details-row-action="add" />
     <Button label="Move up" emphasis="ghost" align="start" width="fill" class="dev-menu__item" role="menuitem" data-details-row-action="up" />
     <Button label="Move down" emphasis="ghost" align="start" width="fill" class="dev-menu__item" role="menuitem" data-details-row-action="down" />
     <Button label="Remove row" emphasis="ghost" align="start" width="fill" class="dev-menu__item" role="menuitem" data-details-row-action="remove" />
@@ -2908,13 +2911,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         const row = createDetailsRow(section);
         row.querySelector('dt')!.textContent = 'Role';
         list.append(row);
-        const add = document.createElement('button');
-        add.type = 'button';
-        add.className = 'project-details__add';
-        add.dataset.projectDetailsAdd = '';
-        add.dataset.devModeOnly = '';
-        add.textContent = 'Add row';
-        section.append(add);
         syncProjectDetailsRowPaths(section);
         return { root: section, textElement: title, textKind: 'text' as const, textPath: [...sectionPath, 'title'] };
       }
@@ -3244,7 +3240,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       element.addEventListener('keydown', (event) => {
         if (event.isComposing || event.defaultPrevented) return;
         if (element.closest('[data-dev-project-details], [data-project-rail-details]')) {
-          if (event.key === 'Enter') event.preventDefault();
+          if (!event.metaKey && !event.ctrlKey && !event.altKey && detailsFieldKey(element, event.key)) event.preventDefault();
           return;
         }
         if (state.kind === 'paragraphs' && isDevContentEditing()
@@ -3750,8 +3746,18 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         const trigger = row.querySelector<HTMLButtonElement>('[data-project-details-actions]');
         if (trigger) trigger.setAttribute('aria-label', `Row actions for ${row.querySelector('dt')?.textContent?.trim() || `row ${index + 1}`}`);
       });
-      const add = root.querySelector<HTMLButtonElement>('[data-project-details-add]');
-      if (add) add.disabled = detailsSnapshot(root).rows.length >= 100;
+    };
+    const appendRailRowControls = (item: Element) => {
+      const template = document.querySelector<HTMLTemplateElement>('[data-project-rail-row-controls]');
+      if (template && !item.querySelector('[data-project-rail-row-actions]')) item.append(template.content.cloneNode(true));
+    };
+    document.querySelectorAll('[data-project-rail-details] > .project-rail__detail:has(> dt[data-dev-text-path])').forEach(appendRailRowControls);
+    const railRowTarget = (control: Element) => {
+      const documentKey = control.closest<HTMLElement>('[data-project-rail-details]')?.dataset.projectRailDetails;
+      const root = documentKey && document.querySelector<HTMLElement>(`[data-dev-project-details][data-dev-spacing-document="${CSS.escape(documentKey)}"]`);
+      const path = JSON.parse(control.closest('.project-rail__detail')?.querySelector<HTMLElement>('dt')?.dataset.devTextPath || '[]');
+      const row = root ? detailsSnapshot(root).rows[path.at(-2)] : undefined;
+      return root && row ? { root, row } : null;
     };
     const syncProjectRailDetails = (root: HTMLElement) => {
       const rail = document.querySelector<HTMLElement>('[data-project-rail-details]');
@@ -3759,9 +3765,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       if (document.querySelector('[data-dev-project-details]') !== root) return;
       const sectionPath = JSON.parse(root.dataset.devSpacingPath || '[]').slice(0, -1);
       const documentKey = root.dataset.devSpacingDocument || '';
-      const rows = readProjectDetailsRows(root)
-        .map((row, index) => ({ ...row, index }))
-        .filter((row) => Boolean(row.label || row.value));
+      const rows = readProjectDetailsRows(root).map((row, index) => ({ ...row, index }));
       detachSectionStates(rail);
       rail.replaceChildren(...rows.map((row) => {
         const item = document.createElement('div');
@@ -3774,9 +3778,51 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
           field.textContent = row[name];
           item.append(field);
         }
+        appendRailRowControls(item);
         return item;
       }));
       registerTextStates(rail);
+      rail.closest('[data-rail-block]')?.toggleAttribute('data-rail-empty', rows.length === 0);
+    };
+    const addProjectRailDetailsRow = (documentKey: string) => {
+      const existing = document.querySelector<HTMLElement>(`[data-dev-project-details][data-dev-spacing-document="${CSS.escape(documentKey)}"]`);
+      if (existing) { changeDetailsRows(existing, 'add', undefined, true); return; }
+      const zone = document.querySelector<HTMLElement>(`[data-dev-project-drop-zone][data-page-document="${CSS.escape(documentKey)}"]`);
+      const anchor = [...(zone?.children ?? [])].filter((child): child is HTMLElement => child instanceof HTMLElement && child.dataset.devSpacingDocument === documentKey).at(-1);
+      if (!anchor) return;
+      insertSectionAt(anchor, 'divider', { spacing: 'group' });
+      const built = insertSectionAt(anchor, 'projectDetails', { spacing: 'related' });
+      if (!built) return;
+      syncProjectRailDetails(built.root);
+      pageScope.frame(() => document.querySelector<HTMLElement>(`[data-project-rail-details="${CSS.escape(documentKey)}"] dd`)?.focus());
+    };
+    const detailsFieldKey = (field: HTMLElement, key: string) => {
+      if (key !== 'Enter' && key !== 'Backspace') return false;
+      const scope = field.closest<HTMLElement>('[data-dev-project-details], [data-project-rail-details]')!;
+      const railDocument = scope.dataset.projectRailDetails;
+      const root = railDocument === undefined ? scope : document.querySelector<HTMLElement>(`[data-dev-project-details][data-dev-spacing-document="${CSS.escape(railDocument)}"]`);
+      const fields = () => [...scope.querySelectorAll<HTMLElement>('dt, dd')];
+      const index = fields().indexOf(field);
+      const selection = window.getSelection();
+      if (key === 'Enter') {
+        const next = fields()[index + 1];
+        if (railDocument !== undefined && !next) addProjectRailDetailsRow(railDocument);
+        else {
+          if (next) next.focus();
+          else changeDetailsRows(scope, 'add');
+          if (document.activeElement !== field) selection?.selectAllChildren(document.activeElement!);
+        }
+        return true;
+      }
+      const count = fields().length;
+      if (!root || index < 0 || count <= 2 || field.parentElement!.textContent!.trim()) return false;
+      changeDetailsRows(root, 'remove', detailsSnapshot(root).rows[Math.floor(index / 2)], railDocument !== undefined);
+      const previous = fields()[Math.max(0, Math.floor(index / 2) * 2 - 1)];
+      if (fields().length === count || !previous) return true;
+      previous.focus();
+      selection?.selectAllChildren(previous);
+      selection?.collapseToEnd();
+      return true;
     };
     const restoreDetailsSnapshot = (root: HTMLElement, snapshot: DetailsSnapshot) => {
       const list = root.querySelector('dl');
@@ -3843,7 +3889,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       }
       const trigger = (root.querySelector<HTMLButtonElement>('[data-project-details-actions]') ?? document.querySelector<HTMLTemplateElement>('[data-project-details-trigger-template]')!.content.firstElementChild)!.cloneNode(true) as HTMLButtonElement;
       trigger.setAttribute('aria-expanded', 'false');
-      row.append(trigger);
+      row.append(trigger, document.querySelector<HTMLTemplateElement>('[data-details-seam-template]')!.content.cloneNode(true));
       return row;
     };
     const detailsMenuTemplate = document.querySelector<HTMLTemplateElement>('[data-project-details-menu-template]');
@@ -3858,7 +3904,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       if (returnFocus && target?.trigger.isConnected) target.trigger.focus();
     };
     pageScope.add(() => { closeDetailsMenu(); detailsMenu?.remove(); });
-    const changeDetailsRows = (root: HTMLElement, action: 'add' | 'up' | 'down' | 'remove', row?: HTMLElement) => {
+    const changeDetailsRows = (root: HTMLElement, action: 'add' | 'up' | 'down' | 'remove', row?: HTMLElement, fromRail = false) => {
       if (!isDevContentEditing() || actionsBusy || pageHistory.busy) return;
       const before = detailsSnapshot(root);
       const index = row ? before.rows.indexOf(row) : -1;
@@ -3873,7 +3919,8 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       if (!detailsBaselines.has(root)) detailsBaselines.set(root, before);
       if (action === 'add') {
         const added = createDetailsRow(root);
-        root.querySelector('dl')!.append(added);
+        if (row) row.after(added);
+        else root.querySelector('dl')!.append(added);
         syncProjectDetailsRowPaths(root);
         registerTextStates(added);
       } else if (action === 'remove') {
@@ -3892,8 +3939,13 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const label = action === 'add' ? 'Add detail' : action === 'remove' ? 'Remove detail' : 'Move detail';
       pageHistory.push({ label, undo: () => restore(before), redo: () => restore(after) });
       stageProjectDetailsRows(root);
-      if (action === 'add') after.rows.at(-1)?.querySelector<HTMLElement>('dt')?.focus();
-      else (action === 'remove' ? after.rows[Math.min(index, after.rows.length - 1)] : row)?.querySelector<HTMLButtonElement>('[data-project-details-actions]')?.focus();
+      const focusIndex = action === 'add' ? (row ? index + 1 : after.rows.length - 1) : action === 'remove' ? Math.min(index, after.rows.length - 1) : after.rows.indexOf(row!);
+      const focusRow = fromRail ? document.querySelectorAll('[data-project-rail-details] > .project-rail__detail')[focusIndex] : after.rows[focusIndex];
+      if (action === 'add') {
+        const label = focusRow?.querySelector<HTMLElement>('dt');
+        label?.focus();
+        if (label) window.getSelection()?.selectAllChildren(label);
+      } else focusRow?.querySelector<HTMLButtonElement>(fromRail ? '[data-project-rail-row-actions]' : '[data-project-details-actions]')?.focus();
     };
     document.addEventListener('click', (event) => {
       if (!isDevContentEditing() || actionsBusy || pageHistory.busy) return;
@@ -3902,16 +3954,29 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const item = target.closest<HTMLButtonElement>('[data-details-row-action]');
       if (item && detailsMenu?.contains(item) && detailsMenuTarget) {
         event.preventDefault();
-        if (!item.disabled) changeDetailsRows(detailsMenuTarget.root, item.dataset.detailsRowAction as 'up' | 'down' | 'remove', detailsMenuTarget.row);
+        if (!item.disabled) changeDetailsRows(detailsMenuTarget.root, item.dataset.detailsRowAction as 'add' | 'up' | 'down' | 'remove', detailsMenuTarget.row, Boolean(detailsMenuTarget.trigger.closest('[data-project-rail-details]')));
         return;
       }
-      const root = target.closest<HTMLElement>('[data-dev-project-details]');
-      if (!root) return;
-      if (target.closest('[data-project-details-add]')) {
-        event.preventDefault(); changeDetailsRows(root, 'add'); return;
+      const railAdd = target.closest<HTMLElement>('[data-project-rail-details-add]');
+      const railDocument = railAdd?.closest<HTMLElement>('[data-rail-block]')?.querySelector<HTMLElement>('[data-project-rail-details]')?.dataset.projectRailDetails;
+      if (railAdd && railDocument) {
+        event.preventDefault(); addProjectRailDetailsRow(railDocument); return;
       }
-      const trigger = target.closest<HTMLButtonElement>('[data-project-details-actions]');
-      const row = trigger?.closest<HTMLElement>('[data-project-details-row]');
+      const railControl = target.closest<HTMLButtonElement>('[data-project-rail-details] :is([data-details-insert], [data-project-rail-row-actions])');
+      const railTarget = railControl && railRowTarget(railControl);
+      if (railControl?.hasAttribute('data-details-insert')) {
+        event.preventDefault();
+        if (railTarget) changeDetailsRows(railTarget.root, 'add', railTarget.row, true);
+        return;
+      }
+      const root = railTarget?.root ?? target.closest<HTMLElement>('[data-dev-project-details]');
+      if (!root) return;
+      const seam = target.closest('[data-details-insert]');
+      if (seam) {
+        event.preventDefault(); changeDetailsRows(root, 'add', seam.closest<HTMLElement>('[data-project-details-row]') ?? undefined); return;
+      }
+      const trigger = railTarget ? railControl : target.closest<HTMLButtonElement>('[data-project-details-actions]');
+      const row = railTarget?.row ?? trigger?.closest<HTMLElement>('[data-project-details-row]');
       if (!trigger || !row || !detailsMenu) return;
       event.preventDefault();
       if (detailsMenuTarget?.trigger === trigger) { closeDetailsMenu(true); return; }
@@ -3920,7 +3985,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const rows = detailsSnapshot(root).rows;
       detailsMenu.querySelectorAll<HTMLButtonElement>('[data-details-row-action]').forEach((button) => {
         const action = button.dataset.detailsRowAction;
-        button.disabled = action === 'up' ? rows[0] === row : action === 'down' ? rows.at(-1) === row : rows.length <= 1;
+        button.disabled = action === 'add' ? rows.length >= 100 : action === 'up' ? rows[0] === row : action === 'down' ? rows.at(-1) === row : rows.length <= 1;
       });
       detailsMenuTarget = { root, row, trigger };
       trigger.setAttribute('aria-expanded', 'true');

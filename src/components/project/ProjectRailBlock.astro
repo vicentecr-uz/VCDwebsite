@@ -1,5 +1,9 @@
 ---
 import Button from '../ui/Button.astro';
+import plusIcon from 'lucide-static/icons/plus.svg?raw';
+import ellipsisIcon from 'lucide-static/icons/ellipsis.svg?raw';
+import DetailsSeam from './DetailsSeam.astro';
+import { sizeIcon } from '../../lib/icons';
 import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
 import { isSectionNavGroup, type SectionNavItem } from '../../lib/projectOutline';
 
@@ -65,6 +69,22 @@ const empty = (type === 'projectContributions' && context.details.length === 0)
         </div>
       ))}
     </dl>
+  )}
+  {type === 'projectContributions' && editable && context.documentKey && (
+    <Fragment>
+      <Button
+        emphasis="ghost"
+        align="start"
+        label="Add row"
+        class="project-rail__details-add"
+        data-project-rail-details-add
+        data-dev-mode-only
+      ><span slot="icon" aria-hidden="true" set:html={sizeIcon(plusIcon, 16)} /></Button>
+      <template data-project-rail-row-controls>
+        <Button label="" emphasis="ghost" class="project-rail__row-actions" data-project-rail-row-actions data-dev-mode-only aria-label="Row actions" aria-haspopup="menu" aria-expanded="false"><span slot="icon" aria-hidden="true" set:html={sizeIcon(ellipsisIcon, 16)} /></Button>
+        <DetailsSeam />
+      </template>
+    </Fragment>
   )}
   {type === 'projectOutline' && (
     <nav
