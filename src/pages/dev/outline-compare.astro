@@ -16,9 +16,10 @@ const luminance = (hex: string) => {
   return (0.2126 * (value >> 16) + 0.7152 * ((value >> 8) & 255) + 0.0722 * (value & 255)) / 255;
 };
 const gradient = { src: '', bg: 'linear-gradient(90deg, #000 0%, #fff 100%)' };
+const photo = (name: string) => ({ src: projectImageTier(name, 'preview'), bg: '#808080' });
 const sets = {
-  dark: [...covers.filter((cover) => luminance(cover.bg) >= 0.5).slice(0, 2), { src: '', bg: '#f5f5f7' }, gradient],
-  light: [...covers.filter((cover) => luminance(cover.bg) < 0.5).slice(0, 2), { src: '', bg: '#000000' }, { src: '', bg: '#2a2a2a' }, gradient].slice(0, 4),
+  dark: [photo('Good Home Tools Range Landscape 5.jpg'), photo('IMG_3532.JPG'), ...covers.filter((cover) => luminance(cover.bg) >= 0.5).slice(0, 1), gradient],
+  light: [photo('IMG_2342.jpeg'), photo('558BD7B1-54A2-4751-8107-9394138B59E3_1_105_c-2.jpeg'), ...covers.filter((cover) => luminance(cover.bg) < 0.5).slice(0, 1), gradient],
 };
 ---
 
