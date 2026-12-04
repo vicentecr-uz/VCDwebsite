@@ -11,7 +11,6 @@ export const buildProjectListSection = (id, spacing) => ({
   spacing,
 });
 
-/** Returns an error message, or '' when `projects` is a duplicate-free array of known slugs. */
 export function projectListError(projects, knownSlugs) {
   if (!Array.isArray(projects) || projects.some((slug) => typeof slug !== 'string' || !slug)) {
     return 'A project list must be an array of project slugs.';
@@ -21,11 +20,6 @@ export function projectListError(projects, knownSlugs) {
   return '';
 }
 
-/**
- * The one membership edit: move `slug` out of list `from` (null = not in any list)
- * and into list `to` (null = remove) at `index` (default end). Returns a new
- * { [listId]: slugs } map; from === to reorders. Lists own their ordered slugs.
- */
 export function moveProject(lists, slug, from, to, index = Infinity) {
   const next = Object.fromEntries(Object.entries(lists).map(([id, projects]) => [id, [...projects]]));
   if (from !== null && next[from]) next[from] = next[from].filter((entry) => entry !== slug);

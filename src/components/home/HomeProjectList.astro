@@ -30,7 +30,6 @@ const stageSlug = documentKey
   : undefined;
 const headingId = `home-list-${contentId ?? grid}`;
 const dev = import.meta.env.DEV;
-// An empty owned list is an Edit-mode affordance only: View mode and production render nothing.
 const hiddenEmpty = Boolean(projects) && !entries.length;
 if (hiddenEmpty && !dev) return;
 const rowTemplate = '__template__';

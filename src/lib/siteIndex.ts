@@ -18,7 +18,6 @@ export function siteIndexEntries(grid: SiteIndexGrid): SiteIndexEntry[] {
     : []);
 }
 
-/** An owned list resolves its `projects` in order; a legacy list (no `projects`) is its whole grid. */
 export function siteIndexListEntries(list: { grid: SiteIndexGrid; projects?: string[] }): SiteIndexEntry[] {
   if (!list.projects) return siteIndexEntries(list.grid);
   const other = GRIDS.find((grid) => grid !== list.grid)!;
@@ -27,7 +26,6 @@ export function siteIndexListEntries(list: { grid: SiteIndexGrid; projects?: str
   return list.projects.flatMap((slug) => own.get(slug) ?? fallback.get(slug) ?? []);
 }
 
-/** Stage entries: every list of a page in page order, each project once. */
 export function siteIndexPageEntries(sections: Array<{ type: string; grid?: unknown; projects?: unknown }>): SiteIndexEntry[] {
   return [...new Map(sections
     .filter((section) => section.type === 'projectList')
