@@ -142,7 +142,6 @@ const projectSchema = document.extend({
   page: z.enum(standalonePages.map(({ key }) => key) as [string, ...string[]]).optional(),
   status: z.enum(['published', 'draft', 'teaser']).optional(),
   listings: z.record(text, listing).optional(),
-  scrollFinale: z.boolean().optional(),
   rail: z.array(sectionBase).optional(),
   railTrailingSpacing: responsive(text).optional(),
 });

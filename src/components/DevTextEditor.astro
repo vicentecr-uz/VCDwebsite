@@ -3783,8 +3783,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const existing = document.querySelector<HTMLElement>(`[data-dev-project-details][data-dev-spacing-document="${CSS.escape(documentKey)}"]`);
       if (existing) { changeDetailsRows(existing, 'add'); return; }
       const zone = document.querySelector<HTMLElement>(`[data-dev-project-drop-zone][data-page-document="${CSS.escape(documentKey)}"]`);
-      const anchor = zone?.querySelector<HTMLElement>(':scope > [data-project-scroll-finale-role="fade"]')
-        ?? [...(zone?.children ?? [])].filter((child): child is HTMLElement => child instanceof HTMLElement && child.dataset.devSpacingDocument === documentKey).at(-1);
+      const anchor = [...(zone?.children ?? [])].filter((child): child is HTMLElement => child instanceof HTMLElement && child.dataset.devSpacingDocument === documentKey).at(-1);
       if (!anchor) return;
       insertSectionAt(anchor, 'divider', { spacing: 'group' });
       const built = insertSectionAt(anchor, 'projectDetails', { spacing: 'related' });
