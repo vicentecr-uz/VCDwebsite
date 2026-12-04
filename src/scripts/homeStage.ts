@@ -33,6 +33,7 @@ const SCROLL_HOVER_MS = 120;
 const FOCUS_HANDOFF_PX = 16;
 const FOCUS_HYSTERESIS_PX = 8;
 const SCROLL_END_MS = 150;
+const FOCUS_ENGAGE_PX = 48;
 
 let mounted: HomeStageController | null = null;
 
@@ -79,6 +80,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   let previousAt = performance.now();
   let velocity = 0;
   let stuck = false;
+  let focusEngaged = false;
   let spring: CushionState = { y: 0, v: 0 };
   let springFrame = 0;
   let springAt = 0;
@@ -394,7 +396,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   };
 
   const autoAdvancePaused = () =>
-    !desktop.matches || reducedMotion.matches || document.hidden || pinned !== null
+    (!desktop.matches && focusEngaged) || reducedMotion.matches || document.hidden || pinned !== null
     || pointerInRail || pointerInStage || focusInRail;
 
   const restartAutoAdvance = () => {
@@ -461,8 +463,17 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     stuck = nowStuck;
   };
 
+  const syncEngaged = () => {
+    const engaged = !desktop.matches && stickyTop() <= FOCUS_ENGAGE_PX;
+    if (engaged === focusEngaged) return engaged;
+    focusEngaged = engaged;
+    root.toggleAttribute('data-stage-focus', engaged);
+    if (!engaged) restartAutoAdvance();
+    return engaged;
+  };
+
   const syncFocus = (instant = false) => {
-    if (desktop.matches || !frame) return;
+    if (!syncEngaged() || !frame) return;
     const list = rows();
     if (!list.length) return;
     const handoffY = frame.getBoundingClientRect().bottom - spring.y + FOCUS_HANDOFF_PX;

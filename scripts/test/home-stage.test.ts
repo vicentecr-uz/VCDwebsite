@@ -245,6 +245,27 @@ test('below the desktop breakpoint the row under the stage drives it', () => {
   expect(stage.activeSlug).toBe('sabi-input');
 });
 
+test('below the desktop breakpoint the stage rotates until it nears the top, then the row under it takes over', () => {
+  const { win, root, rows } = fixture({ desktop: false });
+  const sticky = root.querySelector<HTMLElement>('[data-home-stage]')!;
+  let stickyTop = 320;
+  sticky.getBoundingClientRect = () => ({ top: stickyTop, bottom: stickyTop + 240, height: 240 }) as DOMRect;
+  rows.forEach((row, index) => {
+    row.getBoundingClientRect = () => ({ top: 150 + index * 44, height: 44 }) as DOMRect;
+  });
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  expect(stage.activeSlug).toBe('tapico');
+  expect(root.hasAttribute('data-stage-focus')).toBe(false);
+  win.dispatchEvent(new win.Event('resize') as never);
+  expect(stage.activeSlug).toBe('tapico');
+
+  stickyTop = 0;
+  win.dispatchEvent(new win.Event('resize') as never);
+  expect(root.hasAttribute('data-stage-focus')).toBe(true);
+  expect(stage.activeSlug).toBe('sabi-input');
+});
+
 test('refresh re-reads the stage media of the active slide', async () => {
   const { root } = fixture();
   const stage = mountHomeStage(root);
