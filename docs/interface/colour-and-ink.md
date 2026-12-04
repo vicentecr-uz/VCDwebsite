@@ -6,6 +6,10 @@ Read when choosing colour or rule tokens, styling links, or showing an editable 
 
 Use `--sys-color-srf` for every surface meant to read as the page: page background, `.site-header__bg`, nav panel, and menu backdrop. Never give one of these stacked surfaces a literal white; they must move together when the ground changes.
 
+## Accent
+
+The accent is a strong orange, `#E35F26`. Use it sparingly, only where a moment genuinely needs to stand out; default UI and dev chrome stay in ink. It is not tokenised yet: add it to `global.css` as a palette and `sys` token the first time it ships.
+
 ## Ground and ink
 
 Choose text and rule tokens by purpose using [Colour roles](../colour-roles.md): primary reading, readable supporting content, or readable optional metadata. Text and decorative rules have separate contrast requirements.
