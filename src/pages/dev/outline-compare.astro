@@ -19,7 +19,7 @@ const gradient = { src: '', bg: 'linear-gradient(90deg, #000 0%, #fff 100%)' };
 const photo = (name: string) => ({ src: projectImageTier(name, 'preview'), bg: '#808080' });
 const sets = {
   dark: [photo('Good Home Tools Range Landscape 5.jpg'), photo('IMG_3532.JPG'), ...covers.filter((cover) => luminance(cover.bg) >= 0.5).slice(0, 1), gradient],
-  light: [photo('IMG_2342.jpeg'), photo('558BD7B1-54A2-4751-8107-9394138B59E3_1_105_c-2.jpeg'), ...covers.filter((cover) => luminance(cover.bg) < 0.5).slice(0, 1), gradient],
+  light: [photo('IMG_2342.jpeg'), photo('558BD7B1-54A2-4751-8107-9394138B59E3_1_105_c-2.jpeg'), ...covers.filter((cover) => luminance(cover.bg) < 0.5).slice(0, 1), photo('IMG_3532.JPG'), gradient],
 };
 ---
 
@@ -37,7 +37,11 @@ const sets = {
     <section class="oc__result" data-oc-result hidden>
       <div class="oc__grid" data-oc-final></div>
       <pre data-oc-css></pre>
-      <button type="button" class="oc__undo" data-oc-restart>Restart</button>
+      <div class="oc__actions">
+        <button type="button" class="oc__undo" data-oc-redo="dark">Redo dark</button>
+        <button type="button" class="oc__undo" data-oc-redo="light">Redo light</button>
+        <button type="button" class="oc__undo" data-oc-restart>Restart</button>
+      </div>
     </section>
   </div>
 </Layout>
@@ -130,7 +134,8 @@ const sets = {
     }
     const challenger = step.pool[step.next];
     const pairing = step.flip ? [challenger, step.champion] : [step.champion, challenger];
-    sides.forEach((side, index) => side.replaceChildren(...sets[step.round].map((cover) => tile(cover, [pairing[index]]))));
+    const others = ROUNDS.filter((round) => round !== step.round).map((round) => state.winners[round]).filter((winner): winner is Candidate => Boolean(winner));
+    sides.forEach((side, index) => side.replaceChildren(...sets[step.round].map((cover) => tile(cover, [...others, pairing[index]]))));
   };
 
   const advance = (winner: Candidate) => {
@@ -144,7 +149,7 @@ const sets = {
       state.current = startStage(step.round, 'strength', winner);
     } else {
       state.winners[step.round] = winner;
-      const following = ROUNDS[ROUNDS.indexOf(step.round) + 1];
+      const following = ROUNDS.find((round) => !state.winners[round]);
       state.current = following ? startStage(following, 'mode') : null;
     }
     render();
@@ -172,6 +177,13 @@ const sets = {
     render();
   };
   root.querySelectorAll('[data-oc-undo]').forEach((button) => button.addEventListener('click', undo));
+  root.querySelectorAll<HTMLButtonElement>('[data-oc-redo]').forEach((button) => button.addEventListener('click', () => {
+    const round = button.dataset.ocRedo as Round;
+    delete state.winners[round];
+    state.done -= modesOf(round).length - 1 + 4;
+    state.current = startStage(round, 'mode');
+    render();
+  }));
   root.querySelector('[data-oc-restart]')!.addEventListener('click', () => { state = fresh(); render(); });
   render();
 </script>
@@ -265,6 +277,11 @@ const sets = {
     border-radius: inherit;
     corner-shape: inherit;
     pointer-events: none;
+  }
+  .oc__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .oc__result pre {
     white-space: pre-wrap;
