@@ -38,19 +38,14 @@ export function dropZoneRect(zone: HTMLElement): DOMRect {
 
 export function getDropZone(documentKey?: string): HTMLElement | null {
   const zones = [...document.querySelectorAll<HTMLElement>('[data-dev-project-drop-zone]')];
-  const isExposed = (zone: HTMLElement) => {
-    if (zone.hidden || zone.closest('[hidden], [inert]')) return false;
-    return true;
-  };
+  const primary = zones.filter((zone) => zone.dataset.devDropZoneSecondary === undefined);
   if (documentKey) {
+    const exact = zones.find((zone) => zone.dataset.pageDocument === documentKey);
+    if (exact) return exact;
     const escapedKey = documentKey.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
-    const explicit = zones.find((zone) => (
-      zone.dataset.pageDocument === documentKey
-      || zone.querySelector(`[data-dev-spacing-document="${escapedKey}"], [data-dev-text-document="${escapedKey}"]`)
-    ));
-    return explicit ?? null;
+    return primary.find((zone) => zone.querySelector(`[data-dev-spacing-document="${escapedKey}"], [data-dev-text-document="${escapedKey}"]`)) ?? null;
   }
-  return zones.find(isExposed) ?? null;
+  return primary.find((zone) => !zone.hidden && !zone.closest('[hidden], [inert]')) ?? null;
 }
 
 /** One outermost root element per section index in the drop zone. */
@@ -145,11 +140,16 @@ export function buildIndexMapFromOrder(order: number[]): Record<number, number> 
 export function remapSectionPaths(indexMap: Record<number, number>, documentKey?: string) {
   const zone = getDropZone(documentKey);
   if (!zone) return;
-  const nodes = zone.querySelectorAll<HTMLElement>(DEV_PATH_ATTRS.map((attr) => `[${attr}]`).join(','));
+  const nodes = new Set([
+    ...zone.querySelectorAll<HTMLElement>(DEV_PATH_ATTRS.map((attr) => `[${attr}]`).join(',')),
+    ...(documentKey ? [...document.querySelectorAll<HTMLElement>('[data-dev-text-document][data-dev-text-path]')]
+      .filter((el) => el.dataset.devTextDocument === documentKey) : []),
+  ]);
   nodes.forEach((el) => {
     DEV_PATH_ATTRS.forEach((attr) => {
       const raw = el.getAttribute(attr);
       if (!raw) return;
+      if (documentKey && attr === 'data-dev-text-path' && el.dataset?.devTextDocument && el.dataset.devTextDocument !== documentKey) return;
       try {
         const path = JSON.parse(raw) as Array<string | number>;
         if (!Array.isArray(path)) return;

@@ -1,0 +1,108 @@
+---
+import Button from '../ui/Button.astro';
+import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
+import { isSectionNavGroup, type SectionNavItem } from '../../lib/projectOutline';
+
+export type ProjectRailContext = {
+  documentKey?: string;
+  title: string;
+  dateLabel?: string;
+  description?: string;
+  details: Array<{ label: string; value: string; index: number }>;
+  detailSectionIndex?: number;
+  outline: SectionNavItem[];
+  editableOutline: boolean;
+};
+
+interface Props {
+  type: 'projectTitle' | 'projectDescription' | 'projectContributions' | 'projectOutline';
+  context: ProjectRailContext;
+  documentKey?: string;
+  sectionPath?: Array<string | number>;
+  spacing?: ProjectStackSpacing;
+  contentId?: string;
+}
+
+const { type, context, documentKey, sectionPath, spacing = 'group', contentId } = Astro.props;
+const editable = import.meta.env.DEV;
+const textAttrs = (path: Array<string | number>) => editable && context.documentKey
+  ? {
+      'data-dev-text-document': context.documentKey,
+      'data-dev-text-path': JSON.stringify(path),
+      'data-dev-text-kind': 'text',
+    }
+  : undefined;
+const editableDetails = editable && context.documentKey && context.detailSectionIndex !== undefined;
+const empty = (type === 'projectContributions' && context.details.length === 0)
+  || (type === 'projectOutline' && context.outline.length === 0 && !context.editableOutline);
+---
+
+<section
+  class:list={['project-block', 'project-rail-block', projectStackClass(spacing)]}
+  {...(spacingDevAttrs(documentKey, sectionPath, spacing, { contentId }) ?? {})}
+  data-dev-section-deletable={editable && documentKey ? type : undefined}
+  data-rail-empty={empty ? '' : undefined}
+>
+  {type === 'projectTitle' && (
+    <Fragment>
+      <h1 class="project-rail__title" data-site-title {...textAttrs(['title'])}>{context.title}</h1>
+      {context.dateLabel && <p class="project-rail__date">{context.dateLabel}</p>}
+    </Fragment>
+  )}
+  {type === 'projectDescription' && (
+    <p class="project-rail__description" {...textAttrs(['description'])}>{context.description ?? ''}</p>
+  )}
+  {type === 'projectContributions' && (
+    <dl
+      class="project-rail__details"
+      data-project-rail-details={editableDetails ? context.documentKey : undefined}
+    >
+      {context.details.map((row) => (
+        <div class="project-rail__detail">
+          <dt {...(editableDetails ? textAttrs(['sections', context.detailSectionIndex!, 'rows', row.index, 'label']) : {})}>{row.label}</dt>
+          <dd {...(editableDetails ? textAttrs(['sections', context.detailSectionIndex!, 'rows', row.index, 'value']) : {})}>{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )}
+  {type === 'projectOutline' && (
+    <nav
+      class="project-rail__outline"
+      aria-label="On this page"
+      data-site-outline
+      data-outline-empty={context.outline.length === 0 ? '' : undefined}
+    >
+      <ul class="site-outline__list" data-site-outline-list hidden={context.outline.length === 0}>
+        {context.outline.map((item) => (
+          isSectionNavGroup(item) ? (
+            <li data-section-nav-group data-outline-id={item.id} data-outline-kind="group" data-nav-anchor={item.anchor} data-nav-label={item.label}>
+              <a class="site-outline__link" href={item.anchor ? `#${item.anchor}` : undefined}>{item.label}</a>
+              <ul class="site-outline__children">
+                {item.children.map((link) => (
+                  <li data-section-nav-link data-nav-id={link.id} data-outline-id={link.outlineId || link.id} data-outline-kind="section" data-nav-label={link.label}>
+                    <a class="site-outline__link" href={`#${link.id}`}>{link.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ) : (
+            <li data-section-nav-link data-nav-id={item.id} data-outline-id={item.outlineId || item.id} data-outline-kind="section" data-nav-label={item.label}>
+              <a class="site-outline__link" href={`#${item.id}`}>{item.label}</a>
+            </li>
+          )
+        ))}
+      </ul>
+      {context.editableOutline && (
+        <Button
+          emphasis="ghost"
+          label="Edit sections"
+          class="project-rail__outline-edit"
+          data-section-nav-edit
+          data-dev-mode-only
+          aria-pressed="false"
+          hidden
+        />
+      )}
+    </nav>
+  )}
+</section>

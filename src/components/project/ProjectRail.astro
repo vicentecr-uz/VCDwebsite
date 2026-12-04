@@ -1,119 +1,45 @@
 ---
 import SiteMasthead from '../site/SiteMasthead.astro';
-import Button from '../ui/Button.astro';
-import { isSectionNavGroup, type SectionNavItem } from '../../lib/projectOutline';
+import ProjectSections from './ProjectSections.astro';
+import ProjectRailBlock, { type ProjectRailContext } from './ProjectRailBlock.astro';
+import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
+import { RAIL_SECTION_TYPES, RAIL_SINGLETON_TYPES } from '../../lib/projectRail.mjs';
 
 interface Props {
-  title: string;
-  titleAttrs?: Record<string, string>;
-  dateLabel?: string;
-  description?: string;
-  descriptionAttrs?: Record<string, string>;
-  details?: Array<{ label: string; value: string; index?: number }>;
+  context: ProjectRailContext;
   documentKey?: string;
-  detailSectionIndex?: number;
-  outline?: SectionNavItem[];
-  editableOutline?: boolean;
+  sections: Array<Record<string, unknown>>;
+  trailingSpacing?: ProjectStackSpacing;
 }
 
-const {
-  title,
-  titleAttrs,
-  dateLabel,
-  description,
-  descriptionAttrs,
-  details = [],
-  documentKey,
-  detailSectionIndex,
-  outline = [],
-  editableOutline = false,
-} = Astro.props;
-
-const editableDetails = Boolean(documentKey && detailSectionIndex !== undefined);
-const detailFieldAttrs = (rowIndex: number, field: 'label' | 'value') => editableDetails
-  ? {
-      'data-dev-text-document': documentKey!,
-      'data-dev-text-path': JSON.stringify(['sections', detailSectionIndex, 'rows', rowIndex, field]),
-      'data-dev-text-kind': 'text',
-    }
-  : undefined;
+const { context, documentKey = '', sections, trailingSpacing = 'none' } = Astro.props;
+const editable = import.meta.env.DEV && Boolean(documentKey);
 ---
 
 <header class="project-rail">
   <SiteMasthead href="/" />
   <div class="site-rail-body project-rail__body" data-site-rail-body>
     <div class="project-rail__scroll site-scroll-fade">
-      <div class="project-rail__summary">
-        <h1 class="project-rail__title" data-site-title {...titleAttrs}>{title}</h1>
-        {dateLabel && <p class="project-rail__date">{dateLabel}</p>}
-        {(description || descriptionAttrs) && (
-          <p class="project-rail__description" {...descriptionAttrs}>{description ?? ''}</p>
-        )}
+      <div
+        class="project-rail__stack"
+        data-dev-project-drop-zone={editable ? '' : undefined}
+        data-dev-drop-zone-secondary={editable ? '' : undefined}
+        data-page-document={editable ? documentKey : undefined}
+        data-dev-section-types={editable ? RAIL_SECTION_TYPES.join(' ') : undefined}
+      >
+        <ProjectSections documentKey={documentKey} sections={sections} railContext={context} />
+        <div
+          class:list={[projectStackClass(trailingSpacing)]}
+          {...(spacingDevAttrs(documentKey, ['sections', sections.length], trailingSpacing, { writePath: ['trailingSpacing'] }) ?? {})}
+        />
       </div>
-
-      {details.length > 0 && <hr class="project-rail__rule" />}
-      {details.length > 0 && (
-        <dl
-          class="project-rail__details"
-          data-project-rail-details={editableDetails ? documentKey : undefined}
-          data-project-rail-details-section={editableDetails ? String(detailSectionIndex) : undefined}
-        >
-          {details.map((row, index) => {
-            const rowIndex = row.index ?? index;
-            return (
-              <div class="project-rail__detail">
-                <dt {...detailFieldAttrs(rowIndex, 'label')}>{row.label}</dt>
-                <dd {...detailFieldAttrs(rowIndex, 'value')}>{row.value}</dd>
-              </div>
-            );
-          })}
-        </dl>
-      )}
-
-      {(outline.length > 0 || editableOutline) && <hr class="project-rail__rule" />}
-      {(outline.length > 0 || editableOutline) && (
-        <nav
-          class="project-rail__outline"
-          aria-label="On this page"
-          data-site-outline
-          data-outline-empty={outline.length === 0 ? '' : undefined}
-          hidden={!editableOutline && outline.length === 0}
-        >
-          <ul class="site-outline__list" data-site-outline-list hidden={outline.length === 0}>
-            {outline.map((item) => (
-              isSectionNavGroup(item) ? (
-                <li data-section-nav-group data-outline-id={item.id} data-outline-kind="group" data-nav-anchor={item.anchor} data-nav-label={item.label}>
-                  <a class="site-outline__link" href={item.anchor ? `#${item.anchor}` : undefined}>{item.label}</a>
-                  <ul class="site-outline__children">
-                    {item.children.map((link) => (
-                      <li data-section-nav-link data-nav-id={link.id} data-outline-id={link.outlineId || link.id} data-outline-kind="section" data-nav-label={link.label}>
-                        <a class="site-outline__link" href={`#${link.id}`}>{link.label}</a>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ) : (
-                <li data-section-nav-link data-nav-id={item.id} data-outline-id={item.outlineId || item.id} data-outline-kind="section" data-nav-label={item.label}>
-                  <a class="site-outline__link" href={`#${item.id}`}>{item.label}</a>
-                </li>
-              )
-            ))}
-          </ul>
-          {editableOutline && (
-            <Button
-              emphasis="ghost"
-              label="Edit sections"
-              class="project-rail__outline-edit"
-              data-section-nav-edit
-              data-dev-mode-only
-              aria-pressed="false"
-              hidden
-            />
-          )}
-        </nav>
-      )}
     </div>
   </div>
+  {editable && RAIL_SINGLETON_TYPES.map((type) => (
+    <template data-rail-block-template={type}>
+      <ProjectRailBlock type={type as never} context={context} />
+    </template>
+  ))}
 </header>
 
 
@@ -178,7 +104,6 @@ const detailFieldAttrs = (rowIndex: number, field: 'label' | 'value') => editabl
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: var(--space-group);
     min-height: 0;
     margin: calc(-1 * var(--project-rail-bleed));
     padding: var(--project-rail-bleed);
@@ -191,16 +116,22 @@ const detailFieldAttrs = (rowIndex: number, field: 'label' | 'value') => editabl
     display: none;
   }
 
-  .project-rail__rule {
-    flex: none;
-    height: 1px;
-    margin: 0;
-    border: 0;
-    background: var(--site-hairline);
+  .is-dev-mode .project-rail__scroll {
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
-  .project-rail__rule:has(+ [hidden]),
-  html:not(.is-dev-mode) .project-rail__rule:has(+ [data-outline-empty]) {
+  .is-dev-mode .project-rail__body:is(:hover, :focus-within) {
+    z-index: 26;
+  }
+
+  .project-rail .project-divider > hr {
+    border-top-color: var(--site-hairline);
+  }
+
+  :is(html:not(.is-dev-mode), .project-rail__stack:not([data-page-document])) .project-rail-block:is([data-rail-empty], :has(> .project-rail__description:empty), :has(> .project-rail__outline[data-outline-empty])),
+  :is(html:not(.is-dev-mode), .project-rail__stack:not([data-page-document])) .project-divider:has(+ .project-rail-block:is([data-rail-empty], :has(> .project-rail__description:empty), :has(> .project-rail__outline[data-outline-empty]))) {
     display: none;
   }
 
@@ -221,12 +152,8 @@ const detailFieldAttrs = (rowIndex: number, field: 'label' | 'value') => editabl
   }
 
   .project-rail__description {
-    margin: var(--space-unit) 0 0;
+    margin: 0;
     text-wrap: pretty;
-  }
-
-  html:not(.is-dev-mode) .project-rail__description:empty {
-    display: none;
   }
 
   .is-dev-mode .project-rail__description,
@@ -272,10 +199,6 @@ const detailFieldAttrs = (rowIndex: number, field: 'label' | 'value') => editabl
   .project-rail__detail dd {
     margin: 0;
     font-variant-numeric: tabular-nums;
-  }
-
-  html:not(.is-dev-mode) .project-rail__outline[data-outline-empty] {
-    display: none;
   }
 
   .project-rail__outline-edit {

@@ -420,7 +420,51 @@ import SelectField from '../ui/EditorSelectField.astro';
       if (saving) return;
       void historyScope?.undo().catch(reportHistoryError);
     };
+    const outlineLabelEntry = (link: HTMLElement) => {
+      const row = link.closest<HTMLElement>('[data-outline-id]');
+      return getDevSectionOutline().find((entry) => entry.id === row?.dataset.outlineId && entry.kind === row?.dataset.outlineKind);
+    };
+    const syncOutlineLabels = () => {
+      const editable = document.documentElement.classList.contains('is-dev-mode') && !isActive();
+      outlineList?.querySelectorAll<HTMLElement>('.site-outline__link').forEach((link) => {
+        link.toggleAttribute('data-dev-outline-label', editable);
+        if (editable) link.setAttribute('contenteditable', 'plaintext-only');
+        else link.removeAttribute('contenteditable');
+        if (editable) link.setAttribute('spellcheck', 'true');
+        else link.removeAttribute('spellcheck');
+      });
+    };
+    const commitOutlineLabel = (link: HTMLElement) => {
+      const entry = outlineLabelEntry(link);
+      const block = entry && blocks().find((candidate) => candidate.id === outlineAnchorId(entry));
+      if (entry && block) {
+        const previous = activeBlock;
+        activeBlock = block;
+        changeMarker(entry.kind === 'group' ? 'group' : 'section', true, (link.textContent ?? '').replace(/\s+/g, ' ').slice(0, 120));
+        activeBlock = previous;
+      }
+      syncDevSectionOutlineSidebar();
+      renderSelection();
+    };
+    outlineList?.addEventListener('click', (event) => {
+      if (!(event.target as Element).closest('[data-dev-outline-label]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, { capture: true, signal });
+    outlineList?.addEventListener('keydown', (event) => {
+      const link = (event.target as Element).closest<HTMLElement>('[data-dev-outline-label]');
+      if (!link || event.isComposing) return;
+      if (event.key === 'Escape') link.textContent = outlineLabelEntry(link)?.label ?? link.textContent;
+      if (event.key !== 'Enter' && event.key !== 'Escape') return;
+      event.preventDefault();
+      link.blur();
+    }, { signal });
+    outlineList?.addEventListener('focusout', (event) => {
+      const link = (event.target as Element).closest<HTMLElement>('[data-dev-outline-label]');
+      if (link) commitOutlineLabel(link);
+    }, { signal });
     const syncMode = () => {
+      syncOutlineLabels();
       if (isActive()) shell.hidden = false;
       document.documentElement.classList.toggle('is-section-nav-editing', isActive());
       if (isActive()) {
@@ -526,7 +570,7 @@ import SelectField from '../ui/EditorSelectField.astro';
       if (event.detail?.panel !== panel || !isActive()) return;
       window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-request', { detail: { active: false } }));
     }) as EventListener, { signal });
-    window.addEventListener('vcd:section-nav-sidebar-synced', () => { if (!syncing) renderSelection(false); }, { signal });
+    window.addEventListener('vcd:section-nav-sidebar-synced', () => { syncOutlineLabels(); if (!syncing) renderSelection(false); }, { signal });
     window.addEventListener('vcd:dev-save-state', ((event: CustomEvent<{ saving: boolean }>) => {
       saving = event.detail.saving;
       panel.inert = saving;
@@ -546,6 +590,11 @@ import SelectField from '../ui/EditorSelectField.astro';
       panel.inert = false;
       if (dirty) revert();
       syncSelectableBlocks(false);
+      outlineList?.querySelectorAll<HTMLElement>('[data-dev-outline-label]').forEach((link) => {
+        link.removeAttribute('data-dev-outline-label');
+        link.removeAttribute('contenteditable');
+        link.removeAttribute('spellcheck');
+      });
       document.documentElement.classList.remove('is-section-nav-editing');
       blocks().forEach((block) => block.classList.remove('is-section-nav-active', 'is-section-nav-hover'));
     };

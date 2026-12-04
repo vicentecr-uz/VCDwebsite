@@ -248,6 +248,7 @@ test('client Divider insertion registers no text state, emits divider metadata a
     bindTextState() { throw new Error('Divider must not bind editable text'); },
     isDevContentEditing: () => true, mountDeleteButton() {}, syncPageTopSpacingControls() {}, updateActions() {},
     pageScope: { frame(callback: () => void) { callback(); } },
+    isRailSectionType: (type: string) => type.startsWith('project') && type !== 'projectDetails',
   };
   const commands = new Function('env', `with (env) { ${script} }`)(environment);
   const built = commands.insertSectionAt(anchor, 'divider');
@@ -270,6 +271,41 @@ test('client Divider insertion registers no text state, emits divider metadata a
   assert.equal(anchor.isConnected, true);
   assert.equal(deletableSections.length, 0);
   assert.equal(spacingStates.length, 0);
+});
+
+
+test('client rail block insertion clones its template into the rail document and registers its text', () => {
+  const dom = new Window(); const document = dom.document;
+  document.body.innerHTML = '<template data-rail-block-template="projectDescription"><section class="project-block project-rail-block"><p class="project-rail__description" data-dev-text-document="case" data-dev-text-path=\'["description"]\' data-dev-text-kind="text">Hi</p></section></template><section data-anchor data-dev-spacing-document="case:rail" data-dev-spacing-path=\'["sections",1,"spacing"]\'></section>';
+  const anchor = document.querySelector<HTMLElement>('[data-anchor]')!;
+  const inserts: any[] = [], textStates: any[] = [], registered: HTMLElement[] = [], events: any[] = [];
+  const start = source.indexOf('    const insertSectionAt =');
+  const end = source.indexOf('    splitBlockAtCaret =', start);
+  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end) + '\nreturn { insertSectionAt };');
+  const environment = {
+    document, HTMLElement: dom.HTMLElement, CustomEvent: dom.CustomEvent,
+    window: { dispatchEvent(event: CustomEvent) { events.push(event.detail); } },
+    spacingStates: [], textStates, deletableSections: [], pendingSectionInserts: inserts,
+    closeSectionMenus() {}, reindexDevPaths() {}, projectStackClassName: (spacing: string) => `project-stack--${spacing}`,
+    resolveProjectStackSpacing: (spacing: string) => ({ desktop: spacing, tablet: spacing, mobile: spacing }),
+    buildInsertedSection() { throw new Error('Rail blocks come from their template'); },
+    mountSpacingControl: (element: HTMLElement) => ({ element }), wireSectionAddMenu() {},
+    registerTextStates(root: HTMLElement) { registered.push(root); textStates.push({ element: root.querySelector('p') }); },
+    bindTextState() {}, isDevContentEditing: () => true, mountDeleteButton() {}, syncPageTopSpacingControls() {}, updateActions() {},
+    pageScope: { frame(callback: () => void) { callback(); } },
+    isRailSectionType: (type: string) => type === 'projectDescription',
+  };
+  const commands = new Function('env', `with (env) { ${script} }`)(environment);
+  const built = commands.insertSectionAt(anchor, 'projectDescription', { spacing: 'related' });
+  assert.equal(built.root.dataset.devSpacingDocument, 'case:rail');
+  assert.deepEqual(JSON.parse(built.root.dataset.devSpacingPath), ['sections', 1, 'spacing']);
+  assert.equal(built.root.dataset.devSectionDeletable, 'projectDescription');
+  assert.match(built.root.className, /project-rail-block project-stack--related/);
+  assert.equal(built.root.querySelector('p')?.dataset.devTextDocument, 'case');
+  assert.deepEqual(registered, [built.root]);
+  assert.equal(inserts[0].textStates.length, 1);
+  assert.match(inserts[0].sectionId, /^rail-description-/);
+  assert.equal(events[0].document, 'case:rail');
 });
 
 

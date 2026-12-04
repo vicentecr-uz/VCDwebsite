@@ -73,6 +73,13 @@ export const readPlainDomText = (node: HTMLElement): string => {
   return cleanText(clone.textContent ?? '');
 };
 
+export const clearBlankText = (node: HTMLElement, trim = false): boolean => {
+  const text = node.textContent ?? '';
+  if (!node.childNodes.length || (trim ? text.trim() : text)) return false;
+  node.replaceChildren();
+  return true;
+};
+
 export const escapeTextHtml = (value: string) => cleanText(value)
   .replaceAll('&', '&amp;')
   .replaceAll('<', '&lt;')

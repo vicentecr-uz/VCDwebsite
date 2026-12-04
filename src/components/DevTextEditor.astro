@@ -171,7 +171,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
   import { normalizeHref } from '../lib/normalizeHref.mjs';
   import { supportsProjectList } from '../lib/projectLists.mjs';
   import { editsRemovedMedia, sectionEditTarget, withDevEditTarget } from '../scripts/devEditTarget';
-  import { PARAGRAPH_PLACEHOLDER_ATTRIBUTE, paragraphTextWrap, refreshParagraphWrapping, normalizeTextWrap, serializeInlineHtml, readParagraphsValue, readPlainDomText, clipboardParagraphHtml, escapeTextHtml } from '../lib/devTextDom';
+  import { PARAGRAPH_PLACEHOLDER_ATTRIBUTE, paragraphTextWrap, refreshParagraphWrapping, normalizeTextWrap, serializeInlineHtml, readParagraphsValue, readPlainDomText, clipboardParagraphHtml, escapeTextHtml, clearBlankText } from '../lib/devTextDom';
   import { insertRightIndentTab, removeRightIndentTab, breakRightIndentTab } from '../lib/devTextRightTab';
   import { installHistoryShortcuts, pageHistory } from '../lib/devHistory';
   import {
@@ -189,6 +189,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     remapDevSectionOutlineId,
   } from '../scripts/devSectionOutlineSync';
   import { normalizeOutline, outlineAnchorId, type OutlineEntry } from '../lib/projectOutline';
+  import { RAIL_SINGLETON_TYPES } from '../lib/projectRail.mjs';
   import {
     buildIndexMapFromOrder,
     DEV_PATH_ATTRS,
@@ -261,7 +262,16 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     currentValue: number;
   }
 
-  type InsertableSectionType = 'divider' | 'bodyText' | 'quote' | 'sidenotes' | 'sectionTitle' | 'projectDetails' | 'award' | 'projectList' | 'image' | 'imageGrid' | 'imageCarousel';
+  type RailSectionType = 'projectTitle' | 'projectDescription' | 'projectContributions' | 'projectOutline';
+  type InsertableSectionType = 'divider' | 'bodyText' | 'quote' | 'sidenotes' | 'sectionTitle' | 'projectDetails' | 'award' | 'projectList' | 'image' | 'imageGrid' | 'imageCarousel' | RailSectionType;
+  const RAIL_SECTION_LABELS: Record<string, string> = {
+    divider: 'Divider',
+    projectTitle: 'Title',
+    projectDescription: 'Description',
+    projectContributions: 'Contributions',
+    projectOutline: 'On this page',
+  };
+  const isRailSectionType = (type: string | undefined): type is RailSectionType => (RAIL_SINGLETON_TYPES as string[]).includes(type ?? '');
 
   const cloneSpacing = (value: SpacingMap): SpacingMap => ({ ...value });
   const spacingEqual = (left: SpacingMap, right: SpacingMap) => (
@@ -792,6 +802,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         const projectListMenuItem = supportsProjectList(docKey)
           ? '<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="projectList">Project list</button>'
           : '';
+        const zoneSectionTypes = element.closest<HTMLElement>('[data-dev-project-drop-zone]')?.dataset.devSectionTypes?.split(' ').filter(Boolean);
         const isIntro = element.dataset.devIntro === 'true';
         const introHeightControl = isIntro
           ? `<label class="dev-intro-height-control">
@@ -845,6 +856,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
             ${introHeightControl}
             <div class="dev-gap-toolbar__menu" data-dev-section-menu hidden role="menu" aria-orientation="horizontal">
               <span data-dev-normal-section-menu>
+                ${zoneSectionTypes ? zoneSectionTypes.map((type) => `<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="${type}">${RAIL_SECTION_LABELS[type] ?? type}</button>`).join('') : `
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="bodyText">Text section</button>
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="sectionTitle">Section header</button>
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="projectDetails">Project details &amp; credits</button>
@@ -855,7 +867,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
                 ${projectListMenuItem}
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="image">Image</button>
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="imageGrid">Grid</button>
-                <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="imageCarousel">Carousel</button>
+                <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="imageCarousel">Carousel</button>`}
               </span>
               <span data-dev-intro-section-menu>${introMenuItem}</span>
             </div>
@@ -1037,10 +1049,16 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const zone = getDropZone(documentKey);
       if (!zone) return;
       shiftSectionOrderIds(fromIndex, delta, zone);
-      zone.querySelectorAll<HTMLElement>(DEV_PATH_ATTRS.map((attr) => `[${attr}]`).join(',')).forEach((el) => {
+      const pathNodes = new Set([
+        ...zone.querySelectorAll<HTMLElement>(DEV_PATH_ATTRS.map((attr) => `[${attr}]`).join(',')),
+        ...[...document.querySelectorAll<HTMLElement>('[data-dev-text-document][data-dev-text-path]')]
+          .filter((el) => el.dataset.devTextDocument === documentKey),
+      ]);
+      pathNodes.forEach((el) => {
         DEV_PATH_ATTRS.forEach((attr) => {
           const raw = el.getAttribute(attr);
           if (!raw) return;
+          if (attr === 'data-dev-text-path' && el.dataset.devTextDocument && el.dataset.devTextDocument !== documentKey) return;
           try {
             const path = JSON.parse(raw);
             if (!Array.isArray(path)) return;
@@ -2854,7 +2872,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     };
 
     const buildInsertedSection = (
-      type: Exclude<InsertableSectionType, 'divider'>,
+      type: Exclude<InsertableSectionType, 'divider' | RailSectionType>,
       documentKey: string,
       index: number,
       spacing: SpacingValue,
@@ -3177,6 +3195,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const { element } = state;
       if (state.kind === 'paragraphs') removeParagraphRootWhitespace(element);
       const notifyTextInput = () => {
+        if (state.kind === 'text') clearBlankText(element);
         const value = readValue(state);
         textStates.forEach((candidate) => {
           if (candidate === state || candidate.document !== state.document
@@ -3188,6 +3207,11 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         updateActions();
       };
       element.addEventListener('input', notifyTextInput, { signal: editorSignal });
+      if (state.kind === 'text') {
+        element.addEventListener('blur', () => {
+          if (clearBlankText(element, true)) notifyTextInput();
+        }, { signal: editorSignal });
+      }
       if (state.kind === 'paragraphs') {
         element.addEventListener('focus', () => {
           document.execCommand('defaultParagraphSeparator', false, 'p');
@@ -3362,7 +3386,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const insertIndex = placement === 'after' ? sectionIndex + 1 : sectionIndex;
       const newSpacing: SpacingValue =
         options?.spacing ?? (sectionIndex === 0 ? 'none' : 'group');
-      const sectionId = `${type === 'sectionTitle' ? 'title' : type === 'projectDetails' ? 'details' : type === 'award' ? 'award' : type === 'divider' ? 'divider' : type === 'quote' ? 'quote' : type === 'sidenotes' ? 'sidenotes' : type === 'projectList' ? 'projects' : 'body'}-${Date.now().toString(36)}`;
+      const sectionId = isRailSectionType(type) ? `rail-${type.replace(/^project/, '').toLowerCase()}-${Date.now().toString(36)}` : `${type === 'sectionTitle' ? 'title' : type === 'projectDetails' ? 'details' : type === 'award' ? 'award' : type === 'divider' ? 'divider' : type === 'quote' ? 'quote' : type === 'sidenotes' ? 'sidenotes' : type === 'projectList' ? 'projects' : 'body'}-${Date.now().toString(36)}`;
 
       closeSectionMenus();
       reindexDevPaths(insertIndex, 1, documentKey);
@@ -3385,7 +3409,19 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         root.setAttribute('aria-label', 'Divider');
         return { root, textElement: null, textKind: null, textPath: null };
       };
-      const built = type === 'divider' ? buildDivider() : buildInsertedSection(type, documentKey, insertIndex, newSpacing, options?.intro, introHeight);
+      const buildRailBlock = (railType: RailSectionType) => {
+        const template = document.querySelector<HTMLTemplateElement>(`[data-rail-block-template="${railType}"]`)!;
+        const root = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        root.className = `project-block project-rail-block ${projectStackClassName(newSpacing, false)}`;
+        root.dataset.devSpacingDocument = documentKey;
+        root.dataset.devSpacingPath = JSON.stringify(['sections', insertIndex, 'spacing']);
+        root.dataset.devSpacingValue = newSpacing;
+        root.dataset.devSpacingValues = JSON.stringify(resolveProjectStackSpacing(newSpacing));
+        root.dataset.devSectionDeletable = railType;
+        root.tabIndex = -1;
+        return { root, textElement: null, textKind: null, textPath: null };
+      };
+      const built = type === 'divider' ? buildDivider() : isRailSectionType(type) ? buildRailBlock(type) : buildInsertedSection(type, documentKey, insertIndex, newSpacing, options?.intro, introHeight);
       built.root.dataset.devContentId = sectionId;
       if (type === 'projectList') built.root.dataset.homeListId = sectionId;
       if (type === 'bodyText' && !options?.intro) {
@@ -3413,7 +3449,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         kind: built.textKind,
         savedValue: built.textKind === 'paragraphs' ? [''] : type === 'award' ? '' : type === 'projectList' ? 'Projects' : 'Section title',
       } : null;
-      if (type === 'projectDetails' || type === 'sidenotes') {
+      if (type === 'projectDetails' || type === 'sidenotes' || isRailSectionType(type)) {
         registerTextStates(built.root);
       } else if (textState) {
         textStates.push(textState);
@@ -3446,7 +3482,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         spacing: newSpacing,
         sectionId,
         root: built.root,
-        textStates: type === 'projectDetails' || type === 'sidenotes' ? textStates.filter((state) => built.root.contains(state.element)) : textState ? [textState] : [],
+        textStates: type === 'projectDetails' || type === 'sidenotes' || isRailSectionType(type) ? textStates.filter((state) => built.root.contains(state.element)) : textState ? [textState] : [],
         spacingState: spacingState ?? null,
         ...(options?.intro ? { intro: true } : {}),
       });
@@ -3464,7 +3500,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
             sectionId,
             ...(type === 'sidenotes'
               ? { items: [{ paragraph: '', continuation: '', note: '' }] }
-              : type === 'divider' ? {} : type === 'projectList' ? { title: 'Projects', grid: 'home', projects: [] } : { title: type === 'projectDetails' ? 'Project details & credits' : type === 'award' ? 'Award' : 'Section title' }),
+              : type === 'divider' || isRailSectionType(type) ? {} : type === 'projectList' ? { title: 'Projects', grid: 'home', projects: [] } : { title: type === 'projectDetails' ? 'Project details & credits' : type === 'award' ? 'Award' : 'Section title' }),
           },
           ...(type === 'sectionTitle' ? { outlineEntries: [] } : {}),
         },
@@ -3604,6 +3640,13 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const normal = state.control.querySelector<HTMLElement>('[data-dev-normal-section-menu]');
       const intro = state.control.querySelector<HTMLElement>('[data-dev-intro-section-menu]');
       if (normal) normal.hidden = boundary;
+      if (state.element.closest<HTMLElement>('[data-dev-project-drop-zone]')?.dataset.devSectionTypes) {
+        const present = new Set(roots.map((root) => root.dataset.devSectionDeletable));
+        state.menu.querySelectorAll<HTMLButtonElement>('[data-dev-section-type]').forEach((button) => {
+          const type = button.dataset.devSectionType;
+          button.hidden = isRailSectionType(type) && present.has(type);
+        });
+      }
       const supportsIntro = ['home', 'play', 'about'].includes(state.document);
       if (intro) intro.hidden = !supportsIntro || (hasIntro && !boundary);
     };
@@ -3670,7 +3713,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
             }));
             return;
           }
-          if (type !== 'bodyText' && type !== 'sectionTitle' && type !== 'quote' && type !== 'sidenotes' && type !== 'projectDetails' && type !== 'award' && type !== 'projectList' && type !== 'divider') return;
+          if (type !== 'bodyText' && type !== 'sectionTitle' && type !== 'quote' && type !== 'sidenotes' && type !== 'projectDetails' && type !== 'award' && type !== 'projectList' && type !== 'divider' && !isRailSectionType(type)) return;
           dismissGapToolbarAfterAddChoice();
           const intro = button.dataset.devSectionIntro === 'true';
           insertSectionAt(state, type, intro ? { intro: true, spacing: 'related' } : undefined);
@@ -7279,7 +7322,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     field itself (browsers flash real outlines for a frame). Opacity eases in on
     hover; entering/exiting gates block the ring during dev-mode transitions.
   */
-  .is-dev-mode [data-dev-text-document] {
+  .is-dev-mode :is([data-dev-text-document], [data-dev-outline-label]) {
     position: relative;
     isolation: isolate;
     border-radius: calc(0.15em * var(--continuous-corner-scale, 1));
@@ -7288,7 +7331,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     outline: none;
   }
 
-  .is-dev-mode [data-dev-text-document]::before {
+  .is-dev-mode :is([data-dev-text-document], [data-dev-outline-label])::before {
     content: '';
     position: absolute;
     /* Rings and wash hug the text and stay concentric with its 0.15em corners. */
@@ -7301,7 +7344,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     transition: opacity 0.15s ease;
   }
 
-  .is-dev-mode [data-dev-text-document]::after {
+  .is-dev-mode :is([data-dev-text-document], [data-dev-outline-label])::after {
     content: '';
     position: absolute;
     inset: -0.15em;
@@ -7315,12 +7358,12 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
   }
 
   html.is-dev-mode:not(.is-dev-mode-entering):not(.is-dev-mode-exiting)
-    [data-dev-text-document]:is(:hover, :focus)::before {
+    :is([data-dev-text-document], [data-dev-outline-label]):is(:hover, :focus)::before {
     opacity: 1;
   }
 
   html.is-dev-mode:not(.is-dev-mode-entering):not(.is-dev-mode-exiting)
-    [data-dev-text-document]:is(:focus, .is-dev-text-dirty:hover)::before {
+    :is([data-dev-text-document], [data-dev-outline-label]):is(:focus, .is-dev-text-dirty:hover)::before {
     border-color: color-mix(in srgb, currentColor 45%, transparent);
   }
 
@@ -7333,13 +7376,13 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     tiny “grid” chrome icon at the top-left corner after click-away.
   */
   html.is-dev-mode:not(.is-dev-mode-entering):not(.is-dev-mode-exiting)
-    [data-dev-text-document]:focus::after {
+    :is([data-dev-text-document], [data-dev-outline-label]):focus::after {
     opacity: 1;
     background: color-mix(in srgb, currentColor 5%, transparent);
   }
 
   html.is-dev-mode:not(.is-dev-mode-entering):not(.is-dev-mode-exiting)
-    [data-dev-text-document].is-dev-text-dirty::after {
+    :is([data-dev-text-document], [data-dev-outline-label]).is-dev-text-dirty::after {
     opacity: 1;
     background: color-mix(in srgb, currentColor 14%, transparent);
   }
@@ -7776,10 +7819,10 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 
   /* Text hover dash + section chips paint at z 60–65 and show through panels
      that sit at the DevOverlay base (60). Hide transient chrome, retaining dirty fills. */
-  html.is-dev-tuner-open [data-dev-text-document]::before,
-  html.is-dev-tuner-open [data-dev-text-document]:not(.is-dev-text-dirty)::after,
-  html[data-site-draw-mode='drawing'] [data-dev-text-document]::before,
-  html[data-site-draw-mode='drawing'] [data-dev-text-document]:not(.is-dev-text-dirty)::after {
+  html.is-dev-tuner-open :is([data-dev-text-document], [data-dev-outline-label])::before,
+  html.is-dev-tuner-open :is([data-dev-text-document], [data-dev-outline-label]):not(.is-dev-text-dirty)::after,
+  html[data-site-draw-mode='drawing'] :is([data-dev-text-document], [data-dev-outline-label])::before,
+  html[data-site-draw-mode='drawing'] :is([data-dev-text-document], [data-dev-outline-label]):not(.is-dev-text-dirty)::after {
     opacity: 0 !important;
   }
 

@@ -9,6 +9,8 @@ import ProjectImageCarouselTuner from './project/ProjectImageCarouselTuner.astro
 import ProjectImageCaptionTuner from './project/ProjectImageCaptionTuner.astro';
 import ProjectSectionNavEditor from './project/ProjectSectionNavEditor.astro';
 import { deriveNavFromOutline, type OutlineEntry } from '../lib/projectOutline';
+import { defaultProjectRail, railDocumentKey } from '../lib/projectRail.mjs';
+import type { ProjectStackSpacing } from '../lib/projectStack';
 import { siteIdentity } from '../lib/siteIdentity';
 import '../styles/site.css';
 import '../styles/project.css';
@@ -18,9 +20,11 @@ interface Props {
   description: string;
   documentKey?: string;
   dateLabel?: string;
-  details?: Array<{ label: string; value: string; index?: number }>;
+  details?: Array<{ label: string; value: string; index: number }>;
   detailSectionIndex?: number;
   outline?: OutlineEntry[];
+  rail?: Array<Record<string, unknown>>;
+  railTrailingSpacing?: ProjectStackSpacing;
   next?: { href: string; title: string };
   ogImage?: string;
 }
@@ -33,6 +37,8 @@ const {
   details = [],
   detailSectionIndex,
   outline = [],
+  rail = defaultProjectRail(),
+  railTrailingSpacing = 'none',
   next,
   ogImage,
 } = Astro.props;
@@ -49,13 +55,16 @@ const titleEditAttrs = showDevTools && documentKey
       'data-dev-text-kind': 'text',
     }
   : undefined;
-const descriptionEditAttrs = showDevTools && documentKey
-  ? {
-      'data-dev-text-document': documentKey,
-      'data-dev-text-path': JSON.stringify(['description']),
-      'data-dev-text-kind': 'text',
-    }
-  : undefined;
+const railContext = {
+  documentKey: showDevTools ? documentKey : undefined,
+  title,
+  dateLabel,
+  description,
+  details,
+  detailSectionIndex,
+  outline: sectionLinks,
+  editableOutline: hasOutlineEditor,
+};
 ---
 
 <Layout persistentNavigation title={`${title} — ${siteName}`} description={description} ogImage={ogImage}>
@@ -76,16 +85,10 @@ const descriptionEditAttrs = showDevTools && documentKey
 
       <div class="site-columns case-study__columns">
         <ProjectRail
-          title={title}
-          titleAttrs={titleEditAttrs}
-          dateLabel={dateLabel}
-          description={description}
-          descriptionAttrs={descriptionEditAttrs}
-          details={details}
-          documentKey={showDevTools ? documentKey : undefined}
-          detailSectionIndex={showDevTools ? detailSectionIndex : undefined}
-          outline={sectionLinks}
-          editableOutline={hasOutlineEditor}
+          context={railContext}
+          documentKey={documentKey ? railDocumentKey(documentKey) : undefined}
+          sections={rail}
+          trailingSpacing={railTrailingSpacing}
         />
 
         <div class="case-study__content" data-site-content>

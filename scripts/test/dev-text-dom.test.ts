@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { clipboardParagraphHtml, paragraphTextWrap, readPlainDomText, refreshParagraphWrapping, readParagraphsValue, resolveAutoTextWrap, serializeInlineHtml } from '../../src/lib/devTextDom.ts';
+import { clearBlankText, clipboardParagraphHtml, paragraphTextWrap, readPlainDomText, refreshParagraphWrapping, readParagraphsValue, resolveAutoTextWrap, serializeInlineHtml } from '../../src/lib/devTextDom.ts';
 import { resolveTextWrapHtml } from '../../src/lib/projectTextWrap.ts';
 
 const dom = new Window();
@@ -152,4 +152,17 @@ test('live wrapping changes preserve the caret and canonical Save markup', () =>
   paragraph.append(' ordinary');
   refreshParagraphWrapping(root, true);
   assert.ok(paragraph.classList.contains('project-body-text__wrap-normal'));
+});
+
+test('clears a text field left with only a break or whitespace after deleting its text', () => {
+  const field = el('<br>');
+  assert.equal(clearBlankText(field), true);
+  assert.equal(field.childNodes.length, 0);
+  const spaced = el('  ');
+  assert.equal(clearBlankText(spaced), false);
+  assert.equal(clearBlankText(spaced, true), true);
+  assert.equal(spaced.innerHTML, '');
+  const filled = el('Text<br>');
+  assert.equal(clearBlankText(filled, true), false);
+  assert.equal(filled.innerHTML, 'Text<br>');
 });

@@ -2,6 +2,7 @@ import { z } from 'astro/zod';
 import { craftDemo } from './craftDemos';
 import { isHomeStageRatio } from './homeStageRatio.mjs';
 import { projectListError } from './projectLists.mjs';
+import { RAIL_SECTION_TYPES } from './projectRail.mjs';
 import { standalonePages } from './standalonePages.mjs';
 
 export const CONTENT_SCHEMA_VERSION = 1;
@@ -96,9 +97,10 @@ const legacy: Record<string, z.ZodRawShape> = {
   sketchModels: { setupSrc: text, setupAlt: text.optional(), items: images },
   finalHero: imageFields,
 };
-const sectionSchemas = Object.fromEntries(Object.entries({ modern, legacy }).map(([stack, types]) => [
+const rail: Record<string, z.ZodRawShape> = Object.fromEntries(RAIL_SECTION_TYPES.map((type) => [type, {}]));
+const sectionSchemas = Object.fromEntries(Object.entries({ modern, legacy, rail }).map(([stack, types]) => [
   stack, Object.fromEntries(Object.entries(types).map(([type, fields]) => [type, sectionBase.extend(fields)])),
-])) as Record<'modern' | 'legacy', Record<string, z.ZodType>>;
+])) as Record<'modern' | 'legacy' | 'rail', Record<string, z.ZodType>>;
 const stylesExamples = object.extend({
   hero: text,
   detail: text,
@@ -141,6 +143,8 @@ const projectSchema = document.extend({
   status: z.enum(['published', 'draft', 'teaser']).optional(),
   listings: z.record(text, listing).optional(),
   scrollFinale: z.boolean().optional(),
+  rail: z.array(sectionBase).optional(),
+  railTrailingSpacing: responsive(text).optional(),
 });
 const headerSchema = object.extend({
   schemaVersion: version,
@@ -160,17 +164,18 @@ function validate<T>(schema: z.ZodType<T>, input: unknown, file: string, prefix 
   return result.data;
 }
 
-function validateSections(sections: Array<z.infer<typeof sectionBase>>, stack: 'modern' | 'legacy', file: string): void {
+function validateSections(sections: Array<z.infer<typeof sectionBase>>, stack: 'modern' | 'legacy' | 'rail', file: string, label = 'sections'): void {
   sections.forEach((section, index) => {
     const schema = Object.hasOwn(sectionSchemas[stack], section.type) ? sectionSchemas[stack][section.type] : undefined;
-    if (!schema) throw new Error(`${file}: sections[${index}].type: unsupported ${stack} section type "${section.type}"`);
-    validate(schema, section, file, `sections[${index}]`);
+    if (!schema) throw new Error(`${file}: ${label}[${index}].type: unsupported ${stack} section type "${section.type}"`);
+    validate(schema, section, file, `${label}[${index}]`);
   });
 }
 
 export function validateProjectDocument(input: unknown, file = 'project document') {
   const project = validate(projectSchema, input, file);
   validateSections(project.sections, project.stack ?? 'modern', file);
+  if (project.rail) validateSections(project.rail, 'rail', file, 'rail');
   return project;
 }
 

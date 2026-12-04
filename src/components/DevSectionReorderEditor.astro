@@ -103,6 +103,24 @@ import '../styles/sectionReorderChrome.css';
   let reorderSuspendedForSectionNav = false;
 
   const dropZone = () => getDropZone(documentKey || undefined);
+  const zoneKey = (zone: HTMLElement) => zone.dataset.pageDocument
+    || zone.querySelector<HTMLElement>('[data-dev-spacing-document]')?.dataset.devSpacingDocument || '';
+  const reorderZones = () => [...new Set([
+    dropZone(),
+    getDropZone(),
+    ...document.querySelectorAll<HTMLElement>('[data-dev-project-drop-zone][data-dev-drop-zone-secondary]'),
+  ])].filter((zone): zone is HTMLElement => Boolean(zone && !zone.closest('[hidden], [inert]')));
+  const activateZoneFor = (root: HTMLElement) => {
+    const zone = root.closest<HTMLElement>('[data-dev-project-drop-zone]');
+    const key = zone ? zoneKey(zone) : '';
+    if (!zone || !key || key === documentKey) return true;
+    if (controller.isActive() || dragItem) return false;
+    if (documentKey && baselineOrder) baselineOrders.set(documentKey, baselineOrder);
+    documentKey = key;
+    baselineOrder = baselineOrders.get(key) ?? captureSectionOrder(zone);
+    baselineOrders.set(key, baselineOrder);
+    return true;
+  };
 
   const isChromeNode = (el: HTMLElement) =>
     el.classList.contains(SPACER_CLASS)
@@ -979,6 +997,7 @@ import '../styles/sectionReorderChrome.css';
     pageScope.listen(handle, 'pointerdown', (event) => {
       if (!reorderActive) return;
       if (event.button !== 0) return;
+      if (!activateZoneFor(root)) return;
 
       enterLift(root, handle, event.pointerId, event.clientX, event.clientY);
       event.preventDefault();
@@ -1093,8 +1112,8 @@ import '../styles/sectionReorderChrome.css';
       documentKey = first?.dataset.devSpacingDocument || zone.dataset.pageDocument || '';
     }
 
-    ensureSectionOrderIds(zone);
-    getSectionRootsInDomOrder(dropZone()).forEach((root) => {
+    reorderZones().forEach((target) => ensureSectionOrderIds(target));
+    reorderZones().flatMap((target) => getSectionRootsInDomOrder(target)).forEach((root) => {
       if (isChromeNode(root)) return;
       mountDragHandle(root);
       root.toggleAttribute('data-dev-section-reorderable', reorderActive);
@@ -1204,8 +1223,15 @@ import '../styles/sectionReorderChrome.css';
   });
   pageScope.listen(window, 'vcd:dev-section-structure-changed', ((event: CustomEvent<{ document?: string }>) => {
     if (!reorderActive) return;
-    if (event.detail?.document && event.detail.document !== documentKey) return;
     syncDragHandles();
+    const key = event.detail?.document || documentKey;
+    if (key !== documentKey) {
+      const otherZone = baselineOrders.has(key) ? getDropZone(key) : null;
+      if (!otherZone) return;
+      baselineOrders.set(key, [...captureSectionOrder(otherZone)].sort((a, b) => a - b));
+      syncPending(key, otherZone);
+      return;
+    }
 
     // An insert or delete renumbers every section after it, which invalidates
     // both halves of the pending reorder: the baseline it is diffed against and
@@ -1247,24 +1273,30 @@ import '../styles/sectionReorderChrome.css';
   });
 
   pageScope.listen(window, 'vcd:dev-pending-committed', ((event: CustomEvent<{ ids?: string[] }>) => {
-    const zone = dropZone();
-    if (!zone) return;
     const ids = event.detail?.ids;
-    if (ids && !ids.includes(`section-order:${documentKey}`)) return;
-    baselineOrder = captureSectionOrder(zone);
-    baselineOrders.set(documentKey, baselineOrder);
-    pendingReorderRoots.delete(documentKey);
-    zone.classList.remove('is-section-order-dirty');
+    for (const key of new Set([documentKey, ...baselineOrders.keys()])) {
+      const zone = key ? getDropZone(key) : null;
+      if (!zone || (ids && !ids.includes(`section-order:${key}`))) continue;
+      const baseline = captureSectionOrder(zone);
+      baselineOrders.set(key, baseline);
+      if (key === documentKey) baselineOrder = baseline;
+      pendingReorderRoots.delete(key);
+      zone.classList.remove('is-section-order-dirty');
+    }
   }) as EventListener);
 
   pageScope.listen(window, 'vcd:dev-pending-reverted', () => {
     pendingReorderRoots.clear();
-    dropZone()?.classList.remove('is-section-order-dirty');
-    if (reorderActive) {
-      baselineOrder = captureSectionOrder(dropZone());
-      if (documentKey) baselineOrders.set(documentKey, baselineOrder);
-      syncDevSectionOutlineSidebar();
+    for (const key of new Set([documentKey, ...baselineOrders.keys()])) {
+      const zone = key ? getDropZone(key) : null;
+      if (!zone) continue;
+      zone.classList.remove('is-section-order-dirty');
+      if (!reorderActive) continue;
+      const baseline = captureSectionOrder(zone);
+      baselineOrders.set(key, baseline);
+      if (key === documentKey) baselineOrder = baseline;
     }
+    if (reorderActive) syncDevSectionOutlineSidebar();
   });
 
   // Land a released drag before the document's history shortcut consumes Undo.

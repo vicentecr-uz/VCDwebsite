@@ -56,6 +56,8 @@ export type ProjectDocument = {
   scrollFinale?: boolean;
   outline?: Array<Record<string, unknown>>;
   sections: Array<Record<string, unknown>>;
+  rail?: Array<Record<string, unknown>>;
+  railTrailingSpacing?: ProjectStackSpacing;
 };
 
 export type ProjectGridListing = {

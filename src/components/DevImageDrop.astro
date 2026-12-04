@@ -157,7 +157,7 @@ const globeSvg = sizeIcon(globeIcon, 16);
 
   const zoneForElement = (element) => {
     if (!(element instanceof Element)) return null;
-    const zone = element.closest('[data-dev-project-drop-zone]');
+    const zone = element.closest('[data-dev-project-drop-zone]:not([data-dev-drop-zone-secondary])');
     return isUsableZone(zone) ? zone : null;
   };
 
