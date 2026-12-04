@@ -233,7 +233,7 @@ test('live mode animates no pill transforms, drives them from rAF, and sleeps to
   for (let t = 0; h.queue.length && t < 40000; t += 16) h.frame(t);
   expect(h.queue).toHaveLength(0);
   const final = groups.map((g) => (g as HTMLElement).style.transform);
-  expect(final.every((v) => /^translate\(.*px, .*px\) rotate\(.*deg\)$/.test(v))).toBe(true);
+  expect(final.every((v) => /^translate\(.*px, .*px\) rotate\(.*deg\) translate\(.*px, .*px\)$/.test(v))).toBe(true);
   const floor = h.root.querySelector<HTMLElement>('[data-not-found-floor]')!;
   expect(floor.style.getPropertyValue('--y0')).toMatch(/px$/);
   spinner.cleanup();
@@ -247,7 +247,7 @@ test('live mode lands where the recorded simulation does and cleanup cancels the
   const { bodies } = simulate(3);
   const last = bodies[0].samples.at(-1)!;
   const g = h.root.querySelectorAll<HTMLElement>('svg > g')[bodies[0].index];
-  expect(g.style.transform).toContain(`translate(${last.x - ringOrigin(bodies[0].index).x}px`);
+  expect(g.style.transform).toContain(`translate(${last.x}px`);
   const again = mountNotFoundSpinner(h.root, { seed: 3, live: true });
   again.start();
   expect(h.queue).toHaveLength(1);
@@ -282,8 +282,9 @@ test('replay returns every spoke to its ring pose before the pulse lap restarts'
   const spokes = lift.filter((e) => groups.includes(e.el as HTMLElement));
   expect(spokes).toHaveLength(8);
   spokes.forEach((e, i) => {
-    expect(e.keyframes[0].transform).toBe(`translate(${i + 1}px, ${i + 2}px) rotate(${i + 3}deg)`);
-    expect(e.keyframes[1].transform).toBe('translate(0px, 0px) rotate(0deg)');
+    const o = ringOrigin(i);
+    expect(e.keyframes[0].transform).toBe(`translate(${i + 1}px, ${i + 2}px) rotate(${i + 3}deg) translate(${-o.x}px, ${-o.y}px)`);
+    expect(e.keyframes[1].transform).toBe(`translate(${o.x}px, ${o.y}px) rotate(0deg) translate(${-o.x}px, ${-o.y}px)`);
     expect(e.options).toMatchObject({ duration: 500, delay: i * 20, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   });
   expect(lift.filter((e) => !groups.includes(e.el as HTMLElement)).map((e) => e.keyframes[1].opacity)).toEqual([0, 0]);
@@ -300,15 +301,15 @@ test('a second replay mid-return starts from the current pose', () => {
   const h = replayHarness();
   const spinner = mountNotFoundSpinner(h.root, { seed: 7, live: true });
   const groups = [...h.root.querySelectorAll<HTMLElement>('svg > g')];
-  groups[0].style.transform = 'translate(10px, 20px) rotate(30deg)';
+  groups[0].style.transform = 'translate(10px, 20px) rotate(30deg) translate(-12px, -3px)';
   const first = h.log.length;
   spinner.replay();
   const firstLift = h.log.slice(first);
-  groups[0].style.transform = 'translate(4px, 5px) rotate(6deg)';
+  groups[0].style.transform = 'translate(4px, 5px) rotate(6deg) translate(-12px, -3px)';
   const second = h.log.length;
   spinner.replay();
   expect(firstLift.every((e) => e.cancelled)).toBe(true);
-  expect(h.log[second].keyframes[0].transform).toBe('translate(4px, 5px) rotate(6deg)');
+  expect(h.log[second].keyframes[0].transform).toBe(`translate(4px, 5px) rotate(6deg) translate(${-ringOrigin(0).x}px, ${-ringOrigin(0).y}px)`);
   expect(h.log.slice(second).some((e) => !isReturn(e))).toBe(false);
   spinner.cleanup();
 });
@@ -322,4 +323,27 @@ test('cleanup cancels the return and the running sequence', () => {
   spinner.cleanup();
   expect(h.log.every((e) => e.cancelled)).toBe(true);
   expect(h.queue).toHaveLength(0);
+});
+
+test('pose transforms are pivot-independent: a flipped spoke has the same lowest point', () => {
+  const h = liveHarness();
+  mountNotFoundSpinner(h.root, { seed: 7, live: true });
+  const groups = [...h.root.querySelectorAll<HTMLElement>('svg > g')];
+  expect(groups.every((g) => g.style.transformOrigin === '0 0' && g.style.transformBox === 'view-box')).toBe(true);
+  const matrix = (t: string) => {
+    const [x, y, r, ox, oy] = [...t.matchAll(/-?[\d.]+(?:e-?\d+)?(?=px|deg)/g)].map((m) => Number(m[0]));
+    const a = (r * Math.PI) / 180;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    return (px: number, py: number) => [x + c * (px + ox) - s * (py + oy), y + s * (px + ox) + c * (py + oy)];
+  };
+  const low = (angle: number) => {
+    const o = ringOrigin(3);
+    const base = ((3 * 45 - 90) * Math.PI) / 180;
+    const t = `translate(${30}px, ${FLOOR - R}px) rotate(${((angle - base) * 180) / Math.PI}deg) translate(${-o.x}px, ${-o.y}px)`;
+    const f = matrix(t);
+    const hx = HALF * Math.cos(base), hy = HALF * Math.sin(base);
+    const pts = [[o.x - hx, o.y - hy], [o.x + hx, o.y + hy]].map(([px, py]) => f(px, py)[1]);
+    return Math.max(...pts);
+  };
+  expect(low(0)).toBeCloseTo(low(Math.PI), 9);
 });

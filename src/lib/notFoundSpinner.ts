@@ -24,7 +24,8 @@ export function sampleAt(body: Trajectory['bodies'][number], t: number) {
   return { t, x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, angle: a.angle + (b.angle - a.angle) * u };
 }
 
-const transform = ({ x, y, r }: { x: number; y: number; r: number }) => `translate(${x}px, ${y}px) rotate(${r}deg)`;
+const transform = ({ x, y, r }: { x: number; y: number; r: number }, o: Pose) =>
+  `translate(${x}px, ${y}px) rotate(${r}deg) translate(${-o.x}px, ${-o.y}px)`;
 
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const STEP = 87.5;
@@ -69,9 +70,9 @@ function mountRun(
   const settled = TIMING.drop + sleep * 1000;
   const end = Math.min(settled, TIMING.drop + TIMING.homeWithin);
   const groups = [...svg.querySelectorAll<SVGGElement>(':scope > g')];
-  groups.forEach((g, i) => {
-    const o = ringOrigin(i);
-    g.style.transformOrigin = `${o.x}px ${o.y}px`;
+  groups.forEach((g) => {
+    g.style.transformOrigin = '0 0';
+    g.style.transformBox = 'view-box';
   });
 
   root.style.setProperty('--floor-drop', `${FLOOR_DROP * UNIT}px`);
@@ -107,10 +108,10 @@ function mountRun(
     track(g.firstElementChild!, [...pulse(hits, lit - RISE), [lit, { opacity: 1 }]]);
     const fall: Keyframes = body.samples.map((s) => [
       TIMING.drop + s.t * 1000,
-      { transform: transform({ x: s.x - o.x, y: s.y - o.y, r: (s.angle - base) * DEG }) },
+      { transform: transform({ x: s.x, y: s.y, r: (s.angle - base) * DEG }, o) },
     ]);
     track(g, k === 0
-      ? [[TIMING.hold, { transform: transform({ x: 0, y: 0, r: 0 }) }], [TIMING.hold + 80, { transform: transform({ x: 0, y: 0.5, r: 7 }) }], ...fall]
+      ? [[TIMING.hold, { transform: transform({ x: o.x, y: o.y, r: 0 }, o) }], [TIMING.hold + 80, { transform: transform({ x: o.x, y: o.y + 0.5, r: 7 }, o) }], ...fall]
       : fall);
   });
   track(home, [
@@ -149,9 +150,9 @@ function mountLive(root: HTMLElement, seed: number, options: { bounce?: number; 
   const sim = createPileSim(seed, options);
   const { dt, cap } = PHYSICS;
   const groups = [...svg.querySelectorAll<SVGGElement>(':scope > g')];
-  groups.forEach((g, i) => {
-    const o = ringOrigin(i);
-    g.style.transformOrigin = `${o.x}px ${o.y}px`;
+  groups.forEach((g) => {
+    g.style.transformOrigin = '0 0';
+    g.style.transformBox = 'view-box';
   });
 
   root.style.setProperty('--floor-drop', `${FLOOR_DROP * UNIT}px`);
@@ -167,7 +168,7 @@ function mountLive(root: HTMLElement, seed: number, options: { bounce?: number; 
     floor.style.setProperty(`--y${sim.info[k].index}`, `${(y - FLOOR) * UNIT}px`);
   };
   const draw = (poses: Array<{ x: number; y: number; angle: number }>) => poses.forEach((p, k) => {
-    groups[sim.info[k].index].style.transform = transform({ x: p.x - origins[k].x, y: p.y - origins[k].y, r: (p.angle - bases[k]) * DEG });
+    groups[sim.info[k].index].style.transform = transform({ x: p.x, y: p.y, r: (p.angle - bases[k]) * DEG }, origins[k]);
     aura(k, p.x, p.y);
   });
   const poseOf = (k: number) => ({ x: sim.bodies[k].x, y: sim.bodies[k].y, angle: sim.bodies[k].a });
@@ -250,15 +251,15 @@ function mountLive(root: HTMLElement, seed: number, options: { bounce?: number; 
 
 export const RETURN = { duration: 500, stagger: 20 };
 
-function readPose(el: Element, win: Window) {
+function readPose(el: Element, win: Window, o: Pose) {
   const t = win.getComputedStyle(el).transform || '';
   const m = t.match(/^matrix\(([^)]+)\)$/);
   if (m) {
-    const [a, b, , , e, f] = m[1].split(',').map(Number);
-    return { x: e, y: f, r: Math.atan2(b, a) * DEG };
+    const [a, b, c, d, e, f] = m[1].split(',').map(Number);
+    return { x: e + a * o.x + c * o.y, y: f + b * o.x + d * o.y, r: Math.atan2(b, a) * DEG };
   }
-  const n = (re: RegExp, i = 1) => parseFloat(t.match(re)?.[i] ?? '0') || 0;
-  return { x: n(/translate\(([-\d.e]+)px/), y: n(/translate\([^,]+,\s*([-\d.e]+)px/), r: n(/rotate\(([-\d.e]+)deg/) };
+  const n = (re: RegExp, fallback: number) => parseFloat(t.match(re)?.[1] ?? '') || (t.match(re) ? 0 : fallback);
+  return { x: n(/translate\(([-\d.e]+)px/, o.x), y: n(/translate\([^,]+,\s*([-\d.e]+)px/, o.y), r: n(/rotate\(([-\d.e]+)deg/, 0) };
 }
 
 export function mountNotFoundSpinner(root: HTMLElement, initial: Options = {}) {
@@ -277,14 +278,14 @@ export function mountNotFoundSpinner(root: HTMLElement, initial: Options = {}) {
       run.cleanup();
     },
     replay(options: Options = {}) {
-      const poses = groups.map((g) => readPose(g, win));
+      const poses = groups.map((g, i) => readPose(g, win, ringOrigin(i)));
       const fades = [home, floor].map((el) => parseFloat(win.getComputedStyle(el).opacity));
       settle();
       run.cleanup();
       const opts = { ...initial, ...options };
       const ease = { duration: RETURN.duration, easing: EASE, fill: 'both' as const };
       lifting = groups.map((g, i) => g.animate(
-        [{ transform: transform(poses[i]) }, { transform: transform({ x: 0, y: 0, r: 0 }) }],
+        [{ transform: transform(poses[i], ringOrigin(i)) }, { transform: transform({ ...ringOrigin(i), r: 0 }, ringOrigin(i)) }],
         { ...ease, delay: i * RETURN.stagger },
       ));
       [home, floor].forEach((el, i) => lifting.push(el.animate([{ opacity: Number.isNaN(fades[i]) ? 1 : fades[i] }, { opacity: 0 }], ease)));
