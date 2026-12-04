@@ -2892,7 +2892,7 @@ export default defineConfig({
     ],
     optimizeDeps: {
       include: [
-        'gsap', 'gsap/SplitText', 'gsap/CustomEase', 'color-dialog-box', 'drawesome', 'media-chrome', '@ybouane/liquidglass',
+        'gsap', 'gsap/SplitText', 'gsap/CustomEase', 'sabi-input/core', 'color-dialog-box', 'drawesome', 'media-chrome', '@ybouane/liquidglass',
         'astro/virtual-modules/transitions-router.js',
         'astro/virtual-modules/transitions-types.js',
         'astro/virtual-modules/transitions-events.js',
