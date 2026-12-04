@@ -398,6 +398,7 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
       <HomeProjectList
         title={String(section.title ?? '')}
         grid={section.grid === 'play' ? 'play' : 'home'}
+        projects={Array.isArray(section.projects) ? section.projects as string[] : undefined}
         documentKey={documentKey}
         sectionPath={path}
         spacing={spacing}

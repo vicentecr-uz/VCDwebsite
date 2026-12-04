@@ -16,7 +16,7 @@ const grids: Record<'home' | 'play', ProjectGridListing[]> = { home: [], play: [
 mock.module('../../src/lib/projects', () => ({
   getProjectGridListings: (grid: 'home' | 'play') => grids[grid],
 }));
-const { siteIndexEntries, siteIndexPosition } = await import('../../src/lib/siteIndex');
+const { siteIndexEntries, siteIndexListEntries, siteIndexPageEntries, siteIndexPosition } = await import('../../src/lib/siteIndex');
 
 const seed = () => {
   grids.home = [
@@ -73,4 +73,28 @@ test('returns nothing for a project without a listing row of its own page', () =
   expect(siteIndexPosition('teaser')).toBeUndefined();
   expect(siteIndexPosition('sabi-input')).toBeUndefined();
   expect(siteIndexPosition('sabi')?.entry.slug).toBe('sabi-input');
+});
+
+test('a legacy list (no projects) keeps today\'s whole-grid behaviour', () => {
+  seed();
+  expect(siteIndexListEntries({ grid: 'home' }).map((entry) => entry.slug)).toEqual(['tapico', 'knife']);
+});
+
+test('an owned list resolves its projects in its own order, from its grid first and the other grid as fallback, skipping unknown slugs', () => {
+  seed();
+  const entries = siteIndexListEntries({ grid: 'home', projects: ['knife', 'unknown', 'building-sabi', 'tapico'] });
+  expect(entries.map((entry) => [entry.slug, entry.grid, entry.dateLabel])).toEqual([
+    ['knife', 'home', "'25"], ['building-sabi', 'play', '11/26'], ['tapico', 'home', "'24"],
+  ]);
+  expect(siteIndexListEntries({ grid: 'home', projects: [] })).toEqual([]);
+});
+
+test('the stage order follows the lists in page order, once per project', () => {
+  seed();
+  const entries = siteIndexPageEntries([
+    { type: 'homeBio' },
+    { type: 'projectList', grid: 'play', projects: ['loader', 'tapico'] },
+    { type: 'projectList', grid: 'home' },
+  ]);
+  expect(entries.map((entry) => entry.slug)).toEqual(['loader', 'tapico', 'knife']);
 });

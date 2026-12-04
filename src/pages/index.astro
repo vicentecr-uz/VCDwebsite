@@ -10,19 +10,14 @@ import { homeStageRatioVars, resolveHomeStageRatio, resolveSlideStageRatio } fro
 import { isPlaceholderCoverSrc } from '../lib/placeholderCover.mjs';
 import { loadPageDocument } from '../lib/projects';
 import { projectStackClass, spacingDevAttrs } from '../lib/projectStack';
-import { siteIndexEntries } from '../lib/siteIndex';
+import { siteIndexPageEntries } from '../lib/siteIndex';
 import '../styles/home.css';
 
 const documentKey = 'home-index';
 const page = loadPageDocument(documentKey);
 const stageRatios = resolveHomeStageRatio(page.stageRatio);
 const trailingSpacing = page.trailingSpacing ?? 'none';
-const stageEntries = [...new Map(
-  page.sections
-    .filter((section) => section.type === 'projectList')
-    .flatMap((section) => siteIndexEntries(section.grid === 'play' ? 'play' : 'home'))
-    .map((entry) => [entry.slug, entry]),
-).values()];
+const stageEntries = siteIndexPageEntries(page.sections);
 const initialEntry = stageEntries.find((entry) => !isPlaceholderCoverSrc(entry.listing.image)) ?? stageEntries[0];
 const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, stageRatios);
 ---

@@ -1,6 +1,7 @@
 import { z } from 'astro/zod';
 import { craftDemo } from './craftDemos';
 import { isHomeStageRatio } from './homeStageRatio.mjs';
+import { projectListError } from './projectLists.mjs';
 
 export const CONTENT_SCHEMA_VERSION = 1;
 const text = z.string();
@@ -68,7 +69,11 @@ const modern: Record<string, z.ZodRawShape> = {
   codeBlock: { options: z.array(object.extend({ label: text.optional(), lang: text, code: text })).min(1), maxLines: number.optional() },
   sabiExample: { example: z.enum(['compare', 'affixes', 'direction', 'fade']) },
   homeBio: { summary: strings, paragraphs: strings },
-  projectList: { title: text, grid: z.enum(['home', 'play']) },
+  projectList: {
+    title: text,
+    grid: z.enum(['home', 'play']),
+    projects: strings.refine((slugs) => !projectListError(slugs), 'A project can appear in a list only once.').optional(),
+  },
 };
 const legacy: Record<string, z.ZodRawShape> = {
   ...shared,

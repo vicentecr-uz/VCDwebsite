@@ -1,6 +1,6 @@
 ---
 import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
-import { siteIndexEntries, type SiteIndexGrid } from '../../lib/siteIndex';
+import { siteIndexListEntries, siteIndexPageEntries, type SiteIndexGrid } from '../../lib/siteIndex';
 import { loadPageDocument, type PageDocumentKey } from '../../lib/projects';
 import { isPlaceholderCoverSrc } from '../../lib/placeholderCover.mjs';
 import SiteAnnotationLayer from '../project/SiteAnnotationLayer.astro';
@@ -13,6 +13,7 @@ import '../../styles/home.css';
 interface Props {
   title: string;
   grid: SiteIndexGrid;
+  projects?: string[];
   documentKey?: string;
   sectionPath?: Array<string | number>;
   spacing?: ProjectStackSpacing;
@@ -20,17 +21,18 @@ interface Props {
   annotations?: unknown;
 }
 
-const { title, grid, documentKey, sectionPath, spacing = 'group', contentId, annotations } = Astro.props;
+const { title, grid, projects, documentKey, sectionPath, spacing = 'group', contentId, annotations } = Astro.props;
 const editable = import.meta.env.DEV && documentKey && sectionPath;
-const entries = siteIndexEntries(grid);
+const entries = siteIndexListEntries({ grid, projects });
 const stageSlug = documentKey
-  ? loadPageDocument(documentKey as PageDocumentKey).sections
-    .filter((section) => section.type === 'projectList')
-    .flatMap((section) => siteIndexEntries(section.grid === 'play' ? 'play' : 'home'))
+  ? siteIndexPageEntries(loadPageDocument(documentKey as PageDocumentKey).sections)
     .find((entry) => !isPlaceholderCoverSrc(entry.listing.image))?.slug
   : undefined;
 const headingId = `home-list-${contentId ?? grid}`;
 const dev = import.meta.env.DEV;
+// An empty owned list is an Edit-mode affordance only: View mode and production render nothing.
+const hiddenEmpty = Boolean(projects) && !entries.length;
+if (hiddenEmpty && !dev) return;
 const rowTemplate = '__template__';
 const rows = dev
   ? [...entries, { slug: rowTemplate, title: '', href: `/${rowTemplate}`, dateLabel: '', listing: { status: 'draft' as const, full: false } }]
@@ -40,6 +42,9 @@ const rows = dev
 <section
   class:list={['project-block', 'project-block--text', 'home-list', projectStackClass(spacing)]}
   data-home-list={grid}
+  data-home-list-id={dev && editable && contentId ? contentId : undefined}
+  data-dev-mode-only={hiddenEmpty ? '' : undefined}
+  hidden={hiddenEmpty || undefined}
   data-dev-listing-grid={dev ? grid : undefined}
   aria-labelledby={headingId}
   {...(spacingDevAttrs(documentKey, sectionPath, spacing, { contentId }) ?? {})}
@@ -80,6 +85,7 @@ const rows = dev
       return entry.slug === rowTemplate ? <template data-dev-row-template>{row}</template> : row;
     })}
   </ul>
+  {dev && <p class="home-list__empty" data-home-list-empty>No projects</p>}
   {dev && <Button emphasis="ghost" label="New page" data-dev-project-new data-dev-mode-only hidden />}
   {contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}
 </section>

@@ -19,6 +19,13 @@ test('rejects malformed home rail blocks with their field path', () => {
   assert.throws(() => validatePageDocument({ sections: [{ type: 'projectList', grid: 'home' }] }, 'home-index.json'), /home-index\.json: sections\[0\]\.title/);
 });
 
+test('an owned project list needs a duplicate-free array of slugs', () => {
+  validatePageDocument({ sections: [{ type: 'projectList', title: 'Projects', grid: 'home', projects: [] }] }, 'home-index.json');
+  validatePageDocument({ sections: [{ type: 'projectList', title: 'Projects', grid: 'home', projects: ['a', 'b'] }] }, 'home-index.json');
+  assert.throws(() => validatePageDocument({ sections: [{ type: 'projectList', title: 'Projects', grid: 'home', projects: ['a', 'a'] }] }, 'home-index.json'), /home-index\.json: sections\[0\]\.projects/);
+  assert.throws(() => validatePageDocument({ sections: [{ type: 'projectList', title: 'Projects', grid: 'home', projects: 'a' }] }, 'home-index.json'), /home-index\.json: sections\[0\]\.projects/);
+});
+
 test('validates the optional stage media of a listing', () => {
   const project = (stage: unknown) => ({
     title: 'Sample',
