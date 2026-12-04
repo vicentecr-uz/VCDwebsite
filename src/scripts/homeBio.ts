@@ -3,8 +3,6 @@ import { BIO_REVEAL_DURATION, bioCollapseProgress, bioLineAlpha, bioLineEnvelope
 
 export const HOME_BIO_TOGGLE_EVENT = 'vcd:home-bio-toggle';
 
-const BLUR_PX = 4;
-const blurSupported = !/AppleWebKit/.test(navigator.userAgent) || /Chrome\//.test(navigator.userAgent);
 
 export function mountHomeBio(root: HTMLElement): () => void {
   const stage = root.querySelector<HTMLElement>('[data-bio-stage]');
@@ -100,11 +98,10 @@ export function mountHomeBio(root: HTMLElement): () => void {
   };
 
   type Base = { lines: number[]; toggle: number };
-  const paint = (ms: number, expanded: boolean, base: Base[], blurred: boolean, reduced: boolean) => {
+  const paint = (ms: number, expanded: boolean, base: Base[], reduced: boolean) => {
     const set = (element: HTMLElement | SVGElement | null, alpha: number) => {
       if (!element) return;
       element.style.opacity = String(alpha);
-      element.style.filter = blurred ? `blur(${((1 - alpha) * BLUR_PX).toFixed(2)}px)` : '';
     };
     panes.forEach((pane, p) => {
       const incoming = (p === 1) === expanded;
@@ -135,7 +132,6 @@ export function mountHomeBio(root: HTMLElement): () => void {
     stage.style.removeProperty('--bio-mask-fade');
     faded().forEach((element) => {
       element.style.opacity = '';
-      element.style.filter = '';
     });
     unsplit();
     panes.forEach((pane) => {
@@ -189,7 +185,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
           stage.style.height = `${height}px`;
           stage.style.setProperty('--bio-mask-fade', `${bioMaskFade(t).toFixed(2)}px`);
         }
-        paint(ms, expanded, base, !reduced && blurSupported, reduced);
+        paint(ms, expanded, base, reduced);
         if (ms < end) frame = requestAnimationFrame(step);
         else settle();
       };
