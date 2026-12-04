@@ -86,7 +86,7 @@ const globeSvg = sizeIcon(globeIcon, 16);
   import { bindVideoReplacement } from '../scripts/devVideoReplacement';
   import { devEditPendingId, withDevEditTarget } from '../scripts/devEditTarget';
   import { getLastPointerPosition } from '../lib/lastPointer';
-  import { getDropZone } from '../scripts/devSectionPaths';
+  import { dropZoneRect, getDropZone } from '../scripts/devSectionPaths';
   import { isAcceptedImageFile, isAcceptedVideoFile } from '../lib/imageUpload.mjs';
 
   const dispose = onPageLoad(() => {
@@ -405,7 +405,7 @@ const globeSvg = sizeIcon(globeIcon, 16);
       anchorY = last.block.getBoundingClientRect().bottom;
     }
     if (anchorY == null) return null;
-    const zoneRect = zone instanceof HTMLElement ? zone.getBoundingClientRect() : null;
+    const zoneRect = zone instanceof HTMLElement ? dropZoneRect(zone) : null;
     return {
       x: zoneRect ? zoneRect.left + zoneRect.width / 2 : window.innerWidth / 2,
       y: anchorY,

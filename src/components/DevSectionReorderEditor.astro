@@ -10,6 +10,7 @@ import '../styles/sectionReorderChrome.css';
     getDropZone,
     getSectionRootsInDomOrder,
     sectionOrderId,
+    dropZoneRect,
   } from '../scripts/devSectionPaths';
   import { syncDevSectionOutlineSidebar, getDevSectionOutline } from '../scripts/devSectionOutlineSync';
   import {
@@ -265,7 +266,7 @@ import '../styles/sectionReorderChrome.css';
     onIndicatorCreate: (indicator) => {
       const zone = dropZone();
       if (!zone || !dragItem) return;
-      const zoneRect = zone.getBoundingClientRect();
+      const zoneRect = dropZoneRect(zone);
       const rootRect = dragItem.getBoundingClientRect();
       const innerInset = (name: string) => {
         const value = Number.parseFloat(dragItem!.style.getPropertyValue(name));
