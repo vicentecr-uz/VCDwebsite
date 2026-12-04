@@ -24,7 +24,6 @@ export const PHYSICS = {
 };
 
 const RING = 12 - SPOKE.length / 2;
-const ORDER = [2, 3, 4, 5, 6, 7, 0, 1];
 const GAP = 0.065;
 const JITTER = 0.035;
 const FIRST_JITTER = 0.05;
@@ -114,12 +113,14 @@ export function createPileSim(seed: number, { bounce = tuning.bounce, drag = tun
   const { dt, restitutionThreshold, friction, iterations, baumgarte, slop, maxPush } = PHYSICS;
   const random = mulberry32(seed);
   const between = (min: number, max: number) => min + random() * (max - min);
+  const first0 = Math.floor(random() * 8);
+  const ORDER = Array.from({ length: 8 }, (_, k) => (first0 + k) % 8);
   const stat: Body = { x: 0, y: 0, a: 0, vx: 0, vy: 0, w: 0, im: 0, ii: 0 };
 
   const release = ORDER.map((_, k) => (k === 0 ? between(0, FIRST_JITTER) : Math.max(0, k * GAP + between(-JITTER, JITTER))));
   const kick = ORDER.map(() => ({ vx: between(-VX_MAX, VX_MAX), w: between(-W_MAX, W_MAX) }));
-  const first = Math.min(...release);
-  release.forEach((_, k) => (release[k] = Math.ceil((release[k] - first) / PHYSICS.dt - 1e-9) * PHYSICS.dt));
+  const first = release[0];
+  release.forEach((_, k) => (release[k] = Math.ceil(Math.max(0, release[k] - first) / PHYSICS.dt - 1e-9) * PHYSICS.dt));
 
   const bodies = new Map<number, Body>();
   const info = ORDER.map((index, k) => {

@@ -34,6 +34,10 @@ const DECAY = 644;
 const DIM = 0.15;
 const START = 80;
 const SECOND_LAP: Record<number, number> = { 0: 780, 1: 890 };
+const hitsFor = (index: number, stall: number) => {
+  const lap = (index - stall + 10) % 8;
+  return [START + lap * STEP, ...(SECOND_LAP[lap] ? [SECOND_LAP[lap]] : [])];
+};
 
 type Keyframes = Array<[number, Keyframe]>;
 
@@ -104,7 +108,7 @@ function mountRun(
     const o = ringOrigin(body.index);
     const base = ringAngle(body.index);
     const lit = k === 0 ? TIMING.hold : TIMING.drop + body.release * 1000;
-    const hits = [START + body.index * STEP, ...(SECOND_LAP[body.index] ? [SECOND_LAP[body.index]] : [])];
+    const hits = hitsFor(body.index, bodies[0].index);
     track(g.firstElementChild!, [...pulse(hits, lit - RISE), [lit, { opacity: 1 }]]);
     const fall: Keyframes = body.samples.map((s) => [
       TIMING.drop + s.t * 1000,
@@ -184,7 +188,7 @@ function mountLive(root: HTMLElement, seed: number, options: { bounce?: number; 
   };
   sim.info.forEach((n, k) => {
     const lit = k === 0 ? TIMING.hold : TIMING.drop + n.release * 1000;
-    const hits = [START + n.index * STEP, ...(SECOND_LAP[n.index] ? [SECOND_LAP[n.index]] : [])];
+    const hits = hitsFor(n.index, sim.info[0].index);
     track(groups[n.index].firstElementChild!, [...pulse(hits, lit - RISE), [lit, { opacity: 1 }]]);
   });
   const reveal = track(home, [

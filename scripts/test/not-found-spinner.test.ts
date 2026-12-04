@@ -347,3 +347,15 @@ test('pose transforms are pivot-independent: a flipped spoke has the same lowest
   };
   expect(low(0)).toBeCloseTo(low(Math.PI), 9);
 });
+
+test('the starting spoke is seeded: it varies across seeds, is deterministic, and is the first released', () => {
+  const starts = new Set<number>();
+  for (let seed = 1; seed <= 50; seed++) {
+    const { bodies } = simulate(seed);
+    starts.add(bodies[0].index);
+    expect(bodies.map((b) => b.index)).toEqual(Array.from({ length: 8 }, (_, k) => (bodies[0].index + k) % 8));
+    expect(bodies[0].release).toBe(Math.min(...bodies.map((b) => b.release)));
+    expect(simulate(seed).bodies[0].index).toBe(bodies[0].index);
+  }
+  expect(starts.size).toBeGreaterThanOrEqual(6);
+});
