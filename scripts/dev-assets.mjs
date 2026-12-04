@@ -7,6 +7,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { suppressContentHmr } from './content-hmr-gate.mjs';
 import { isVideoSrc } from '../src/lib/imageUpload.mjs';
+import { normalizeColumns } from '../src/lib/blockTree.mjs';
 
 const UNASSIGNED_SLUG = '__unassigned__';
 const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg', '.avif']);
@@ -263,16 +264,23 @@ export function stripAssetRefsFromDocument(data, targetSrc) {
     }
   };
 
-  if (Array.isArray(data.sections)) {
-    data.sections = data.sections.filter((node) => {
-      if (!node || typeof node !== 'object' || Array.isArray(node)) return true;
-      if ((node.type === 'image' || node.type === 'placeholder') && matches(node.src)) {
-        removed += 1;
-        return false;
+  const stripBlocks = (blocks) => blocks.filter((node) => {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return true;
+    if ((node.type === 'image' || node.type === 'placeholder') && matches(node.src)) {
+      removed += 1;
+      return false;
+    }
+    if (node.type === 'imageGrid' || node.type === 'imageCarousel') stripItems(node);
+    if (node.type === 'columns' && Array.isArray(node.columns)) {
+      for (const column of node.columns) {
+        if (Array.isArray(column?.blocks)) column.blocks = stripBlocks(column.blocks);
       }
-      if (node.type === 'imageGrid' || node.type === 'imageCarousel') stripItems(node);
-      return true;
-    });
+    }
+    return true;
+  });
+  if (Array.isArray(data.sections)) {
+    data.sections = stripBlocks(data.sections);
+    normalizeColumns(data);
   }
 
   if (data.listings && typeof data.listings === 'object' && !Array.isArray(data.listings)) {

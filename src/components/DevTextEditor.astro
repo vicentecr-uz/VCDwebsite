@@ -190,12 +190,15 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
   } from '../scripts/devSectionOutlineSync';
   import { normalizeOutline, outlineAnchorId, type OutlineEntry } from '../lib/projectOutline';
   import { RAIL_SINGLETON_TYPES } from '../lib/projectRail.mjs';
+  import { tidyColumns } from '../scripts/devBlockMoves';
+  import { BLOCK_REFRESH } from '../scripts/persistentNavigation';
   import {
     buildIndexMapFromOrder,
     DEV_PATH_ATTRS,
     getDropZone,
     getSectionRoots,
     getSectionRootsInDomOrder,
+    queryZone,
     remapSectionPaths,
     resetSectionOrderIds,
     shiftSectionOrderIds,
@@ -803,6 +806,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
           ? '<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="projectList">Project list</button>'
           : '';
         const zoneSectionTypes = element.closest<HTMLElement>('[data-dev-project-drop-zone]')?.dataset.devSectionTypes?.split(' ').filter(Boolean);
+        const inColumn = Boolean(element.closest('[data-block-container]'));
         const isIntro = element.dataset.devIntro === 'true';
         const introHeightControl = isIntro
           ? `<label class="dev-intro-height-control">
@@ -859,10 +863,10 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
                 ${zoneSectionTypes ? zoneSectionTypes.map((type) => `<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="${type}">${RAIL_SECTION_LABELS[type] ?? type}</button>`).join('') : `
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="bodyText">Text section</button>
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="sectionTitle">Section header</button>
-                <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="projectDetails">Project details &amp; credits</button>
+                ${inColumn ? '' : '<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="projectDetails">Project details &amp; credits</button>'}
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="award">Award</button>
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="quote">Quote</button>
-                <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="sidenotes">Sidenotes</button>
+                ${inColumn ? '' : '<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="sidenotes">Sidenotes</button>'}
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="divider">Divider</button>
                 ${projectListMenuItem}
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="image">Image</button>
@@ -1050,7 +1054,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       if (!zone) return;
       shiftSectionOrderIds(fromIndex, delta, zone);
       const pathNodes = new Set([
-        ...zone.querySelectorAll<HTMLElement>(DEV_PATH_ATTRS.map((attr) => `[${attr}]`).join(',')),
+        ...queryZone(zone, DEV_PATH_ATTRS.map((attr) => `[${attr}]`).join(',')),
         ...[...document.querySelectorAll<HTMLElement>('[data-dev-text-document][data-dev-text-path]')]
           .filter((el) => el.dataset.devTextDocument === documentKey),
       ]);
@@ -3621,7 +3625,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 
     const sectionRoots = (documentKey?: string) => {
       const zone = getDropZone(documentKey);
-      return [...(zone?.querySelectorAll<HTMLElement>('[data-dev-spacing-document]') ?? [])];
+      return zone ? queryZone(zone, '[data-dev-spacing-document]') : [];
     };
     const refreshSectionMenu = (state: EditableSpacingState) => {
       const roots = sectionRoots(state.document);
@@ -6536,8 +6540,9 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       })();
     }, { signal: editorSignal });
 
-    const performSave = async (): Promise<PublishManifest | null> => {
-      if (actionsBusy || pageHistory.busy) return null;
+    let savingForBlockMove = false;
+    const performSave = async (duringHistory = false): Promise<PublishManifest | null> => {
+      if (actionsBusy || (pageHistory.busy && !duringHistory)) return null;
       // Let open tuners finish their draft before collecting pending changes.
       if (!window.dispatchEvent(new Event('vcd:dev-before-save', { cancelable: true }))) return null;
       captureFieldHistory();
@@ -6967,6 +6972,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         }
         setStickyStatus('Saved.');
         window.dispatchEvent(new CustomEvent('vcd:edit-toast', { detail: { message: 'Saved', icon: 'success' } }));
+        if (!savingForBlockMove) pageScope.timeout(() => void tidyColumns().catch(() => {}));
         return manifest;
       } catch (error) {
         setStickyStatus(error instanceof Error ? error.message : 'Could not save changes.');
@@ -6979,6 +6985,14 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         updateActions();
       }
     };
+
+    window.addEventListener('vcd:dev-save-request', ((event: CustomEvent<{ result?: Promise<boolean> }>) => {
+      const draft = { dirty: false };
+      window.dispatchEvent(new CustomEvent('vcd:dev-has-draft', { detail: draft }));
+      if (!hasPendingEdits() && !draft.dirty) return;
+      savingForBlockMove = true;
+      event.detail.result = performSave(true).then(Boolean).finally(() => { savingForBlockMove = false; });
+    }) as EventListener, { signal: editorSignal });
 
     saveButton.addEventListener('click', () => {
       if (branchUpdateBusy) return;
@@ -7275,6 +7289,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       setEditingEnabled(isDevContentEditing());
     }, { signal: editorSignal });
     pageScope.listen(document, 'astro:before-preparation', (event) => {
+      if ((event as Event & { info?: unknown }).info === BLOCK_REFRESH) return;
       const draft = { dirty: false };
       window.dispatchEvent(new CustomEvent('vcd:dev-has-draft', { detail: draft }));
       const hasContentEdits = actionsBusy || pageHistory.busy || draft.dirty

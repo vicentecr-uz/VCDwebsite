@@ -73,6 +73,14 @@ export function createHistory() {
       grouping = false;
       changed();
     },
+    seed(undoable: HistoryCommand[], redoable: HistoryCommand[]) {
+      if (busy) return;
+      const entry = (command: HistoryCommand) => ({ ...command, id: ++sequence, time: 0 });
+      past.splice(0, past.length, ...undoable.map(entry));
+      future.splice(0, future.length, ...redoable.map(entry));
+      grouping = false;
+      changed();
+    },
     scope() {
       const boundary = sequence;
       const owner = Symbol('panel');

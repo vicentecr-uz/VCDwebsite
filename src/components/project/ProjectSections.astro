@@ -29,6 +29,7 @@ import { introRun, resolveIntroHeight } from '../../lib/projectIntro';
 import { shouldUseProjectScrollFinale } from '../../lib/projectScrollFinale';
 import SiteAnnotationLayer from './SiteAnnotationLayer.astro';
 import ProjectRailBlock, { type ProjectRailContext } from './ProjectRailBlock.astro';
+import ProjectColumns from './ProjectColumns.astro';
 
 interface Props {
   documentKey: string;
@@ -80,6 +81,10 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
 
   if (railContext && (type === 'projectTitle' || type === 'projectDescription' || type === 'projectContributions' || type === 'projectOutline')) {
     return <ProjectRailBlock type={type} context={railContext} documentKey={documentKey} sectionPath={path} spacing={spacing} contentId={section.id as string | undefined} />;
+  }
+
+  if (type === 'columns') {
+    return <ProjectColumns columns={(section.columns ?? []) as never} documentKey={documentKey} sectionPath={path} spacing={spacing} contentId={section.id as string | undefined} />;
   }
 
   if (type === 'interactiveDemo') {

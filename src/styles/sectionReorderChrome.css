@@ -571,3 +571,52 @@
     opacity: 0 !important;
     pointer-events: none !important;
   }
+
+  .is-dev-mode .project-columns:has(.is-section-lifted-session) { z-index: 61; }
+
+  html.is-section-reorder-dragging .project-columns__column:has(> .is-section-lifted-session) { z-index: 71; }
+
+  .dev-block-drop-slot {
+    position: fixed;
+    z-index: 69;
+    box-sizing: border-box;
+    border: 1px dashed color-mix(in srgb, var(--sys-color-on-srf-variant) 45%, transparent);
+    border-radius: var(--radius-control-smooth);
+    corner-shape: var(--squircle-shape);
+    background: color-mix(in srgb, var(--sys-color-srf-container-low) 85%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 90ms ease-out;
+  }
+
+  .dev-block-drop-slot.is-visible { opacity: 1; }
+
+  .dev-block-drop-squeeze { transition: width 180ms ease-out, margin-left 180ms ease-out, padding-right 180ms ease-out, left 180ms ease-out; }
+
+  .dev-block-drop-shift { transition: margin-top 180ms ease-out, padding-bottom 180ms ease-out; }
+
+  .dev-block-drop-glide { transition: left 240ms cubic-bezier(0.2, 0, 0, 1), top 240ms cubic-bezier(0.2, 0, 0, 1), width 240ms cubic-bezier(0.2, 0, 0, 1); }
+
+  .is-dev-mode .project-columns:has(.dev-block-drop-glide) { z-index: 61; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dev-block-drop-squeeze, .dev-block-drop-shift, .dev-block-drop-glide { transition: none; }
+  }
+
+  html:is(.is-block-drop-target, .is-block-drop-landing) .dev-section-drop-indicator {
+    margin-top: 0 !important;
+    grid-template-rows: 0 auto 0;
+    transition: margin-top 140ms ease-out;
+  }
+
+  html:is(.is-block-drop-target, .is-block-drop-landing) .dev-section-drop-indicator .dev-section-drop-indicator__body {
+    height: 0;
+    opacity: 0;
+  }
+
+  html:is(.is-block-drop-target, .is-block-drop-landing) .dev-section-source-gap-indicator { display: none; }
+
+  .is-dev-mode .project-columns__column:not(:has(> [data-dev-spacing-document]:not(:last-child))) {
+    min-height: var(--space-group);
+    outline: var(--dev-edit-dash);
+  }

@@ -43,6 +43,7 @@ const RENDERING_PATHS = [
   'src/components/GalleryMediaInk.astro',
   'src/lib/project',
   'src/lib/projects.ts',
+  'src/lib/blockTree.mjs',
   'src/components/Header.astro',
   'src/pages/index.astro',
   'src/components/home/',

@@ -1,6 +1,7 @@
 import { z } from 'astro/zod';
 import { craftDemo } from './craftDemos';
 import { isHomeStageRatio } from './homeStageRatio.mjs';
+import { COLUMN_CHILD_TYPES, MAX_COLUMNS } from './blockTree.mjs';
 import { projectListError } from './projectLists.mjs';
 import { RAIL_SECTION_TYPES } from './projectRail.mjs';
 import { standalonePages } from './standalonePages.mjs';
@@ -76,6 +77,7 @@ const modern: Record<string, z.ZodRawShape> = {
     grid: z.enum(['home', 'play']),
     projects: strings.refine((slugs) => !projectListError(slugs), 'A project can appear in a list only once.').optional(),
   },
+  columns: { columns: z.array(object.extend({ id: text.min(1), blocks: z.array(sectionBase) })).min(1).max(MAX_COLUMNS) },
 };
 const legacy: Record<string, z.ZodRawShape> = {
   ...shared,
@@ -169,6 +171,14 @@ function validateSections(sections: Array<z.infer<typeof sectionBase>>, stack: '
     const schema = Object.hasOwn(sectionSchemas[stack], section.type) ? sectionSchemas[stack][section.type] : undefined;
     if (!schema) throw new Error(`${file}: ${label}[${index}].type: unsupported ${stack} section type "${section.type}"`);
     validate(schema, section, file, `${label}[${index}]`);
+    if (stack !== 'modern' || section.type !== 'columns') return;
+    (section.columns as Array<{ blocks: Array<z.infer<typeof sectionBase>> }>).forEach((column, columnIndex) => {
+      const columnLabel = `${label}[${index}].columns[${columnIndex}].blocks`;
+      column.blocks.forEach((block, blockIndex) => {
+        if (!COLUMN_CHILD_TYPES.includes(block.type)) throw new Error(`${file}: ${columnLabel}[${blockIndex}].type: "${block.type}" cannot go in a column`);
+      });
+      validateSections(column.blocks, stack, file, columnLabel);
+    });
   });
 }
 

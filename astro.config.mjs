@@ -26,6 +26,9 @@ import {
   listingOrderDevWriter,
   galleryMembershipDevWriter,
   sectionOrderDevWriter,
+  blockOpsDevWriter,
+  isDocumentView,
+  blockViewId,
   projectCreateDevWriter,
   projectDeleteDevWriter,
   projectRenameDevWriter,
@@ -80,6 +83,7 @@ import { componentNotesDevApi } from './scripts/dev-component-notes.mjs';
 import { debugRecordDevApi } from './scripts/dev-debug-record.mjs';
 import { createSectionRestoreStore } from './scripts/dev-section-restore.mjs';
 import { isSafeContentPath, resolveContentTarget } from './src/lib/devContentTarget.mjs';
+import { COLUMN_CHILD_TYPES } from './src/lib/blockTree.mjs';
 import { buildProjectListSection, projectListError, supportsProjectList } from './src/lib/projectLists.mjs';
 import { buildRailSection, railInsertError } from './src/lib/projectRail.mjs';
 import { normalizeImageBackground } from './src/lib/imageBackground.mjs';
@@ -1497,7 +1501,7 @@ function contentBatchDevWriter() {
             const sectionId = change?.target?.sectionId;
             const known = new Set(
               (change && Array.isArray(change.projects) ? change.projects : [])
-                .filter((slug) => typeof slug === 'string' && resolveEditableDocument(slug)?.startsWith('src/content/projects/') && !isRailView(resolveEditableDocument(slug))),
+                .filter((slug) => typeof slug === 'string' && resolveEditableDocument(slug)?.startsWith('src/content/projects/') && !isDocumentView(resolveEditableDocument(slug))),
             );
             const error = projectListError(change?.projects, known);
             if (error) {
@@ -2343,6 +2347,11 @@ export function contentSectionDevWriter() {
             send(400, { error: railError });
             return;
           }
+          const columnTypes = [...COLUMN_CHILD_TYPES, 'placeholderImageGrid', 'placeholderImageCarousel'];
+          if (blockViewId(relativeFile) !== undefined && !columnTypes.includes(type)) {
+            send(400, { error: 'That block cannot go in a column.' });
+            return;
+          }
           if ((!railView && !INSERTABLE_SECTION_TYPES.has(type)) || index > data.sections.length) {
             send(400, { error: 'That section cannot be inserted.' });
             return;
@@ -2714,7 +2723,7 @@ export function contentNavDevWriter() {
             outline = outlineFromNav(nav);
           }
 
-          if (!relativeFile || isRailView(relativeFile) || !outline) {
+          if (!relativeFile || isDocumentView(relativeFile) || !outline) {
             send(400, { error: 'That section outline cannot be updated.' });
             return;
           }
@@ -2870,6 +2879,7 @@ export default defineConfig({
       listingOrderDevWriter(),
       galleryMembershipDevWriter(),
       sectionOrderDevWriter(),
+      blockOpsDevWriter(),
       projectSettingsDevWriter(),
       publishDevWriter(),
       issueDevWriter(),

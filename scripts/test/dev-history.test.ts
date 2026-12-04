@@ -511,3 +511,17 @@ for (const surface of ['block', 'outline'] as const) {
     expect(text).toBe('original');
   }));
 }
+
+test('seeded history replaces every entry and replays in order', async () => {
+  const history = createHistory();
+  const log: string[] = [];
+  const command = (name: string) => ({ label: name, undo: () => { log.push(`undo ${name}`); }, redo: () => { log.push(`redo ${name}`); } });
+  history.push(command('stale'));
+  history.seed([command('first'), command('second')], [command('fourth'), command('third')]);
+  await history.undo();
+  await history.redo();
+  await history.redo();
+  await history.redo();
+  expect(log).toEqual(['undo second', 'redo second', 'redo third', 'redo fourth']);
+  expect(history.canRedo).toBe(false);
+});
