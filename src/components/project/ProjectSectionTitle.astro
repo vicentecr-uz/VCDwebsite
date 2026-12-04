@@ -20,17 +20,10 @@ interface Props {
   spacing?: ProjectStackSpacing;
   document?: string;
   sectionPath?: Array<string | number>;
-  /** Anchor id for section sidebar nav scrollspy. */
   sectionId?: string;
   contentId?: string;
-  /**
-   * Per-breakpoint in-page title visibility.
-   * `desktop` = sidebar gutter zone (≥78.5em, derived — see docs/page-width.md).
-   * Defaults all true.
-   * Legacy `hideWhenSidebarVisible` maps to desktop:false.
-   */
   showTitle?: TitleVisibility;
-  /** @deprecated Prefer showTitle.desktop === false */
+  /** @deprecated */
   hideWhenSidebarVisible?: boolean;
   intro?: boolean;
   introHeight?: number;
@@ -82,8 +75,6 @@ const normalizedIntroHeight = Number.isFinite(rawIntroHeight)
     !showTitle.desktop && 'project-section-title--hide-desktop',
     !showTitle.tablet && 'project-section-title--hide-tablet',
     !showTitle.mobile && 'project-section-title--hide-mobile',
-    // Legacy class kept for DevTextEditor spacing suppression until fully migrated.
-    !showTitle.desktop && 'project-section-title--hide-when-sidebar',
     intro && 'project-block--intro',
   ]}
   {...(spacingAttrs ?? {})}

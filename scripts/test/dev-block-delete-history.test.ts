@@ -21,21 +21,21 @@ const script = new Bun.Transpiler({ loader: 'ts' }).transformSync([
 function setup() {
   const window = new Window();
   const document = window.document;
-  document.body.innerHTML = '<main data-doc="home-intro"></main><main data-doc="home"></main>';
+  document.body.innerHTML = '<main data-doc="home-index"></main><main data-doc="home"></main>';
   const zone = document.querySelector('main')!;
   const blocks = ['First', 'Second', 'Third'].map((text, index) => {
     const root = document.createElement('section');
     root.id = `block-${index}`;
-    root.dataset.devSpacingDocument = 'home-intro';
+    root.dataset.devSpacingDocument = 'home-index';
     root.dataset.devSpacingPath = JSON.stringify(['sections', index, 'spacing']);
     root.dataset.devSpacingValue = 'section';
     root.dataset.devSectionDeletable = 'bodyText';
-    root.innerHTML = `<div data-dev-text-document="home-intro" data-dev-text-path='["sections",${index},"paragraphs"]'><p>${text}</p></div>`;
+    root.innerHTML = `<div data-dev-text-document="home-index" data-dev-text-path='["sections",${index},"paragraphs"]'><p>${text}</p></div>`;
     zone.append(root);
     return root;
   });
-  const textStates = blocks.map((root, index) => ({ element: root.firstElementChild, document: 'home-intro', path: ['sections', index, 'paragraphs'], savedValue: [root.textContent] }));
-  const spacingStates = blocks.map((element, index) => ({ element, document: 'home-intro', path: ['sections', index, 'spacing'] }));
+  const textStates = blocks.map((root, index) => ({ element: root.firstElementChild, document: 'home-index', path: ['sections', index, 'paragraphs'], savedValue: [root.textContent] }));
+  const spacingStates = blocks.map((element, index) => ({ element, document: 'home-index', path: ['sections', index, 'spacing'] }));
   const pageHistory = createHistory();
   const requests: any[] = [];
   let token = 0;
@@ -86,8 +86,8 @@ test('trash deletion is an undoable command and redo deletes the same block repe
 test('deleting a section stashes its queued media edit and restores it on undo', async () => {
   const { deleteSectionAt, blocks, pageHistory, env } = setup();
   const pending = {
-    id: 'grid:home-intro:1', kind: 'grid',
-    payload: { document: 'home-intro', path: ['sections', 1, 'images', 0] },
+    id: 'grid:home-index:1', kind: 'grid',
+    payload: { document: 'home-index', path: ['sections', 1, 'images', 0] },
     revert: () => {},
   };
   env.pendingMedia.set(pending.id, pending);
@@ -102,8 +102,8 @@ test('deleting a section stashes its queued media edit and restores it on undo',
 test('deleting an earlier section shifts a surviving queued media edit and undo restores its index', async () => {
   const { deleteSectionAt, blocks, pageHistory, env } = setup();
   const pending = {
-    id: 'caption:home-intro:2', kind: 'caption',
-    payload: { document: 'home-intro', path: ['sections', 2, 'images', 1] },
+    id: 'caption:home-index:2', kind: 'caption',
+    payload: { document: 'home-index', path: ['sections', 2, 'images', 1] },
     revert: () => {},
   };
   env.pendingMedia.set(pending.id, pending);
@@ -117,9 +117,9 @@ test('deleting an earlier section shifts a surviving queued media edit and undo 
 test('global revert restores deleted sections before reverting their stashed media edits', async () => {
   const { deleteSectionAt, revertPendingSectionDeletes, revertAllPending, blocks, env } = setup();
   let reverted = false;
-  env.pendingMedia.set('crop:home-intro:1', {
-    id: 'crop:home-intro:1', kind: 'crop',
-    payload: { document: 'home-intro', path: ['sections', 1, 'images', 0] },
+  env.pendingMedia.set('crop:home-index:1', {
+    id: 'crop:home-index:1', kind: 'crop',
+    payload: { document: 'home-index', path: ['sections', 1, 'images', 0] },
     revert: () => { reverted = true; },
   });
 
@@ -133,8 +133,8 @@ test('global revert restores deleted sections before reverting their stashed med
 
 test('deleting an unsaved new block restores its insertion queue, content and conversion state', async () => {
   const { deleteSectionAt, blocks, pageHistory, env } = setup();
-  const insert = { root: blocks[1], index: 1, type: 'bodyText', documentKey: 'home-intro' };
-  const conversion = { root: blocks[1], documentKey: 'home-intro', previousRoot: blocks[1], previousPath: ['sections', 1], index: 1 };
+  const insert = { root: blocks[1], index: 1, type: 'bodyText', documentKey: 'home-index' };
+  const conversion = { root: blocks[1], documentKey: 'home-index', previousRoot: blocks[1], previousPath: ['sections', 1], index: 1 };
   env.pendingSectionInserts.push(insert);
   env.pendingBlockConverts.push(conversion);
   await deleteSectionAt(blocks[1]);
@@ -157,7 +157,7 @@ test('undo after Save queues exact restoration; redo remains undoable after anot
   expect(requests).toHaveLength(1);
   expect(env.pendingSectionInserts[0].restoreToken).toBe('receipt-1');
   await persistPendingSectionInserts();
-  expect(requests[1]).toMatchObject({ action: 'restore', restoreToken: 'receipt-1', document: 'home-intro', index: 1 });
+  expect(requests[1]).toMatchObject({ action: 'restore', restoreToken: 'receipt-1', document: 'home-index', index: 1 });
   await pageHistory.redo();
   await persistPendingSectionDeletes();
   await pageHistory.undo();

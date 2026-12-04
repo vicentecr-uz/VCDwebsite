@@ -27,6 +27,15 @@ export function sectionIndexFromElement(el: HTMLElement): number | null {
   return sectionIndexFromPath(el.dataset.devSpacingWritePath ?? el.dataset.devSpacingPath);
 }
 
+export function dropZoneRect(zone: HTMLElement): DOMRect {
+  if (getComputedStyle(zone).display !== 'contents') return zone.getBoundingClientRect();
+  const rects = [...zone.children].map((child) => child.getBoundingClientRect()).filter((rect) => rect.width || rect.height);
+  if (!rects.length) return zone.getBoundingClientRect();
+  const left = Math.min(...rects.map((rect) => rect.left));
+  const top = Math.min(...rects.map((rect) => rect.top));
+  return new DOMRect(left, top, Math.max(...rects.map((rect) => rect.right)) - left, Math.max(...rects.map((rect) => rect.bottom)) - top);
+}
+
 export function getDropZone(documentKey?: string): HTMLElement | null {
   const zones = [...document.querySelectorAll<HTMLElement>('[data-dev-project-drop-zone]')];
   const isExposed = (zone: HTMLElement) => {

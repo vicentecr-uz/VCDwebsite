@@ -20,6 +20,8 @@ import ProjectProductHero from './ProjectProductHero.astro';
 import ProjectCodeBlock from './ProjectCodeBlock.astro';
 import ProjectSabiExample from './ProjectSabiExample.astro';
 import ProjectBenefitCards from './ProjectBenefitCards.astro';
+import HomeBio from '../home/HomeBio.astro';
+import HomeProjectList from '../home/HomeProjectList.astro';
 import { projectStackClass, resolveProjectSpacing, resolveStackSpacingForIndex, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
 import { PLACEHOLDER_IMAGE_VARIANTS } from '../../lib/projectImageDefaults';
 import { getProjectGridListings } from '../../lib/projects';
@@ -94,6 +96,8 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
         contentId={section.id as string | undefined}
         spacing={spacing}
         mobileInset={section.mobileInset === true}
+        outline={section.outline as boolean | undefined}
+        rounded={section.rounded as boolean | undefined}
         audio={section.audio as never}
         annotations={section.annotations}
       />
@@ -296,6 +300,8 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
         captionReveal={section.captionReveal as never}
         spacing={spacing}
         mobileInset={section.mobileInset === true}
+        outline={section.outline as boolean | undefined}
+        rounded={section.rounded as boolean | undefined}
         audio={section.audio as never}
         sectionId={section.sectionId as string | undefined}
         contentId={section.id as string | undefined}
@@ -373,6 +379,35 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
     );
   }
 
+  if (type === 'homeBio') {
+    return (
+      <HomeBio
+        summary={section.summary as string[]}
+        paragraphs={section.paragraphs as string[]}
+        documentKey={documentKey}
+        sectionPath={path}
+        spacing={spacing}
+        contentId={section.id as string | undefined}
+        annotations={section.annotations}
+      />
+    );
+  }
+
+  if (type === 'projectList') {
+    return (
+      <HomeProjectList
+        title={String(section.title ?? '')}
+        grid={section.grid === 'play' ? 'play' : 'home'}
+        projects={Array.isArray(section.projects) ? section.projects as string[] : undefined}
+        documentKey={documentKey}
+        sectionPath={path}
+        spacing={spacing}
+        contentId={section.id as string | undefined}
+        annotations={section.annotations}
+      />
+    );
+  }
+
   if (type === 'projectGrid') {
     const sectionVariant = section.variant;
     const variant =
@@ -424,6 +459,8 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
       sectionId={finaleFadeSection.sectionId as string | undefined}
       contentId={finaleFadeSection.id as string | undefined}
       mobileInset={finaleFadeSection.mobileInset === true}
+      outline={finaleFadeSection.outline as boolean | undefined}
+      rounded={finaleFadeSection.rounded as boolean | undefined}
       scrollFinaleRole="fade"
       annotations={finaleFadeSection.annotations}
     />
@@ -452,6 +489,8 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
       sectionId={finaleTargetSection.sectionId as string | undefined}
       contentId={finaleTargetSection.id as string | undefined}
       mobileInset={finaleTargetSection.mobileInset === true}
+      outline={finaleTargetSection.outline as boolean | undefined}
+      rounded={finaleTargetSection.rounded as boolean | undefined}
       scrollFinaleRole="target"
       annotations={finaleTargetSection.annotations}
     />

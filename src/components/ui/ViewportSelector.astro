@@ -34,7 +34,7 @@ const LABELS: Record<Viewport, string> = {
 };
 ---
 
-<SegmentedControl data-slide-selection={slideSelection ? "" : undefined} label={label} class={className} {...rest}>
+<SegmentedControl slide={slideSelection} label={label} class={className} {...rest}>
   {VIEWPORTS.map((bp) => (
     <Button
       emphasis="ghost"

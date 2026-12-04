@@ -125,30 +125,33 @@ function cssRgba(color: Rgba): string {
   return `rgb(${channel(color.r)} ${channel(color.g)} ${channel(color.b)} / ${color.a})`;
 }
 
-/** Cache by image src. One decode per distinct URL. */
+async function decodeLumaSource(src: string): Promise<CanvasImageSource | null> {
+  try {
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('decode failed'));
+      img.src = src;
+    });
+    if (typeof img.decode === 'function') {
+      try {
+        await img.decode();
+      } catch {
+        /* paint-ready enough after load */
+      }
+    }
+    return img.naturalWidth > 0 ? img : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Cache by image src. Samples the 640px `.thumb.webp` derivative when one exists (same aspect), else the src itself. */
 export async function lumaGridFor(src: string): Promise<CanvasImageSource | null> {
   let pending = decodeCache.get(src);
   if (!pending) {
-    pending = (async () => {
-      try {
-        const img = new Image();
-        await new Promise<void>((resolve, reject) => {
-          img.onload = () => resolve();
-          img.onerror = () => reject(new Error('decode failed'));
-          img.src = src;
-        });
-        if (typeof img.decode === 'function') {
-          try {
-            await img.decode();
-          } catch {
-            /* paint-ready enough after load */
-          }
-        }
-        return img.naturalWidth > 0 ? img : null;
-      } catch {
-        return null;
-      }
-    })();
+    const thumb = src.replace(/\.preview\.webp(?=$|[?#])/, '.thumb.webp');
+    pending = (async () => (thumb !== src ? await decodeLumaSource(thumb) : null) ?? decodeLumaSource(src))();
     decodeCache.set(src, pending);
   }
   return pending;

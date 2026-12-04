@@ -1,0 +1,79 @@
+---
+import Badge from '../ui/Badge.astro';
+import Button from '../ui/Button.astro';
+import settingsIcon from 'lucide-static/icons/settings.svg?raw';
+import { sizeIcon } from '../../lib/icons';
+import type { ProjectStatus } from '../../lib/projects';
+
+interface Props {
+  control: 'status' | 'settings';
+  slug: string;
+  title: string;
+  status: ProjectStatus;
+}
+
+const { control, slug, title, status } = Astro.props;
+const statusLabels: Partial<Record<ProjectStatus, string>> = { draft: 'Draft', teaser: 'Teaser' };
+const statusLabel = statusLabels[status] ?? '';
+---
+
+{control === 'status' ? (
+  <Badge class="home-list__status" label={statusLabel} data-dev-row-status hidden={!statusLabel} />
+) : (
+  <Button
+    emphasis="ghost"
+    label=""
+    class="home-list__settings"
+    aria-label={`Page settings for ${title}`}
+    aria-haspopup="dialog"
+    data-dev-project-settings={slug}
+    data-dev-mode-only
+    hidden
+  ><span slot="icon" set:html={sizeIcon(settingsIcon, 14)} /></Button>
+)}
+
+<style>
+  :global([data-site-row]:has(> .home-list__settings)) {
+    position: relative;
+  }
+
+  .home-list__settings {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 0;
+    translate: 0 -50%;
+  }
+
+  :global(html.is-dev-mode [data-site-row]:has(> .home-list__settings) .home-list__date) {
+    transition: transform 150ms ease;
+  }
+
+  :global(html.is-dev-mode [data-site-row]:focus-within .home-list__date) {
+    transform: translateX(-2em);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :global(html.is-dev-mode [data-site-row]:hover .home-list__date) {
+      transform: translateX(-2em);
+    }
+  }
+
+  @media (hover: none) {
+    :global(html.is-dev-mode [data-site-row]:has(> .home-list__settings) .home-list__date) {
+      transform: translateX(-2em);
+    }
+  }
+
+  :global([data-home-list] > [data-dev-project-new]) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    animation: home-dev-control-in 200ms ease both;
+  }
+
+  @keyframes home-dev-control-in {
+    from {
+      opacity: 0;
+    }
+  }
+</style>

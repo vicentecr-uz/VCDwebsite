@@ -1,36 +1,19 @@
 <script>
+  import { onPageLoad } from '../lib/pageLifecycle';
   import { bindGalleryHoverFill } from '../scripts/clampGalleryHoverFill';
   import { bindGalleryMediaInk } from '../scripts/bindGalleryMediaInk';
   import { bindMobileGalleryReveal } from '../scripts/mobileGalleryReveal';
 
-  let teardownGallery: (() => void) | undefined;
-  let teardownHoverFill: (() => void) | undefined;
-  let teardownMobileReveal: (() => void) | undefined;
-
-  function mount() {
-    teardownGallery?.();
-    teardownHoverFill?.();
-    teardownMobileReveal?.();
-    teardownGallery = bindGalleryMediaInk();
-    teardownHoverFill = bindGalleryHoverFill();
-    teardownMobileReveal = bindMobileGalleryReveal();
-  }
-
-  mount();
-  const cleanup = () => {
-    teardownGallery?.();
-    teardownHoverFill?.();
-    teardownMobileReveal?.();
-    teardownGallery = undefined;
-    teardownHoverFill = undefined;
-    teardownMobileReveal = undefined;
-  };
-
-  document.addEventListener('astro:page-load', mount);
-  document.addEventListener('astro:before-swap', cleanup);
-  if (import.meta.hot) import.meta.hot.dispose(() => {
-    cleanup();
-    document.removeEventListener('astro:page-load', mount);
-    document.removeEventListener('astro:before-swap', cleanup);
+  const stop = onPageLoad(() => {
+    const teardownGallery = bindGalleryMediaInk();
+    const teardownHoverFill = bindGalleryHoverFill();
+    const teardownMobileReveal = bindMobileGalleryReveal();
+    return () => {
+      teardownGallery();
+      teardownHoverFill();
+      teardownMobileReveal();
+    };
   });
+
+  if (import.meta.hot) import.meta.hot.dispose(stop);
 </script>

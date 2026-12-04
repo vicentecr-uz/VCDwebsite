@@ -1,0 +1,92 @@
+---
+import spinnerMarkup from './ui/LoadingSpinner.svg?raw';
+import WriteupBacklink from './WriteupBacklink.astro';
+
+const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-spinner not-found-spinner__svg"');
+---
+
+<div class="not-found-spinner" data-not-found-spinner>
+  <div class="not-found-spinner__box">
+    <Fragment set:html={markup} />
+    <div class="not-found-spinner__floor" data-not-found-floor></div>
+    <div class="not-found-spinner__home" data-not-found-home>
+      <WriteupBacklink href="/" label="Home" />
+    </div>
+  </div>
+</div>
+
+<style>
+  .not-found-spinner {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    overflow-x: clip;
+    pointer-events: none;
+  }
+
+  .not-found-spinner__box {
+    position: relative;
+    width: 48px;
+    height: 48px;
+  }
+
+  .not-found-spinner :global(svg.loading-spinner.not-found-spinner__svg) {
+    display: block;
+    width: 48px;
+    height: 48px;
+    overflow: visible;
+    color: var(--sys-color-on-srf-subtle);
+  }
+
+  .not-found-spinner :global(svg.loading-spinner.not-found-spinner__svg > g > rect) {
+    animation: none;
+    opacity: 0.15;
+  }
+
+  .not-found-spinner__floor {
+    position: absolute;
+    top: calc(100% + var(--floor-drop));
+    left: calc(24px - 50vw);
+    width: 100vw;
+    height: 1px;
+    background: var(--sys-color-on-srf-faint);
+    mask-repeat: no-repeat;
+    -webkit-mask-repeat: no-repeat;
+    mask-image: linear-gradient(transparent, transparent);
+    -webkit-mask-image: linear-gradient(transparent, transparent);
+  }
+
+  .not-found-spinner__home {
+    position: absolute;
+    bottom: calc(var(--space-unit) * 2 - var(--floor-drop));
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+</style>
+
+<script>
+  import { onPageLoad } from '../lib/pageLifecycle';
+  import { mountNotFoundSpinner } from '../lib/notFoundSpinner';
+
+  onPageLoad(() => {
+    const root = document.querySelector<HTMLElement>('[data-not-found-spinner]');
+    if (!root) return;
+    const spinner = mountNotFoundSpinner(root);
+    const begin = () => spinner.start();
+    const overlay = document.getElementById('transition-overlay');
+    if (!overlay || overlay.dataset.vcdInitialReveal === 'complete') {
+      begin();
+    } else {
+      window.addEventListener('vcd:initial-reveal-complete', begin, { once: true });
+    }
+    return () => {
+      window.removeEventListener('vcd:initial-reveal-complete', begin);
+      spinner.cleanup();
+    };
+  });
+</script>

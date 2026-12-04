@@ -8,7 +8,7 @@ const restores: Array<() => void> = [];
 const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 afterEach(() => { restores.splice(0).reverse().forEach(restore => restore()); });
 
-function fixture({ mobile = false, reduced = false, intro = true, gallery = true, reveal = false, path = '/', triggerState = 'visible' as 'visible' | 'hidden' | 'offscreen' } = {}) {
+function fixture({ mobile = false, reduced = false, reveal = false, path = '/digital', triggerState = 'visible' as 'visible' | 'hidden' | 'offscreen' } = {}) {
   const win = new Window({ url: 'http://localhost:4323' + path });
   const doc = win.document;
   let now = 0, nextId = 0, editing = false, hovered = false;
@@ -33,9 +33,7 @@ function fixture({ mobile = false, reduced = false, intro = true, gallery = true
   const media = Object.assign(new win.EventTarget(), { matches: mobile });
   const reduce = Object.assign(new win.EventTarget(), { matches: reduced });
   win.matchMedia = ((query: string) => query.includes('40em') ? media : reduce) as typeof win.matchMedia;
-  doc.body.innerHTML = (intro ? '<div data-home-intro-surface data-state="active"></div>' : '')
-    + (gallery ? '<div class="project-grid"></div>' : '')
-    + (reveal ? '<div data-vcd-initial-reveal="running"></div>' : '')
+  doc.body.innerHTML = (reveal ? '<div data-vcd-initial-reveal="running"></div>' : '')
     + '<div class="site-header__row" style="cursor:auto"><div class="header-trigger header-trigger--start"><div class="header-trigger__panel" style="cursor:auto"><div class="header-trigger__brand" tabindex="-1" style="cursor:default"></div></div></div><div class="header-trigger header-trigger--end"><div class="header-trigger__panel"></div></div></div><a class="gallery-link" style="cursor:pointer"></a><div class="occluder" style="cursor:grab"></div>';
   const row = doc.querySelector<HTMLElement>('.site-header__row')!;
   const trigger = doc.querySelector<HTMLElement>('.header-trigger--start')!;
@@ -114,18 +112,13 @@ function fixture({ mobile = false, reduced = false, intro = true, gallery = true
     now = until;
     await settle();
   };
-  const dismiss = (phase: 'dismissing' | 'dismissed') => {
-    const surface = doc.querySelector<HTMLElement>('[data-home-intro-surface]')!;
-    surface.dataset.state = phase; surface.hidden = phase === 'dismissed';
-    win.dispatchEvent(new win.Event('vcd:home-intro-' + phase));
-  };
   restores.push(() => {
     demo.cancel();
     win.Element.prototype.animate = oldAnimate;
     win.HTMLElement.prototype.getBoundingClientRect = oldRect;
     Object.assign(globalThis, previous);
   });
-  return { win, doc, demo, trigger, panel, brand, traces, menu, samples, advance, dismiss, at, media, reduce,
+  return { win, doc, demo, trigger, panel, brand, traces, menu, samples, advance, at, media, reduce,
     hit(element: Element) { hitOverride = element; },
     edit(value: boolean) { editing = value; },
     hover(value: boolean) { hovered = value; },
@@ -135,84 +128,55 @@ function fixture({ mobile = false, reduced = false, intro = true, gallery = true
 const entry = (h: ReturnType<typeof fixture>, selector: string, duration?: number) =>
   h.traces.find(trace => trace.node.matches(selector) && (duration === undefined || trace.duration === duration))!;
 
-test('waits for real intro interaction, anchors to exit start, and runs once per session', async () => {
+test('Digital starts the menu demo once per session', async () => {
   const h = fixture(); h.demo.start(); h.demo.start();
-  await h.advance(5000);
-  expect(h.doc.querySelector('[data-header-menu-demo-scene]')).toBeNull();
-  h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(800);
-  expect(entry(h, '[data-header-menu-demo-iris]').start).toBe(5950);
+  await h.advance(800);
+  expect(entry(h, '[data-header-menu-demo-iris]').start).toBe(800);
   expect(h.win.sessionStorage.getItem('vcd:header-menu-demo-seen')).toBe('true');
   await h.advance(5000);
   const count = h.traces.length;
-  h.demo.start(); h.dismiss('dismissing'); h.dismiss('dismissed'); await h.advance(6000);
+  h.demo.start(); await h.advance(6000);
   expect(h.traces).toHaveLength(count);
 });
 
-test('dismissed fallback supports entering Home after a direct project visit', async () => {
-  const h = fixture({ intro: false, gallery: false }); h.demo.start();
-  h.win.dispatchEvent(new h.win.Event('vcd:home-intro-dismissed')); await h.advance(2000);
+test('other pages and an already seen session do not arm', async () => {
+  const h = fixture({ path: '/' }); h.demo.start(); await h.advance(6000);
   expect(h.traces).toHaveLength(0);
-  h.doc.body.insertAdjacentHTML('beforeend', '<div data-home-intro-surface></div><div class="project-grid"></div>');
-  h.dismiss('dismissed'); await h.advance(800);
-  expect(entry(h, '[data-header-menu-demo-iris]').start).toBe(2800);
-});
-
-test('intro events outside Home and an already seen session do not arm', async () => {
-  const h = fixture({ gallery: false }); h.demo.start(); h.dismiss('dismissing'); h.dismiss('dismissed'); await h.advance(6000);
-  expect(h.traces).toHaveLength(0);
-  const seen = fixture(); seen.win.sessionStorage.setItem('vcd:header-menu-demo-seen', 'true'); seen.demo.start(); seen.dismiss('dismissing'); await seen.advance(6000);
+  const seen = fixture(); seen.win.sessionStorage.setItem('vcd:header-menu-demo-seen', 'true'); seen.demo.start(); await seen.advance(6000);
   expect(seen.traces).toHaveLength(0);
-});
-
-test('Digital waits for its active intro before arming the menu demo', async () => {
-  const h = fixture({ path: '/digital' }); h.demo.start(); await h.advance(6000);
-  expect(h.doc.querySelector('[data-header-menu-demo-scene]')).toBeNull();
-  expect(h.menu).toHaveLength(0);
-  expect(h.win.sessionStorage.getItem('vcd:header-menu-demo-seen')).toBeNull();
-  h.dismiss('dismissing'); h.dismiss('dismissed'); await h.advance(2000);
-  expect(h.doc.querySelector('[data-header-menu-demo-scene]')).not.toBeNull();
-  await h.advance(3000);
-  expect(h.menu.some(event => event.open)).toBe(true);
-  expect(h.win.sessionStorage.getItem('vcd:header-menu-demo-seen')).toBe('true');
-});
-
-test('Digital without an intro still starts the menu demo immediately', async () => {
-  const h = fixture({ path: '/digital', intro: false }); h.demo.start(); await h.advance(2000);
-  expect(h.doc.querySelector('[data-header-menu-demo-scene]')).not.toBeNull();
-  expect(h.win.sessionStorage.getItem('vcd:header-menu-demo-seen')).toBe('true');
 });
 
 test('hidden or offscreen headers do not arm the menu demo', async () => {
   for (const triggerState of ['hidden', 'offscreen'] as const) {
-    const h = fixture({ path: '/digital', triggerState, intro: false }); h.demo.start(); await h.advance(6000);
+    const h = fixture({ triggerState }); h.demo.start(); await h.advance(6000);
     expect(h.doc.querySelector('[data-header-menu-demo-scene]')).toBeNull();
     expect(h.win.sessionStorage.getItem('vcd:header-menu-demo-seen')).toBeNull();
   }
 });
 
 test('desktop timings match the approved settings and fade overlaps departure', async () => {
-  const h = fixture(); h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(4200);
+  const h = fixture(); h.demo.start(); await h.advance(4200);
   const iris = entry(h, '[data-header-menu-demo-iris]');
   const veil = entry(h, '[data-header-menu-demo-veil]');
   const fadeIn = entry(h, '[data-header-menu-demo-cursor]', 500);
   const moves = h.traces.filter(trace => trace.node.matches('[data-header-menu-demo-cursor]') && trace.frames.length === 61);
   const fadeOut = entry(h, '[data-header-menu-demo-cursor-layer]');
-  expect([iris.start, iris.duration, iris.easing]).toEqual([950, 800, 'cubic-bezier(.23,1,.32,1)']);
-  expect([veil.start, veil.duration, veil.easing]).toEqual([2200, 500, 'cubic-bezier(.23,1,.32,1)']);
-  expect([fadeIn.start, fadeIn.duration]).toEqual([1650, 500]);
-  expect(moves.map(trace => [trace.start, trace.duration])).toEqual([[2400, 500], [3900, 450]]);
-  expect([fadeOut.start, fadeOut.duration, fadeOut.easing]).toEqual([4075, 100, 'cubic-bezier(.23,1,.32,1)']);
+  expect([iris.start, iris.duration, iris.easing]).toEqual([800, 800, 'cubic-bezier(.23,1,.32,1)']);
+  expect([veil.start, veil.duration, veil.easing]).toEqual([2050, 500, 'cubic-bezier(.23,1,.32,1)']);
+  expect([fadeIn.start, fadeIn.duration]).toEqual([1500, 500]);
+  expect(moves.map(trace => [trace.start, trace.duration])).toEqual([[2250, 500], [3750, 450]]);
+  expect([fadeOut.start, fadeOut.duration, fadeOut.easing]).toEqual([3925, 100, 'cubic-bezier(.23,1,.32,1)']);
   expect(h.doc.querySelector('[data-header-menu-demo-scene]')).not.toBeNull();
   expect(h.at(moves[0].frames[0].transform)).toEqual({ x: 368, y: 238 });
   expect(h.at(moves[1].frames.at(-1)!.transform)).toEqual({ x: 700, y: 35 });
   expect(h.menu.filter(event => event.open)).toHaveLength(1);
-  expect(h.menu.find(event => !event.open)!.time).toBeLessThan(4525);
+  expect(h.menu.find(event => !event.open)!.time).toBeLessThan(4375);
   await h.advance(175 + config.dismissDuration);
   expect(h.doc.querySelector('[data-header-menu-demo-scene]')).toBeNull();
 });
 
 test('cursor and cutout share keyframes and start times; travel has smooth asymmetric endpoints', async () => {
-  const h = fixture(); h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(4500);
+  const h = fixture(); h.demo.start(); await h.advance(4500);
   const moves = h.traces.filter(trace => trace.node.matches('[data-header-menu-demo-cursor]') && trace.frames.length === 61);
   for (const move of moves) {
     const focus = h.traces.find(trace => trace.node.matches('[data-header-menu-demo-position]') && trace.start === move.start)!;
@@ -227,7 +191,7 @@ test('cursor and cutout share keyframes and start times; travel has smooth asymm
 });
 
 test('the rendered hotspot drives CSS glyphs, including a non-clickable Home wordmark and occlusion', async () => {
-  const h = fixture(); h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(3050);
+  const h = fixture(); h.demo.start(); await h.advance(3050);
   const pointer = h.doc.querySelector<HTMLElement>('[data-header-menu-demo-cursor]')!;
   expect(pointer.dataset.cursorState).toBe('arrow');
   h.brand.style.cursor = 'pointer'; await h.advance(32); expect(pointer.dataset.cursorState).toBe('pointer');
@@ -237,30 +201,30 @@ test('the rendered hotspot drives CSS glyphs, including a non-clickable Home wor
 });
 
 test('mobile keeps tap/release cleanup alive after the cursor has faded out', async () => {
-  const h = fixture({ mobile: true }); h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(4400);
+  const h = fixture({ mobile: true }); h.demo.start(); await h.advance(4400);
   const fadeOut = entry(h, '[data-header-menu-demo-cursor-layer]');
   const moves = h.traces.filter(trace => trace.node.matches('[data-header-menu-demo-finger]') && trace.frames.length === 61);
-  expect(moves.map(trace => [trace.start, trace.duration])).toEqual([[2140, 600], [3980, 450]]);
+  expect(moves.map(trace => [trace.start, trace.duration])).toEqual([[1990, 600], [3830, 450]]);
   expect(h.at(moves[0].frames[0].transform)).toEqual({ x: 600, y: 400 });
   expect(h.at(moves[1].frames.at(-1)!.transform)).toEqual({ x: 448, y: 648 });
-  expect([fadeOut.start, fadeOut.duration]).toEqual([4275, 100]);
+  expect([fadeOut.start, fadeOut.duration]).toEqual([4125, 100]);
   expect(h.doc.querySelector('[data-header-menu-demo-scene]')).not.toBeNull();
-  await h.advance(175); expect(h.menu.at(-1)).toEqual({ open: false, time: 4550 });
+  await h.advance(175); expect(h.menu.at(-1)).toEqual({ open: false, time: 4400 });
   expect(h.doc.querySelector('[data-header-menu-demo-scene]')).not.toBeNull();
   await h.advance(120 + config.dismissDuration); expect(h.doc.querySelector('[data-header-menu-demo-scene]')).toBeNull();
 });
 
 test('reduced motion retains opacity durations and cannot resurrect the final outer fade', async () => {
-  const h = fixture({ reduced: true }); h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(3550);
+  const h = fixture({ reduced: true }); h.demo.start(); await h.advance(3550);
   expect(h.traces.every(trace => trace.frames.every(frame => frame.transform === undefined))).toBe(true);
   const veilIn = entry(h, '[data-header-menu-demo-veil]', 800);
   const fadeOut = entry(h, '[data-header-menu-demo-cursor-layer]');
-  expect(veilIn.start).toBe(950);
-  expect([fadeOut.start, fadeOut.duration]).toEqual([3405, 100]);
+  expect(veilIn.start).toBe(800);
+  expect([fadeOut.start, fadeOut.duration]).toEqual([3255, 100]);
   expect(h.doc.querySelector('[data-header-menu-demo-iris]')!.getAttribute('style')).toContain('scale(1)');
   await h.advance(155);
   const reappearance = h.traces.findLast(trace => trace.node.matches('[data-header-menu-demo-cursor]') && trace.frames[0].opacity === 0)!;
-  expect(reappearance.start + reappearance.duration).toBe(3680);
+  expect(reappearance.start + reappearance.duration).toBe(3530);
   expect(fadeOut.node.contains(reappearance.node)).toBe(true);
   await h.advance(config.dismissDuration);
   expect(h.doc.querySelector('[data-header-menu-demo-scene]')).toBeNull();
@@ -270,46 +234,46 @@ test('fonts and initial reveal waits cancel without later resurrection', async (
   const h = fixture();
   let resolveFonts!: () => void;
   Object.defineProperty(h.doc, 'fonts', { value: { ready: new Promise<void>(resolve => { resolveFonts = resolve; }) } });
-  h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed');
+  h.demo.start();
   h.win.dispatchEvent(new h.win.Event('click', { bubbles: true })); resolveFonts(); await h.advance(6000);
   expect(h.traces).toHaveLength(0); expect(h.win.sessionStorage.getItem('vcd:header-menu-demo-seen')).toBeNull();
-  const reveal = fixture({ reveal: true }); reveal.demo.start(); reveal.dismiss('dismissing'); await reveal.advance(150); reveal.dismiss('dismissed');
+  const reveal = fixture({ reveal: true }); reveal.demo.start();
   reveal.win.dispatchEvent(new reveal.win.Event('resize')); reveal.win.dispatchEvent(new reveal.win.Event('vcd:initial-reveal-complete')); await reveal.advance(6000);
   expect(reveal.traces).toHaveLength(0);
 });
 
-test('intro interaction and passive events do not cancel pending readiness', async () => {
+test('passive events do not cancel pending readiness', async () => {
   const h = fixture();
   let resolveFonts!: () => void;
   Object.defineProperty(h.doc, 'fonts', { value: { ready: new Promise<void>(resolve => { resolveFonts = resolve; }) } });
-  h.demo.start(); h.dismiss('dismissing');
-  for (const type of ['click', 'pointermove', 'wheel', 'scroll', 'keydown']) h.win.dispatchEvent(new h.win.Event(type, { bubbles: true }));
-  await h.advance(150); h.dismiss('dismissed'); resolveFonts(); await h.advance(800);
-  expect(entry(h, '[data-header-menu-demo-iris]').start).toBe(950);
+  h.demo.start();
+  for (const type of ['pointermove', 'wheel', 'scroll', 'keydown']) h.win.dispatchEvent(new h.win.Event(type, { bubbles: true }));
+  resolveFonts(); await h.advance(800);
+  expect(entry(h, '[data-header-menu-demo-iris]').start).toBe(800);
 });
 
 test('late font readiness shifts the sequence together instead of compressing its timings', async () => {
   const h = fixture();
   let resolveFonts!: () => void;
   Object.defineProperty(h.doc, 'fonts', { value: { ready: new Promise<void>(resolve => { resolveFonts = resolve; }) } });
-  h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(2000);
+  h.demo.start(); await h.advance(2000);
   resolveFonts(); await h.advance(1200);
   const iris = entry(h, '[data-header-menu-demo-iris]');
   const cursor = entry(h, '[data-header-menu-demo-cursor]', 500);
-  expect(iris.start).toBe(2182);
+  expect(iris.start).toBe(2032);
   expect(cursor.start - iris.start).toBe(700);
 });
 
-test('navigation title readiness is checked at the visual cue rather than during intro exit', async () => {
+test('navigation title readiness is checked at the visual cue', async () => {
   const h = fixture(); h.trigger.dataset.headerTitlePending = '';
-  h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(350);
+  h.demo.start(); await h.advance(350);
   delete h.trigger.dataset.headerTitlePending;
   await h.advance(450);
-  expect(entry(h, '[data-header-menu-demo-iris]').start).toBe(950);
+  expect(entry(h, '[data-header-menu-demo-iris]').start).toBe(800);
 });
 
 test('cancellation during animation removes the scene and all later menu work', async () => {
-  const h = fixture(); h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(1000);
+  const h = fixture(); h.demo.start(); await h.advance(1000);
   expect(h.doc.querySelector('[data-header-menu-demo-scene]')).not.toBeNull();
   h.demo.cancel(); await h.advance(6000);
   expect(h.doc.querySelector('[data-header-menu-demo-scene]')).toBeNull();
@@ -318,7 +282,7 @@ test('cancellation during animation removes the scene and all later menu work', 
 });
 
 test('a real click inside the menu preserves it while cancelling the guide', async () => {
-  const h = fixture(); h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(3050);
+  const h = fixture(); h.demo.start(); await h.advance(3050);
   expect(h.trigger.dataset.menuOpen).toBe('true');
   h.brand.dispatchEvent(new h.win.MouseEvent('click', { bubbles: true })); await h.advance(6000);
   expect(h.trigger.dataset.menuOpen).toBe('true');
@@ -327,7 +291,7 @@ test('a real click inside the menu preserves it while cancelling the guide', asy
 });
 
 test('a real hover on the trigger cancels the guide and leaves the menu open', async () => {
-  const h = fixture(); h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(2700);
+  const h = fixture(); h.demo.start(); await h.advance(2700);
   const traces = h.traces.length;
   h.hover(true); h.trigger.dispatchEvent(new h.win.MouseEvent('mouseenter')); h.hover(false); await h.advance(6000);
   expect(h.traces.slice(traces).every(trace => trace.duration === config.dismissDuration)).toBe(true);
@@ -336,7 +300,7 @@ test('a real hover on the trigger cancels the guide and leaves the menu open', a
 });
 
 test('a real hover on the opposite trigger cancels the guide and closes its menu', async () => {
-  const h = fixture(); h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(3050);
+  const h = fixture(); h.demo.start(); await h.advance(3050);
   expect(h.trigger.dataset.menuOpen).toBe('true');
   const traces = h.traces.length;
   h.doc.querySelector('.header-trigger--end')!.dispatchEvent(new h.win.MouseEvent('mouseenter')); await h.advance(6000);
@@ -345,8 +309,8 @@ test('a real hover on the opposite trigger cancels the guide and closes its menu
   expect(h.doc.querySelector('[data-header-menu-demo-scene]')).toBeNull();
 });
 
-test('a page scroll cancels the guide and closes its menu, but the intro reset to the top does not', async () => {
-  const h = fixture(); h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed');
+test('a page scroll cancels the guide and closes its menu, but a scroll at the top does not', async () => {
+  const h = fixture(); h.demo.start();
   h.win.dispatchEvent(new h.win.Event('scroll')); await h.advance(3050);
   expect(h.trigger.dataset.menuOpen).toBe('true');
   Object.defineProperty(h.win, 'scrollY', { value: 120, configurable: true });
@@ -358,7 +322,7 @@ test('a page scroll cancels the guide and closes its menu, but the intro reset t
   await h.advance(config.dismissDuration);
   expect(h.doc.querySelector('[data-header-menu-demo-scene]')).toBeNull();
   await h.advance(6000);
-  expect(h.menu).toEqual([{ open: true, time: expect.any(Number) }, { open: false, time: 3200 }]);
+  expect(h.menu).toEqual([{ open: true, time: expect.any(Number) }, { open: false, time: 3050 }]);
 });
 
 test('editing, visibility, hover, focus, pending title, and an already open menu prevent the hint', async () => {
@@ -370,7 +334,7 @@ test('editing, visibility, hover, focus, pending title, and an already open menu
     if (guard === 'focus') h.brand.focus();
     if (guard === 'title') h.trigger.dataset.headerTitlePending = '';
     if (guard === 'menu') h.trigger.dataset.menuOpen = 'true';
-    h.demo.start(); h.dismiss('dismissing'); await h.advance(150); h.dismiss('dismissed'); await h.advance(6000);
+    h.demo.start(); await h.advance(6000);
     expect(h.traces).toHaveLength(0);
     expect(h.win.sessionStorage.getItem('vcd:header-menu-demo-seen')).toBeNull();
   }

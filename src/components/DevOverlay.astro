@@ -166,7 +166,7 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
       const h = overlay.offsetHeight;
       if (w <= 0 || h <= 0) return;
       const layoutEl =
-        trigger.closest('[data-dev-project-grid], .project-page__main, main, .styles-main')
+        trigger.closest('[data-site-stage], [data-dev-project-grid], .project-page__main, main, .styles-main')
         || document.querySelector('.project-page__main, main, [data-dev-project-grid], .styles-main')
         || document.documentElement;
       const layoutRect = layoutEl.getBoundingClientRect();
@@ -176,9 +176,10 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
       const x = clientX ?? (trig.left + trig.right) / 2;
       const y = clientY ?? (trig.top + trig.bottom) / 2;
       const block = trigger.closest<HTMLElement>(
-        '.project-block, .project-image-grid, .project-image-carousel, [data-dev-project-grid], .project-grid__item',
+        '.project-block, .project-image-grid, .project-image-carousel, [data-dev-project-grid], .project-grid__item, [data-site-stage]',
       );
       const blockRect = block?.getBoundingClientRect();
+      const clearsBlock = Boolean(block) && (overlay.dataset.devPanelKey === 'image' || block?.matches('[data-site-stage]'));
       const imageTarget = trigger.closest<HTMLElement>('[data-dev-image-target]')
         ?? trigger.closest('.project-grid__item')?.querySelector<HTMLElement>('[data-dev-image-target]');
       const imageRect = imageTarget?.getBoundingClientRect();
@@ -220,9 +221,9 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
         left = (preferRight ? fitsRight : !fitsLeft) && fitsRight ? besideRight
           : fitsLeft ? besideLeft
           : clamp(x - w / 2, VIEW_INSET, maxLeft);
-      } else if (block && overlay.dataset.devPanelKey === 'image' && clearRight + w <= vw - VIEW_INSET) {
+      } else if (clearsBlock && clearRight + w <= vw - VIEW_INSET) {
         left = clearRight;
-      } else if (block && overlay.dataset.devPanelKey === 'image' && clearLeft >= VIEW_INSET) {
+      } else if (clearsBlock && clearLeft >= VIEW_INSET) {
         left = clearLeft;
       } else if (block) {
         left = clamp(x < layoutMid ? clearLeft : clearRight, VIEW_INSET, maxLeft);
@@ -457,7 +458,8 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
         // Measure in hugged overflow (hidden, no stable gutter). overflow:visible
         // undersizes; overflow-x:hidden + scrollbar-gutter:stable reserves a lane
         // that narrows content, wraps taller, clips the top label, and chin.
-        setBodyScrollable(false);
+        const scrollTop = body.scrollTop;
+        overlay.classList.remove('is-body-scrollable');
         body.style.overflowX = 'auto';
         body.style.flex = '0 0 auto';
         body.style.minHeight = 'auto';
@@ -465,7 +467,10 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
         body.style.flex = prevFlex;
         body.style.minHeight = prevMin;
         body.style.overflowX = prevOverflowX;
-        if (hadScrollable) setBodyScrollable(true);
+        if (hadScrollable) {
+          overlay.classList.add('is-body-scrollable');
+          body.scrollTop = scrollTop;
+        }
         return frame - bodyBox + bodyHug;
       };
 
@@ -519,7 +524,16 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
 
       portraitScheduleConstrain = scheduleConstrain;
 
-      ownObserver(new MutationObserver(scheduleConstrain)).observe(body, {
+      const contentObserver = ownObserver(new ResizeObserver(scheduleConstrain));
+      const observeContent = () => {
+        contentObserver.disconnect();
+        for (const child of Array.from(body.children)) contentObserver.observe(child);
+      };
+      observeContent();
+      ownObserver(new MutationObserver((records) => {
+        if (records.some((r) => r.target === body && r.type === 'childList')) observeContent();
+        scheduleConstrain();
+      })).observe(body, {
         childList: true,
         subtree: true,
         characterData: true,
@@ -823,9 +837,20 @@ import DevOverlayFrame from './ui/DevOverlayFrame.astro';
     });
 
     if (!embedded) {
+      let openTrigger: HTMLElement | null = null;
+      scope.listen(window, 'vcd:dev-edit-close', ((event: CustomEvent<{ panel?: HTMLElement }>) => {
+        if (event.detail?.panel !== overlay) return;
+        const trigger = openTrigger;
+        openTrigger = null;
+        const active = overlay.ownerDocument.activeElement;
+        if (!trigger?.isConnected || (active && active !== overlay.ownerDocument.body && !overlay.contains(active))) return;
+        trigger.focus({ preventScroll: true });
+      }) as EventListener);
+
       scope.listen(window, 'vcd:dev-edit-open', ((event: CustomEvent<{ trigger?: HTMLElement; panel?: HTMLElement; clientX?: number; clientY?: number }>) => {
         const { trigger, panel, clientX, clientY } = event.detail ?? {};
         if (panel !== overlay || !(trigger instanceof HTMLElement)) return;
+        openTrigger = trigger;
         if (overlay.classList.contains('is-minimized')) setMinimized(false, false);
         const place = () => {
           const w = overlay.offsetWidth;

@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  HOME_STAGE_RATIO_DEFAULTS,
+  homeStageRatioChangeError,
+  homeStageRatioVars,
+  isHomeStageRatio,
+  resolveHomeStageRatio,
+  resolveSlideStageRatio,
+} from '../../src/lib/homeStageRatio.mjs';
+
+test('defaults', () => {
+  assert.deepEqual(HOME_STAGE_RATIO_DEFAULTS, { desktop: '4:3', tablet: '16:10', mobile: '16:10' });
+  assert.deepEqual(resolveHomeStageRatio(undefined), HOME_STAGE_RATIO_DEFAULTS);
+});
+
+test('partial and invalid values fall back per key', () => {
+  assert.deepEqual(resolveHomeStageRatio({ desktop: '16:9', tablet: 'original', mobile: 'x' }), { desktop: '16:9', tablet: '16:10', mobile: '16:10' });
+  assert.equal(isHomeStageRatio('original'), false);
+  assert.equal(isHomeStageRatio('6:1'), false);
+  assert.equal(isHomeStageRatio('16:9'), true);
+  assert.equal(isHomeStageRatio('1.5:1'), true);
+});
+
+test('a slide falls back per key to the page default, then the constants', () => {
+  const page = { desktop: '16:9' };
+  assert.deepEqual(resolveSlideStageRatio({ tablet: '1:1', mobile: 'original' }, page), { desktop: '16:9', tablet: '1:1', mobile: '16:10' });
+  assert.deepEqual(resolveSlideStageRatio(undefined, undefined), HOME_STAGE_RATIO_DEFAULTS);
+});
+
+test('vars', () => {
+  const vars = Object.fromEntries(homeStageRatioVars({ desktop: '4:3', tablet: '16:10', mobile: '1:1' }));
+  assert.equal(vars['--home-stage-ratio-tablet'], '16 / 10');
+  assert.equal(vars['--home-stage-ratio-num-tablet'], '1.6');
+  assert.equal(vars['--home-stage-ratio-num-mobile'], '1');
+  assert.equal(Object.keys(vars).length, 6);
+});
+
+test('change errors', () => {
+  assert.equal(homeStageRatioChangeError({ desktop: '16:9' }), null);
+  for (const bad of [{ desktop: 'original' }, { desktop: '16:9', wide: '2:1' }, { desktop: '1:3' }, {}, null, [], '4:3']) {
+    assert.equal(homeStageRatioChangeError(bad), 'Use a supported stage ratio.');
+  }
+});
+
+test('home.css has no hardcoded stage ratio outside the var fallbacks', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../../src/styles/home.css', import.meta.url), 'utf8');
+  const stripped = css.replace(/var\(--home-stage-ratio(?:-num)?-\w+, [^)]*\)/g, '');
+  assert.doesNotMatch(stripped, /aspect-ratio:\s*(?:4 \/ 3|16 \/ 10)|[*\/] 1\.6\b/);
+});

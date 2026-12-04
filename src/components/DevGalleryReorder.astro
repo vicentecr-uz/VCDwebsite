@@ -13,7 +13,7 @@
 
   const disposePage = onPageLoad(() => {
   const pageScope = createPageScope();
-  const GRID_SELECTOR = '[data-dev-project-grid]';
+  const GRID_SELECTOR = '[data-dev-project-grid], [data-home-list]';
   const HANDLE_ATTR = 'data-dev-grid-drag-handle';
   const DRAGGING_CLASS = 'is-grid-reorder-dragging';
   const REVEALED_CLASS = 'is-grid-handle-revealed';
@@ -46,14 +46,18 @@
 
   const grids = () => [...document.querySelectorAll<HTMLElement>(GRID_SELECTOR)];
 
+  const gridIdOf = (grid: HTMLElement) => grid.dataset.devProjectGrid ?? grid.dataset.homeList;
+
   const gridItems = (grid: HTMLElement) => [
-    ...grid.querySelectorAll<HTMLElement>('.project-grid__item:not(.project-grid__item--new)'),
+    ...grid.querySelectorAll<HTMLElement>(grid.hasAttribute('data-home-list')
+      ? '[data-site-row]:not([data-dev-hidden])'
+      : '.project-grid__item:not(.project-grid__item--new)'),
   ];
 
   const captureOrder = (grid: HTMLElement): ListingOrderEntry[] => (
     gridItems(grid).map((item, index) => {
       const slug = item.dataset.devProjectSlug;
-      const full = item.classList.contains('project-grid__item--full');
+      const full = item.classList.contains('project-grid__item--full') || item.dataset.devListingFull === 'true';
       if (slug) return { type: 'project', slug, order: index + 1, full };
       return null;
     }).filter((item): item is ListingOrderEntry => item !== null)
@@ -64,9 +68,14 @@
 
   const restoreOrder = (grid: HTMLElement, items: ListingOrderEntry[]) => {
     const anchor = grid.querySelector('.project-grid__item--new');
+    const rows = grid.querySelector<HTMLElement>('.home-list__rows');
     for (const entry of items) {
       const item = grid.querySelector<HTMLElement>(`[data-dev-project-slug="${entry.slug}"]`);
       if (!item) continue;
+      if (rows) {
+        rows.append(item);
+        continue;
+      }
       item.classList.toggle('project-grid__item--full', entry.full);
       if (anchor) grid.insertBefore(item, anchor);
       else grid.append(item);
@@ -74,7 +83,11 @@
   };
 
   const syncPending = (grid: HTMLElement) => {
-    const gridId = grid.dataset.devProjectGrid;
+    if (grid.dataset.homeListId) {
+      window.dispatchEvent(new CustomEvent('vcd:dev-list-order-change', { detail: { listId: grid.dataset.homeListId } }));
+      return;
+    }
+    const gridId = gridIdOf(grid);
     if (!gridId || !['home', 'play'].includes(gridId)) return;
 
     if (!baselines.has(gridId)) {
@@ -119,13 +132,13 @@
 
   const captureBaselines = () => {
     grids().forEach((grid) => {
-      const gridId = grid.dataset.devProjectGrid;
+      const gridId = gridIdOf(grid);
       if (gridId) baselines.set(gridId, captureOrder(grid));
     });
   };
 
   const itemLabel = (item: HTMLElement) =>
-    item.querySelector('.project-grid__title')?.textContent?.trim() || 'item';
+    item.querySelector('.project-grid__title, [data-site-row-title]')?.textContent?.trim() || 'item';
 
   // ---------------------------------------------------------------------
   // Proximity reveal + reorder controller
@@ -297,7 +310,7 @@
     if (observedGrids.has(grid)) return;
     observedGrids.add(grid);
     const observer = new MutationObserver(() => mountAllHandles());
-    observer.observe(grid, { childList: true });
+    observer.observe(grid.querySelector('.home-list__rows') ?? grid, { childList: true });
     pageScope.add(() => observer.disconnect());
   };
 
@@ -454,10 +467,8 @@
     if (targetIndex < 0 || targetIndex >= items.length) return;
 
     const target = items[targetIndex];
-    keyboardGrabGrid.insertBefore(
-      keyboardGrabItem,
-      delta > 0 ? target.nextSibling : target,
-    );
+    if (delta > 0) target.after(keyboardGrabItem);
+    else target.before(keyboardGrabItem);
     syncPending(keyboardGrabGrid);
   };
 
@@ -506,7 +517,7 @@
     if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
       event.stopPropagation();
-      const item = focusedHandle.closest<HTMLElement>('.project-grid__item');
+      const item = focusedHandle.closest<HTMLElement>('.project-grid__item, [data-site-row]');
       const grid = item?.closest<HTMLElement>(GRID_SELECTOR);
       if (!item || !grid) return;
       keyboardGrabItem = item;
@@ -539,7 +550,7 @@
   pageScope.listen(window, 'vcd:dev-pending-committed', ((event: CustomEvent<{ ids?: string[] }>) => {
     const ids = event.detail?.ids;
     grids().forEach((grid) => {
-      const gridId = grid.dataset.devProjectGrid;
+      const gridId = gridIdOf(grid);
       if (!gridId) return;
       if (Array.isArray(ids) && !ids.includes(`listing-order:${gridId}`)) return;
       baselines.set(gridId, captureOrder(grid));
@@ -607,7 +618,11 @@
       transform 0.15s ease;
   }
 
-  .project-grid__item.is-grid-handle-revealed > .dev-grid-drag-handle,
+  html.is-dev-mode [data-site-row] {
+    position: relative;
+  }
+
+  :is(.project-grid__item, [data-site-row]).is-grid-handle-revealed > .dev-grid-drag-handle,
   .dev-grid-drag-handle:focus-visible {
     opacity: 1;
     pointer-events: auto;
@@ -627,7 +642,7 @@
     box-shadow: 0 0.35em 1.1em rgb(0 0 0 / 0.16);
   }
 
-  .project-grid__item.is-grid-lifted {
+  :is(.project-grid__item, [data-site-row]).is-grid-lifted {
     pointer-events: none;
     touch-action: none;
     z-index: 100;
@@ -635,20 +650,20 @@
     transition: transform 200ms ease-out;
   }
 
-  .project-grid__item.is-grid-lifted.is-lifted-raised {
+  :is(.project-grid__item, [data-site-row]).is-grid-lifted.is-lifted-raised {
     transform: scale(1.02);
   }
 
-  .project-grid__item.is-grid-lifted.is-dropping {
+  :is(.project-grid__item, [data-site-row]).is-grid-lifted.is-dropping {
     transition: none;
   }
 
-  .project-grid__item.is-grid-lifted.is-lifted-raised.is-dropping {
+  :is(.project-grid__item, [data-site-row]).is-grid-lifted.is-lifted-raised.is-dropping {
     transform: scale(1.02);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .project-grid__item.is-grid-lifted {
+    :is(.project-grid__item, [data-site-row]).is-grid-lifted {
       transition: none;
     }
   }
@@ -734,19 +749,19 @@
     late: the anchor is already a card, and the lift makes the browser scroll to
     keep it still.
   */
-  html.is-dev-mode [data-dev-project-grid],
-  html.is-dev-mode .project-grid__item,
+  html.is-dev-mode :is([data-dev-project-grid], [data-home-list]),
+  html.is-dev-mode :is(.project-grid__item, [data-site-row]),
   html.is-dev-mode .dev-grid-drop-indicator {
     overflow-anchor: none;
   }
 
   html.is-grid-reorder-dragging .project-grid__chips :is(.project-grid__chip, .project-grid__status-menu),
-  html.is-grid-reorder-dragging .project-grid__item:not(.is-grid-lifted) > .dev-grid-drag-handle {
+  html.is-grid-reorder-dragging :is(.project-grid__item, [data-site-row]):not(.is-grid-lifted) > .dev-grid-drag-handle {
     pointer-events: none !important;
     opacity: 0 !important;
   }
 
-  html.is-grid-reorder-dragging .project-grid__item.is-grid-lifted > .dev-grid-drag-handle {
+  html.is-grid-reorder-dragging :is(.project-grid__item, [data-site-row]).is-grid-lifted > .dev-grid-drag-handle {
     opacity: 1 !important;
     pointer-events: auto !important;
   }

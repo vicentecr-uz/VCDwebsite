@@ -36,21 +36,71 @@ export function createPageScope() {
   return scope;
 }
 
+const deferred: Array<() => void> = [];
+let draining = false;
+
+function drainDeferred() {
+  const next = deferred.shift();
+  if (!next) { draining = false; document.dispatchEvent(new Event('site:setup-end')); return; }
+  const step = () => { try { next(); } finally { drainDeferred(); } };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(step, { timeout: 100 });
+  else setTimeout(step, 0);
+}
+
+export const pageSetupPending = () => draining || deferred.length > 0;
+
+function startDraining() {
+  if (draining) return;
+  draining = true;
+  drainDeferred();
+}
+
+const RAIL_WAIT_MS = 2500;
+
+export function afterSiteTransition(callback: () => void) {
+  if (!document.documentElement.hasAttribute('data-site-transition')) {
+    callback();
+    return () => {};
+  }
+  let cancelled = false;
+  const task = () => { if (!cancelled) callback(); };
+  deferred.push(task);
+  const release = () => {
+    document.removeEventListener('site:transition-end', release);
+    const root = document.documentElement;
+    if (!root.hasAttribute('data-rail-revealing')) { startDraining(); return; }
+    const go = () => { clearTimeout(timer); document.removeEventListener('site:rail-reveal-end', go); startDraining(); };
+    const timer = setTimeout(go, RAIL_WAIT_MS);
+    document.addEventListener('site:rail-reveal-end', go);
+  };
+  document.addEventListener('site:transition-end', release);
+  return () => {
+    cancelled = true;
+    const i = deferred.indexOf(task);
+    if (i >= 0) deferred.splice(i, 1);
+  };
+}
+
 export function onPageLoad(mount: () => void | Cleanup) {
   let main: Element | null | undefined;
   let cleanup: void | Cleanup;
-  const unmount = () => { cleanup?.(); cleanup = undefined; main = undefined; };
+  let cancelPending = () => {};
+  const unmount = () => {
+    cancelPending();
+    cleanup?.(); cleanup = undefined; main = undefined;
+  };
   const boot = () => {
     const next = document.getElementById('main-content');
     if (main === next) return;
     unmount(); main = next; cleanup = mount();
   };
-  boot();
-  document.addEventListener('astro:page-load', boot);
+  const load = () => { cancelPending(); cancelPending = afterSiteTransition(boot); };
+  load();
+  document.addEventListener('astro:page-load', load);
   document.addEventListener('astro:before-swap', unmount);
   return () => {
     unmount();
-    document.removeEventListener('astro:page-load', boot);
+    document.removeEventListener('astro:page-load', load);
     document.removeEventListener('astro:before-swap', unmount);
   };
 }

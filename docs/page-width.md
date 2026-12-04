@@ -1,31 +1,64 @@
-# Page width — the column caps and everything derived from them
+# Page width — frames, column caps and breakpoints
 
-The page has **two** independent column caps, not one: text blocks and media
-blocks size separately. This file is the map. **Read it before changing a
-width** — several literals have to move together, and one of them cannot be a
-variable for a reason CSS won't let us work around.
+Text blocks and media blocks size separately, and the unified pages (home,
+case study, write-up) add a shared frame around them. This file is the map.
+**Read it before changing a width.**
 
-## Current values
+## Site frame (home, case study, write-up)
 
-| Knob | Value | What it caps |
+The unified pages render a `.site-shell` directly inside `#site-wrapper`. The
+shell removes the wrapper gutter (`--page-max-width: 100%`, no inline padding)
+and owns its own geometry. All of it lives in `src/styles/site.css`.
+
+| Token | Value | What it sets |
 | --- | --- | --- |
-| `--page-text-max-width` | `37.5em` | Body text, section titles, write-up column |
-| `--page-media-max-width` | `50em` | Everything else — images, grids, carousels, video, press ticker, Reddit board, project grid |
-| `--page-max-width` | *derived* `max(text, media)` = `50em` | The **outer** column: wrapper gutter, header fill feather, sidebar nav offset |
+| `--site-gutter` | `clamp(2rem, 4vw, 4rem)`, `2rem` at `max-width: 40em` | The outer left margin, the gap between the two columns and the outer right margin. One value, so the three match until the frame cap is reached. |
+| `--site-frame-max` | `86rem` | Cap on `.site-frame`'s content box. Past it the outer margins grow and the column gap does not. |
+| `--site-rail-min` / `--site-rail-max` | `19.5rem` / `23.5rem` | The left rail column of `.site-columns`. |
+| `--site-masthead-height` | two body lines | The name and role block. The sticky rail body starts this far, plus `--page-masthead-gap`, below `--page-top-offset`. |
+| `--site-hairline`, `--site-image-outline` | theme-aware | Rules in the rail and pager, and the 1px inset outline on content images. |
 
-All three live in one place: the `html { }` block in `src/styles/global.css`.
-`--page-max-width` is **derived, never set by hand** — it is what page chrome
-reads so the chrome always tracks the true column edge whichever side is wider.
-Write-up pages (`WriteupLayout.astro`) opt into a single `37.5em` column by
-setting `--page-media-max-width` and `--page-max-width` to
-`var(--page-text-max-width)` on `#site-wrapper`.
+`.site-shell` also sets `--page-gutter: var(--site-gutter)`, so the phone
+full-bleed rules in `project.css`, `demoFrame.css` and the press ticker keep
+reaching the viewport edge.
 
-## To change a width
+The masthead sits at `top: var(--page-top-offset)`, `left: var(--site-gutter)`
+on home and case-study pages at every desktop width, because both use the same
+shell, frame, columns and masthead classes. The write-up aside starts at the
+same point.
 
-Edit `--page-text-max-width` and/or `--page-media-max-width` in
-`src/styles/global.css`. That is the whole change **unless the *outer* column
-moves** (i.e. unless you change whichever of the two is larger) — in which case
-see *The derived breakpoint* below, which is the part that bites.
+## Breakpoints
+
+| Query | What changes |
+| --- | --- |
+| `min-width: 56em` | **Desktop.** `.site-columns` becomes rail + content. Case studies show the rail and its `On this page` outline and hide the top bar and inline title; write-ups move `← Index` into the sticky aside and show the aside title. In JS use `matchMedia('(min-width: 56em)')`. |
+| `min-width: 70em` | The write-up aside shows its contents list. Below it the aside is too narrow for links. |
+| `max-width: 40em` | **Phone.** Body size and `--space-unit` step down, `--site-gutter` is `2rem`, full-column media bleeds to the viewport edge. |
+| `48em` | Tablet and phone split for the in-page title control below. |
+
+## Column caps
+
+| Knob | Site default | Case study | Write-up |
+| --- | --- | --- | --- |
+| `--page-text-max-width` | `37.5em` | `37.5rem` | `37.5rem` |
+| `--page-media-max-width` | `50em` | `54rem` at `min-width: 56em`, `37.5rem` below | `37.5rem` |
+| `--text-body-measure` | `60ch` | `60ch` | `100%` |
+
+The site defaults live in the `html` block of `src/styles/global.css`, with
+`--page-max-width` derived as `max(text, media)` for pages that still use the
+`#site-wrapper` gutter (documentation, listings, 404, analytics, `/styles`).
+`ProjectLayout.astro` sets the case-study values on its content column
+(`[data-site-content]`) and `WriteupLayout.astro` sets the write-up values on
+its reading column. The layouts use `rem` because the shell sets the body font
+size, and an `em` cap would scale with it.
+
+Below `56em` a case study is one centred `37.5rem` column, so media and text
+share the cap. From `56em` the content column is capped at `54rem`, blocks
+align to its leading edge, and the pager and footer share the cap.
+
+Inside the content column `project.css` restores the root type baseline
+(`.site-shell .project-page__main`), so `em` geometry in content blocks renders
+the same as on pages without the shell.
 
 ## Which blocks are text
 
@@ -51,67 +84,47 @@ will size as media.
 because those two roots do **not** carry `.project-block`. Check any new media
 component: if its root lacks `.project-block`, add it to that selector list.
 
-Blocks align to the column's leading edge (`margin-inline: 0 auto`); centered
-blocks, grids, and carousels opt into centering (`margin-inline: auto`).
+Blocks align to the column's leading edge (`margin-inline: 0 auto`); centred
+blocks, grids, and carousels opt into centring, except in the case-study
+content column from `56em`, where they also start at the leading edge.
 
-## Case-study sidebar column width
+A block's constrained width is a fraction of `--page-media-max-width`, wrapped
+in `min(100%, …)`, never a plain percentage of its column. Keep it that way:
+`calc(54rem * 0.8)` is an absolute length that would overflow a narrow phone.
 
-On a case study with a sidebar (`ProjectLayout.astro`), `pageColumnStyle()`
-(`src/lib/pageColumn.ts`) walks the page's sections and sets `--page-max-width`
-on `.project-layout[data-adaptive-sidebar]`:
+## In-page section title visibility
 
-```
-column = max(text cap, widest media block on the page)
-```
+A section title can be hidden per viewport from the Sections panel
+(`ProjectSectionNavEditor.astro`). The `desktop` switch means "while the rail
+outline is visible", so it follows the `56em` breakpoint. The rules are at the
+end of the section-title block in `project.css`.
 
-- No media at all, or every media block set to **Match text** → `--page-text-max-width`.
-- Any media block at full width → no override is written; the sidebar layout keeps the site-wide `50em` column.
-- Anything in between → `max(text, media × widest fraction)`.
+| Switch | Query | Before the unified structure |
+| --- | --- | --- |
+| `desktop` | `min-width: 56em` | `min-width: 78.5em` (gutter sidebar visible) |
+| `tablet` | `min-width: 48em` and `max-width: 55.9375em` | `min-width: 48em` and `max-width: 78.4375em` |
+| `mobile` | `max-width: 47.999em` | unchanged |
 
-The header and footer always keep the site-wide `#site-wrapper` column.
+`Hide when outline shows` in the panel sets `desktop` off and the other two on.
 
-**This is only safe because a block's width does not depend on its column.**
-Percentages measure against `--page-media-max-width`, a fixed baseline. If they
-measured against the column, shrinking the column would shrink the very block
-that determined it, and the two would chase each other. Do not "simplify"
-`imageGridConstrainedStyle` back to a plain percentage without also deleting
-this. Every non-100 width stays wrapped in `min(100%, …)`: `calc(50em * 0.8)` is
-an absolute length that would overflow a narrow phone, where a plain `80%` never did.
+## What was removed
 
-Only the widest block matters, so a single full-width image keeps the whole
-sidebar layout wide — that is intended. Unknown section types are treated as
-**text**, on purpose: `MEDIA_SECTION_TYPES` is an explicit allowlist, because
-defaulting an unrecognised type to media would silently widen a page that should
-have stayed narrow. Add new media section types to that set.
+- The gutter-positioned section sidebar (`SectionSidebarNav.astro`), its
+  derived `78.5em` / `78.4375em` breakpoints and the runtime that rewrote those
+  media queries after measuring the gutter.
+- The adaptive sidebar column: `pageColumnStyle()` (`src/lib/pageColumn.ts`),
+  `DevPageColumn.astro` and `.project-layout[data-adaptive-sidebar]`. The
+  case-study content column no longer narrows to its widest media block.
 
-## The derived breakpoint — the part that bites
-
-The gutter nav needs **14.25em per side** (12.5em nav + 1em gap + 0.75em
-viewport edge), so the desktop floor is:
-
-```
-desktop floor = outer column + 2 × 14.25em = outer column + 28.5em
-tablet ceiling = desktop floor − 0.0625em
-```
-
-At today's 50em outer column: **78.5em** and **78.4375em**.
-
-The fixed queries provide the initial layout and cover pages without a
-case-study sidebar. On a case study with a sidebar, the content column uses
-the width from `pageColumnStyle()`. The header and footer keep the site-wide
-column. Once mounted, `SectionSidebarNav.astro` measures the available gutter,
-then updates the sidebar and title queries together. It restores the original
-queries when the page is replaced. In Edit, `DevPageColumn.astro` recomputes the
-column when blocks or width constraints change.
-
-The tablet/mobile split at **48em** is a real fixed breakpoint and is unrelated
-to the column — leave it alone. `40em` (phone: `--space-unit` and header
-step-down) is also independent.
+There is no literal that has to move with a column cap any more. Changing a
+cap is a one-line change in the layout that sets it, or in `global.css` for the
+site default.
 
 ## Things that are not the column cap
 
 - **`.project-body-text` uses `width: min(100%, var(--text-body-measure))`**
-  (`60ch` at `1.0625rem` on desktop; `100%` on write-ups) — a typographic
-  measure cap inside the `37.5em` text column. Deliberate; don't "fix" it.
-- The header, footer and page gutter read the **outer** `--page-max-width`, not
-  the media cap. They are chrome and belong on the page's true edge.
+  (`60ch` at `1.0625rem` on desktop; `100%` on write-ups and documentation) — a
+  typographic measure cap inside the text column. Deliberate; don't "fix" it.
+- The header, footer and page gutter on pages without the site shell read the
+  **outer** `--page-max-width`, not the media cap. They are chrome and belong
+  on the page's true edge.

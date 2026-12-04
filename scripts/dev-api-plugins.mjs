@@ -12,6 +12,8 @@ import { normalizeAssetSrc, assetUrlFromSrc, readImageDimsFromSrc, readMediaDims
 import { PLACEHOLDER_COVER, EMPTY_COVER_FILL, isPlaceholderCoverSrc } from '../src/lib/placeholderCover.mjs';
 import { normalizeOutline } from '../src/lib/projectOutline.ts';
 import { isHeicUpload, isAcceptedVideoFile, isVideoSrc, uploadFilename } from '../src/lib/imageUpload.mjs';
+import { normalizeListingStage, stageVideoUrl } from '../src/lib/listingStage.mjs';
+import { normalizeStandaloneProject, standalonePageByKey } from '../src/lib/standalonePages.mjs';
 import {
   derivativeKind,
   findOriginal,
@@ -145,7 +147,7 @@ export function devAuthoringRequestQueue() {
   };
 }
 
-const VALID_STATUSES = new Set(['published', 'draft', 'teaser', 'image']);
+const VALID_STATUSES = new Set(['published', 'draft', 'teaser']);
 const LISTING_GRIDS = ['home', 'play'];
 function validateStatus(status, fallback = 'draft') {
   const value = String(status || fallback);
@@ -177,6 +179,10 @@ export function listingCardForGrid(grid, listing, previous = {}) {
   const href = String(listing.href ?? previous.href ?? '').trim();
   if (href) base.href = href;
   if ((listing.mobileInset ?? previous.mobileInset) === true) base.mobileInset = true;
+  for (const key of ['outline', 'rounded']) {
+    const value = typeof listing[key] === 'boolean' ? listing[key] : previous[key];
+    if (typeof value === 'boolean') base[key] = value;
+  }
   // known limit: issue #276
   const variants = listing.variants ?? previous.variants;
   if (variants && typeof variants === 'object' && !Array.isArray(variants)) {
@@ -186,6 +192,9 @@ export function listingCardForGrid(grid, listing, previous = {}) {
   if (hoverVariants && typeof hoverVariants === 'object' && !Array.isArray(hoverVariants)) {
     base.hoverVariants = structuredClone(hoverVariants);
   }
+  const stage = normalizeListingStage(Object.hasOwn(listing, 'stage') ? listing.stage : previous.stage, normalizeAssetSrc);
+  if (stage) base.stage = stage;
+  if (previous.stageRatio) base.stageRatio = structuredClone(previous.stageRatio);
   const srcWidth = Number(listing.srcWidth ?? previous.srcWidth);
   const srcHeight = Number(listing.srcHeight ?? previous.srcHeight);
   if (Number.isFinite(srcWidth) && srcWidth > 0) base.srcWidth = Math.round(srcWidth);
@@ -598,14 +607,6 @@ export async function buildImageCarouselSectionFromSrcs(srcs) {
   });
 }
 
-function slugifyTitle(value) {
-  return String(value || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-}
-
 export function emptyModernProject(slug, title, grid, status = 'draft') {
   const year = `'${new Date().getFullYear().toString().slice(-2)}`;
   const listing = grid === 'play'
@@ -957,8 +958,7 @@ export function projectCreateDevWriter() {
             return;
           }
           const status = validateStatus(body.status, 'draft');
-          let slug = String(body.slug || '').trim();
-          if (status === 'image' && !slug) slug = slugifyTitle(title);
+          const slug = String(body.slug || '').trim();
           if (!title || !/^[a-z0-9-]+$/.test(slug)) {
             send(400, { error: 'Enter a valid title and slug.' });
             return;
@@ -989,6 +989,12 @@ export function projectCreateDevWriter() {
   };
 }
 
+function resolvedStage(stage) {
+  const normalized = normalizeListingStage(stage, normalizeAssetSrc);
+  if (!normalized) return undefined;
+  return normalized.video ? { ...normalized, video: stageVideoUrl(normalized.video, assetUrlFromSrc) } : normalized;
+}
+
 export function projectSettingsDevWriter() {
   return {
     name: 'project-settings-dev-writer',
@@ -1010,7 +1016,7 @@ export function projectSettingsDevWriter() {
               send(404, { error: 'Project not found.' });
               return;
             }
-            const data = JSON.parse(await readFile(path.join(process.cwd(), relativeFile), 'utf8'));
+            const data = normalizeStandaloneProject(JSON.parse(await readFile(path.join(process.cwd(), relativeFile), 'utf8')));
             const grid = LISTING_GRIDS.find((key) => data.listings?.[key]) ?? 'home';
             const listing = data.listings?.[grid] ?? {};
             const resolvedListings = {};
@@ -1019,6 +1025,7 @@ export function projectSettingsDevWriter() {
                 ...value,
                 image: value.image ? assetUrlFromSrc(value.image) : '',
                 ...(value.hoverImage ? { hoverImage: assetUrlFromSrc(value.hoverImage) } : {}),
+                ...(value.stage ? { stage: resolvedStage(value.stage) } : {}),
               };
             }
             send(200, {
@@ -1028,9 +1035,10 @@ export function projectSettingsDevWriter() {
               status: data.status ?? 'draft',
               stack: data.stack === 'legacy' ? 'legacy' : 'modern',
               // known limit: issue #277
-              layout: data.stack !== 'legacy' && (data.layout === 'writeup' || (data.layout !== 'case-study' && Boolean(data.listings?.play)))
+              layout: data.layout === 'standalone' ? 'standalone' : data.stack !== 'legacy' && (data.layout === 'writeup' || (data.layout !== 'case-study' && Boolean(data.listings?.play)))
                 ? 'writeup'
                 : 'case-study',
+              page: data.page ?? '',
               listings: resolvedListings,
               listing: {
                 image: listing.image ? assetUrlFromSrc(listing.image) : '',
@@ -1040,6 +1048,7 @@ export function projectSettingsDevWriter() {
                 dark: Boolean(listing.dark),
                 full: Boolean(listing.full),
                 subtitle: listing.year ?? listing.meta ?? '',
+                ...(listing.stage ? { stage: resolvedStage(listing.stage) } : {}),
               },
               teaser: {
                 ...(data.teaser ?? {}),
@@ -1072,7 +1081,7 @@ export function projectSettingsDevWriter() {
             return;
           }
           const file = path.join(process.cwd(), relativeFile);
-          const data = JSON.parse(await readFile(file, 'utf8'));
+          const data = normalizeStandaloneProject(JSON.parse(await readFile(file, 'utf8')));
           const submittedGrids = Object.keys(body.listings ?? {});
           if (submittedGrids.some((grid) => !LISTING_GRIDS.includes(grid))) {
             send(400, { error: 'That gallery cannot be updated.' });
@@ -1082,7 +1091,17 @@ export function projectSettingsDevWriter() {
           data.description = String(body.description || '').trim();
           data.status = validateStatus(body.status, validateStatus(data.status));
           data.slug = slug;
-          if (body.layout === 'case-study' || body.layout === 'writeup') data.layout = body.layout;
+          if (body.layout === 'standalone') {
+            if (!standalonePageByKey(body.page)) {
+              send(400, { error: 'Choose a page.' });
+              return;
+            }
+            data.layout = 'standalone';
+            data.page = body.page;
+          } else if (body.layout === 'case-study' || body.layout === 'writeup') {
+            data.layout = body.layout;
+            delete data.page;
+          }
           const previousListings = data.listings ?? {};
           data.listings = { ...previousListings };
           for (const grid of LISTING_GRIDS) {
@@ -1216,6 +1235,30 @@ function seedListingCard(grid, data, order) {
   };
 }
 
+export async function seedProjectListings(grid, slugs) {
+  const projectsDir = path.join(process.cwd(), 'src/content/projects');
+  const files = readdirSync(projectsDir).filter((file) => file.endsWith('.json') && !file.endsWith('-old.json'));
+  const docs = new Map();
+  let maxOrder = 0;
+  for (const file of files) {
+    try {
+      const data = JSON.parse(await readFile(path.join(projectsDir, file), 'utf8'));
+      docs.set(file.replace(/\.json$/, ''), { file: path.join(projectsDir, file), data });
+      const order = Number(data.listings?.[grid]?.order);
+      if (Number.isFinite(order) && order > maxOrder) maxOrder = order;
+    } catch {
+    }
+  }
+  for (const slug of slugs) {
+    const doc = docs.get(slug);
+    if (!doc || doc.data.listings?.[grid]) continue;
+    if (!doc.data.listings || typeof doc.data.listings !== 'object' || Array.isArray(doc.data.listings)) doc.data.listings = {};
+    maxOrder += 1;
+    doc.data.listings[grid] = seedListingCard(grid, doc.data, maxOrder);
+    await writeProjectJson(doc.file, doc.data);
+  }
+}
+
 function coverForGalleryPage(data, grid) {
   const listings = data.listings && typeof data.listings === 'object' ? data.listings : {};
   const onGallery = Boolean(listings[grid]);
@@ -1243,8 +1286,10 @@ function coverForGalleryPage(data, grid) {
     bg: String(listing.bg || '#efefef'),
     dark: Boolean(listing.dark),
     full: Boolean(listing.full),
-    subtitle: String(grid === 'play' ? (listing.meta || '') : (listing.year || '')),
+    subtitle: String(grid === 'play' ? (listing.meta || listing.year || '') : (listing.year || listing.meta || '')),
     mobileInset: listing.mobileInset === true,
+    ...(typeof listing.outline === 'boolean' ? { outline: listing.outline } : {}),
+    ...(typeof listing.rounded === 'boolean' ? { rounded: listing.rounded } : {}),
     hoverImage: String(listing.hoverImage || ''),
     order: Number.isFinite(order) ? order : Number.POSITIVE_INFINITY,
     variants,
@@ -1297,10 +1342,12 @@ export function galleryMembershipDevWriter() {
               try {
                 const data = JSON.parse(await readFile(path.join(projectsDir, file), 'utf8'));
                 const cover = coverForGalleryPage(data, grid);
+                const project = normalizeStandaloneProject(data);
                 pages.push({
                   slug,
                   title: String(data.title || slug),
-                  status: validateStatus(data.status, 'published'),
+                  status: validateStatus(project.status, 'published'),
+                  standalone: project.layout === 'standalone',
                   ...cover,
                 });
               } catch {

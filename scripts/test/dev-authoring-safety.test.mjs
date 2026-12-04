@@ -186,3 +186,39 @@ test('settings rejects retired Work listings and preserves Home/Play siblings', 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('project settings expose the listing stage and keep it across saves', async () => {
+  const { projectSettingsDevWriter } = await import('../dev-api-plugins.mjs');
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-project-stage-'));
+  await mkdir(path.join(root, 'src/content/projects'), { recursive: true });
+  const file = path.join(root, 'src/content/projects/demo.json');
+  await writeFile(file, JSON.stringify({
+    slug: 'demo', title: 'Demo', status: 'published', sections: [],
+    listings: { home: { image: 'home.jpg', year: "'24", stage: { mode: 'sequence', video: 'clip.mp4', delay: 3 } } },
+  }));
+  const previousCwd = process.cwd();
+  let handler;
+  try {
+    process.chdir(root);
+    projectSettingsDevWriter().configureServer({ middlewares: { use(_path, callback) { handler = callback; } } });
+    const read = responseFor();
+    await handler({ method: 'GET', url: '/?slug=demo&grid=home' }, read, () => {});
+    const payload = JSON.parse(read.body);
+    assert.deepEqual(payload.listings.home.stage, { mode: 'sequence', video: '/images/clip.mp4', delay: 3 });
+    assert.deepEqual(payload.listing.stage, { mode: 'sequence', video: '/images/clip.mp4', delay: 3 });
+
+    await handler(requestFor({ slug: 'demo', title: 'Demo', status: 'published', listings: { home: { image: '/images/home.jpg', year: "'24" } } }), responseFor(), () => {});
+    assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).listings.home.stage, { mode: 'sequence', video: 'clip.mp4', delay: 3 });
+
+    await handler(requestFor({ slug: 'demo', title: 'Demo', status: 'published', listings: { home: {
+      image: '/images/home.jpg', year: "'24", stage: { mode: 'video', video: '/images/other.mp4', delay: 9 },
+    } } }), responseFor(), () => {});
+    assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).listings.home.stage, { mode: 'video', video: 'other.mp4', delay: 4.5 });
+
+    await handler(requestFor({ slug: 'demo', title: 'Demo', status: 'published', listings: { home: { image: '/images/home.jpg', year: "'24", stage: null } } }), responseFor(), () => {});
+    assert.equal(JSON.parse(await readFile(file, 'utf8')).listings.home.stage, undefined);
+  } finally {
+    process.chdir(previousCwd);
+    await rm(root, { recursive: true, force: true });
+  }
+});

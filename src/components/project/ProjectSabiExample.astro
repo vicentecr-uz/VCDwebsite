@@ -53,7 +53,7 @@ const options = SABI_EXAMPLES[example] ?? [];
   data-dev-section-deletable={editable ? 'sabiExample' : undefined}
   data-options
 >
-  <SegmentedControl class="sabi-example__options" label="Example" data-slide-selection>
+  <SegmentedControl class="sabi-example__options" label="Example">
     {options.map(({ label }, index) => (
       <button type="button" class="dev-btn dev-btn--ghost dev-btn--align-center" aria-pressed={String(index === 0)}>{label}</button>
     ))}
@@ -99,6 +99,7 @@ const options = SABI_EXAMPLES[example] ?? [];
 
   .sabi-example__preview {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
     min-height: 10em;
     padding: 2em 1em;

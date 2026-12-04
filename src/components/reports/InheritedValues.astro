@@ -12,7 +12,7 @@ const ratios = ['Original', '3:2', '1:1', '16:9'];
 
 <div class="proto-panel inherited" data-inherited>
   <DevPanel title="Image" titleTag="h1" showLights={false}>
-    <SegmentedControl label="Viewport" data-slide-selection data-viewports>
+    <SegmentedControl label="Viewport" data-viewports>
       {viewports.map(([value, label], index) => (
         <Button emphasis="ghost" width="fill" label={label} data-value={value} selected={index === 0}>{label}<span class="inherited__dot" data-dot aria-hidden="true"></span></Button>
       ))}
@@ -24,7 +24,7 @@ const ratios = ['Original', '3:2', '1:1', '16:9'];
         <span class="inherited__source proto-status" data-source></span>
         <Button emphasis="ghost" label="" aria-label="Reset aspect ratio to inherited" class="inherited__reset" data-reset><span slot="icon" set:html={sizeIcon(undoIcon, 14)} /></Button>
       </div>
-      <SegmentedControl label="Aspect ratio" data-slide-selection data-ratio>
+      <SegmentedControl label="Aspect ratio" data-ratio>
         {ratios.map((ratio) => <Button emphasis="ghost" width="fill" label={ratio} data-value={ratio} />)}
       </SegmentedControl>
     </div>

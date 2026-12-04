@@ -169,6 +169,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
   import { syncInlineSidenotes } from '../scripts/inlineSidenotes';
   import { bindProjectAwardEditors } from '../scripts/projectAwardEditor';
   import { normalizeHref } from '../lib/normalizeHref.mjs';
+  import { supportsProjectList } from '../lib/projectLists.mjs';
   import { editsRemovedMedia, sectionEditTarget, withDevEditTarget } from '../scripts/devEditTarget';
   import { PARAGRAPH_PLACEHOLDER_ATTRIBUTE, paragraphTextWrap, refreshParagraphWrapping, normalizeTextWrap, serializeInlineHtml, readParagraphsValue, readPlainDomText, clipboardParagraphHtml, escapeTextHtml } from '../lib/devTextDom';
   import { insertRightIndentTab, removeRightIndentTab, breakRightIndentTab } from '../lib/devTextRightTab';
@@ -260,7 +261,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     currentValue: number;
   }
 
-  type InsertableSectionType = 'divider' | 'bodyText' | 'quote' | 'sidenotes' | 'sectionTitle' | 'projectDetails' | 'award' | 'image' | 'imageGrid' | 'imageCarousel';
+  type InsertableSectionType = 'divider' | 'bodyText' | 'quote' | 'sidenotes' | 'sectionTitle' | 'projectDetails' | 'award' | 'projectList' | 'image' | 'imageGrid' | 'imageCarousel';
 
   const cloneSpacing = (value: SpacingMap): SpacingMap => ({ ...value });
   const spacingEqual = (left: SpacingMap, right: SpacingMap) => (
@@ -784,9 +785,12 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         const pageBottom = isPageBottomSpacingBlock(element);
         const initial = cloneSpacing(raw);
         const docKey = element.dataset.devSpacingDocument || '';
-        const supportsIntro = docKey === 'home' || docKey === 'home-intro' || docKey === 'play' || docKey === 'about';
+        const supportsIntro = docKey === 'home' || docKey === 'play' || docKey === 'about';
         const introMenuItem = supportsIntro
           ? '<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="bodyText" data-dev-section-intro="true">Intro text</button><button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="sectionTitle" data-dev-section-intro="true">Intro heading</button>'
+          : '';
+        const projectListMenuItem = supportsProjectList(docKey)
+          ? '<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="projectList">Project list</button>'
           : '';
         const isIntro = element.dataset.devIntro === 'true';
         const introHeightControl = isIntro
@@ -848,6 +852,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="quote">Quote</button>
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="sidenotes">Sidenotes</button>
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="divider">Divider</button>
+                ${projectListMenuItem}
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="image">Image</button>
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="imageGrid">Grid</button>
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="imageCarousel">Carousel</button>
@@ -2063,6 +2068,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         if (payload.section?.id) {
           const contentId = String(payload.section.id);
           entry.root.dataset.devContentId = contentId;
+          if (entry.root.hasAttribute('data-home-list-id')) entry.root.dataset.homeListId = contentId;
           const previousId = entry.root.dataset.siteAnnotationSectionId;
           if (previousId && previousId !== contentId) {
             entry.root.dataset.siteAnnotationSectionId = contentId;
@@ -2321,7 +2327,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     const ledgerPageHref = (key: unknown) => {
       const docs = sabiDocsPages.find((page) => page.key === key);
       if (docs) return `/sabi/${docs.slug}/`;
-      if (key === 'home' || key === 'home-intro') return '/';
+      if (key === 'home') return '/';
       if (typeof key === 'string' && (/^(about|styles|analytics|sabi|play|work|digital)$/.test(key)
         || ledgerProjectSlugs.has(key))) return `/${key}/`;
     };
@@ -2363,7 +2369,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
           const key = payload.document ?? payload.slug;
           const path = payload.path ?? (payload.token ? [payload.token] : []);
           const grid = typeof payload.grid === 'string'
-            ? document.querySelector<HTMLElement>(`[data-dev-project-grid="${CSS.escape(payload.grid)}"]`)
+            ? document.querySelector<HTMLElement>(`[data-dev-project-grid="${CSS.escape(payload.grid)}"], [data-home-list="${CSS.escape(payload.grid)}"]`)
             : null;
           const card = typeof key === 'string'
             ? (grid ?? document).querySelector<HTMLElement>(`[data-dev-project-slug="${CSS.escape(key)}"]`)
@@ -2895,6 +2901,33 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         return { root: section, textElement: title, textKind: 'text' as const, textPath: [...sectionPath, 'title'] };
       }
 
+      if (type === 'projectList') {
+        const section = document.createElement('section');
+        section.className = `project-block project-block--text home-list ${spacingClass}`.trim();
+        section.dataset.homeList = 'home';
+        section.dataset.devListingGrid = 'home';
+        section.dataset.devSpacingDocument = documentKey;
+        section.dataset.devSpacingPath = JSON.stringify([...sectionPath, 'spacing']);
+        section.dataset.devSpacingValue = spacing;
+        section.dataset.devSpacingValues = JSON.stringify(resolveProjectStackSpacing(spacing));
+        section.dataset.devSectionDeletable = 'projectList';
+        const title = document.createElement('h2');
+        title.className = 'site-heading';
+        title.dataset.devTextDocument = documentKey;
+        title.dataset.devTextPath = JSON.stringify([...sectionPath, 'title']);
+        title.dataset.devTextKind = 'text';
+        title.textContent = 'Projects';
+        const rows = document.createElement('ul');
+        rows.className = 'home-list__rows';
+        rows.setAttribute('role', 'list');
+        const empty = document.createElement('p');
+        empty.className = 'home-list__empty';
+        empty.dataset.homeListEmpty = '';
+        empty.textContent = 'No projects';
+        section.append(title, rows, empty);
+        return { root: section, textElement: title, textKind: 'text' as const, textPath: [...sectionPath, 'title'] };
+      }
+
       if (type === 'award') {
         const template = document.querySelector<HTMLTemplateElement>('[data-award-template]')!;
         const section = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
@@ -3329,7 +3362,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const insertIndex = placement === 'after' ? sectionIndex + 1 : sectionIndex;
       const newSpacing: SpacingValue =
         options?.spacing ?? (sectionIndex === 0 ? 'none' : 'group');
-      const sectionId = `${type === 'sectionTitle' ? 'title' : type === 'projectDetails' ? 'details' : type === 'award' ? 'award' : type === 'divider' ? 'divider' : type === 'quote' ? 'quote' : type === 'sidenotes' ? 'sidenotes' : 'body'}-${Date.now().toString(36)}`;
+      const sectionId = `${type === 'sectionTitle' ? 'title' : type === 'projectDetails' ? 'details' : type === 'award' ? 'award' : type === 'divider' ? 'divider' : type === 'quote' ? 'quote' : type === 'sidenotes' ? 'sidenotes' : type === 'projectList' ? 'projects' : 'body'}-${Date.now().toString(36)}`;
 
       closeSectionMenus();
       reindexDevPaths(insertIndex, 1, documentKey);
@@ -3354,6 +3387,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       };
       const built = type === 'divider' ? buildDivider() : buildInsertedSection(type, documentKey, insertIndex, newSpacing, options?.intro, introHeight);
       built.root.dataset.devContentId = sectionId;
+      if (type === 'projectList') built.root.dataset.homeListId = sectionId;
       if (type === 'bodyText' && !options?.intro) {
         built.root.dataset.devInlineSidenotes = 'true';
         built.root.dataset.inlineSidenoteBlock = 'true';
@@ -3377,7 +3411,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         document: documentKey,
         path: built.textPath,
         kind: built.textKind,
-        savedValue: built.textKind === 'paragraphs' ? [''] : type === 'award' ? '' : 'Section title',
+        savedValue: built.textKind === 'paragraphs' ? [''] : type === 'award' ? '' : type === 'projectList' ? 'Projects' : 'Section title',
       } : null;
       if (type === 'projectDetails' || type === 'sidenotes') {
         registerTextStates(built.root);
@@ -3430,7 +3464,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
             sectionId,
             ...(type === 'sidenotes'
               ? { items: [{ paragraph: '', continuation: '', note: '' }] }
-              : type === 'divider' ? {} : { title: type === 'projectDetails' ? 'Project details & credits' : type === 'award' ? 'Award' : 'Section title' }),
+              : type === 'divider' ? {} : type === 'projectList' ? { title: 'Projects', grid: 'home', projects: [] } : { title: type === 'projectDetails' ? 'Project details & credits' : type === 'award' ? 'Award' : 'Section title' }),
           },
           ...(type === 'sectionTitle' ? { outlineEntries: [] } : {}),
         },
@@ -3570,7 +3604,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const normal = state.control.querySelector<HTMLElement>('[data-dev-normal-section-menu]');
       const intro = state.control.querySelector<HTMLElement>('[data-dev-intro-section-menu]');
       if (normal) normal.hidden = boundary;
-      const supportsIntro = ['home', 'home-intro', 'play', 'about'].includes(state.document);
+      const supportsIntro = ['home', 'play', 'about'].includes(state.document);
       if (intro) intro.hidden = !supportsIntro || (hasIntro && !boundary);
     };
     const syncIntroRunControls = () => {
@@ -3636,7 +3670,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
             }));
             return;
           }
-          if (type !== 'bodyText' && type !== 'sectionTitle' && type !== 'quote' && type !== 'sidenotes' && type !== 'projectDetails' && type !== 'award' && type !== 'divider') return;
+          if (type !== 'bodyText' && type !== 'sectionTitle' && type !== 'quote' && type !== 'sidenotes' && type !== 'projectDetails' && type !== 'award' && type !== 'projectList' && type !== 'divider') return;
           dismissGapToolbarAfterAddChoice();
           const intro = button.dataset.devSectionIntro === 'true';
           insertSectionAt(state, type, intro ? { intro: true, spacing: 'related' } : undefined);
@@ -6581,11 +6615,27 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         }
         // Membership before order — listing-order skips slugs that lack listings[grid].
         for (const change of galleryMembershipChanges) {
-          const response = await fetch('/api/gallery-membership', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(change.payload),
-          });
+          const membership = change.payload as { document?: string; sectionId?: string; projects?: string[] };
+          let response: Response;
+          if (membership.sectionId) {
+            const serverId = serverSectionIds.get(String(membership.document))?.get(membership.sectionId) ?? membership.sectionId;
+            const listStillExists = [membership.sectionId, serverId].some((id) => document.querySelector(`[data-home-list-id="${CSS.escape(id)}"]`));
+            if (!listStillExists) {
+              acknowledge([change]);
+              continue;
+            }
+            response = await fetch('/api/content-batch', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ lists: [{ document: membership.document, target: { sectionId: serverId }, projects: membership.projects }] }),
+            });
+          } else {
+            response = await fetch('/api/gallery-membership', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(change.payload),
+            });
+          }
           const payload = await response.json();
           if (!response.ok) throw new Error(payload.error || 'Could not save gallery pages.');
           acknowledge([change]);
@@ -6804,9 +6854,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         ));
         for (const change of sectionOrderChanges) {
           const reorderedDocument = String(change.payload.document || '');
-          if (reorderedDocument !== 'home-intro') {
-            change.payload.outline = structuredClone(getDevSectionOutline());
-          }
+          change.payload.outline = structuredClone(getDevSectionOutline());
           let order = Array.isArray(change.payload.order)
             ? change.payload.order.map((value) => Number(value))
             : [];

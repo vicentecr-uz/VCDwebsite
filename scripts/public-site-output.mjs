@@ -3,11 +3,11 @@ import { readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'parse5';
-import { sabiDocsPages } from '../src/lib/sabi-docs-pages.ts';
+import { standalonePages } from '../src/lib/standalonePages.mjs';
 
 const GENERATED_EXTENSIONS = new Set(['.html', '.css', '.js']);
 const URL_ATTRIBUTES = new Set(['src', 'href', 'poster', 'data', 'action', 'srcset']);
-const UNLINKED_ROUTES = ['/analytics/', '/reports/design-futures-nov-11/', '/the-bridge-1min-video-nov2026-application/', '/sabi/', ...sabiDocsPages.map(({ slug }) => `/sabi/${slug}/`)];
+const UNLINKED_ROUTES = ['/analytics/', '/reports/design-futures-nov-11/', '/the-bridge-1min-video-nov2026-application/', ...standalonePages.flatMap(({ routes }) => routes)];
 
 /** @param {string} dir @returns {Promise<string[]>} */
 async function listFiles(dir) {
@@ -205,17 +205,24 @@ function codeReferences(contents) {
   const refs = [];
   for (const match of contents.matchAll(/url\(\s*["']?([^"')\s]+)["']?\s*\)/gi)) refs.push(match[1]);
   for (const match of contents.matchAll(/(['"`])([^'"`\n]+)\1/g)) refs.push(match[2]);
+  for (const match of contents.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) refs.push(match[1]);
   return refs;
 }
 
-/** @param {string} distDir @param {{site?: string|URL, assetsDir?: string, publicRoutes?: string[]}} options */
+/** @param {string} distDir @param {{site?: string|URL, assetsDir?: string, publicRoutes?: string[], hiddenRoutes?: string[]}} options */
 export async function prunePublicOutput(distDir, options = {}) {
   distDir = path.resolve(distDir);
   const site = new URL(String(options.site || 'http://localhost/'));
   const assetsDir = options.assetsDir || '_astro';
   const allFiles = await listFiles(distDir);
   const knownFiles = new Set(allFiles.map((file) => path.resolve(file)));
-  const htmlFiles = allFiles.filter((file) => path.extname(file).toLowerCase() === '.html');
+  const hiddenRouteKeys = new Set((options.hiddenRoutes || []).map(routeKey));
+  const isHidden = (file) => {
+    const route = routeForFile(file, distDir);
+    return route !== null && hiddenRouteKeys.has(routeKey(route));
+  };
+  const allHtml = allFiles.filter((file) => path.extname(file).toLowerCase() === '.html');
+  const htmlFiles = allHtml.filter((file) => !isHidden(file));
   const routeFiles = new Map();
   for (const file of htmlFiles) {
     const route = routeForFile(file, distDir);
@@ -273,7 +280,7 @@ export async function prunePublicOutput(distDir, options = {}) {
     .sort();
   await writeFile(path.join(distDir, 'robots.txt'), robotsTxt(noindexRoutes));
   const removedHtml = [];
-  for (const file of htmlFiles) {
+  for (const file of allHtml) {
     if (!retainedHtml.has(file)) { await unlink(file); removedHtml.push(path.relative(distDir, file)); }
   }
 

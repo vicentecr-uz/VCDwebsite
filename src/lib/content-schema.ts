@@ -1,5 +1,8 @@
 import { z } from 'astro/zod';
 import { craftDemo } from './craftDemos';
+import { isHomeStageRatio } from './homeStageRatio.mjs';
+import { projectListError } from './projectLists.mjs';
+import { standalonePages } from './standalonePages.mjs';
 
 export const CONTENT_SCHEMA_VERSION = 1;
 const text = z.string();
@@ -28,6 +31,8 @@ const sectionBase = object.extend({
   intro: z.boolean().optional(),
   balance: z.boolean().optional(),
   mobileInset: z.boolean().optional(),
+  outline: z.boolean().optional(),
+  rounded: z.boolean().optional(),
   scrollPinned: z.boolean().optional(),
   matchHeight: z.boolean().optional(),
 });
@@ -64,6 +69,12 @@ const modern: Record<string, z.ZodRawShape> = {
   },
   codeBlock: { options: z.array(object.extend({ label: text.optional(), lang: text, code: text })).min(1), maxLines: number.optional() },
   sabiExample: { example: z.enum(['compare', 'affixes', 'direction', 'fade']) },
+  homeBio: { summary: strings, paragraphs: strings },
+  projectList: {
+    title: text,
+    grid: z.enum(['home', 'play']),
+    projects: strings.refine((slugs) => !projectListError(slugs), 'A project can appear in a list only once.').optional(),
+  },
 };
 const legacy: Record<string, z.ZodRawShape> = {
   ...shared,
@@ -102,6 +113,8 @@ const stylesExamples = object.extend({
 });
 export type StylesExamples = z.infer<typeof stylesExamples>;
 
+const stageRatio = text.refine(isHomeStageRatio, 'Use a supported stage ratio.');
+const stageRatios = object.extend({ desktop: stageRatio.optional(), tablet: stageRatio.optional(), mobile: stageRatio.optional() });
 const document = object.extend({
   schemaVersion: version,
   title: text.optional(),
@@ -111,13 +124,20 @@ const document = object.extend({
   outline: z.array(object).optional(),
   introHeight: number.optional(),
   trailingSpacing: responsive(text).optional(),
+  stageRatio: stageRatios.optional(),
 });
-const listing = object.extend({ image: text, bg: text, dark: z.boolean() });
+const stage = object.extend({
+  mode: z.enum(['image', 'video', 'sequence']),
+  video: text.optional(),
+  delay: number.min(0.5).max(4.5).optional(),
+});
+const listing = object.extend({ image: text, bg: text, dark: z.boolean(), outline: z.boolean().optional(), rounded: z.boolean().optional(), stage: stage.optional(), stageRatio: stageRatios.optional() });
 const projectSchema = document.extend({
   title: text,
   slug: text.optional(),
   stack: z.enum(['modern', 'legacy']).optional(),
-  layout: z.enum(['case-study', 'writeup']).optional(),
+  layout: z.enum(['case-study', 'writeup', 'standalone']).optional(),
+  page: z.enum(standalonePages.map(({ key }) => key) as [string, ...string[]]).optional(),
   status: z.enum(['published', 'draft', 'teaser', 'image']).optional(),
   listings: z.record(text, listing).optional(),
   scrollFinale: z.boolean().optional(),

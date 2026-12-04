@@ -9,6 +9,7 @@ import circleAlertIcon from 'lucide-static/icons/circle-alert.svg?raw';
 import { sizeIcon } from '../../lib/icons';
 import ImageCropControls from './ImageCropControls.astro';
 import ImageReplaceControls from './ImageReplaceControls.astro';
+import ToggleRow from '../ui/ToggleRow.astro';
 
 const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
 ---
@@ -21,7 +22,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
   <div class="tapico-crop-tuner" data-project-image-crop-tuner>
     <ViewportSelector dataAttr="data-crop-viewport" />
 
-    <SegmentedControl data-slide-selection label="Mobile image width" data-crop-mobile-inset hidden>
+    <SegmentedControl label="Mobile image width" data-crop-mobile-inset hidden>
       <Button
         emphasis="ghost"
         width="fill"
@@ -119,6 +120,11 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       <color-picker data-crop-background-picker label-title="Colour" label-hue="Hue" label-saturation="Saturation" label-lightness="Lightness" label-opacity="Opacity" label-ok="Done"></color-picker>
     </div>
 
+    <div class="dev-field" data-crop-appearance-wrap hidden>
+      <ToggleRow label="Outline" data-crop-outline />
+      <ToggleRow label="Rounded corners" data-crop-rounded />
+    </div>
+
     <!-- Removed from the panel per Anto (2026-08-25) — wheel/pinch already
          zoom directly on the image. The input stays as the tuner's internal
          zoom-state store; a lot of the drag/wheel/pinch logic below reads
@@ -164,10 +170,12 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     type ImageGridConstrainPercent,
   } from '../../lib/responsiveImage';
   import { projectImage } from '../../lib/images';
+  import { homeStageRatioVars } from '../../lib/homeStageRatio.mjs';
   import { syncLightboxImage } from '../../lib/imageLightbox';
   import { setImageVariantSetting, resetImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload, type ImageVariantSetting } from '../../lib/imageVariantInheritance';
   import 'color-dialog-box';
   import { normalizeImageBackground } from '../../lib/imageBackground.mjs';
+  import { applyImageAppearance, IMAGE_APPEARANCE_DEFAULTS, readImageAppearance } from '../../lib/imageAppearance.mjs';
   import { isAcceptedImageFile } from '../../lib/imageUpload.mjs';
   import { isPlaceholderSrc, syncImageSourceDims, syncPlaceholderState } from '../../lib/projectImageFrame';
   import { cancelImagePreviewUpgrade } from '../../lib/imagePreviewUpgrade';
@@ -213,6 +221,9 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     const backgroundSwatch = tuner.querySelector<HTMLButtonElement>('[data-crop-background-swatch]');
     const backgroundNone = tuner.querySelector<HTMLButtonElement>('[data-crop-background-none]');
     const backgroundPicker = tuner.querySelector<HTMLElement>('[data-crop-background-picker]');
+    const appearanceWrap = tuner.querySelector<HTMLElement>('[data-crop-appearance-wrap]');
+    const outlineInput = tuner.querySelector<HTMLInputElement>('[data-crop-outline]');
+    const roundedInput = tuner.querySelector<HTMLInputElement>('[data-crop-rounded]');
     const aspectRatioSelect = tuner.querySelector<HTMLSelectElement>('[data-crop-aspect-ratio]');
     const linkedAspectHint = tuner.querySelector<HTMLButtonElement>('[data-crop-linked-aspect-hint]');
     const linkedAspectTooltip = linkedAspectHint?.querySelector<HTMLElement>('[role="tooltip"]');
@@ -250,6 +261,9 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     if (
       !preview ||
       !previewImage ||
+      !appearanceWrap ||
+      !outlineInput ||
+      !roundedInput ||
       !aspectRatioSelect ||
       !widthConstrainWrap ||
       !widthConstrainSelect ||
@@ -418,6 +432,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       aspectRatioSelect.value = draft.aspect;
     };
 
+    let draftStageRatio: Record<ImageViewport, string> | null = null;
+    const stageRatioBaselines = new Map<HTMLElement, Record<ImageViewport, string>>();
     let editTarget = initialTarget;
     let editedImage = initialImage;
     let selectedViewport = viewportForWidth();
@@ -445,9 +461,15 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     let replacementPending = false;
     let savedBackground = 'transparent';
     let draftBackground = 'transparent';
+    type Appearance = { outline: boolean; rounded: boolean };
+    let savedAppearance: Appearance = { ...IMAGE_APPEARANCE_DEFAULTS.project };
+    let draftAppearance: Appearance = { ...IMAGE_APPEARANCE_DEFAULTS.project };
 
     const isGridTarget = (target: HTMLElement) => target.classList.contains('project-image-grid__item');
     const isListingCover = (target: HTMLElement) => Boolean(target.dataset.devListingCover);
+    const isStageTarget = (target: HTMLElement | null | undefined) => Boolean(target?.closest('.home-stage__slide'));
+    const stageRoot = () => document.querySelector<HTMLElement>('.home-columns');
+    const slideOf = (target: HTMLElement) => target.closest<HTMLElement>('.home-stage__slide');
     const listingHasHoverImage = (target: HTMLElement) => {
       const item = target.closest('[data-dev-project-slug]');
       if (item?.getAttribute('data-dev-hover-image')) return true;
@@ -858,6 +880,12 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
           : imageVariantSettingSource(authored[activeSlot], selectedViewport, setting);
         const local = source === selectedViewport;
         const text = tuner.querySelector<HTMLElement>(`[data-crop-setting-source="${setting}"]`);
+        if (setting === 'aspect' && isStageTarget(editTarget)) {
+          if (text) { text.textContent = 'Stage'; text.dataset.inheritance = 'inherited'; }
+          const stageReset = settingResetButtons.find((item) => item.dataset.cropResetSetting === setting);
+          if (stageReset) stageReset.hidden = true;
+          continue;
+        }
         if (text) {
           text.textContent = local ? 'Set here' : source ? `From ${source[0].toUpperCase()}${source.slice(1)}` : 'Default';
           text.dataset.inheritance = local ? 'local' : 'inherited';
@@ -882,6 +910,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       maxVhValue: number | undefined;
       mobileInset: boolean;
       background: string;
+      appearance: Appearance;
       cropped: boolean;
       ownVariants: boolean;
       hoverCropped: boolean;
@@ -892,6 +921,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       srcHeight?: number;
       coverWidth?: number;
       coverHeight?: number;
+      stageRatio?: Record<ImageViewport, string>;
       /** Set only when this step changed max-vh. Use a wrapper so `undefined` (Off) is distinct from "not this step". */
       maxVh?: { value: number | undefined };
     }
@@ -907,6 +937,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       maxVh: state.maxVhValue, mobileInset: state.mobileInset,
       coverSrc: state.coverSrc, hoverSrc: state.hoverSrc,
       background: state.background,
+      appearance: state.appearance,
+      stageRatio: state.stageRatio,
     });
     const GESTURE_UNDO_CAP = 20;
 
@@ -939,6 +971,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         maxVhValue: draftMaxVh,
         mobileInset: draftMobileInset,
         background: draftBackground,
+        appearance: { ...draftAppearance },
+        ...(draftStageRatio ? { stageRatio: { ...draftStageRatio } } : {}),
         cropped: editTarget.classList.contains('project-cropped') || isGridTarget(editTarget),
         ownVariants: editTarget.dataset.devHasOwnVariants === 'true',
         hoverCropped: editTarget.classList.contains('project-grid__cover--hover-cropped'),
@@ -999,6 +1033,10 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       pendingSettings.clear();
       authored = structuredClone(entry.authored);
       syncAuthorship(editTarget, authored);
+      if (entry.stageRatio) {
+        draftStageRatio = { ...entry.stageRatio };
+        applyStageRatioLive(draftStageRatio);
+      }
       const activeImage = activeSlot === 'hover'
         ? editTarget.querySelector<HTMLImageElement>('.project-grid__img--hover')
         : (editTarget.querySelector<HTMLImageElement>('.project-grid__img--base')
@@ -1013,6 +1051,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       draftMobileInset = entry.mobileInset;
       draftBackground = entry.background;
       applyBackgroundLive(editTarget, draftBackground);
+      draftAppearance = { ...entry.appearance };
+      applyAppearanceLive(editTarget, draftAppearance);
       draftSrc = entry.src;
       draftSrcWidth = entry.srcWidth;
       draftSrcHeight = entry.srcHeight;
@@ -1081,6 +1121,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       constrained: ConstrainedByViewport;
       maxVh: number | undefined;
       mobileInset: boolean;
+      appearance: Appearance;
       cropped: boolean;
       src: string;
       srcWidth?: number;
@@ -1141,13 +1182,17 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         maxVh: supportsMaxVh(target) ? readMaxVh(target) : undefined,
         mobileInset: target.dataset.mobileInset === 'true'
           || target.closest<HTMLElement>('.project-grid__item')?.dataset.mobileInset === 'true',
+        appearance: readAppearance(target),
         cropped: target.classList.contains('project-cropped') || isGridTarget(target),
         src: image ? readTargetSrc(image) : '',
         ...dims,
       };
     };
 
+    let hostHome: { parent: Node; next: Node | null } | null = null;
+
     const closePanel = () => {
+      if (hostHome) return;
       const panel = tuner.closest<HTMLElement>('[data-dev-panel-key]');
       if (!panel || panel.hidden) return;
       panel.hidden = true;
@@ -1228,6 +1273,31 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       if (target === editTarget) syncBackgroundControl();
     };
 
+    const appearanceSurface = (target: HTMLElement): 'project' | 'stage' | null => {
+      if (target.querySelector('video[data-project-inline-video]')) return null;
+      if (target.closest('.home-stage__slide')) return 'stage';
+      return isListingCover(target) ? null : 'project';
+    };
+    const readAppearance = (target: HTMLElement): Appearance => readImageAppearance(target)
+      ?? { ...IMAGE_APPEARANCE_DEFAULTS[appearanceSurface(target) ?? 'project'] };
+    const syncAppearanceControl = () => {
+      appearanceWrap.hidden = !appearanceSurface(editTarget);
+      outlineInput.checked = draftAppearance.outline;
+      roundedInput.checked = draftAppearance.rounded;
+      if (appearanceSurface(editTarget)) applyImageAppearance(preview, draftAppearance);
+      else { delete preview.dataset.imageOutline; delete preview.dataset.imageRounded; }
+    };
+    const applyAppearanceLive = (target: HTMLElement, value: Appearance) => {
+      if (appearanceSurface(target)) applyImageAppearance(target, value);
+      if (target === editTarget) syncAppearanceControl();
+    };
+    const appearancePayload = (target: HTMLElement, value: Appearance, disk?: Appearance) => {
+      const base = disk ?? IMAGE_APPEARANCE_DEFAULTS[appearanceSurface(target) ?? 'project'];
+      return appearanceSurface(target) && (value.outline !== base.outline || value.rounded !== base.rounded)
+        ? { outline: value.outline, rounded: value.rounded }
+        : {};
+    };
+
     const applySrcLive = (
       target: HTMLElement,
       src: string,
@@ -1257,7 +1327,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
           delete target.dataset.devCoverEmpty;
         }
         const item = target.closest('[data-dev-project-slug]');
-        const slug = item?.getAttribute('data-dev-project-slug');
+        const slug = item?.getAttribute('data-dev-project-slug') ?? target.dataset.devListingSlug;
         if (slug) {
           window.dispatchEvent(new CustomEvent('vcd:dev-listing-src', {
             detail: {
@@ -1373,8 +1443,14 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     };
 
     /** First user crop change in this session — enable live page writes + frame classes. */
+    const setStageCropFrame = (slide: HTMLElement, on: boolean) => {
+      slide.querySelector('[data-stage-inner]')?.classList.toggle('project-crop-clip', on);
+      slide.querySelector('[data-stage-inner] > img')?.classList.toggle('home-stage__img', !on);
+    };
+
     const ensureCropClip = (target: HTMLElement, image: HTMLImageElement) => {
       if (isGridTarget(target)) return;
+      if (isStageTarget(target)) return setStageCropFrame(slideOf(target)!, true);
       if (image.parentElement?.classList.contains('project-crop-clip')) return;
       const clip = document.createElement('div');
       clip.className = 'project-crop-clip';
@@ -1383,6 +1459,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     };
 
     const ensureListingCropClip = (target: HTMLElement) => {
+      if (isStageTarget(target)) return setStageCropFrame(slideOf(target)!, true);
       const stack = target.querySelector('.project-grid__stack');
       if (!stack) return;
       let clip = stack.querySelector('.project-crop-clip');
@@ -1400,11 +1477,50 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     };
 
     const removeCropClipIfOwned = (image: HTMLImageElement) => {
+      if (isStageTarget(image)) return setStageCropFrame(slideOf(image)!, false);
       const clip = image.parentElement;
       if (!clip?.classList.contains('project-crop-clip')) return;
       // Only unwrap when the clip has a single img (our live-edit wrapper).
       if (clip.childElementCount !== 1) return;
       clip.replaceWith(image);
+    };
+
+    const readStageRatio = (target: HTMLElement): Record<ImageViewport, string> | null => {
+      try { return JSON.parse(slideOf(target)?.dataset.stageRatio ?? 'null'); } catch { return null; }
+    };
+
+    const applyStageRatioLive = (ratios: Record<ImageViewport, string>, target: HTMLElement = editTarget) => {
+      const slide = slideOf(target);
+      if (!slide) return;
+      slide.dataset.stageRatio = JSON.stringify(ratios);
+      target.dataset.devListingDefaultAspects = JSON.stringify(ratios);
+      const vars = homeStageRatioVars(ratios);
+      for (const [name, value] of vars) slide.style.setProperty(name, value);
+      const root = stageRoot();
+      if (root && slide.hasAttribute('data-active')) for (const [name, value] of vars) root.style.setProperty(name, value);
+    };
+
+    const queueStageRatio = (ratios: Record<ImageViewport, string>, target: HTMLElement = editTarget) => {
+      const slide = slideOf(target);
+      const baseline = slide && stageRatioBaselines.get(slide);
+      const id = `home-stage-ratio:${target.dataset.devDocument}`;
+      if (!baseline || JSON.stringify(ratios) === JSON.stringify(baseline)) {
+        window.dispatchEvent(new CustomEvent('vcd:dev-pending-remove', { detail: { id } }));
+        return;
+      }
+      window.dispatchEvent(new CustomEvent('vcd:dev-pending-upsert', { detail: {
+        id,
+        kind: 'layout-field',
+        payload: {
+          document: target.dataset.devDocument,
+          path: [...JSON.parse(target.dataset.devImagePath || '[]'), 'stageRatio'],
+          value: { ...ratios },
+        },
+        revert: () => {
+          if (target === editTarget) draftStageRatio = { ...baseline };
+          applyStageRatioLive(baseline, target);
+        },
+      } }));
     };
 
     const beginLiveEdits = () => {
@@ -1506,6 +1622,10 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       if (!target.isConnected) throw new Error('Restore this image before restoring its crop.');
       const listing = isListingCover(target);
       applyVariantsToTarget(target, state.allCover, { clearOwn: !state.ownVariants, hoverVariants: state.allHover, authored: state.authored });
+      if (state.stageRatio) {
+        if (target === editTarget) draftStageRatio = { ...state.stageRatio };
+        applyStageRatioLive(state.stageRatio, target);
+      }
       target.classList.toggle('project-cropped', state.cropped && !isGridTarget(target));
       target.classList.toggle('project-responsive-image', state.cropped || isGridTarget(target));
       if (!state.cropped) delete target.dataset.devImageVariants;
@@ -1542,6 +1662,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       if (isStandaloneMedia(target) || isCarouselItem(target)) applyFrameFlagsLive(target, { constrained: state.allConstrained, maxVh: state.maxVhValue });
       applyMobileInsetLive(target, state.mobileInset);
       applyBackgroundLive(target, state.background);
+      applyAppearanceLive(target, state.appearance);
       appliedSnapshots.set(target, structuredClone(state));
       for (const slot of listing ? ['cover', 'hover'] as const : ['cover'] as const) {
         const src = slot === 'cover' ? state.coverSrc : state.hoverSrc;
@@ -1562,7 +1683,9 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         savedMaxVh = draftMaxVh = state.maxVhValue;
         savedMobileInset = draftMobileInset = state.mobileInset;
         savedBackground = draftBackground = state.background;
-        if (repaint) syncBackgroundControl();
+        savedAppearance = { ...state.appearance };
+        draftAppearance = { ...state.appearance };
+        if (repaint) { syncBackgroundControl(); syncAppearanceControl(); }
         savedSrc = draftSrc = listing && activeSlot === 'hover' ? state.hoverSrc : state.coverSrc;
         savedSrcWidth = draftSrcWidth = state.srcWidth;
         savedSrcHeight = draftSrcHeight = state.srcHeight;
@@ -1600,6 +1723,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
               document: target.dataset.devDocument, path: JSON.parse(target.dataset.devImagePath || '[]'),
               ...(slot === 'cover' ? {
                 ...(!isListingCover(target) ? { background: state.background } : {}),
+                ...appearancePayload(target, state.appearance, disk.appearance),
                 ...(clearVariants ? { clearVariants: true } : { variants: imageVariantsSavePayload(state.authored.cover) }),
                 ...(state.coverSrc ? { src: state.coverSrc, srcWidth: state.coverWidth, srcHeight: state.coverHeight } : {}),
                 ...(isStandaloneMedia(target) ? { constrained: { ...state.authored.constrained }, centered: imageHasWidthConstraint(state.allConstrained) } : {}),
@@ -1617,6 +1741,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
             }, revert: () => applyPageCrop(target, disk),
           } }));
         }
+        if (state.stageRatio && isStageTarget(target)) queueStageRatio(state.stageRatio, target);
       };
       pageHistory.push({ label: 'Edit image', undo: () => restore(before), redo: () => restore(after) });
     };
@@ -1657,6 +1782,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       const stagedConstrained = draftConstrained;
       const stagedMaxVh = draftMaxVh;
       const stagedMobileInset = draftMobileInset;
+      const stagedAppearance = { ...draftAppearance };
       const standalone = isStandaloneMedia(target);
       const carouselItem = isCarouselItem(target);
       const persistCrop = targetWasCropped || liveApply;
@@ -1669,6 +1795,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
           constrained: savedConstrained,
           maxVh: savedMaxVh,
           mobileInset: savedMobileInset,
+          appearance: { ...savedAppearance },
           cropped: targetWasCropped,
           src: savedSrc,
           ...(savedSrcWidth ? { srcWidth: savedSrcWidth } : {}),
@@ -1723,6 +1850,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       applyMobileInsetLive(target, stagedMobileInset);
       savedMobileInset = stagedMobileInset;
       savedBackground = draftBackground;
+      applyAppearanceLive(target, stagedAppearance);
+      savedAppearance = stagedAppearance;
       savedAuthored = structuredClone(authored);
       syncAuthorship(target, authored);
       savedSinceSelect = true;
@@ -1740,6 +1869,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
             document: documentKey,
             path: imagePath,
             ...(!isListingCover(target) ? { background: draftBackground } : {}),
+            ...appearancePayload(target, stagedAppearance, baseline.appearance),
             ...(persistCrop ? { variants: imageVariantsSavePayload(authored.cover) } : {}),
             ...(persistCrop && stagedHoverVariants ? { hoverVariants: imageVariantsSavePayload(authored.hover) } : {}),
             ...(isListingCover(target)
@@ -1767,6 +1897,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
           revert: () => applyPageCrop(target, pageBaselines.get(target) ?? beforeState),
         },
       }));
+
+      if (isStageTarget(target) && draftStageRatio) queueStageRatio(draftStageRatio);
 
       const afterState = snapshotViewport();
       if (!pageBaselines.has(target)) pageBaselines.set(target, structuredClone(beforeState));
@@ -1853,6 +1985,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       draftMobileInset = savedMobileInset;
       draftBackground = savedBackground;
       applyBackgroundLive(target, draftBackground);
+      draftAppearance = { ...savedAppearance };
+      applyAppearanceLive(target, draftAppearance);
       if (repaint) syncBackgroundControl();
       const srcNeedsRestore = Boolean(savedSrc) && draftSrc !== savedSrc;
       draftSrc = savedSrc;
@@ -2023,7 +2157,10 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       draftMobileInset = savedMobileInset;
       draftBackground = savedBackground;
       applyBackgroundLive(target, draftBackground);
+      savedAppearance = readAppearance(target);
+      draftAppearance = { ...savedAppearance };
       syncBackgroundControl();
+      syncAppearanceControl();
       saved = { ...savedVariants[selectedViewport] };
       draft = { ...saved };
       savedSrc = stagedSource?.src ?? readTargetSrc(editedImage) ?? baseline.src;
@@ -2040,6 +2177,17 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       } else {
         pageScope.listen(editedImage, 'load', refreshCover, { once: true });
       }
+      if (isStageTarget(target)) {
+        if (!preserveLocalHistory || !draftStageRatio) draftStageRatio = readStageRatio(target);
+        const slide = slideOf(target);
+        if (slide && draftStageRatio && !stageRatioBaselines.has(slide)) stageRatioBaselines.set(slide, { ...draftStageRatio });
+      } else {
+        draftStageRatio = null;
+      }
+      const stageSlide = isStageTarget(target);
+      const originalOption = aspectRatioSelect.querySelector<HTMLOptionElement>('option[value="original"]');
+      if (originalOption) originalOption.disabled = stageSlide;
+      resizeHandles.forEach((handle) => { handle.hidden = stageSlide; });
       if (!preserveLocalHistory) {
         openingSnapshot = snapshotViewport();
         if (!pageBaselines.has(target)) pageBaselines.set(target, structuredClone(openingSnapshot));
@@ -2634,8 +2782,9 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       });
 
       stage.querySelectorAll<HTMLElement>('[data-page-resize]').forEach((handle) => {
+        handle.hidden = isStageTarget(editTarget);
         pageScope.listen(handle, 'pointerdown', (event) => {
-          if (event.button !== 0) return;
+          if (event.button !== 0 || isStageTarget(editTarget)) return;
           event.preventDefault();
           // Bubble past the stage pan handler and the carousel track swipe.
           event.stopPropagation();
@@ -2736,6 +2885,34 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         ?? trigger?.closest('.project-grid__item')?.querySelector<HTMLElement>('[data-dev-image-target]')
         ?? null;
       if (target) selectTarget(target, true);
+    }) as EventListener);
+
+    pageScope.listen(window, 'vcd:dev-crop-host', ((event: CustomEvent<{ target?: HTMLElement; host?: HTMLElement }>) => {
+      const { target, host } = event.detail ?? {};
+      if (host && target) {
+        if (editingSession) teardownEditSession();
+        hostHome ??= { parent: tuner.parentNode!, next: tuner.nextSibling };
+        host.append(tuner);
+        selectTarget(target, true);
+        return;
+      }
+      if (!hostHome) return;
+      teardownEditSession();
+      hostHome.parent.insertBefore(tuner, hostHome.next);
+      hostHome = null;
+    }) as EventListener);
+
+    pageScope.listen(window, 'vcd:dev-crop-hosted', ((event: CustomEvent<{ action?: 'commit' | 'revert' | 'undo' | 'redo' | 'dirty'; dirty?: boolean; blocked?: boolean }>) => {
+      const detail = event.detail;
+      if (!hostHome || !editingSession || !detail) return;
+      if (detail.action === 'undo') undoLocal();
+      else if (detail.action === 'redo') redoLocal();
+      else if (detail.action === 'revert') revertButton.click();
+      else {
+        syncDraftDirty();
+        detail.dirty = draftDirty || replacementPending;
+        if (detail.action === 'commit' && detail.dirty) detail.blocked = saveDraft() !== true;
+      }
     }) as EventListener);
 
     pageScope.listen(window, 'vcd:dev-image-replace', ((event: CustomEvent<{
@@ -2840,14 +3017,29 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       });
     });
 
-    pageScope.listen(aspectRatioSelect, 'change', () => {
-      pushUndo();
-      beginCropEdit('both');
+    const setDraftAspect = (aspect: string) => {
       // Hold the zoom level across the reshape; `w` follows the new cover bound.
       const zoom = zoomOf(draft);
-      draft.aspect = aspectRatioSelect.value;
-      draft.w = wForZoom(draft.aspect, zoom);
-      syncLinkedListingAspect(draft.aspect);
+      const stage = isStageTarget(editTarget) ? draftStageRatio : null;
+      if (stage) {
+        beginCropEdit('crop');
+        stage[selectedViewport] = aspect;
+        applyStageRatioLive(stage);
+      } else {
+        beginCropEdit('both');
+      }
+      draft.aspect = aspect;
+      draft.w = wForZoom(aspect, zoom);
+      syncLinkedListingAspect(aspect);
+    };
+
+    pageScope.listen(aspectRatioSelect, 'change', () => {
+      if (isStageTarget(editTarget) && aspectRatioSelect.value === 'original') {
+        syncAspectRatioSelect();
+        return;
+      }
+      pushUndo();
+      setDraftAspect(aspectRatioSelect.value);
       if (PRESET_ASPECT_RATIOS.has(draft.aspect)) {
         aspectRatioSelect.querySelector('[data-crop-custom-ratio]')?.remove();
       }
@@ -2933,18 +3125,14 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       );
       const maxHeight = width / RATIO_MIN;
       const height = cropResizeHeight(resizeDir, width, resizeStartHeight, clientX - startX, clientY - startY, minHeight, maxHeight);
-      beginCropEdit('both');
-      const zoom = zoomOf(draft);
-      draft.aspect = ratioFromSize(width, height);
-      draft.w = wForZoom(draft.aspect, zoom);
-      syncLinkedListingAspect(draft.aspect);
+      setDraftAspect(ratioFromSize(width, height));
       renderDraft();
       status.textContent = 'Frame resized — unsaved changes.';
     };
 
     resizeHandles.forEach((handle) => {
       pageScope.listen(handle, 'pointerdown', (event) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || isStageTarget(editTarget)) return;
         event.preventDefault();
         event.stopPropagation();
         const dir = handle.dataset.cropResize as ResizeDir | undefined;
@@ -3097,6 +3285,15 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       backgroundPicker?.setAttribute('hex', draftBackground === 'transparent' ? '#ffffffff' : `${draftBackground}ff`);
       backgroundPicker?.setAttribute('open', 'true');
     });
+    const changeAppearance = (key: keyof Appearance, value: boolean) => {
+      if (draftAppearance[key] === value) return;
+      pushUndo();
+      draftAppearance = { ...draftAppearance, [key]: value };
+      applyAppearanceLive(editTarget, draftAppearance);
+      syncDraftDirty();
+    };
+    pageScope.listen(outlineInput, 'change', () => changeAppearance('outline', outlineInput.checked));
+    pageScope.listen(roundedInput, 'change', () => changeAppearance('rounded', roundedInput.checked));
     pageScope.listen(backgroundPicker, 'update-color', ((event: CustomEvent<{ hex?: string }>) => {
       if (event.detail?.hex) changeBackground(event.detail.hex);
     }) as EventListener);
@@ -3501,6 +3698,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
           constrained: savedConstrained,
           maxVh: savedMaxVh,
           mobileInset: savedMobileInset,
+          appearance: { ...savedAppearance },
           cropped: targetWasCropped,
           src: savedSrc,
           ...(savedSrcWidth ? { srcWidth: savedSrcWidth } : {}),
@@ -3534,6 +3732,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
             clearVariants: true,
             mobileInset: draftMobileInset,
             background: draftBackground,
+            ...appearancePayload(target, draftAppearance, baseline.appearance),
           },
           revert: () => {
             applyVariantsToTarget(target, baseline.variants, { authored: baseline.authored });
@@ -3602,6 +3801,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
           constrained: savedConstrained,
           maxVh: savedMaxVh,
           mobileInset: savedMobileInset,
+          appearance: { ...savedAppearance },
           cropped: targetWasCropped,
           src: savedSrc,
           ...(savedSrcWidth ? { srcWidth: savedSrcWidth } : {}),

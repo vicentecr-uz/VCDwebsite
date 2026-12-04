@@ -39,6 +39,7 @@ import {
 import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../lib/projectStack';
 import { imageBackgroundStyle, normalizeImageBackground } from '../lib/imageBackground.mjs';
 import { isVideoSrc } from '../lib/imageUpload.mjs';
+import { imageAppearanceAttrs } from '../lib/imageAppearance.mjs';
 import { createInlineVideo } from '../lib/inlineVideo';
 
 export type MountedSection = Record<string, unknown>;
@@ -127,6 +128,7 @@ const buildInlineImageFigure = (
   applyDataAttrs(figure, editAttrs);
   if (section.audio !== undefined) figure.dataset.videoAudio = JSON.stringify(section.audio);
   figure.dataset.mobileInset = mobileInset ? 'true' : 'false';
+  applyDataAttrs(figure, imageAppearanceAttrs(section, 'project', video));
   figure.dataset.mobileBleedEligible = !maxVh && resolvedConstrained.mobile === 100 ? 'true' : 'false';
 
   const img = video
@@ -318,6 +320,7 @@ export function mountImageGridSection(
     if (item.audio !== undefined) figure.dataset.videoAudio = JSON.stringify(item.audio);
     applyDataAttrs(figure, editAttrs);
     figure.dataset.mobileInset = item.mobileInset === true ? 'true' : 'false';
+    applyDataAttrs(figure, imageAppearanceAttrs(item, 'project', video));
     figure.dataset.mobileBleedEligible = mobileBleedEligible ? 'true' : 'false';
 
     const img = video
@@ -530,6 +533,7 @@ function mountImageCarouselSection(
     if (parked) figure.setAttribute('aria-hidden', 'true');
     applyDataAttrs(figure, editAttrs);
     figure.dataset.mobileInset = mobileInset ? 'true' : 'false';
+    applyDataAttrs(figure, imageAppearanceAttrs(item, 'project', video));
     figure.dataset.mobileBleedEligible = mobileBleedEligible && constrained.mobile === 100 && !maxVh ? 'true' : 'false';
 
     const surface = document.createElement('div');

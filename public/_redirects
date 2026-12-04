@@ -15,13 +15,17 @@
 /github /?utm_source=github&utm_medium=social&utm_campaign=profile 302
 /github/ /?utm_source=github&utm_medium=social&utm_campaign=profile 302
 
-# Retired Work listing → homepage.
+# Retired listings → homepage.
 /work / 302
 /work/ / 302
+/digital / 302
+/digital/ / 302
+/play / 302
+/play/ / 302
 
-# Legacy Play entry → Digital gallery.
-/play /digital 302
-/play/ /digital 302
+# About → the home bio, opened.
+/about /#bio 302
+/about/ /#bio 302
 
 # Previously shared Design futures overview.
 /reports /reports/design-futures-nov-11/ 301

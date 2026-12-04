@@ -5,10 +5,11 @@ import ProjectSections from '../components/project/ProjectSections.astro';
 import LegacyProjectSections from '../components/project/legacy/LegacyProjectSections.astro';
 import DevImageDrop from '../components/DevImageDrop.astro';
 import TeaserGate from '../components/TeaserGate.astro';
-import { resolveProjectOutline, resolveProjectSectionLinks } from '../lib/projectOutline';
+import { isOutlineSection, outlineAnchorId, outlineFromSectionTitles, resolveProjectOutline } from '../lib/projectOutline';
 import { projectImageTier } from '../lib/images';
 import { projectStackClass, spacingDevAttrs } from '../lib/projectStack';
-import { pageColumnStyle } from '../lib/pageColumn';
+import { siteIndexPosition } from '../lib/siteIndex';
+import { hasWriteupTitleBlock } from '../lib/writeupTitleBlock';
 import {
   getProjectSlugsForBuild,
   isWriteupProject,
@@ -30,8 +31,17 @@ if (!project || !shouldIncludeProjectInBuild(project)) {
 }
 
 const sections = project.sections;
-const outline = resolveProjectOutline(project);
-const sectionLinks = resolveProjectSectionLinks(project);
+const projectOutline = resolveProjectOutline(project);
+const outline = projectOutline.length > 0 ? projectOutline : outlineFromSectionTitles(sections);
+
+const position = siteIndexPosition(slug);
+const dateLabel = position?.entry.dateLabel?.replace(/['’](\d{2})\b/g, '20$1');
+const next = position?.next && { href: position.next.href, title: position.next.title };
+
+const detailRows = sections.find((section) => section.type === 'projectDetails')?.rows;
+const details = (Array.isArray(detailRows) ? detailRows as Array<{ label?: string; value?: string }> : [])
+  .filter((row): row is { label: string; value: string } => Boolean(row?.label && row?.value))
+  .slice(0, 4);
 
 const listingCover = Object.values(project.listings ?? {})
   .map((listing) => listing?.image)
@@ -40,32 +50,29 @@ const isWriteup = isWriteupProject(project);
 const coverPreview = listingCover ? projectImageTier(listingCover, 'preview') : undefined;
 const ogImage = isWriteup ? `/share-cards/${encodeURIComponent(slug)}.png` : coverPreview;
 const PageLayout = isWriteup ? WriteupLayout : ProjectLayout;
+const layoutProps = isWriteup
+  ? {
+      contents: outline.filter(isOutlineSection).map((entry) => ({ id: outlineAnchorId(entry), label: entry.label })),
+      titleBlock: hasWriteupTitleBlock(sections),
+    }
+  : { documentKey: slug, dateLabel, details, outline };
 ---
 
 {project.stack === 'legacy' ? (
-  <ProjectLayout title={project.title} description={project.description} ogImage={ogImage}>
+  <ProjectLayout title={project.title} description={project.description} dateLabel={dateLabel} next={next} ogImage={ogImage}>
     <LegacyProjectSections sections={sections} documentKey={slug} />
   </ProjectLayout>
 ) : (
-<PageLayout
-  title={project.title}
-  description={project.description}
-  outline={outline}
-  sectionLinks={sectionLinks}
-  sectionNavLabel={`${project.title} sections`}
-  sectionNavDocument={slug}
-  ogImage={ogImage}
-  columnStyle={isWriteup ? undefined : pageColumnStyle(sections)}
->
-  <TeaserGate slug={slug} status={project.status}>
-    <div data-dev-project-drop-zone>
-      <ProjectSections documentKey={slug} sections={sections} scrollFinale={project.scrollFinale} />
-      <div
-        class:list={[projectStackClass(project.trailingSpacing ?? 'none')]}
-        {...(spacingDevAttrs(slug, ['sections', sections.length], project.trailingSpacing ?? 'none', { writePath: ['trailingSpacing'] }) ?? {})}
-      />
-    </div>
-    <DevImageDrop documentKey={slug} />
-  </TeaserGate>
-</PageLayout>
+  <PageLayout title={project.title} description={project.description} next={next} ogImage={ogImage} {...layoutProps}>
+    <TeaserGate slug={slug} status={project.status}>
+      <div data-dev-project-drop-zone>
+        <ProjectSections documentKey={slug} sections={sections} scrollFinale={project.scrollFinale} />
+        <div
+          class:list={[projectStackClass(project.trailingSpacing ?? 'none')]}
+          {...(spacingDevAttrs(slug, ['sections', sections.length], project.trailingSpacing ?? 'none', { writePath: ['trailingSpacing'] }) ?? {})}
+        />
+      </div>
+      <DevImageDrop documentKey={slug} />
+    </TeaserGate>
+  </PageLayout>
 )}

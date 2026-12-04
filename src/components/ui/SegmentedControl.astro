@@ -3,13 +3,14 @@ import '../../styles/dev-chrome.css';
 
 interface Props {
   label: string;
+  slide?: boolean;
   [key: string]: any;
 }
 
-const { label, class: className, ...rest } = Astro.props;
+const { label, slide = true, class: className, ...rest } = Astro.props;
 ---
 
-<div class:list={['dev-segmented', className]} role="group" aria-label={label} {...rest}>
+<div class:list={['dev-segmented', className]} role="group" aria-label={label} data-slide-selection={slide ? '' : undefined} {...rest}>
   <slot />
 </div>
 

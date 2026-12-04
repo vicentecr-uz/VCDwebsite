@@ -1,39 +1,54 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import ProjectSections from '../components/project/ProjectSections.astro';
 import DevImageDrop from '../components/DevImageDrop.astro';
-import HomeIntroController from '../components/home/HomeIntroController.astro';
+import SiteMasthead from '../components/site/SiteMasthead.astro';
+import HomeStage from '../components/home/HomeStage.astro';
+import StageMediaEditor from '../components/home/StageMediaEditor.astro';
+import { homeStageRatioVars, resolveHomeStageRatio, resolveSlideStageRatio } from '../lib/homeStageRatio.mjs';
+import { isPlaceholderCoverSrc } from '../lib/placeholderCover.mjs';
 import { loadPageDocument } from '../lib/projects';
 import { projectStackClass, spacingDevAttrs } from '../lib/projectStack';
+import { siteIndexPageEntries } from '../lib/siteIndex';
+import '../styles/home.css';
 
-const homePage = loadPageDocument('home');
-const homeIntroPage = loadPageDocument('home-intro');
+const documentKey = 'home-index';
+const page = loadPageDocument(documentKey);
+const stageRatios = resolveHomeStageRatio(page.stageRatio);
+const trailingSpacing = page.trailingSpacing ?? 'none';
+const stageEntries = siteIndexPageEntries(page.sections);
+const initialEntry = stageEntries.find((entry) => !isPlaceholderCoverSrc(entry.listing.image)) ?? stageEntries[0];
+const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, stageRatios);
 ---
 
 <Layout persistentNavigation title="Vicente Cruz">
-  <div data-page-shell class="flex flex-col min-h-dvh">
-    <Header navMenu wordmarkAsH1 />
-
-    <main id="main-content" class="listing-main" style="flex: 1;">
-      <div data-dev-project-drop-zone data-page-document="home">
-        <ProjectSections documentKey="home" sections={homePage.sections} introHeight={homePage.introHeight} />
-        <div
-          class:list={[projectStackClass(homePage.trailingSpacing ?? 'none')]}
-          {...(spacingDevAttrs('home', ['sections', homePage.sections.length], homePage.trailingSpacing ?? 'none', { writePath: ['trailingSpacing'] }) ?? {})}
-        />
+  <div data-page-shell data-site-page="home" class="site-shell home-shell">
+    <div class="site-frame home-frame">
+      <div
+        class="site-columns home-columns listing-main"
+        style={homeStageRatioVars(columnRatios).map((entry) => entry.join(':')).join(';')}
+      >
+        <SiteMasthead as="h1" />
+        <main
+          id="main-content"
+          class="site-rail-body home-rail-body"
+          data-site-rail-body
+          data-dev-project-drop-zone
+          data-page-document={documentKey}
+        >
+          <ProjectSections documentKey={documentKey} sections={page.sections} />
+          <div
+            class:list={[projectStackClass(trailingSpacing)]}
+            {...(spacingDevAttrs(documentKey, ['sections', page.sections.length], trailingSpacing, { writePath: ['trailingSpacing'] }) ?? {})}
+          />
+        </main>
+        <HomeStage entries={stageEntries} ratios={stageRatios} />
+        <div class="home-stage-rest" aria-hidden="true"><div></div></div>
+        <div class="home-footer"><Footer /></div>
       </div>
-    </main>
-
-    <Footer />
+    </div>
   </div>
-  <HomeIntroController page={homeIntroPage} />
-  <DevImageDrop documentKey="home" />
+  <DevImageDrop documentKey={documentKey} />
+  {import.meta.env.DEV && <StageMediaEditor />}
 </Layout>
-
-<style>
-  .listing-main {
-    padding: 0;
-  }
-</style>

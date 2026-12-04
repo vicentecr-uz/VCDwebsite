@@ -28,7 +28,6 @@ const { spacerBufferPx = 16 } = Astro.props;
 
     const scope = createPageScope();
     const dropZone = root.parentElement;
-    const sidebar = document.querySelector('.section-sidebar-nav');
     const html = document.documentElement;
     const bufferPx = Number(root.dataset.spacerBuffer) || 16;
     const fadeRangePx = 96;
@@ -63,12 +62,6 @@ const { spacerBufferPx = 16 } = Astro.props;
       return section.querySelector<HTMLElement>('.project-media, .project-image');
     };
 
-    const setSidebarFade = (opacity: string) => {
-      if (!(sidebar instanceof HTMLElement)) return;
-      sidebar.style.opacity = opacity;
-      sidebar.style.pointerEvents = opacity && Number(opacity) < 0.05 ? 'none' : '';
-    };
-
     const resetFade = () => {
       const markedFade = Array.from(dropZone.children).find((child) =>
         child instanceof HTMLElement && child.dataset.projectScrollFinaleRole === 'fade') as HTMLElement | undefined;
@@ -78,7 +71,6 @@ const { spacerBufferPx = 16 } = Astro.props;
         media.inert = false;
       }
       root.classList.remove('is-centered');
-      setSidebarFade('');
     };
 
     const syncObservedElements = (fade: HTMLElement | null, target: HTMLElement | null) => {
@@ -141,7 +133,6 @@ const { spacerBufferPx = 16 } = Astro.props;
       media.style.opacity = fadeOpacity < 0.999 ? String(fadeOpacity) : '';
       media.inert = fadeOpacity < 0.05;
       root.classList.toggle('is-centered', progress >= 0.98);
-      setSidebarFade(fadeOpacity < 0.999 ? String(fadeOpacity) : '');
     };
 
     const scheduleLayout = () => {

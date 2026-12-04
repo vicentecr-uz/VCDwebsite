@@ -8,6 +8,7 @@
 ---
 
 <script>
+  import { afterSiteTransition } from '../../lib/pageLifecycle';
   type CaptionShadowSettings = {
     x: number;
     y: number;
@@ -193,17 +194,22 @@
   };
 
   let frame = 0;
+  let cancelDeferred: (() => void) | undefined;
   const scheduleLayout = () => {
     window.cancelAnimationFrame(frame);
-    frame = window.requestAnimationFrame(layoutAllShadows);
+    cancelDeferred?.();
+    cancelDeferred = afterSiteTransition(() => {
+      cancelDeferred = undefined;
+      frame = window.requestAnimationFrame(layoutAllShadows);
+    });
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', layoutAllShadows, { once: true });
+    document.addEventListener('DOMContentLoaded', scheduleLayout, { once: true });
   } else {
-    layoutAllShadows();
+    scheduleLayout();
   }
-  window.addEventListener('load', layoutAllShadows);
+  window.addEventListener('load', scheduleLayout);
   window.addEventListener('resize', scheduleLayout);
   window.addEventListener('vcd:dev-frame-changed', scheduleLayout);
   window.addEventListener('vcd:caption-shadow-change', scheduleLayout);

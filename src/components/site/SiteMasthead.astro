@@ -1,0 +1,17 @@
+---
+import '../../styles/site.css';
+import { siteIdentity } from '../../lib/siteIdentity';
+
+interface Props {
+  href?: string;
+  as?: 'h1' | 'p';
+}
+
+const { href, as: NameTag = 'p' } = Astro.props;
+const { name, role } = siteIdentity();
+---
+
+<div class="site-masthead" data-site-masthead>
+  <NameTag class="site-masthead__name">{href ? <a href={href}>{name}</a> : name}</NameTag>
+  {role && <p class="site-masthead__role">{role}</p>}
+</div>

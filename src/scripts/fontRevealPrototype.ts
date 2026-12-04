@@ -90,12 +90,6 @@ function collectCaptures(scope: HTMLElement): FontCapture[] {
   return captures;
 }
 
-function activeScope(): HTMLElement | null {
-  const intro = document.querySelector<HTMLElement>('#home-intro-surface');
-  if (intro && !intro.hidden && intro.dataset.state !== 'dismissed' && visible(intro)) return intro;
-  return document.querySelector<HTMLElement>('#site-wrapper');
-}
-
 function neededFontLoads(captures: FontCapture[]): Array<[string, FontCapture]> {
   const loads = new Map<string, [string, FontCapture]>();
   for (const capture of captures) {
@@ -209,7 +203,7 @@ export function startFontRevealPrototype(): FontRevealPrototype | null {
   // Capture intended fonts while the prepaint fallback is briefly lifted, then restore it synchronously.
   try {
     root.removeAttribute('data-font-reveal-prototype');
-    const scope = activeScope();
+    const scope = document.querySelector<HTMLElement>('#site-wrapper');
     if (scope) captures.push(...collectCaptures(scope));
     root.dataset[rootFlag] = 'pending';
   } catch {

@@ -285,6 +285,18 @@ export function outlineFromNav(nav: SectionNavItem[] | undefined | null): Outlin
   return outline;
 }
 
+export function outlineFromSectionTitles(
+  sections: ReadonlyArray<Record<string, unknown> | null | undefined> | null | undefined,
+): OutlineSection[] {
+  if (!Array.isArray(sections)) return [];
+  return sections.flatMap((section): OutlineSection[] => {
+    if (section?.type !== 'sectionTitle') return [];
+    const anchor = typeof section.sectionId === 'string' ? section.sectionId.trim() : '';
+    const label = typeof section.title === 'string' ? section.title.trim() : '';
+    return anchor && label ? [{ kind: 'section', id: anchor, label, anchor }] : [];
+  });
+}
+
 // known limit: issue #275
 export function resolveProjectOutline(data: {
   outline?: OutlineEntry[] | null;

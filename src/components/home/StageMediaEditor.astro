@@ -1,0 +1,116 @@
+---
+import DevOverlay from '../DevOverlay.astro';
+import Button from '../ui/Button.astro';
+import ColorField from '../ui/ColorField.astro';
+import Field from '../ui/Field.astro';
+import FieldGroup from '../ui/FieldGroup.astro';
+import ImageReplaceControls from '../project/ImageReplaceControls.astro';
+import PanelActions from '../ui/PanelActions.astro';
+import RangeField from '../ui/RangeField.astro';
+import SegmentedControl from '../ui/SegmentedControl.astro';
+import { STAGE_DELAY } from '../../lib/listingStage.mjs';
+---
+
+<DevOverlay storageKey="stage-media" panelKey="stage-media" defaultHidden>
+  <div class="stage-media" data-stage-media>
+    <SegmentedControl label="Stage media" data-stage-media-modes>
+      <Button emphasis="ghost" width="fill" label="Image" data-stage-media-mode="image" aria-pressed="true" />
+      <Button emphasis="ghost" width="fill" label="Video" data-stage-media-mode="video" aria-pressed="false" />
+      <Button emphasis="ghost" width="fill" label="Image → Video" data-stage-media-mode="sequence" aria-pressed="false" />
+    </SegmentedControl>
+
+    <div class="stage-media__body" data-stage-media-single>
+      <div class="stage-media__part" data-stage-media-image>
+        <div class="stage-media__part" data-stage-media-cover hidden>
+          <ImageReplaceControls label="Add image" />
+        </div>
+      </div>
+      <div class="stage-media__part" data-stage-media-video hidden>
+        <Field label="Source" labelFor="stage-media-video-source" data-stage-media-source>
+          <output slot="labelAccessory" class="stage-media__error" for="stage-media-video-source" data-stage-media-error></output>
+          <input
+            id="stage-media-video-source"
+            class="dev-field__input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="URL or path"
+            data-stage-media-source-input
+          />
+        </Field>
+        <input type="file" accept="video/mp4,video/webm,video/x-m4v,.mp4,.webm,.m4v" hidden data-stage-media-file />
+        <div class="stage-media__row">
+          <Button emphasis="soft" width="fill" label="Choose file" data-stage-media-choose />
+          <Button emphasis="ghost" width="fill" label="Remove video" data-stage-media-remove />
+        </div>
+      </div>
+    </div>
+
+    <div class="stage-media__body" data-stage-media-sequence hidden>
+      <FieldGroup label="Image">
+        <div class="stage-media__slot" data-stage-media-image-slot></div>
+      </FieldGroup>
+      <FieldGroup label="Video">
+        <div class="stage-media__slot" data-stage-media-video-slot></div>
+      </FieldGroup>
+      <RangeField
+        label="Delay"
+        id="stage-media-delay"
+        unit="s"
+        min={STAGE_DELAY.min}
+        max={STAGE_DELAY.max}
+        step={STAGE_DELAY.step}
+        value={STAGE_DELAY.fallback}
+        data-stage-media-delay
+      />
+    </div>
+
+    <ColorField label="Background" value="#efefef" data-stage-media-bg />
+
+    <PanelActions>
+      <Button emphasis="ghost" label="Revert" data-stage-media-revert disabled />
+      <Button emphasis="filled" label="Save" data-stage-media-save disabled />
+    </PanelActions>
+  </div>
+</DevOverlay>
+
+<script>
+  import { onPageLoad } from '../../lib/pageLifecycle';
+  import { mountStageMediaEditor } from '../../scripts/stageMediaEditor';
+
+  const dispose = onPageLoad(() => {
+    const panel = document.querySelector<HTMLElement>('[data-dev-panel-key="stage-media"]');
+    return panel ? mountStageMediaEditor(panel) : undefined;
+  });
+  import.meta.hot?.dispose(dispose);
+</script>
+
+<style>
+  .stage-media,
+  .stage-media__body,
+  .stage-media__part,
+  .stage-media__slot {
+    display: grid;
+    gap: var(--dev-panel-content-gap);
+    min-width: 0;
+  }
+
+  .stage-media__body[hidden],
+  .stage-media__part[hidden] {
+    display: none;
+  }
+
+  .stage-media__row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--dev-panel-content-gap);
+  }
+
+  .stage-media__error {
+    color: var(--comp-button-danger-label);
+  }
+
+  .stage-media :global([data-project-image-crop-tuner] > .dev-panel-actions) {
+    display: none;
+  }
+</style>

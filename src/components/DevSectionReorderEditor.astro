@@ -10,6 +10,7 @@ import '../styles/sectionReorderChrome.css';
     getDropZone,
     getSectionRootsInDomOrder,
     sectionOrderId,
+    dropZoneRect,
   } from '../scripts/devSectionPaths';
   import { syncDevSectionOutlineSidebar, getDevSectionOutline } from '../scripts/devSectionOutlineSync';
   import {
@@ -171,7 +172,7 @@ import '../styles/sectionReorderChrome.css';
     // Always rebuild sidebar from page order and fixed group boundaries,
     // including when order returns to baseline (otherwise the sidebar sticks
     // on the intermediate wrong state after a round-trip drag).
-    if (key !== 'home-intro') syncDevSectionOutlineSidebar();
+    syncDevSectionOutlineSidebar();
 
     if (ordersMatch(baseline, current)) {
       pendingReorderRoots.delete(key);
@@ -201,7 +202,7 @@ import '../styles/sectionReorderChrome.css';
         revert: () => {
           restoreDomOrder(structuredClone(baseline), zone);
           zone.classList.remove('is-section-order-dirty');
-          if (key !== 'home-intro') syncDevSectionOutlineSidebar();
+          syncDevSectionOutlineSidebar();
         },
       },
     }));
@@ -265,7 +266,7 @@ import '../styles/sectionReorderChrome.css';
     onIndicatorCreate: (indicator) => {
       const zone = dropZone();
       if (!zone || !dragItem) return;
-      const zoneRect = zone.getBoundingClientRect();
+      const zoneRect = dropZoneRect(zone);
       const rootRect = dragItem.getBoundingClientRect();
       const innerInset = (name: string) => {
         const value = Number.parseFloat(dragItem!.style.getPropertyValue(name));

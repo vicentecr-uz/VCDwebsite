@@ -22,9 +22,8 @@ import Button from './ui/Button.astro';
       spellcheck="false"
     />
 
-    <SegmentedControl data-slide-selection label="Visibility" class="dev-new-project__visibility">
+    <SegmentedControl label="Visibility" class="dev-new-project__visibility">
       <Button emphasis="ghost" width="fill" label="Public" data-np-status="published" />
-      <Button emphasis="ghost" width="fill" label="Image" data-np-status="image" />
       <Button emphasis="ghost" width="fill" label="Teaser" data-np-status="teaser" />
       <Button emphasis="ghost" width="fill" label="Draft" class="is-active" data-np-status="draft" />
     </SegmentedControl>
@@ -60,7 +59,6 @@ import Button from './ui/Button.astro';
 
     const titleInput = root.querySelector<HTMLInputElement>('[data-np-title]');
     const slugInput = root.querySelector<HTMLInputElement>('[data-np-slug]');
-    const slugWrap = root.querySelector<HTMLElement>('.dev-new-project__slug');
     const createBtn = root.querySelector<HTMLButtonElement>('[data-np-create]');
     const cancelBtn = root.querySelector<HTMLButtonElement>('[data-np-cancel]');
     const statusButtons = [...root.querySelectorAll<HTMLElement>('[data-np-status]')];
@@ -79,15 +77,11 @@ import Button from './ui/Button.astro';
       statusButtons.forEach((button) => {
         button.classList.toggle('is-active', button.dataset.npStatus === selectedStatus);
       });
-      if (slugWrap instanceof HTMLElement) {
-        slugWrap.hidden = selectedStatus === 'image';
-      }
     };
 
     const canCreate = () => {
       const title = titleInput?.value.trim() ?? '';
       if (!title) return false;
-      if (selectedStatus === 'image') return true;
       const slug = slugInput?.value.trim() ?? '';
       return /^[a-z0-9-]+$/.test(slug);
     };
@@ -157,9 +151,7 @@ import Button from './ui/Button.astro';
     scope.listen(createBtn, 'click', async () => {
       if (!canCreate()) return;
       const title = titleInput?.value.trim() ?? '';
-      const slug = selectedStatus === 'image'
-        ? slugify(title)
-        : (slugInput?.value.trim() ?? '');
+      const slug = slugInput?.value.trim() ?? '';
       createBtn.disabled = true;
       try {
         const response = await pageFetch('/api/project-create', {

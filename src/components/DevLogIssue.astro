@@ -189,38 +189,28 @@ import TextField from './ui/TextField.astro';
       stopPickMode();
     };
 
+    const sitePageLabel = (page: string | undefined) => (
+      page === 'home' ? 'home page' : page === 'case-study' || page === 'writeup' ? 'project pages' : ''
+    );
+
     /** Infer which page-area label fits the current URL / DOM. */
     const inferPageLabelFromDocument = () => {
-      if (document.querySelector('[data-dev-project-drop-zone], .project-page')) {
-        return 'project pages';
-      }
-      const grid = document.querySelector<HTMLElement>('[data-dev-project-grid]');
-      if (grid?.dataset.devProjectGrid === 'home') return 'home page';
-      if (grid?.dataset.devProjectGrid === 'play') {
-        return 'gallery pages';
-      }
+      const page = sitePageLabel(document.querySelector<HTMLElement>('[data-site-page]')?.dataset.sitePage);
+      if (page) return page;
+      if (document.querySelector('[data-dev-project-drop-zone]')) return 'project pages';
       const path = window.location.pathname.replace(/\/$/, '') || '/';
-      if (path === '/') return 'home page';
-      if (path === '/about') return 'about page';
-      if (path === '/digital' || path === '/play') return 'gallery pages';
-      return '';
+      return path === '/' ? 'home page' : '';
     };
 
     /** Prefer element context over the bare URL when picking. */
     const inferPageLabelFromElement = (target: Element) => {
+      const page = sitePageLabel(target.closest<HTMLElement>('[data-site-page]')?.dataset.sitePage);
+      if (page) return page;
       if (target.closest(
-        '[data-dev-project-drop-zone], .project-page, [data-dev-document], '
+        '[data-dev-project-drop-zone], [data-dev-document], '
         + '[data-dev-text-document], [data-dev-section-deletable], [data-section-nav-root]',
       )) {
         return 'project pages';
-      }
-      const grid = target.closest<HTMLElement>('[data-dev-project-grid]');
-      if (grid?.dataset.devProjectGrid === 'home') return 'home page';
-      if (grid?.dataset.devProjectGrid === 'play') {
-        return 'gallery pages';
-      }
-      if (target.closest('.listing-main')) {
-        return inferPageLabelFromDocument();
       }
       return inferPageLabelFromDocument();
     };

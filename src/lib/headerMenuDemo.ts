@@ -1,5 +1,4 @@
 import config from './headerMenuDemoConfig.json';
-import homeRevealConfig from './homeRevealConfig.json';
 
 interface HeaderMenuDemoOptions {
   trigger: HTMLElement;
@@ -21,7 +20,6 @@ export function createHeaderMenuDemo({ trigger, template, open, close, isEditing
   let controller: AbortController | undefined;
   let cursorFrame: number | undefined;
   let menuOwned = false;
-  let idle = false;
 
   const hasSeen = () => {
     try { return window.sessionStorage.getItem(SEEN_KEY) === 'true'; } catch { return false; }
@@ -39,18 +37,9 @@ export function createHeaderMenuDemo({ trigger, template, open, close, isEditing
     }
     return true;
   };
-  const eligible = () => !isEditing() && !document.hidden && !introVisible()
+  const eligible = () => !isEditing() && !document.hidden
     && trigger.dataset.menuOpen !== 'true' && trigger.dataset.headerTitlePending === undefined
     && !trigger.matches(':hover') && !trigger.contains(document.activeElement) && triggerVisible();
-  const introVisible = () => {
-    const intro = document.querySelector<HTMLElement>('[data-home-intro-surface]');
-    return Boolean(intro && !intro.hidden && intro.dataset.state !== 'dismissed');
-  };
-  const removeIdle = () => {
-    window.removeEventListener('vcd:home-intro-dismissing', onIntroDismissing);
-    window.removeEventListener('vcd:home-intro-dismissed', onIntroDismissed);
-    idle = false;
-  };
   const hoverTriggers = () => trigger.closest('.site-header__row')?.querySelectorAll<HTMLElement>('.header-trigger') ?? [trigger];
   const removeListeners = () => {
     window.removeEventListener('click', cancelFromUser, true);
@@ -76,7 +65,6 @@ export function createHeaderMenuDemo({ trigger, template, open, close, isEditing
     active?.abort();
     if (cursorFrame !== undefined) window.cancelAnimationFrame(cursorFrame);
     cursorFrame = undefined;
-    removeIdle();
     removeListeners();
     if (preserveMenu) menuOwned = false;
     else closeOwned();
@@ -99,7 +87,6 @@ export function createHeaderMenuDemo({ trigger, template, open, close, isEditing
   };
   function cancelFromUser(event?: Event) {
     if (!controller) return;
-    if (event?.type === 'click' && introVisible()) return;
     cleanup(Boolean(event?.type === 'click' && event.target instanceof Node && trigger.contains(event.target)));
   }
   function cancelFromHover(event: Event) {
@@ -219,7 +206,7 @@ export function createHeaderMenuDemo({ trigger, template, open, close, isEditing
       if (!await ready(signal) || isEditing() || document.hidden || hasSeen()) return;
       const mobile = mobileMq.matches;
       const reduced = reducedMq.matches;
-      const circleStart = Math.max(0, homeRevealConfig.intro.durationMs + HINT_DELAY + config.startDelay);
+      const circleStart = Math.max(0, HINT_DELAY + config.startDelay);
       const circleEnd = circleStart + config.circleIn;
       const cursorFadeStart = Math.max(0, circleEnd + config.cursorOffset);
       const cursorFadeDuration = reduced ? 180 : mobile ? 240 : 500;
@@ -369,30 +356,15 @@ export function createHeaderMenuDemo({ trigger, template, open, close, isEditing
 
   const arm = (origin: number) => {
     if (controller || hasSeen() || isEditing() || document.hidden) return;
-    removeIdle();
     const active = new AbortController();
     controller = active;
     addListeners();
     void run(origin, active);
   };
-  function onIntroDismissing() {
-    const intro = document.querySelector<HTMLElement>('[data-home-intro-surface]');
-    if (document.querySelector('.project-grid') && intro?.dataset.state === 'dismissing') arm(window.performance.now());
-  }
-  function onIntroDismissed() {
-    const intro = document.querySelector<HTMLElement>('[data-home-intro-surface]');
-    if (document.querySelector('.project-grid') && intro?.dataset.state === 'dismissed') arm(window.performance.now() - homeRevealConfig.intro.durationMs);
-  }
   const start = () => {
-    if (idle || controller || hasSeen()) return;
+    if (controller || hasSeen()) return;
     const pagePath = window.location.pathname.replace(/\/+$/, '') || '/';
-    if ((pagePath === '/digital' || pagePath === '/about') && !introVisible()) {
-      arm(window.performance.now() - homeRevealConfig.intro.durationMs);
-      return;
-    }
-    idle = true;
-    window.addEventListener('vcd:home-intro-dismissing', onIntroDismissing);
-    window.addEventListener('vcd:home-intro-dismissed', onIntroDismissed);
+    if (pagePath === '/digital' || pagePath === '/about') arm(window.performance.now());
   };
   return { start, cancel: () => cleanup() };
 }

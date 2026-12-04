@@ -6,13 +6,17 @@ import gsap from 'gsap';
 
 const layout = readFileSync(process.env.LAYOUT_TEST_SOURCE ?? new URL('../../src/layouts/Layout.astro', import.meta.url), 'utf8');
 const spinnerMarkup = readFileSync(new URL('../../src/components/ui/LoadingSpinner.svg', import.meta.url), 'utf8');
+const layoutInitializer = [...layout.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map((match) => match[1]).find((source) => source.includes("from '../lib/safeVh'")) ?? '';
+const criticalStyle = [...layout.matchAll(/<style is:inline>[\s\S]*?<\/style>/g)]
+  .map((match) => match[0]).find((source) => source.includes('#transition-overlay {')) ?? '';
 test('scrub transition UI and source instrumentation are removed', () => {
   assert.doesNotMatch(layout, /DevTransitionTimeline|dev-transition[^\n]*scrub|data-transition-(?:image-index|thumb-src|preview-src)|Scrub transition/);
   assert.match(layout, /transitionMode === 'visible'/);
   assert.doesNotMatch(layout, /transitionMode === 'scrub'/);
 });
 test('layout readiness has an independent early initializer', () => {
-  const headInitializer = layout.match(/<!-- Keep layout readiness independent from the heavier transition and editor graph\. -->\s*<script>([\s\S]*?)<\/script>/)?.[1] ?? '';
+  const headInitializer = layoutInitializer;
   assert.match(headInitializer, /import \{ bindSafeVh \} from ['"]\.\.\/lib\/safeVh['"]/);
   assert.match(headInitializer, /bindSafeVh\(\);/);
   assert.match(headInitializer, /pathname\.endsWith\('\.css'\)/);
@@ -39,7 +43,7 @@ test('production visible diagnostic is limited to loopback hosts and the veil', 
 });
 
 test('cold loads cover with an inline veil before bundled CSS', () => {
-  const critical = layout.match(/<style is:inline>\s*\/\* Cover the first paint[\s\S]*?<\/style>/)?.[0] ?? '';
+  const critical = criticalStyle;
   assert.match(critical, /#transition-overlay\s*\{[^}]*position:\s*fixed/);
   assert.match(critical, /#transition-overlay\s*\{[^}]*opacity:\s*1/);
   assert.match(layout, /<a href="#main-content"[\s\S]*?<div id="transition-overlay" data-loading="true">/);
@@ -166,7 +170,7 @@ class ReadinessRoot extends Target {
 
 async function flush() { for (let i = 0; i < 20; i++) await Promise.resolve(); }
 
-function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessRoot[]; fonts?: Promise<void>; fontSetReady?: Promise<void>; fontFaces?: Array<{ status: string; loaded: Promise<void> }>; noOverlay?: boolean; initialController?: boolean; intro?: boolean; layoutPending?: boolean; deferNavigationModule?: boolean; homeIntro?: { state?: 'active' | 'dismissed'; images?: ImageFixture[] }; reduced?: boolean; visible?: boolean; failTween?: boolean; failUpgrade?: boolean; failNavigation?: boolean; deferAnimationReady?: boolean; failAnimation?: boolean } = {}) {
+function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessRoot[]; fonts?: Promise<void>; fontSetReady?: Promise<void>; fontFaces?: Array<{ status: string; loaded: Promise<void> }>; noOverlay?: boolean; initialController?: boolean; intro?: boolean; layoutPending?: boolean; deferNavigationModule?: boolean; reduced?: boolean; visible?: boolean; failTween?: boolean; failUpgrade?: boolean; failNavigation?: boolean; deferAnimationReady?: boolean; failAnimation?: boolean } = {}) {
   let now = 0;
   let nextId = 0;
   let bodyReads = 0;
@@ -176,6 +180,7 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
   const overlay = Object.assign(new Target(), {
     dataset: {},
     style: { opacity: '1', animation: '', transition: '', removeProperty(name: string) { delete (this as any)[name]; } },
+    getAnimations: () => animations.filter((animation) => animation.playState !== 'idle'),
     animate(keyframes: any, animationOptions: any) {
       if (options.failAnimation) throw new Error('animation unavailable');
       let ready = deferred();
@@ -217,8 +222,6 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
       return animation;
     },
   });
-  const homeIntro = options.homeIntro ? Object.assign(new ContainerFixture(), { hidden: options.homeIntro.state === 'dismissed', dataset: { state: options.homeIntro.state ?? 'active' } }) : null;
-  for (const image of options.homeIntro?.images ?? []) image.parentElement = homeIntro;
   const anchors = [new Anchor('/about/'), new Anchor('/play/')];
   const document = Object.assign(new Target(), {
     images: options.images ?? [],
@@ -226,6 +229,7 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
       ready: options.fontSetReady ?? options.fonts ?? Promise.resolve(),
       [Symbol.iterator]: () => (options.fontFaces ?? (options.fonts ? [{ status: 'loaded', loaded: options.fonts }] : []))[Symbol.iterator](),
     },
+    timeline: { get currentTime() { return now; } },
     body: { getBoundingClientRect() { bodyReads++; return { top: 0, left: 0, bottom: 800, right: 1200 }; } },
     documentElement: {
       clientHeight: 800, clientWidth: 1200,
@@ -236,8 +240,7 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
       removeAttribute(name: string) { if (name === 'data-header-navigation') delete (this.dataset as any).headerNavigation; },
     },
     getElementById: () => (options.noOverlay ? null : overlay),
-    querySelector: (selector: string) => selector === '.project-block--intro' && options.intro ? {}
-      : selector === '[data-home-intro-surface]' ? homeIntro : null,
+    querySelector: (selector: string) => selector === '.project-block--intro' && options.intro ? {} : null,
     querySelectorAll: (selector: string) => selector === '[data-page-reveal-ready]'
       ? options.readinessRoots ?? []
       : selector === 'img'
@@ -360,7 +363,7 @@ test('initial reveal waits for styles and thumbnails without waiting for editing
   const query = f.document.querySelectorAll;
   f.document.querySelectorAll = (selector: string) => selector === 'script[type="module"][src]'
     ? [globalStyle, componentStyle, editor] as any : query(selector);
-  const source = layout.match(/<!-- Keep layout readiness independent from the heavier transition and editor graph\. -->\s*<script>([\s\S]*?)<\/script>/)![1];
+  const source = layoutInitializer;
   const bootstrap = new Bun.Transpiler({ loader: 'ts' }).transformSync(
     source
       .replace(/^\s*import .*?;\s*$/gm, '')
@@ -378,7 +381,7 @@ test('initial reveal waits for styles and thumbnails without waiting for editing
     return Promise.resolve();
   };
   runInNewContext(bootstrap, {
-    document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule,
+    document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule, define() {},
     bindSafeVh() {
       initialized = true;
       f.document.documentElement.dataset.introLayoutReady = 'true';
@@ -401,7 +404,7 @@ test('initial reveal waits for styles and thumbnails without waiting for editing
   image.load();
   image.decoded.resolve();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.hidden, true);
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
   assert.equal(f.persistentHooks, undefined);
@@ -415,7 +418,7 @@ for (const mode of ['evaluated', 'pending', 'rejected'] as const) {
     const query = f.document.querySelectorAll;
     f.document.querySelectorAll = (selector: string) => selector === 'script[type="module"][src]'
       ? [globalStyle, componentStyle] as any : query(selector);
-    const source = layout.match(/<!-- Keep layout readiness independent from the heavier transition and editor graph\. -->\s*<script>([\s\S]*?)<\/script>/)![1];
+    const source = layoutInitializer;
     const bootstrap = new Bun.Transpiler({ loader: 'ts' }).transformSync(
       source
         .replace(/^\s*import .*?;\s*$/gm, '')
@@ -430,7 +433,7 @@ for (const mode of ['evaluated', 'pending', 'rejected'] as const) {
       return Promise.resolve();
     };
     runInNewContext(bootstrap, {
-      document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule,
+      document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule, define() {},
       bindSafeVh() {
         initialized = true;
         f.document.documentElement.dataset.introLayoutReady = 'true';
@@ -458,7 +461,7 @@ test('initial reveal keeps the veil opaque until a visible opted-in root is read
   root.dataset.pageRevealReady = 'true';
   root.emit('vcd:page-reveal-ready');
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.hidden, true);
 });
 
@@ -488,7 +491,7 @@ for (const initialController of [false, true]) {
     await f.paint();
     assert.equal(unusedReads, 0);
     if (initialController) {
-      await f.advance(250);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       assert.equal(f.animations.length, 1);
@@ -845,7 +848,7 @@ for (const options of [
       assert.equal(completions, 0);
       await f.finishReveal();
     }
-    await f.advance(250);
+    await f.finishReveal();
     assert.equal(completions, 1);
   });
 }
@@ -860,11 +863,22 @@ test('full-document fallback navigates after its 250ms cover without waiting for
   assert.deepEqual(f.destinations, ['https://vcd.test/about/']);
 });
 
-test('early initial controller reveals once and deferred module adopts its state', async () => {
+test('inline reveal stays visible until its own fade finishes', async () => {
   const f = fixture({ initialController: true });
   await f.paint();
   await f.paint();
   await f.advance(250);
+  assert.notEqual(f.overlay.hidden, true);
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'running');
+  await f.finishReveal();
+  assert.equal(f.overlay.hidden, true);
+});
+
+test('early initial controller reveals once and deferred module adopts its state', async () => {
+  const f = fixture({ initialController: true });
+  await f.paint();
+  await f.paint();
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
   assert.equal(f.overlay.hidden, true);
   assert.equal(Number(f.overlay.style.opacity), 0);
@@ -884,7 +898,7 @@ test('inline reveal waits for viewport thumbnail decode before fading', async ()
   const f = fixture({ initialController: true, images: [image] });
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(image.decodeCalls, 1);
   assert.notEqual(f.overlay.dataset.vcdInitialReveal, 'complete');
   assert.equal(Number(f.overlay.style.opacity), 1);
@@ -892,7 +906,7 @@ test('inline reveal waits for viewport thumbnail decode before fading', async ()
   await flush();
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
   assert.equal(Number(f.overlay.style.opacity), 0);
 });
@@ -905,7 +919,7 @@ test('initial page stays covered until intro spacing is ready', async () => {
   f.window.emit('vcd:intro-layout-ready');
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
 });
 
@@ -926,7 +940,7 @@ for (const initialController of [false, true]) {
     await flush();
     await f.paint();
     await f.paint();
-    if (initialController) await f.advance(250);
+    if (initialController) await f.finishReveal();
     assert.equal(f.overlay.hidden, initialController ? true : false);
   });
 }
@@ -945,7 +959,7 @@ test('inline readiness selects thumbnails after intro layout settles', async () 
   image.decoded.resolve();
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
 });
 
@@ -957,7 +971,7 @@ test('inline readiness drops thumbnails that move out of view before layout sett
   f.window.emit('vcd:intro-layout-ready');
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
   assert.equal(image.count('load') + image.count('error'), 0);
 });
@@ -977,18 +991,6 @@ test('inline readiness ignores hidden and clipped thumbnails while eagerly loadi
   assert.equal(visible.count('load'), 1);
   assert.equal(hidden.count('load') + hidden.count('error'), 0);
   assert.equal(clipped.count('load') + clipped.count('error'), 0);
-});
-
-test('active Home intro reveals after layout and two paints without underlying image readiness', async () => {
-  const image = new ImageFixture();
-  const f = fixture({ initialController: true, intro: true, homeIntro: { state: 'active' }, images: [image] });
-  await f.paint();
-  f.window.emit('vcd:intro-layout-ready');
-  await f.paint();
-  assert.equal(f.overlay.dataset.vcdInitialReveal, 'running');
-  await f.advance(250);
-  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
-  assert.equal(image.decodeCalls, 0);
 });
 
 test('browser trace marks are emitted', async () => {
@@ -1126,7 +1128,7 @@ for (const initialController of [false, true]) {
       await f.frame();
       assert.equal(Number(f.overlay.style.opacity), 1);
       await f.frame();
-      await f.advance(250);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       assert.equal(f.animations.length, 1);
@@ -1151,7 +1153,7 @@ for (const initialController of [false, true]) {
     await flush();
     if (initialController) {
       await f.paint();
-      await f.advance(250);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       assert.equal(f.animations.length, 1);
@@ -1188,7 +1190,7 @@ for (const initialController of [false, true]) {
       await f.frame();
       assert.equal(Number(f.overlay.style.opacity), 1);
       await f.frame();
-      await f.advance(250);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       assert.equal(f.animations.length, 1);
@@ -1198,45 +1200,6 @@ for (const initialController of [false, true]) {
       await f.frame();
       assert.equal(f.animations[0].playState, 'running');
     }
-  });
-}
-
-for (const initialController of [false, true]) {
-  test(`${initialController ? 'inline' : 'deferred'} readiness ignores visible media behind an active home intro`, async () => {
-    const introImage = new ImageFixture();
-    const underlyingImage = new ImageFixture();
-    const f = fixture({ initialController, homeIntro: { images: [introImage] }, images: [introImage, underlyingImage] });
-    await f.paint();
-    assert.equal(introImage.count('load'), 1);
-    assert.equal(underlyingImage.count('load') + underlyingImage.count('error'), 0);
-    introImage.load();
-    introImage.decoded.resolve();
-    await f.paint();
-    await f.paint();
-    await f.advance(250);
-    assert.equal(f.upgrades, 1);
-  });
-
-  test(`${initialController ? 'inline' : 'deferred'} readiness still gates on images inside an active home intro`, async () => {
-    const introImage = new ImageFixture();
-    const f = fixture({ initialController, homeIntro: { images: [introImage] }, images: [introImage] });
-    await f.paint();
-    assert.equal(f.upgrades, 0);
-    introImage.load();
-    introImage.decoded.resolve();
-    await f.paint();
-    await f.paint();
-    await f.advance(250);
-    assert.equal(f.upgrades, 1);
-  });
-
-  test(`${initialController ? 'inline' : 'deferred'} readiness restores all media gates after intro dismissal`, async () => {
-    const introImage = new ImageFixture();
-    const underlyingImage = new ImageFixture();
-    const f = fixture({ initialController, homeIntro: { state: 'dismissed', images: [introImage] }, images: [introImage, underlyingImage] });
-    await f.paint();
-    assert.equal(introImage.count('load'), 1);
-    assert.equal(underlyingImage.count('load'), 1);
   });
 }
 
@@ -1278,7 +1241,7 @@ test('inline stalled media remains covered beyond four seconds', async () => {
   await flush();
   await f.paint();
   await f.paint();
-  await f.advance(250);
+  await f.finishReveal();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
 });
 
@@ -1524,7 +1487,7 @@ test('synchronous navigation failure restores content and unlocks the next attem
 
 test('the no-JavaScript CSS safety reveal remains available after five seconds', () => {
   const css = readFileSync(new URL('../../src/styles/global.css', import.meta.url), 'utf8');
-  const critical = layout.match(/<style is:inline>\s*\/\* Cover the first paint[\s\S]*?<\/style>/)?.[0] ?? '';
+  const critical = criticalStyle;
   const noscript = layout.match(/<noscript set:html=\{'([^']+)'\}><\/noscript>/)?.[1] ?? '';
   assert.doesNotMatch(critical, /#transition-overlay\s*\{[^}]*animation:/);
   assert.doesNotMatch(css, /#transition-overlay\s*\{[^}]*animation:/);
@@ -1546,8 +1509,8 @@ for (const initialController of [false, true]) {
     await f.paint();
     await f.paint();
     if (initialController) {
-      assert.equal(Number(f.overlay.style.opacity), 0);
-      await f.advance(250);
+      assert.equal(f.animations.length, 1);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       assert.equal(f.tweens.length, 0);
@@ -1566,7 +1529,7 @@ for (const initialController of [false, true]) {
     fonts.reject(new Error('font unavailable'));
     await f.paint();
     if (initialController) {
-      await f.advance(250);
+      await f.finishReveal();
       assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
     } else {
       await f.finishReveal();

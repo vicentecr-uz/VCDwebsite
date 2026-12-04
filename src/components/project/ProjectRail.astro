@@ -1,0 +1,235 @@
+---
+import SiteMasthead from '../site/SiteMasthead.astro';
+import { isSectionNavGroup, type SectionNavItem } from '../../lib/projectOutline';
+
+interface Props {
+  title: string;
+  titleAttrs?: Record<string, string>;
+  dateLabel?: string;
+  description?: string;
+  details?: Array<{ label: string; value: string }>;
+  outline?: SectionNavItem[];
+  editableOutline?: boolean;
+}
+
+const {
+  title,
+  titleAttrs,
+  dateLabel,
+  description,
+  details = [],
+  outline = [],
+  editableOutline = false,
+} = Astro.props;
+---
+
+<header class="project-rail">
+  <SiteMasthead href="/" />
+  <div class="site-rail-body project-rail__body" data-site-rail-body>
+    <div class="project-rail__scroll site-scroll-fade">
+      <div class="project-rail__summary">
+        <h1 class="project-rail__title" data-site-title {...titleAttrs}>{title}</h1>
+        {dateLabel && <p class="project-rail__date">{dateLabel}</p>}
+        {description && <p class="project-rail__description">{description}</p>}
+      </div>
+
+      {details.length > 0 && <hr class="project-rail__rule" />}
+      {details.length > 0 && (
+        <dl class="project-rail__details">
+          {details.map((row) => (
+            <div class="project-rail__detail">
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {(outline.length > 0 || editableOutline) && <hr class="project-rail__rule" />}
+      {(outline.length > 0 || editableOutline) && (
+        <nav class="project-rail__outline" aria-label="On this page" data-site-outline hidden={outline.length === 0}>
+          <ul class="site-outline__list" data-site-outline-list>
+            {outline.map((item) => (
+              isSectionNavGroup(item) ? (
+                <li data-section-nav-group data-outline-id={item.id} data-outline-kind="group" data-nav-anchor={item.anchor} data-nav-label={item.label}>
+                  <a class="site-outline__link" href={item.anchor ? `#${item.anchor}` : undefined}>{item.label}</a>
+                  <ul class="site-outline__children">
+                    {item.children.map((link) => (
+                      <li data-section-nav-link data-nav-id={link.id} data-outline-id={link.outlineId || link.id} data-outline-kind="section" data-nav-label={link.label}>
+                        <a class="site-outline__link" href={`#${link.id}`}>{link.label}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ) : (
+                <li data-section-nav-link data-nav-id={item.id} data-outline-id={item.outlineId || item.id} data-outline-kind="section" data-nav-label={item.label}>
+                  <a class="site-outline__link" href={`#${item.id}`}>{item.label}</a>
+                </li>
+              )
+            ))}
+          </ul>
+        </nav>
+      )}
+    </div>
+  </div>
+</header>
+
+
+<script>
+  import { onPageLoad } from '../../lib/pageLifecycle';
+  import { mountSectionOutline } from '../../scripts/sectionOutline';
+  import '../../scripts/siteScrollFade';
+
+  onPageLoad(() => {
+    const outline = document.querySelector<HTMLElement>('.project-rail [data-site-outline]');
+    return outline ? mountSectionOutline(outline) : undefined;
+  });
+</script>
+
+<style is:global>
+  .project-rail {
+    display: none;
+  }
+
+  @media (min-width: 56em) {
+    .project-rail {
+      display: block;
+      align-self: stretch;
+      min-width: 0;
+    }
+
+    .project-rail > .site-masthead {
+      position: sticky;
+      top: var(--page-top-offset);
+    }
+
+    .project-rail__body {
+      --project-rail-top: calc(var(--page-top-offset) + var(--site-masthead-height) + var(--page-masthead-gap));
+      position: sticky;
+      top: var(--project-rail-top);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(var(--vh-safe, 1svh) * 100 - var(--project-rail-top) - var(--space-unit));
+    }
+  }
+
+  .project-rail__scroll {
+    --project-rail-bleed: calc(var(--space-unit) * 0.5);
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--space-group);
+    min-height: 0;
+    margin: calc(-1 * var(--project-rail-bleed));
+    padding: var(--project-rail-bleed);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .project-rail__scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .project-rail__rule {
+    flex: none;
+    height: 1px;
+    margin: 0;
+    border: 0;
+    background: var(--site-hairline);
+  }
+
+  .project-rail__rule:has(+ [hidden]) {
+    display: none;
+  }
+
+  .project-rail__title {
+    margin: 0;
+    text-wrap: balance;
+    font-size: var(--text-body-size);
+    font-weight: var(--text-body-emphasis-weight);
+    line-height: var(--text-body-leading);
+    letter-spacing: var(--text-body-tracking);
+    color: var(--sys-color-on-srf-variant);
+  }
+
+  .project-rail__date {
+    margin: 0;
+    color: var(--sys-color-on-srf-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .project-rail__description {
+    margin: var(--space-unit) 0 0;
+    text-wrap: pretty;
+  }
+
+  .project-rail__details {
+    margin: 0;
+  }
+
+  .project-rail__detail {
+    display: grid;
+    grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr);
+    column-gap: var(--space-unit);
+    align-items: baseline;
+    padding-block: calc(var(--space-unit) * 0.5);
+    position: relative;
+  }
+
+  .project-rail__detail:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--site-hairline);
+    pointer-events: none;
+  }
+
+  .project-rail__detail:first-child {
+    padding-top: 0;
+  }
+
+  .project-rail__detail:last-child {
+    padding-bottom: 0;
+  }
+
+  .project-rail__detail dt {
+    color: var(--sys-color-on-srf-subtle);
+  }
+
+  .project-rail__detail dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .project-rail__outline > .site-outline__list {
+    position: relative;
+  }
+
+  .project-rail__outline > .site-outline__list::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 1px;
+    background: var(--site-hairline);
+    pointer-events: none;
+  }
+
+  .project-rail__outline .site-outline__link {
+    position: relative;
+    padding-inline-start: var(--space-unit);
+    border-inline-start: 1.5px solid transparent;
+    transition: color 150ms ease, border-color 150ms ease;
+  }
+
+  .project-rail__outline .site-outline__children .site-outline__link {
+    padding-inline-start: calc(var(--space-unit) * 2);
+  }
+
+  .project-rail__outline .site-outline__link[aria-current] {
+    border-inline-start-color: var(--sys-color-on-srf-variant);
+  }
+</style>

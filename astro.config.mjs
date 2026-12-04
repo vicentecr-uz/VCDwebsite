@@ -30,6 +30,7 @@ import {
   projectDeleteDevWriter,
   projectRenameDevWriter,
   projectSettingsDevWriter,
+  seedProjectListings,
   readDevDocument,
   resolveDevFieldTarget,
   resolveEditableDocument,
@@ -66,10 +67,11 @@ import {
   generateTokenBlock,
   applyTokenBlock,
 } from './scripts/build-tokens.mjs';
+import { homeStageRatioChangeError } from './src/lib/homeStageRatio.mjs';
 import { canonicalizeProjectStackSpacing, isProjectStackSpacingPath } from './src/lib/projectStackSpacing.js';
-import { homeRevealConfigWriter } from './scripts/home-reveal-config-writer.mjs';
 import { awardBlockSizeWriter } from './scripts/award-block-size-writer.mjs';
 import { carouselDragTuningWriter } from './scripts/carousel-drag-tuning-writer.mjs';
+import { devPanelStateWriter } from './scripts/dev-panel-state-writer.mjs';
 import { signupDevApi } from './scripts/signup-dev-api.mjs';
 import { localCheckoutDevApi } from './scripts/local-checkout-dev-api.mjs';
 import { annotationDevWriter } from './scripts/dev-annotations.mjs';
@@ -77,7 +79,9 @@ import { componentNotesDevApi } from './scripts/dev-component-notes.mjs';
 import { debugRecordDevApi } from './scripts/dev-debug-record.mjs';
 import { createSectionRestoreStore } from './scripts/dev-section-restore.mjs';
 import { isSafeContentPath, resolveContentTarget } from './src/lib/devContentTarget.mjs';
+import { buildProjectListSection, projectListError, supportsProjectList } from './src/lib/projectLists.mjs';
 import { normalizeImageBackground } from './src/lib/imageBackground.mjs';
+import { imageAppearanceChangeError } from './src/lib/imageAppearance.mjs';
 import { isVideoSrc } from './src/lib/imageUpload.mjs';
 import { isPlaceholderSrc } from './src/lib/projectImageFrame';
 import { imageDescriptionsDevWriter } from './scripts/dev-image-descriptions.mjs';
@@ -710,6 +714,12 @@ export const applyCropChange = (data, change) => {
   if (Object.prototype.hasOwnProperty.call(change, 'mobileInset') && typeof change.mobileInset !== 'boolean') {
     return { ok: false, error: 'Mobile inset must be a boolean.' };
   }
+  const appearanceError = imageAppearanceChangeError(change);
+  if (appearanceError) return { ok: false, error: appearanceError };
+  const hasAppearance = typeof change.outline === 'boolean' || typeof change.rounded === 'boolean';
+  if (hasAppearance && isVideoSrc(String(change.src ?? target.src ?? target.image ?? ''))) {
+    return { ok: false, error: 'Outline and rounded corners apply to images only.' };
+  }
   const hasAudio = Object.prototype.hasOwnProperty.call(change, 'audio');
   if (hasAudio && !(
     typeof change.audio === 'boolean'
@@ -889,12 +899,15 @@ export const applyCropChange = (data, change) => {
     for (const [viewport, next] of Object.entries(parsedVariants.variants)) {
       if (target.hoverVariants?.[viewport]) syncAspect('hoverVariants', viewport, next.aspect);
     }
-  } else if (!parsedHoverVariants && !hasWidthFlags && !requestedSrc && !hasBackground && !hasAudio && !hasAwardBadge
+  } else if (!parsedHoverVariants && !hasWidthFlags && !requestedSrc && !hasBackground && !hasAppearance && !hasAudio && !hasAwardBadge
     && change.clearVariants !== true && change.clearHoverVariants !== true && change.clearHoverImage !== true) {
     return { ok: false, error: 'No crop data was provided.' };
   }
 
   applyImageWidthFlags(target, change);
+  for (const key of ['outline', 'rounded']) {
+    if (typeof change[key] === 'boolean') target[key] = change[key];
+  }
   if (hasBackground) {
     if (background === 'transparent') delete target.background;
     else target.background = background;
@@ -1338,7 +1351,9 @@ function contentBatchDevWriter() {
           const captions = Array.isArray(body.captions) ? body.captions : [];
           const textChanges = Array.isArray(body.text) ? body.text : [];
           const spacingChanges = Array.isArray(body.spacing) ? body.spacing : [];
+          const listChanges = Array.isArray(body.lists) ? body.lists : [];
           if (
+            !listChanges.length &&
             !crops.length &&
             !grids.length &&
             !carousels.length &&
@@ -1449,11 +1464,18 @@ function contentBatchDevWriter() {
               && Number.isInteger(value)
               && value >= 0
               && value <= 1000;
+            const validStageRatio = field === 'stageRatio'
+              && !homeStageRatioChangeError(value)
+              && (documentKey === 'home-index'
+                ? resolved?.path?.length === 1
+                : resolved?.path?.length === 3
+                  && resolved.path[0] === 'listings'
+                  && (resolved.path[1] === 'home' || resolved.path[1] === 'play'));
             if (
               !resolved ||
               !Array.isArray(resolved.path) ||
               resolved.path.length > 8 ||
-              (!validSpacing && !validIntroHeight && !validMaxLines) ||
+              (!validSpacing && !validIntroHeight && !validMaxLines && !validStageRatio) ||
               !isSafeContentPath(resolved.path)
             ) {
               send(400, { error: 'One or more layout fields are not editable.' });
@@ -1465,6 +1487,29 @@ function contentBatchDevWriter() {
               path: resolved.path,
               target: resolved.target,
             });
+          }
+
+          const listTargets = [];
+          for (const change of listChanges) {
+            const relativeFile = resolveEditableDocument(String(change?.document || ''));
+            const sectionId = change?.target?.sectionId;
+            const known = new Set(
+              (change && Array.isArray(change.projects) ? change.projects : [])
+                .filter((slug) => typeof slug === 'string' && resolveEditableDocument(slug)?.startsWith('src/content/projects/')),
+            );
+            const error = projectListError(change?.projects, known);
+            if (error) {
+              send(400, { error });
+              return;
+            }
+            const section = relativeFile?.startsWith('src/content/pages/') && typeof sectionId === 'string'
+              ? (await readDevDocument(relativeFile)).sections?.find((entry) => entry?.type === 'projectList' && entry.id === sectionId)
+              : null;
+            if (!section) {
+              send(400, { error: 'That project list no longer exists.' });
+              return;
+            }
+            listTargets.push({ relativeFile, sectionId, projects: change.projects });
           }
 
           for (const [relativeFile, group] of grouped) {
@@ -1597,8 +1642,17 @@ function contentBatchDevWriter() {
             await writeDevDocument(relativeFile, data);
           }
 
+          for (const { relativeFile, sectionId, projects } of listTargets) {
+            const data = await readDevDocument(relativeFile);
+            const section = data.sections.find((entry) => entry?.type === 'projectList' && entry.id === sectionId);
+            section.projects = projects;
+            await writeDevDocument(relativeFile, data);
+            await seedProjectListings(section.grid === 'play' ? 'play' : 'home', projects);
+          }
+
           send(200, {
             ok: true,
+            lists: listChanges.length,
             crops: crops.length,
             grids: grids.length,
             carousels: carousels.length,
@@ -1624,6 +1678,7 @@ const INSERTABLE_SECTION_TYPES = new Set([
   'quote',
   'sidenotes',
   'award',
+  'projectList',
   'image',
   'imageGrid',
   'imageCarousel',
@@ -2350,6 +2405,12 @@ export function contentSectionDevWriter() {
               rows: [{ label: 'Role', value: '' }],
               spacing: insertSpacing,
             };
+          } else if (type === 'projectList') {
+            if (!supportsProjectList(documentKey)) {
+              send(400, { error: 'Project lists are available only on Home.' });
+              return;
+            }
+            section = buildProjectListSection(`projects-${Date.now().toString(36)}`, insertSpacing);
           } else if (type === 'award') {
             const id = `award-${Date.now().toString(36)}`;
             section = {
@@ -2815,11 +2876,10 @@ export default defineConfig({
       contentSectionDevWriter(),
       contentBatchDevWriter(),
       contentNavDevWriter(),
-      homeRevealConfigWriter(),
       awardBlockSizeWriter(),
       signupDevApi(),
       localCheckoutDevApi(),
-      ...(process.env.NODE_ENV === 'production' ? [] : [carouselDragTuningWriter()]),
+      ...(process.env.NODE_ENV === 'production' ? [] : [carouselDragTuningWriter(), devPanelStateWriter()]),
     ],
     optimizeDeps: {
       include: [

@@ -18,7 +18,7 @@ import '../../styles/reportPrototypes.css';
     </div>
   </div>
   <div class="rails__controls">
-    <SegmentedControl label="Page type" data-slide-selection data-types>
+    <SegmentedControl label="Page type" data-types>
       <Button emphasis="ghost" width="fill" label="Case study" data-value="case" />
       <Button emphasis="ghost" width="fill" label="Write-up" data-value="writeup" selected />
       <Button emphasis="ghost" width="fill" label="Both rails" data-value="both" />
@@ -39,8 +39,6 @@ import '../../styles/reportPrototypes.css';
   const slider = root.querySelector<HTMLInputElement>('[data-width]')!;
   const output = root.querySelector<HTMLElement>('[data-output]')!;
 
-  // Shipped numbers, in px at a 16px root: text 37.5em, media 50em, sidebar from 78.5em,
-  // contents rail from 70em beside a write-up or 97em beside the media column.
   const TEXT = 600, MEDIA = 800, GAP = 48, RAIL = 192, SIDEBAR = 200, MARGIN = 16;
   const render = () => {
     const width = Number(slider.value);

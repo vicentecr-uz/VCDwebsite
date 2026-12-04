@@ -1,17 +1,5 @@
 /* ── Project case study pages (Webflow parity) ─────────────── */
 
-.project-layout {
-  position: relative;
-}
-
-@media (width > 991px) {
-  .project-layout[data-adaptive-sidebar] {
-    width: 100%;
-    max-width: var(--page-max-width);
-    margin-inline: auto;
-  }
-}
-
 .project-page__main {
   display: flex;
   flex-direction: column;
@@ -20,6 +8,71 @@
 
 .project-page__main .section-block[id] {
   scroll-margin-top: 9.5em;
+}
+
+.site-shell .project-page__main {
+  font-size: 1rem;
+  line-height: 1.5;
+  letter-spacing: normal;
+  color: var(--sys-color-on-srf);
+}
+
+.site-shell .project-page__main .section-block[id] {
+  scroll-margin-top: var(--page-top-offset);
+}
+
+.site-shell .project-page__main :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *):has(video)::after,
+.site-shell .project-page__main [data-image-outline] :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  transition: border-color 200ms ease-out;
+}
+
+.site-shell .project-page__main :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *):has(video)::after,
+.site-shell .project-page__main [data-image-outline='true'] :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::after {
+  border-color: var(--site-image-outline);
+}
+
+.site-shell .project-page__main [data-image-rounded] :is(.project-crop-clip, .project-image-grid__frame) {
+  border-radius: 0px;
+  corner-shape: var(--squircle-shape);
+  transition: border-radius 200ms ease-out;
+}
+
+.site-shell .project-page__main [data-image-rounded='true'] :is(.project-crop-clip, .project-image-grid__frame) {
+  border-radius: var(--radius-card-smooth);
+}
+
+.site-shell .project-page__main [data-image-outline]:not(.project-media--placeholder, [data-site-media-neutral]) > img:not([data-site-media-neutral]) {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  transition: outline-color 200ms ease-out, border-radius 200ms ease-out;
+}
+
+.site-shell .project-page__main [data-image-outline='true']:not(.project-media--placeholder, [data-site-media-neutral]) > img:not([data-site-media-neutral]) {
+  outline-color: var(--site-image-outline);
+}
+
+.site-shell .project-page__main [data-image-rounded]:not(.project-media--placeholder, [data-site-media-neutral]) > img:not([data-site-media-neutral]) {
+  border-radius: 0px;
+  corner-shape: var(--squircle-shape);
+}
+
+.site-shell .project-page__main [data-image-rounded='true']:not(.project-media--placeholder, [data-site-media-neutral]) > img:not([data-site-media-neutral]) {
+  border-radius: var(--radius-card-smooth);
+}
+
+.site-shell [data-site-media-neutral],
+.site-shell [data-site-media-neutral] :is(.project-crop-clip, .project-image-grid__frame, img, .home-stage__media),
+.site-shell [data-site-media-neutral] :is(.project-crop-clip, .project-image-grid__frame, .home-stage__media)::after,
+.site-shell [data-site-media-neutral]::after {
+  transition: none !important;
 }
 
 /* One-sided stack: spacing lives between siblings, not as padding on each block */
@@ -32,12 +85,10 @@
 /* Header wordmark baseline already contributes one spacing unit before the first stack block. */
 :is(
   .site-header-slot ~ .project-page__main,
-  .site-header-slot ~ .project-layout > .project-page__main,
   .site-header-slot ~ .listing-main
 ) > :first-child[class*='project-stack--'],
 :is(
   .site-header-slot ~ .project-page__main,
-  .site-header-slot ~ .project-layout > .project-page__main,
   .site-header-slot ~ .listing-main
 ) > [data-dev-project-drop-zone] > :first-child[class*='project-stack--'] {
   margin-top: max(0px, calc(var(--project-stack-margin, 0px) - var(--space-unit)));
@@ -476,14 +527,14 @@
   );
 }
 
-/* SSR fallback: keep native controls aligned to the frame until enhancement
-   removes [controls]. The enhanced player below retains the authored crop. */
-.project-cropped > video[data-project-inline-video][controls],
-.project-cropped > .project-crop-clip > video[data-project-inline-video][controls],
-.project-cropped > .project-video-player__controller > video[data-project-inline-video][controls],
-.project-cropped > .project-crop-clip > .project-video-player__controller > video[data-project-inline-video][controls],
-.project-image-grid__item .project-image-grid__frame > video[data-project-inline-video][controls],
-.project-image-grid__item .project-image-grid__frame > .project-video-player__controller > video[data-project-inline-video][controls] {
+/* Unenhanced and native-fallback video: align to the frame until enhancement
+   marks it. The enhanced player below retains the authored crop. */
+.project-cropped > video[data-project-inline-video]:not([data-project-video-enhanced]),
+.project-cropped > .project-crop-clip > video[data-project-inline-video]:not([data-project-video-enhanced]),
+.project-cropped > .project-video-player__controller > video[data-project-inline-video]:not([data-project-video-enhanced]),
+.project-cropped > .project-crop-clip > .project-video-player__controller > video[data-project-inline-video]:not([data-project-video-enhanced]),
+.project-image-grid__item .project-image-grid__frame > video[data-project-inline-video]:not([data-project-video-enhanced]),
+.project-image-grid__item .project-image-grid__frame > .project-video-player__controller > video[data-project-inline-video]:not([data-project-video-enhanced]) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1362,10 +1413,15 @@ html:not(.is-dev-mode) .dev-crop-stage:not([data-crop-demo] *) {
   cursor: grab;
   touch-action: none;
   user-select: none;
-  outline: 1px solid color-mix(in srgb, var(--sys-color-on-srf) 35%, transparent);
-  outline-offset: -1px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sys-color-on-srf) 35%, transparent);
+  corner-shape: var(--squircle-shape);
+  transition: opacity 0.2s ease, border-radius 200ms ease-out;
   /* No hits while faded in/out — avoids grabbing invisible handles. */
   pointer-events: none;
+}
+
+:is(.is-dev-mode, [data-crop-demo]) [data-image-rounded='true'] .dev-crop-stage {
+  border-radius: var(--radius-card-smooth);
 }
 
 :is(.is-dev-mode, [data-crop-demo]) .dev-crop-stage.is-visible {
@@ -2837,28 +2893,20 @@ h3.project-section-title {
   color: var(--sys-color-on-srf);
 }
 
-/*
-  In-page section title visibility by breakpoint.
-  Desktop follows the sidebar gutter. Case studies update the 78.5em
-  fallback at runtime; tablet and mobile retain their 48em split.
-*/
-@media (min-width: 78.5em) {
-  .project-section-title--hide-desktop .project-section-title,
-  .project-section-title--hide-when-sidebar .project-section-title {
+@media (min-width: 56em) {
+  .project-section-title--hide-desktop .project-section-title {
     display: none;
   }
-  html:not(.show-section-nav-editor.is-dev-mode) .project-section-title--hide-desktop + *,
-  html:not(.show-section-nav-editor.is-dev-mode) .project-section-title--hide-when-sidebar + * {
+  html:not(.show-section-nav-editor.is-dev-mode) .project-section-title--hide-desktop + * {
     margin-top: 0 !important;
   }
-  html.show-section-nav-editor.is-dev-mode .project-section-title--hide-desktop .project-section-title,
-  html.show-section-nav-editor.is-dev-mode .project-section-title--hide-when-sidebar .project-section-title {
+  html.show-section-nav-editor.is-dev-mode .project-section-title--hide-desktop .project-section-title {
     display: block;
     opacity: 0.5;
   }
 }
 
-@media (min-width: 48em) and (max-width: 78.4375em) {
+@media (min-width: 48em) and (max-width: 55.9375em) {
   .project-section-title--hide-tablet .project-section-title {
     display: none;
   }
@@ -3163,4 +3211,9 @@ img.area-photo.image-preview-reveal--fade-only.is-revealing {
 
 .project-image-grid > .project-image-grid__item > .project-image-carousel {
   --project-full-media-width: 100%;
+}
+
+.project-page__main > :nth-child(n + 3):not([id], [data-page-reveal-ready], :has(.project-image-carousel, [data-page-reveal-ready], [id])) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 800px;
 }

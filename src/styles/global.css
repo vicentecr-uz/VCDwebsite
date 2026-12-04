@@ -469,9 +469,9 @@
   --text-body-tracking: 0;
 
   --text-heading-1-weight: 700;
-  --text-heading-1-size: 1.25rem;
-  --text-heading-1-leading: 1.25;
-  --text-heading-1-tracking: -0.02em;
+  --text-heading-1-size: var(--text-body-size);
+  --text-heading-1-leading: var(--text-body-leading);
+  --text-heading-1-tracking: var(--text-body-tracking);
 
   --text-grid-title-weight: 400;
   --text-grid-title-size: 1.25rem;
@@ -501,7 +501,7 @@
   --text-nav-weight: 500;
 
   /* Heading 2 follows body typography at every breakpoint, with bold weight. */
-  --text-heading-2-weight: 700;
+  --text-heading-2-weight: 600;
   --text-heading-2-size: var(--text-body-size);
   --text-heading-2-leading: var(--text-body-leading);
   --text-heading-2-tracking: var(--text-body-tracking);
@@ -643,7 +643,7 @@ a {
   text-decoration: none;
 }
 
-:is(.project-body-text a, .project-inline-link, .text-link, [data-home-intro-okay]) {
+:is(.project-body-text a, .project-inline-link, .text-link) {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 10%, transparent);
   text-decoration-thickness: 0.08em;
@@ -652,7 +652,7 @@ a {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :is(.project-body-text a, .project-inline-link, .text-link, [data-home-intro-okay]):hover {
+  :is(.project-body-text a, .project-inline-link, .text-link):hover {
     text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
   }
 }

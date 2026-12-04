@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { deselectScripts } from '../../node_modules/astro/dist/transitions/swap-functions.js';
+import { devPanels, frontmostOpenPanel } from '../../src/lib/devPanelStack';
 import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
 
 const componentSource = (name: string) => readFileSync(new URL(`../../src/components/${name}.astro`, import.meta.url), 'utf8');
@@ -57,8 +58,8 @@ test('real Edit controller survives repeated page swaps with one heartbeat and n
     const script = source.slice(source.indexOf('<script>') + 8, source.indexOf('</script>'))
       .replace(/^\s*import .*;$/gm, '')
       .replace('import.meta.hot?.dispose(disposePage);', 'return disposePage;');
-    dispose = new Function('createPageScope', 'onPageLoad', 'bindEditorChipMediaInk', transpile(script))(
-      createPageScope, onPageLoad, () => { chipMounts++; return () => { chipUnmounts++; }; },
+    dispose = new Function('createPageScope', 'onPageLoad', 'devPanels', 'frontmostOpenPanel', 'bindEditorChipMediaInk', transpile(script))(
+      createPageScope, onPageLoad, devPanels, frontmostOpenPanel, () => { chipMounts++; return () => { chipUnmounts++; }; },
     );
     requestMode(true);
     expect(heartbeats.size).toBe(1);

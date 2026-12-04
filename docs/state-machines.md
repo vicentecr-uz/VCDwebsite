@@ -6,23 +6,35 @@ Functions and events are named instead of line numbers, so `rg` finds them. Last
 
 ## Navigation contract
 
-Astro's ClientRouter swaps pages, but the shell (`#site-wrapper`, the header slot, the menu backdrop, matching `.documentation-sidebar` navigation on documentation pages, and `#transition-overlay`) persists across swaps. Three scripts coordinate through events:
+Astro's ClientRouter swaps pages, but the shell (`#site-wrapper`, the header slot, the menu backdrop, matching `.documentation-sidebar` navigation on documentation pages, and `#transition-overlay`) persists across swaps. Unified pages (`[data-page-shell][data-site-page]`: home, case study, write-up) have no header and join the swap whatever islands they hold. Three scripts coordinate through events:
 
 | Order | Event | Dispatched by | Listeners |
 |---|---|---|---|
-| 1 | `astro:before-preparation` | Astro | `installPersistentNavigation` (`src/scripts/persistentNavigation.ts`): records the navigation and may call `hooks.cover()` |
+| 1 | `astro:before-preparation` | Astro | `installPersistentNavigation` (`src/scripts/persistentNavigation.ts`): records the navigation, clears `data-site-from`, may call `hooks.cover()`, and wraps the loader that picks a site transition, the veil or a full-document load |
 | 2 | `header:navigation-start` | `announceTitle` (persistentNavigation) | Header menu, wordmark and scroll mode: lock the menu, start the title bridge, dock a partly visible header |
-| 3 | `astro:before-swap` | Astro | persistentNavigation replaces `event.swap` with `swapPageContent`; `onPageLoad` unmounts page controllers |
+| 3 | `astro:before-swap` | Astro | persistentNavigation replaces `event.swap` with `swapPageContent`, sets `data-site-from` to the path being left, and either ties the site transition to `viewTransition.finished` or skips the view transition; `onPageLoad` unmounts page controllers and drops a mount still waiting for a site transition to end |
 | 4 | `header:navigation-commit` | the custom swap | Header: install the incoming title and links, reset the story notes |
-| 5 | `astro:page-load` | Astro | persistentNavigation calls `hooks.reveal()` only if this navigation swapped; `onPageLoad` mounts controllers |
-| 6 | `header:navigation-reveal` | `revealPage` (`src/layouts/Layout.astro`) | Header menu: unlock, then reopen if hovered or focused, otherwise close |
+| 5 | `astro:after-swap` | Astro | persistentNavigation calls the site transition's `arrive()` |
+| 6 | `astro:page-load` | Astro | persistentNavigation calls `hooks.reveal()` only if this navigation swapped; `onPageLoad` mounts controllers. While `data-site-transition` is set both wait for `site:transition-end` |
+| 7 | `site:transition-end` | the site transition's `finish()` | Deferred `onPageLoad` mounts and the silent `hooks.reveal()` run |
+| 8 | `header:navigation-reveal` | `revealPage` (`src/layouts/Layout.astro`) | Header menu: unlock, then reopen if hovered or focused, otherwise close |
 | — | `header:navigation-cancel` | `clearHeaderNavigationState` (Layout) | Header: release every navigation lock |
 | — | `header:force-close` | `forceCloseMenus` (Header) | Header menu and wordmark: close instantly, used for the tap-mode media-query change and for pagehide/pageshow |
+
+The loader decides the mechanism once the destination is parsed:
+
+| Condition | Mechanism |
+|---|---|
+| The fetch was redirected (pathname or search changed) | Full-document load behind the veil, so the browser follows the redirect and keeps its fragment (`/about` → `/#bio`) |
+| The destination has no ClientRouter, or either page fails `supportsPersistentPage` | Full-document load behind the veil |
+| Both pages are unified and the browser has `document.startViewTransition` | Site transition (below); no veil |
+| Anything else | Persistent swap behind the veil; documentation ↔ documentation reveals without it |
 
 Invariants:
 
 - **The newest navigation owns the veil.** A superseded navigation never calls `cancel()`, because its abort microtask checks `navigation === event`.
 - **Every `navigation-start` ends** in exactly one `navigation-reveal` or `navigation-cancel`. Otherwise the header menu stays locked (`navigationClosing`/`navigationOutgoing`).
+- **The newest site transition owns the names and flags.** A superseded one is released by its own abort if its view transition never started, otherwise by that view transition finishing or being skipped; its `arrive` and `finish` are no-ops once a newer one has prepared, so `site:transition-end` fires once per transition that owned the flags.
 - **`history.state` belongs to the router.** Astro ignores `popstate` for entries with a null state, so any `replaceState` must pass `history.state` through.
 - **The header is document-lifetime.** Page controllers mount per `#main-content` through `onPageLoad` and `createPageScope` (`src/lib/pageLifecycle.ts`), and anything they start must be owned by that scope.
 
@@ -32,8 +44,35 @@ Lives in `src/layouts/Layout.astro` and is explicit. A `generation` counter plus
 
 - **States:** Hidden → Covering (GSAP) → Covered → WaitingReadiness (fonts, in-viewport images, `[data-page-reveal-ready]` roots) → Fading → Hidden. There is also Locked (legacy full-page link with a 4 s watchdog) and Suspended (after pagehide).
 - **Invariant:** every async continuation re-checks `current !== generation || suspended`.
+- **Masthead above the veil:** `.site-masthead` sits at z-index 110 over `#transition-overlay` (100), so on a veiled navigation between two pages that both have a masthead it stays put while everything else is covered. `data-site-masthead-veiled` drops it under the veil: an inline head script sets it on every document load, so the masthead appears with the page rather than reflowing on the web font, and the loader sets it before covering when only one side has a masthead. The attribute survives the root-attribute swap and is removed on `vcd:initial-reveal-complete`, which every reveal, cancel and bfcache `pageshow` path dispatches. Without JavaScript it is never set. In dark theme the veil takes the page ground (`#1f1f1f`) from the same inline style block.
 - **Deliberate:** stalled media keeps the veil up with no timeout. This is tested in `page-transition.test.ts`, and a `[data-page-reveal-ready]` root that never flips to `true` will hold it forever.
-- **Testing:** the cover tween needs animation frames, so a hidden or background browser tab stalls navigation. Use a visible tab, a headless browser, or `?dev-transition=visible`. The dev server loads full pages because editor islands opt out of the persistent swap, so test ClientRouter behaviour against a production build.
+- **Testing:** the cover tween needs animation frames, so a hidden or background browser tab stalls navigation. Use a visible tab, a headless browser, or `?dev-transition=visible`. The dev server loads full pages because editor islands opt out of the persistent swap, so test ClientRouter behaviour against a production build. Unified pages are the exception: they swap on the dev server too.
+
+## Site transitions
+
+`prepareSiteTransition` in `src/scripts/siteTransitions.ts`, styled by `src/styles/site-transitions.css`. Same-document view transitions between unified pages, in Chrome, Firefox and Safari.
+
+| From → to | Desktop (`min-width: 56em`), motion allowed | Below `56em` or reduced motion | No `startViewTransition`, or a non-unified side |
+|---|---|---|---|
+| home ↔ write-up, case study ↔ write-up, write-up ↔ write-up | `quiet` | `fade` | veil |
+| home ↔ case study | `pinned`, with the title and media morphs | `fade` | veil |
+| case study ↔ case study, home ↔ home | `pinned`, no morphs | `fade` | veil |
+
+`data-site-transition` on `html` carries the mode, `data-site-direction="back"` marks a return home or a back traversal, `data-site-transition-home` is `old` when leaving home and `new` when arriving home (absent when neither side is home), and `:root[data-site-transition]` names the root `root`.
+
+- **`quiet`:** only `site-masthead` (the masthead, or the write-up title on a write-up) is named, and it moves between the two positions. Everything else is in the root snapshot: the root fades out, then in, and the side that is home (rail and stage) blur-fades instead.
+- **`pinned`:** `site-masthead` and `site-rail` keep their place (the rail blurs its content); `site-title` morphs the clicked row title into the rail title and back when the row exists; `site-media` morphs the stage into the hero and back only when the stage shows that project's cover, the hero is on screen and the scroll is not being restored.
+- **`fade`:** no names; the root fades out to the page surface, then in.
+
+**At most one unpaired group.** A name is assigned on the outgoing page only when its counterpart exists in `event.newDocument`, and on the incoming page only when it was assigned on the outgoing one, so no group is ever new-only. `site-media` is the one group allowed to end old-only (the hero is off screen on arrival); if any other group fails to find its incoming element, `site-media` pairs with the hero even off screen. Reason: in WebKit, after a view transition with two or more unpaired groups (a name present only in the old or only in the new state), the next `document.getAnimations()` call crashes the WebContent process and Safari reloads the tab. `scripts/test/site-transitions.test.ts` checks every source and destination kind.
+
+Lifecycle, one token per navigation (`active`):
+
+1. **prepare** (in the loader): on a return home, move `data-active` to the incoming stage slide of the page being left so the new snapshot already shows it; wait for destination fonts and the lead images (at most 400 ms); assign the outgoing names that have a counterpart; set the mode, direction and home side.
+2. **swap** (inside `startViewTransition`): the persistent swap, with `data-site-from` set.
+3. **arrive** (`astro:after-swap`): release the outgoing names, assign the incoming counterparts of those names only.
+4. **finish** (`viewTransition.finished`, including a skip; or the abort of a navigation that never swapped): release every name, remove the flags, dispatch `site:transition-end`.
+5. **mount** (`site:transition-end`): page controllers registered through `onPageLoad` mount, then the silent reveal opens preview upgrades. Nothing mounts while the animation runs, so it keeps the main thread; anything the first frame needs (the stage slide, the bio state) is set before the swap or by inline script.
 
 ## Header menu
 
@@ -66,13 +105,15 @@ Every run takes a `wordmarkRunToken`. `data-header-title-pending` is the lock `o
 
 **Open edge:** if a bridge animation is cancelled externally (`finish(false)`), the lock stays until the next navigation. No public path does this today.
 
-## Section sidebar
+## Section outline
 
-Lives in `src/components/SectionSidebarNav.astro`, desktop only.
+`mountSectionOutline` in `src/scripts/sectionOutline.ts` drives both the case-study rail outline (`ProjectRail.astro`, from `56em`) and the write-up contents list (`WriteupLayout.astro`, from `70em`). Each layout mounts it on its own `[data-site-outline]` through `onPageLoad`.
 
-- **Scrollspy** drives the active link, except during AutoScrolling (the click tween, 480–900 ms) or before `manualLockUntil`.
-- **Click:** `setActiveLink`, then `replaceState(history.state, …)` (see the navigation contract), then the tween.
+- **Scrollspy** marks one link `aria-current="location"`, except during AutoScrolling (the click tween, 480–900 ms), before `lockedUntil`, or while the outline is not rendered. When a group and its first section share an anchor, the section link is the one marked.
+- **Click:** `setActive`, then `replaceState(history.state, …)` (see the navigation contract), then the tween to the block, offset by the shell's `--page-top-offset`. Modified clicks are left to the browser.
 - **User input wins.** Wheel, touchstart, pointerdown or a scroll key (`cancelAutoScroll`) stops the tween and clears the lock.
+- **History reveal:** `vcd:section-history-reveal` scrolls to the block with the same tween and leaves the URL alone. A block the outline does not list takes no lock.
+- **Section editor:** while `show-section-nav-editor` and `is-dev-mode` are set, `ProjectSectionNavEditor.astro` owns `aria-current` on the outline rows and scrollspy does not write. It resumes on `vcd:section-nav-editor-change` with `active: false`, and re-reads the links on `vcd:section-nav-sidebar-synced`.
 
 ## Project video visibility
 
@@ -92,7 +133,6 @@ Lives in `src/components/SectionSidebarNav.astro`, desktop only.
 
 - **Image lightbox** (`ImageLightbox.astro`): a `session` token rises on open and dismiss, so stale loaders, timers and demo ticks are ignored. Gesture is `drag | pan | pinch | rotate | blocked | null`. Pagehide, opener removal and swaps all dismiss. Tests: `image-lightbox.test.ts`.
 - **Image preview upgrade** (`imagePreviewUpgrade.ts`): runs per image as Bound → Fetching → Loaded → Revealing → Upgraded, with 3 attempts and 1 s/2 s backoff. It is gated on the veil reveal.
-- **Home intro** (`homeIntro.ts`): explicit `pending | active | editing | dismissing | dismissed`. Copy this pattern for new machines.
 - **Carousel drag** (`projectImageCarousel.ts`): Idle → Pressed → Dragging → Settling. `endDrag` handles every pointer exit, and `settleGeneration` guards momentum.
 - **Press-quote ticker** (`ProjectPressQuoteTicker.astro`): Cruising, HoverPaused, Dragging, Coasting, Parked. A 1 s watchdog re-initialises any host whose beat is older than 1.6 s.
 
@@ -102,6 +142,5 @@ These were judged too low-impact to fix in PR #219. Re-check them before buildin
 
 - **Ticker under reduced motion:** the ticker never writes its beat, so the watchdog re-initialises it every second. There's no visible effect.
 - **Scroll finale spacer:** `layoutSpacer` collapses the spacer to 0 to measure it, which can move the scroll position near the page bottom. This is plausible on mobile but unconfirmed.
-- **Scroll finale sidebar opacity:** the finale's inline sidebar opacity beats the "hide sidebar while menu is open" rule. Cosmetic.
 - **Signup rate counter:** it isn't atomic, and each allowed request restarts the window.
 - **Listmonk duplicates:** a 409 from listmonk is reported as success without adding the address to the list, so returning subscribers may not be re-added.

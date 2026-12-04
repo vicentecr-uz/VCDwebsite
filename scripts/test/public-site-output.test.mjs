@@ -153,6 +153,21 @@ test('ships registered Sabi docs linked from the Sabi subdomain', async () => {
   assert.ok(result.removedHtml.includes('sabi/unrelated/index.html'));
 });
 
+test('omits hidden Sabi routes and their assets even when the portfolio links to them', async () => {
+  const { root, put } = await fixture();
+  await put('index.html', '<a href="/sabi/">Sabi</a><a href="/about/">About</a>');
+  await put('about/index.html', 'about');
+  await put('sabi/index.html', '<script src="/_astro/sabi.js"></script>');
+  await put('sabi/introduction/index.html', 'introduction');
+  await put('_astro/sabi.js', 'export {};');
+
+  const result = await prunePublicOutput(root, { site: 'https://vicentecr.uz', hiddenRoutes: ['/sabi/', '/sabi/introduction/'] });
+
+  assert.deepEqual(result.retainedHtml.sort(), ['about/index.html', 'index.html']);
+  assert.deepEqual(result.removedHtml.sort(), ['sabi/index.html', 'sabi/introduction/index.html']);
+  assert.deepEqual(result.removedAssets, ['_astro/sabi.js']);
+});
+
 test('ships Public pages at their URL, noindexed unless navigation reaches them', async () => {
   const { root, put } = await fixture();
   await put('index.html', '<a href="/listed/">Listed</a>');

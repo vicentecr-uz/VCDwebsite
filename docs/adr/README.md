@@ -20,6 +20,7 @@ Each record names files and symbols, never line numbers, so `rg` finds the code.
 | [0012](0012-image-carousel.md) | Carousels scroll natively and follow fractional progress |
 | [0013](0013-motion.md) | Chosen motion models and the rejected alternatives |
 | [0014](0014-untrusted-input.md) | Links, colours, client IPs and the teaser gate |
+| [0015](0015-webkit-view-transition-workarounds.md) | WebKit needs blur on the snapshot pair, clipped live snapshots and no filtered inline spans |
 
 ## Template
 

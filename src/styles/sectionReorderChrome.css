@@ -1,15 +1,4 @@
-.is-dev-mode .section-sidebar-nav {
-    pointer-events: none;
-  }
-
-  .is-dev-mode .section-sidebar-nav a,
-  .is-dev-mode .section-sidebar-nav summary,
-  .is-dev-mode .section-sidebar-nav button,
-  .is-dev-mode .section-sidebar-nav [contenteditable='true'] {
-    pointer-events: auto;
-  }
-
-  .is-dev-mode [data-dev-section-reorderable] {
+.is-dev-mode [data-dev-section-reorderable] {
     position: relative;
   }
 

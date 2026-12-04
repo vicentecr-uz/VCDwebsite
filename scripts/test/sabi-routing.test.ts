@@ -38,3 +38,11 @@ test('portfolio paths and unknown Sabi paths pass through', async () => {
     expect(await response.text()).toBe('next');
   }
 });
+test('a build without the Sabi site answers 404 on both hosts', async () => {
+  const env = { ASSETS: { fetch: async () => new Response('missing', { status: 404 }) } };
+  const portfolio = await onRequest({ request: new Request('https://vicentecr.uz/sabi/styling'), next: async () => new Response('next', { status: 404 }), env });
+  expect(portfolio.status).toBe(404);
+  expect(portfolio.headers.get('location')).toBeNull();
+  const sabi = await onRequest({ request: new Request('https://sabi.vicentecr.uz/'), next: async () => new Response('next'), env });
+  expect(sabi.status).toBe(404);
+});

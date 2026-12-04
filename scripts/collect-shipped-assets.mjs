@@ -1,5 +1,5 @@
 // @ts-check
-import { readdir, readFile, copyFile, mkdir, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -9,6 +9,7 @@ import {
   isDerivativeToken,
 } from './image-derivatives.mjs';
 import { prunePublicOutput } from './public-site-output.mjs';
+import { hiddenStandalonePages, normalizeStandaloneProject } from '../src/lib/standalonePages.mjs';
 import { injectPublishedDemoAssets, readPublishedDemoAssets } from './public-demo-assets.mjs';
 
 const SCAN_EXTENSIONS = new Set(['.html', '.css', '.js']);
@@ -129,13 +130,22 @@ export function mediaCollectorIntegration(mediaDirName = 'media') {
         const mediaDir = path.join(process.cwd(), mediaDirName);
         const projectsDir = path.join(process.cwd(), 'src/content/projects');
         const publicRoutes = [];
+        const projects = [];
         for (const file of (await readdir(projectsDir).catch(() => [])).filter((name) => name.endsWith('.json'))) {
-          const data = JSON.parse(await readFile(path.join(projectsDir, file), 'utf8'));
-          if ((data.status ?? 'published') === 'published') {
+          const data = normalizeStandaloneProject(JSON.parse(await readFile(path.join(projectsDir, file), 'utf8')));
+          projects.push(data);
+          if ((data.status ?? 'published') === 'published' && data.layout !== 'standalone') {
             publicRoutes.push(`/${path.basename(file, '.json')}/`);
           }
         }
-        const output = await prunePublicOutput(distDir, { site, assetsDir, publicRoutes });
+        const hiddenPages = hiddenStandalonePages(projects);
+        const output = await prunePublicOutput(distDir, {
+          site,
+          assetsDir,
+          publicRoutes,
+          hiddenRoutes: hiddenPages.flatMap(({ routes }) => routes),
+        });
+        for (const file of hiddenPages.flatMap(({ files }) => files)) await rm(path.join(distDir, file), { force: true });
         console.log(
           `public output: retained ${output.retainedHtml.length} HTML page(s) `
           + `(${output.linkOnlyHtml.length} link-only), removed ${output.removedHtml.length}; removed ${output.removedAssets.length} generated asset(s)`,

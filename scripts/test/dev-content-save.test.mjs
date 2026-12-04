@@ -232,3 +232,143 @@ test('paragraph wrapping and right-indent runs survive the batch Save endpoint a
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('home stage ratio saves only on home-index as a flat stageRatio object', async () => {
+  const previous = process.cwd();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-content-stage-ratio-'));
+  const directory = path.join(root, 'src/content/pages');
+  await mkdir(directory, { recursive: true });
+  await writeFile(path.join(directory, 'home-index.json'), JSON.stringify({ sections: [] }));
+  await writeFile(path.join(directory, 'about.json'), JSON.stringify({ sections: [] }));
+  process.chdir(root);
+  try {
+    const save = async (document, path_, value) => {
+      const result = response();
+      await writer('content-batch-dev-writer')(request({ spacing: [{ document, path: path_, value }] }), result, () => {});
+      return (await result.done).status;
+    };
+    const value = { desktop: '16:9', tablet: '16:10', mobile: '1:1' };
+    assert.equal(await save('home-index', ['stageRatio'], value), 200);
+    assert.deepEqual(JSON.parse(await readFile(path.join(directory, 'home-index.json'), 'utf8')).stageRatio, value);
+    assert.equal(await save('about', ['stageRatio'], value), 400);
+    assert.equal(await save('home-index', ['stageRatio', 'desktop'], '16:9'), 400);
+    assert.equal(await save('home-index', ['stageRatio'], { desktop: 'original' }), 400);
+    assert.equal(await save('home-index', ['stageRatio'], { desktop: '16:9', wide: '2:1' }), 400);
+    assert.equal(await save('home-index', ['stageRatio'], {}), 400);
+  } finally {
+    process.chdir(previous);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a listing stage ratio saves only on that listing of its project', async () => {
+  const previous = process.cwd();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-content-listing-ratio-'));
+  const directory = path.join(root, 'src/content/projects');
+  await mkdir(directory, { recursive: true });
+  const listings = () => ({ listings: { home: { image: 'a.png', bg: '#fff', dark: false }, play: { image: 'b.png', bg: '#fff', dark: false } }, sections: [] });
+  await writeFile(path.join(directory, 'a.json'), JSON.stringify(listings()));
+  await writeFile(path.join(directory, 'b.json'), JSON.stringify(listings()));
+  process.chdir(root);
+  try {
+    const save = async (document, path_, value) => {
+      const result = response();
+      await writer('content-batch-dev-writer')(request({ spacing: [{ document, path: path_, value }] }), result, () => {});
+      return (await result.done).status;
+    };
+    const value = { desktop: '16:9', mobile: '1:1' };
+    assert.equal(await save('a', ['listings', 'home', 'stageRatio'], value), 200);
+    const a = JSON.parse(await readFile(path.join(directory, 'a.json'), 'utf8'));
+    assert.deepEqual(a.listings.home.stageRatio, value);
+    assert.equal(a.listings.play.stageRatio, undefined);
+    assert.deepEqual(JSON.parse(await readFile(path.join(directory, 'b.json'), 'utf8')), listings());
+    assert.equal(await save('a', ['listings', 'home', 'stageRatio'], { desktop: 'original' }), 400);
+    assert.equal(await save('a', ['listings', 'work', 'stageRatio'], value), 400);
+    assert.equal(await save('a', ['sections', 0, 'stageRatio'], value), 400);
+    assert.equal(await save('a', ['stageRatio'], value), 400);
+  } finally {
+    process.chdir(previous);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('project list membership saves in the batch: hide keeps the listing, add seeds one, bad lists are rejected', async () => {
+  const previous = process.cwd();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-project-list-'));
+  const projects = path.join(root, 'src/content/projects');
+  const pages = path.join(root, 'src/content/pages');
+  await mkdir(projects, { recursive: true });
+  await mkdir(pages, { recursive: true });
+  const listing = { order: 1, image: 'a.png', bg: '#fff', dark: false, full: false };
+  await writeFile(path.join(projects, 'a.json'), JSON.stringify({ title: 'A', sections: [], listings: { home: { ...listing, year: "'24" } } }));
+  await writeFile(path.join(projects, 'b.json'), JSON.stringify({ title: 'B', sections: [], listings: { play: { ...listing, meta: 'Meta' } } }));
+  const homeFile = path.join(pages, 'home-index.json');
+  await writeFile(homeFile, JSON.stringify({ sections: [{ type: 'projectList', id: 'physical', title: 'Physical', grid: 'home' }] }));
+  process.chdir(root);
+  try {
+    const batch = writer('content-batch-dev-writer');
+    const save = async (projectsValue) => {
+      const result = response();
+      await batch(request({ lists: [{ document: 'home-index', target: { sectionId: 'physical' }, projects: projectsValue }] }), result, () => {});
+      return result.done;
+    };
+    const read = async (file) => JSON.parse(await readFile(file, 'utf8'));
+
+    assert.equal((await save(['b', 'a'])).status, 200);
+    let home = await read(homeFile);
+    assert.deepEqual(home.sections[0].projects, ['b', 'a']);
+    const seeded = (await read(path.join(projects, 'b.json'))).listings.home;
+    assert.equal(seeded.image, 'a.png');
+    assert.equal(seeded.year, 'Meta');
+    assert.equal((await read(path.join(projects, 'b.json'))).listings.play.meta, 'Meta');
+
+    assert.equal((await save(['b'])).status, 200);
+    home = await read(homeFile);
+    assert.deepEqual(home.sections[0].projects, ['b']);
+    assert.equal((await read(path.join(projects, 'a.json'))).listings.home.image, 'a.png');
+
+    const before = await readFile(homeFile, 'utf8');
+    assert.equal((await save(['a', 'a'])).status, 400);
+    assert.equal((await save(['a', 'nope'])).status, 400);
+    assert.equal((await save(['home-index'])).status, 400);
+    assert.equal(await readFile(homeFile, 'utf8'), before);
+  } finally {
+    process.chdir(previous);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('the gap menu inserts an empty Project list with a fresh id on Home only', async () => {
+  const previous = process.cwd();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-project-list-insert-'));
+  const pages = path.join(root, 'src/content/pages');
+  await mkdir(pages, { recursive: true });
+  const homeFile = path.join(pages, 'home-index.json');
+  const aboutFile = path.join(pages, 'about.json');
+  await writeFile(homeFile, JSON.stringify({ sections: [{ type: 'projectList', id: 'physical', title: 'Physical', grid: 'home' }] }));
+  await writeFile(aboutFile, JSON.stringify({ sections: [] }));
+  process.chdir(root);
+  try {
+    const section = writer('content-section-dev-writer');
+    const inserted = response();
+    await section(request({ document: 'home-index', index: 1, type: 'projectList', spacing: 'group' }), inserted, () => {});
+    assert.equal((await inserted.done).status, 200);
+    const saved = JSON.parse(await readFile(homeFile, 'utf8')).sections[1];
+    assert.match(saved.id, /^projects-/);
+    assert.deepEqual({ ...saved, id: undefined }, { type: 'projectList', id: undefined, title: 'Projects', grid: 'home', projects: [], spacing: 'group' });
+
+    const rejected = response();
+    await section(request({ document: 'about', index: 0, type: 'projectList' }), rejected, () => {});
+    assert.equal((await rejected.done).status, 400);
+    assert.deepEqual(JSON.parse(await readFile(aboutFile, 'utf8')).sections, []);
+  } finally {
+    process.chdir(previous);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('the gap menu markup offers Project list only through the Home gate', async () => {
+  const editor = await readFile(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
+  assert.match(editor, /supportsProjectList\(docKey\)[\s\S]{0,200}data-dev-section-type="projectList">Project list/);
+  assert.match(editor, /\$\{projectListMenuItem\}/);
+});

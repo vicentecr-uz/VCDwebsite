@@ -448,7 +448,7 @@ const inputModeOptions = [
     const eligibleImage = (event: Event): HTMLImageElement | null => {
       const target = event.target instanceof Element ? event.target.closest<HTMLImageElement>('img[data-image-original]') : null;
       if (!target || target.closest('a,button,input,textarea,select,[role="link"],[contenteditable="true"],[contenteditable="plaintext-only"],[inert],[aria-hidden="true"],[data-preview-reveal]')) return null;
-      if (target.closest('[data-crop-image], .dev-crop-stage, .dev-crop-stage-host, [data-home-intro-surface], [data-carousel-track].is-dragging')) return null;
+      if (target.closest('[data-crop-image], .dev-crop-stage, .dev-crop-stage-host, [data-carousel-track].is-dragging')) return null;
       return target;
     };
     const onClick = (event: MouseEvent) => {

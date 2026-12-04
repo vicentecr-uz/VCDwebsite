@@ -1,0 +1,90 @@
+---
+import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
+import { siteIndexListEntries, siteIndexPageEntries, type SiteIndexGrid } from '../../lib/siteIndex';
+import { loadPageDocument, type PageDocumentKey } from '../../lib/projects';
+import { isPlaceholderCoverSrc } from '../../lib/placeholderCover.mjs';
+import SiteAnnotationLayer from '../project/SiteAnnotationLayer.astro';
+import HomeRowDevControls from './HomeRowDevControls.astro';
+import Button from '../ui/Button.astro';
+import '../../styles/project.css';
+import '../../styles/site.css';
+import '../../styles/home.css';
+
+interface Props {
+  title: string;
+  grid: SiteIndexGrid;
+  projects?: string[];
+  documentKey?: string;
+  sectionPath?: Array<string | number>;
+  spacing?: ProjectStackSpacing;
+  contentId?: string;
+  annotations?: unknown;
+}
+
+const { title, grid, projects, documentKey, sectionPath, spacing = 'group', contentId, annotations } = Astro.props;
+const editable = import.meta.env.DEV && documentKey && sectionPath;
+const entries = siteIndexListEntries({ grid, projects });
+const stageSlug = documentKey
+  ? siteIndexPageEntries(loadPageDocument(documentKey as PageDocumentKey).sections)
+    .find((entry) => !isPlaceholderCoverSrc(entry.listing.image))?.slug
+  : undefined;
+const headingId = `home-list-${contentId ?? grid}`;
+const dev = import.meta.env.DEV;
+const hiddenEmpty = Boolean(projects) && !entries.length;
+if (hiddenEmpty && !dev) return;
+const rowTemplate = '__template__';
+const rows = dev
+  ? [...entries, { slug: rowTemplate, title: '', href: `/${rowTemplate}`, dateLabel: '', listing: { status: 'draft' as const, full: false } }]
+  : entries;
+---
+
+<section
+  class:list={['project-block', 'project-block--text', 'home-list', projectStackClass(spacing)]}
+  data-home-list={grid}
+  data-home-list-id={dev && editable && contentId ? contentId : undefined}
+  data-dev-mode-only={hiddenEmpty ? '' : undefined}
+  hidden={hiddenEmpty || undefined}
+  data-dev-listing-grid={dev ? grid : undefined}
+  aria-labelledby={headingId}
+  {...(spacingDevAttrs(documentKey, sectionPath, spacing, { contentId }) ?? {})}
+  data-dev-section-deletable={editable ? 'projectList' : undefined}
+  data-site-annotation-section-id={contentId}
+  data-site-annotation-document={import.meta.env.DEV ? documentKey : undefined}
+>
+  <h2
+    id={headingId}
+    class="site-heading"
+    data-dev-text-document={editable ? documentKey : undefined}
+    data-dev-text-path={editable ? JSON.stringify([...sectionPath, 'title']) : undefined}
+    data-dev-text-kind={editable ? 'text' : undefined}
+  >{title}</h2>
+  <ul class="home-list__rows" role="list">
+    {rows.map((entry) => {
+      const row = (
+        <li data-site-row={entry.slug} data-active={entry.slug === stageSlug ? '' : undefined} data-status={entry.listing.status} data-dev-project-slug={dev ? entry.slug : undefined} data-dev-listing-full={dev ? String(Boolean(entry.listing.full)) : undefined}>
+          <a class="home-list__link" href={entry.href}>
+            <span class="home-list__row">
+              <span
+                class="home-list__title"
+                data-site-row-title
+                data-dev-project-title={dev ? '' : undefined}
+                data-placeholder={dev ? 'Title' : undefined}
+              >{entry.title}</span>
+              {dev && <HomeRowDevControls control="status" slug={entry.slug} title={entry.title} status={entry.listing.status} />}
+              <span
+                class="home-list__date"
+                data-dev-project-subtitle={dev ? '' : undefined}
+                data-placeholder={dev ? (grid === 'play' ? 'Meta' : 'Year') : undefined}
+              >{entry.dateLabel}</span>
+            </span>
+          </a>
+          {dev && <HomeRowDevControls control="settings" slug={entry.slug} title={entry.title} status={entry.listing.status} />}
+        </li>
+      );
+      return entry.slug === rowTemplate ? <template data-dev-row-template>{row}</template> : row;
+    })}
+  </ul>
+  {dev && <p class="home-list__empty" data-home-list-empty>No projects</p>}
+  {dev && <Button emphasis="ghost" label="New page" data-dev-project-new data-dev-mode-only hidden />}
+  {contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}
+</section>

@@ -7,6 +7,7 @@ export const DEV_PANEL_TITLES = {
   carousel: 'Carousel',
   'add-image': 'Add image',
   'project-settings': 'Page settings',
+  'stage-media': 'Stage media',
   'gallery-pages': 'Pages',
   'asset-manager': 'Asset manager',
   'log-issue': 'Log new issue',

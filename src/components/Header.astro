@@ -1133,10 +1133,7 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
     if (trigger.classList.contains('header-trigger--start')) {
       const demoTemplate = document.querySelector<HTMLTemplateElement>('[data-header-menu-demo]');
       if (demoTemplate) {
-        const demo = createHeaderMenuDemo({ trigger, template: demoTemplate, open: () => openMenu(), close: (force = false) => closeMenu(force), isEditing: isDevEditing });
-        demo.start();
-        // The /dev/home-reveal tuner re-arms the demo on each replay.
-        if (import.meta.env.DEV) (window as typeof window & { __vcdHeaderMenuDemo?: typeof demo }).__vcdHeaderMenuDemo = demo;
+        createHeaderMenuDemo({ trigger, template: demoTemplate, open: () => openMenu(), close: (force = false) => closeMenu(force), isEditing: isDevEditing }).start();
       }
     }
   });
@@ -2896,14 +2893,14 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
       background-color: transparent;
     }
 
-    :global([data-page-shell] > :is(main, .project-layout, footer)) {
+    :global([data-page-shell] > :is(main, footer)) {
       opacity: 1;
       transition:
         opacity var(--header-menu-surface-duration, 0.48s) var(--header-menu-surface-easing, cubic-bezier(0.22, 1, 0.36, 1))
           var(--header-menu-surface-delay, 0s);
     }
 
-    :global([data-page-shell]:has(> .site-header-slot .header-trigger[data-menu-surface-open]) > :is(main, .project-layout, footer)) {
+    :global([data-page-shell]:has(> .site-header-slot .header-trigger[data-menu-surface-open]) > :is(main, footer)) {
       opacity: calc(100% - var(--header-surface-mobile-backdrop-opacity, 90%));
     }
   }

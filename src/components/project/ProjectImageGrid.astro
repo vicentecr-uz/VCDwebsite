@@ -40,6 +40,7 @@ import {
 } from '../../lib/projectImageFrame';
 import { placeholderLabelText } from '../../lib/placeholderLabel';
 import { imageBackgroundStyle, normalizeImageBackground } from '../../lib/imageBackground.mjs';
+import { imageAppearanceAttrs } from '../../lib/imageAppearance.mjs';
 import { isVideoSrc } from '../../lib/imageUpload.mjs';
 import type { VideoAudioSetting } from '../../lib/videoAudio';
 import ProjectImageCarousel from './ProjectImageCarousel.astro';
@@ -63,6 +64,8 @@ interface Item {
   srcWidth?: number;
   srcHeight?: number;
   mobileInset?: boolean;
+  outline?: boolean;
+  rounded?: boolean;
   background?: string;
   /** @deprecated Prefer layouts.mobile — kept for one-off legacy items. */
   hideOnMobile?: boolean;
@@ -97,7 +100,6 @@ interface Props {
   document?: string;
   basePath?: (string | number)[];
   spacing?: ProjectStackSpacing;
-  /** Anchor id for section sidebar nav scrollspy. */
   sectionId?: string;
   contentId?: string;
   annotations?: unknown;
@@ -294,6 +296,7 @@ const editorItems = items.map((item, index) => ({
         data-grid-hidden-mobile={resolvedLayouts.mobile.hidden.includes(itemId) ? 'true' : 'false'}
         {...editAttrs}
         data-mobile-inset={item.mobileInset === true ? 'true' : 'false'}
+        {...imageAppearanceAttrs(item, 'project', isVideo)}
         data-mobile-bleed-eligible={mobileBleedEligible ? 'true' : 'false'}
         data-video-audio={item.audio !== undefined ? JSON.stringify(item.audio) : undefined}
       >
@@ -303,7 +306,6 @@ const editorItems = items.map((item, index) => ({
             poster={videoPoster}
             aria-label={item.alt || 'Video'}
             class="project-image-grid__image project-inline-video"
-            controls
             playsinline
             preload="none"
             data-project-inline-video

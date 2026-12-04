@@ -182,10 +182,16 @@ const catalog = suppliedCatalog ?? (!canvasOnly && import.meta.env.DEV ? await r
   import { createDemoAssetPicker } from '../../../lib/demoAssetPicker';
   import { createDemoImageViewport } from '../../../lib/demoImageViewport';
   import { createDevPanelDrag } from '../../../lib/devPanelDrag';
+  import { afterSiteTransition } from '../../../lib/pageLifecycle';
   import { createDemoCropGuide } from '../../../lib/demoCropGuide';
   class CropFrameDemo extends HTMLElement {
     private dispose?: () => void;
+    private cancelBoot?: () => void;
     connectedCallback() {
+      this.cancelBoot?.();
+      this.cancelBoot = afterSiteTransition(() => { if (this.isConnected) this.init(); });
+    }
+    private init() {
       this.dispose?.();
       const panel = this.querySelector<HTMLElement>('[data-crop-panel]');
       const layout = this.querySelector<HTMLElement>('.crop-frame-demo__layout');
@@ -400,7 +406,7 @@ const catalog = suppliedCatalog ?? (!canvasOnly && import.meta.env.DEV ? await r
         visibility.disconnect();
       };
     }
-    disconnectedCallback() { this.dispose?.(); this.dispose = undefined; }
+    disconnectedCallback() { this.cancelBoot?.(); this.dispose?.(); this.dispose = undefined; }
   }
   if (!customElements.get('vcd-crop-frame-demo')) customElements.define('vcd-crop-frame-demo', CropFrameDemo);
 </script>

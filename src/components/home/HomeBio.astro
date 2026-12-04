@@ -1,0 +1,79 @@
+---
+import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
+import minusIcon from 'lucide-static/icons/minus.svg?raw';
+import plusIcon from 'lucide-static/icons/plus.svg?raw';
+import { sizeIcon } from '../../lib/icons';
+import { resolveTextWrapHtml } from '../../lib/projectTextWrap';
+import SiteAnnotationLayer from '../project/SiteAnnotationLayer.astro';
+import '../../styles/project.css';
+import '../../styles/home.css';
+
+interface Props {
+  summary: string[];
+  paragraphs: string[];
+  documentKey?: string;
+  sectionPath?: Array<string | number>;
+  spacing?: ProjectStackSpacing;
+  contentId?: string;
+  annotations?: unknown;
+}
+
+const { summary, paragraphs, documentKey, sectionPath, spacing = 'group', contentId, annotations } = Astro.props;
+const plusSvg = sizeIcon(plusIcon, 16);
+const minusSvg = sizeIcon(minusIcon, 16);
+const editable = import.meta.env.DEV && documentKey && sectionPath;
+const textAttrs = (field: 'summary' | 'paragraphs') => editable
+  ? {
+      'data-dev-text-document': documentKey,
+      'data-dev-text-path': JSON.stringify([...sectionPath, field]),
+      'data-dev-text-kind': 'paragraphs',
+    }
+  : {};
+---
+
+<section
+  id="bio"
+  class:list={['project-block', 'project-block--text', 'home-bio', projectStackClass(spacing)]}
+  data-home-bio
+  data-expanded="false"
+  {...(spacingDevAttrs(documentKey, sectionPath, spacing, { contentId }) ?? {})}
+  data-dev-section-deletable={editable ? 'homeBio' : undefined}
+  data-site-annotation-section-id={contentId}
+  data-site-annotation-document={import.meta.env.DEV ? documentKey : undefined}
+>
+  <div class="home-bio__stage" data-bio-stage>
+    <div class="home-bio__pane home-bio__pane--summary" data-bio-summary>
+      <div class="project-body-text home-bio__text" data-bio-text {...textAttrs('summary')}>{summary.map((paragraph) => <p class={`project-body-text__wrap-${resolveTextWrapHtml(paragraph)}`} set:html={paragraph} />)}</div>&nbsp;<button
+        type="button"
+        class="home-bio__toggle"
+        data-bio-toggle
+        aria-expanded="false"
+        aria-controls="bio-more"
+        aria-label="Show more"
+       set:html={plusSvg} />
+    </div>
+    <div class="home-bio__pane home-bio__pane--full" id="bio-more" data-bio-full inert>
+      <div class="project-body-text home-bio__text" data-bio-text {...textAttrs('paragraphs')}>{paragraphs.map((paragraph) => <p class={`project-body-text__wrap-${resolveTextWrapHtml(paragraph)}`} set:html={paragraph} />)}</div>&nbsp;<button
+        type="button"
+        class="home-bio__toggle"
+        data-bio-toggle
+        aria-expanded="true"
+        aria-controls="bio-more"
+        aria-label="Show less"
+       set:html={minusSvg} />
+    </div>
+  </div>
+  {contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}
+</section>
+<script is:inline>if (location.hash === '#bio') document.getElementById('bio')?.setAttribute('data-expanded', 'true');</script>
+
+<script>
+  import { onPageLoad } from '../../lib/pageLifecycle';
+  import { mountHomeBio } from '../../scripts/homeBio';
+
+  const dispose = onPageLoad(() => {
+    const bio = document.querySelector<HTMLElement>('[data-home-bio]');
+    return bio ? mountHomeBio(bio) : undefined;
+  });
+  import.meta.hot?.dispose(dispose);
+</script>

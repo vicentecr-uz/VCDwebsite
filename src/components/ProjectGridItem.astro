@@ -4,7 +4,6 @@ import columns2Icon from 'lucide-static/icons/columns-2.svg?raw';
 import eyeOffIcon from 'lucide-static/icons/eye-off.svg?raw';
 import filePenIcon from 'lucide-static/icons/file-pen.svg?raw';
 import globeIcon from 'lucide-static/icons/globe.svg?raw';
-import imageIcon from 'lucide-static/icons/image.svg?raw';
 import imagesIcon from 'lucide-static/icons/images.svg?raw';
 import squareArrowRightEnterIcon from 'lucide-static/icons/square-arrow-right-enter.svg?raw';
 import type { ProjectStatus } from '../lib/projects';
@@ -42,15 +41,13 @@ const statusIcons = {
   published: sizeIcon(globeIcon, 14),
   draft: sizeIcon(filePenIcon, 14),
   teaser: sizeIcon(eyeOffIcon, 14),
-  image: sizeIcon(imageIcon, 14),
 } as const;
 
 const isPlayPlaceholder = variant === 'play' && !item.href && !item.teaser;
 const status = (item.status ?? 'published') as ProjectStatus;
 const isTeaser = Boolean(item.teaser);
-const isImage = status === 'image';
-const showOpenPageChip = status === 'draft' || status === 'teaser';
-const isStatic = isPlayPlaceholder || isImage || (isTeaser && !isDev);
+const showOpenPageChip = !item.standalone && (status === 'draft' || status === 'teaser');
+const isStatic = isPlayPlaceholder || (isTeaser && !isDev);
 const statusIconSvg = statusIcons[status as keyof typeof statusIcons] ?? statusIcons.published;
 const defaultAspects = listingCoverDefaultAspects(variant);
 const srcDims = imageSourceDims(item);
@@ -376,9 +373,6 @@ const navigationTitle = normalizedItemHref === '/styles' ? 'Design System' :
         <div class="dev-menu project-grid__status-menu" data-dev-status-menu popover="manual" role="listbox">
           <button type="button" class="dev-btn dev-btn--ghost dev-btn--align-start dev-btn--fill dev-menu__item" role="option" data-dev-status-option="published" aria-selected={status === 'published'}>
             Public
-          </button>
-          <button type="button" class="dev-btn dev-btn--ghost dev-btn--align-start dev-btn--fill dev-menu__item" role="option" data-dev-status-option="image" aria-selected={status === 'image'}>
-            Image
           </button>
           <button type="button" class="dev-btn dev-btn--ghost dev-btn--align-start dev-btn--fill dev-menu__item" role="option" data-dev-status-option="teaser" aria-selected={status === 'teaser'}>
             Teaser

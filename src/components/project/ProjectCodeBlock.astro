@@ -34,7 +34,7 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
   style={lines ? `--code-block-max-lines:${lines}` : undefined}
 >
   {options.length > 1 && (
-    <SegmentedControl class="code-block__options" label="Language" data-slide-selection>
+    <SegmentedControl class="code-block__options" label="Language">
       {options.map(({ label }, index) => (
         <button type="button" class="dev-btn dev-btn--ghost dev-btn--align-center" aria-pressed={String(index === 0)}>{label}</button>
       ))}
