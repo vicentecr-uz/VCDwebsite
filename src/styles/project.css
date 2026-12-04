@@ -31,12 +31,13 @@
   border-radius: inherit;
   corner-shape: inherit;
   pointer-events: none;
+  mix-blend-mode: difference;
   transition: border-color 200ms ease-out;
 }
 
 .site-shell .project-page__main :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *):has(video)::after,
 .site-shell .project-page__main [data-image-outline='true'] :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::after {
-  border-color: var(--site-image-outline);
+  border-color: var(--site-image-outline-adaptive);
 }
 
 .site-shell .project-page__main [data-image-rounded] :is(.project-crop-clip, .project-image-grid__frame) {
