@@ -30,7 +30,7 @@
 
 @media (max-width: 40em) {
   .site-shell {
-    --site-gutter: 2rem;
+    --site-gutter: 1.5rem;
   }
 }
 
