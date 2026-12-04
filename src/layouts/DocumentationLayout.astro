@@ -42,7 +42,7 @@ const websiteHref = import.meta.env.DEV ? '/' : 'https://vicentecr.uz';
       <p class="documentation-brand"><a class="text-link" href={homeHref}>{product}</a>{' '}<span>by <a class="text-link" href={websiteHref} target="_self" data-astro-reload data-page-transition>Vicente Cruz</a></span></p>
       <DocumentationNavigation websiteHref={websiteHref} githubHref={githubHref} pages={pages} />
     </aside>
-    <dialog id="documentation-drawer" class="documentation-drawer" aria-label="Documentation navigation">
+    <dialog id="documentation-drawer" class="documentation-drawer" aria-label="Documentation navigation" autofocus>
       <DocumentationNavigation websiteHref={websiteHref} githubHref={githubHref} pages={pages} />
     </dialog>
     <main id="main-content" class="documentation-main">
@@ -147,6 +147,7 @@ const websiteHref = import.meta.env.DEV ? '/' : 'https://vicentecr.uz';
   .documentation-brand span a:is(:hover, :focus-visible) { color: var(--sys-color-on-srf); }
   .documentation-mobile-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 1rem; padding-top: var(--page-top-offset); border-bottom: 1px solid var(--documentation-divider); }
   .documentation-sidebar { display: none; }
+  .documentation-drawer:focus { outline: none; }
   .documentation-drawer {
     --text-body-size: 1rem;
     --text-body-leading: 1.6;
