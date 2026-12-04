@@ -224,7 +224,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
   };
   const scheduleNudge = () => {
     nudgeTimer = window.setTimeout(() => {
-      const idle = !isExpanded() && !document.hidden && !reducedMotion.matches && !root.dataset.animating
+      const idle = !isExpanded() && !document.hidden && !root.dataset.animating
         && !nudgeTarget?.matches(':hover, :focus-visible');
       if (idle) nudgeTarget?.setAttribute('data-nudge', '');
       scheduleNudge();
