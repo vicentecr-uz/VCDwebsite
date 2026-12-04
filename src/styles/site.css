@@ -12,7 +12,7 @@
   --site-image-outline: oklch(0 0 0 / 0.08);
   --site-image-outline-dark: oklch(0 0 0 / 0.06);
   --site-image-outline-dark-blend: normal;
-  --site-image-outline-light: #363636;
+  --site-image-outline-light: #424242;
   --site-image-outline-light-blend: lighten;
   --site-masthead-height: calc(var(--text-body-size) * var(--text-body-leading) * 2);
   --page-gutter: var(--site-gutter);
