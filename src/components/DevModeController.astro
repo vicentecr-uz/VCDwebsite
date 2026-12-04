@@ -525,6 +525,7 @@ import '../styles/site-annotation-editor.css';
       // in capture. Other typing targets (tuner fields, etc.) must not fall through
       // to panel-close / leave-Dev-Mode.
       if (event.defaultPrevented) return;
+      if (event.composedPath().some((node) => node instanceof HTMLDialogElement && node.open)) return;
       const target = event.target as HTMLElement | null;
       if (target?.isContentEditable) return;
       if (isPlainField(event.target)) {
