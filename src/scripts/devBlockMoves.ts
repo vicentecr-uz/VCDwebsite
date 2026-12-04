@@ -14,6 +14,8 @@ const placeable = (type: string | undefined) => type === undefined || COLUMN_CHI
 const SQUEEZE = 'dev-block-drop-squeeze';
 const SHIFT = 'dev-block-drop-shift';
 const EASE_MS = 180;
+const GLIDE_MS = 240;
+const HOLD_REACH_PX = 96;
 
 const box = (rect: DOMRect): Box => ({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
 const px = (value: number) => `${value}px`;
@@ -107,12 +109,18 @@ function previewBeside(drop: Extract<BlockDrop, { kind: 'beside' }>, context: Co
   let offset: number;
   if (column && row) {
     const columns = [...row.querySelectorAll<HTMLElement>(':scope > [data-block-container]')];
+    const source = context.dragRoot.parentElement?.closest<HTMLElement>('[data-block-container]');
+    const vacated = source?.parentElement === row && source.querySelectorAll(':scope > [data-dev-content-id]').length === 1 ? source : null;
+    const staying = columns.filter((entry) => entry !== vacated);
     const gap = Number.parseFloat(getComputedStyle(row).columnGap) || context.gap;
-    const at = columns.indexOf(column) + (left ? 0 : 1);
-    width = (row.getBoundingClientRect().width - columns.length * gap) / (columns.length + 1);
+    const at = staying.indexOf(column) + (left ? 0 : 1);
+    width = (row.getBoundingClientRect().width - staying.length * gap) / (staying.length + 1);
     offset = at * (width + gap);
-    undo.push(ease(row, SQUEEZE, { 'padding-right': '0px' }, { 'padding-right': px(width + gap) }));
-    columns.slice(at).forEach((entry) => undo.push(ease(entry, SQUEEZE, { position: 'relative', left: '0px' }, { left: px(width + gap) })));
+    if (!vacated) undo.push(ease(row, SQUEEZE, { 'padding-right': '0px' }, { 'padding-right': px(width + gap) }));
+    staying.forEach((entry, index) => {
+      const shift = (index + (index >= at ? 1 : 0) - columns.indexOf(entry)) * (width + gap);
+      if (shift) undo.push(ease(entry, SQUEEZE, { position: 'relative', left: '0px' }, { left: px(shift) }));
+    });
   } else {
     const zone = context.page.getBoundingClientRect();
     width = (zone.width - context.gap) / 2;
@@ -133,7 +141,8 @@ function previewBeside(drop: Extract<BlockDrop, { kind: 'beside' }>, context: Co
     holds: (x, y) => {
       const area = slot();
       if (y < area.top || y > Math.max(area.bottom, area.top + start.bottom - start.top)) return false;
-      return (x >= area.left - band && x <= area.right + band) || (left ? x <= start.left + band : x >= start.right - band);
+      const edge = left ? start.left : start.right;
+      return (x >= area.left - band && x <= area.right + band) || (x >= edge - HOLD_REACH_PX && x <= edge + HOLD_REACH_PX);
     },
     clear: () => undo.forEach((restore) => restore()),
   };
@@ -306,9 +315,11 @@ const moves: Move[] = [];
 let applied = 0;
 
 const forgetMoves = () => { moves.length = 0; applied = 0; };
+let refreshing = false;
 document.addEventListener('astro:before-preparation', (event) => {
-  if ((event as Event & { info?: unknown }).info !== BLOCK_REFRESH) forgetMoves();
+  refreshing = (event as Event & { info?: unknown }).info === BLOCK_REFRESH;
 });
+document.addEventListener('astro:after-swap', () => { if (!refreshing) forgetMoves(); });
 
 async function replay(move: Move, forward: boolean) {
   await savePending();
@@ -333,12 +344,14 @@ export async function commitBlockDrop(release: BlockDropRelease, dragRoot: HTMLE
   const to = release.slot();
   dragRoot.classList.add(GLIDE);
   Object.assign(dragRoot.style, { left: px(to.left), top: px(to.top), width: px(to.right - to.left) });
+  const glided = new Promise((resolve) => window.setTimeout(resolve, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : GLIDE_MS));
   let saved = false;
   try {
     await savePending();
     saved = true;
     const { kind, ...op } = drop;
     const { before, after } = await postBlocks({ document: documentKey, ops: [{ op: kind, ...op }] });
+    await glided;
     moves.length = applied;
     moves.push({ document: documentKey, id: drop.id, before, after });
     applied = moves.length;
