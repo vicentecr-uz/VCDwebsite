@@ -19,7 +19,7 @@ export const PHYSICS = {
   sleepLinear: 6,
   sleepAngular: 0.6,
   sleepFor: 0.15,
-  cap: 4.5,
+  cap: 30,
   sampleHz: 60,
 };
 
