@@ -105,6 +105,10 @@ import '../styles/site-annotation-editor.css';
 
     const openLauncherPanel = (panel: HTMLElement) => {
       removeLauncher();
+      if (panel.dataset.devPanelKey === 'section-nav') {
+        setSectionEditor(true);
+        return;
+      }
       if (panel.dataset.devPanelKey === 'asset-manager') {
         window.dispatchEvent(new CustomEvent('vcd:dev-asset-manager-open', {
           detail: { mode: 'browse', documentKey: panel.dataset.documentKey || '' },

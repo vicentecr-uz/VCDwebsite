@@ -28,12 +28,14 @@ import { getProjectGridListings } from '../../lib/projects';
 import { introRun, resolveIntroHeight } from '../../lib/projectIntro';
 import { shouldUseProjectScrollFinale } from '../../lib/projectScrollFinale';
 import SiteAnnotationLayer from './SiteAnnotationLayer.astro';
+import ProjectRailBlock, { type ProjectRailContext } from './ProjectRailBlock.astro';
 
 interface Props {
   documentKey: string;
   sections: Array<Record<string, unknown>>;
   introHeight?: number;
   scrollFinale?: boolean;
+  railContext?: ProjectRailContext;
 }
 
 const {
@@ -41,6 +43,7 @@ const {
   sections,
   introHeight: documentIntroHeight,
   scrollFinale = false,
+  railContext,
 } = Astro.props;
 const introMembers = new Map<number, Record<string, unknown>>();
 for (const run of introRun(sections)) {
@@ -74,6 +77,10 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
   const type = String(section.type ?? '');
   const intro = introMembers.get(sectionIndex);
   const introHeight = intro?.introHeight as number | undefined;
+
+  if (railContext && (type === 'projectTitle' || type === 'projectDescription' || type === 'projectContributions' || type === 'projectOutline')) {
+    return <ProjectRailBlock type={type} context={railContext} documentKey={documentKey} sectionPath={path} spacing={spacing} contentId={section.id as string | undefined} />;
+  }
 
   if (type === 'interactiveDemo') {
     return <ProjectInteractiveDemo demo={section.demo} sample={section.sample} spacing={spacing} sectionId={section.sectionId as string | undefined} contentId={section.id as string | undefined} annotations={section.annotations} documentKey={documentKey} sectionPath={path} />;

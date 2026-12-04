@@ -126,12 +126,12 @@ test('the rail reveal flags <html> while it runs and signals its end on finish, 
 test('rail lines group inline text on one visual line, skip clipped lines, and keep rich markup and listeners', async () => {
   const win = fixture(home()); const doc = win.document as any;
   const rows = '<ul class="site-outline__list"><a class="site-outline__link" data-top="20" href="#a">One <em>two</em> three</a><a class="site-outline__link" data-top="420" href="#b">Clipped</a></ul><dl class="project-rail__details"><div class="project-rail__detail"><dt data-top="40">Role</dt><dd data-top="40">Design</dd></div></dl>';
-  const incoming = railPage(win, `<hr class="project-rail__rule" data-top="10" data-h="1"><nav class="project-rail__outline">${rows}</nav>`);
+  const incoming = railPage(win, `<section class="project-divider"><hr data-top="10" data-h="1"></section><nav class="project-rail__outline">${rows}</nav>`);
   await arrive(win, incoming);
   const link = doc.querySelector('a[href="#a"]'); let clicks = 0; link.addEventListener('click', () => clicks++);
   expect(lines(doc).map((l: any) => l.textContent)).toEqual(['One', 'two', 'three', 'Role', 'Design']);
   const delay = (selector: string) => animations.filter((a) => a.element.matches(selector)).map((a) => a.options.delay);
-  expect(delay('.project-rail__rule')).toEqual([200]);
+  expect(delay('.project-divider > hr')).toEqual([200]);
   expect(delay('.site-outline__list')).toEqual([235]);
   expect(delay('a[href="#a"] .site-rail-line')).toEqual([235, 235, 235]);
   expect(delay('dt .site-rail-line')).toEqual([270]);
@@ -142,14 +142,14 @@ test('rail lines group inline text on one visual line, skip clipped lines, and k
   expect(animations.find((a) => a.element.matches('.project-rail__detail')).keyframes).toEqual([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }]);
   expect(animations.find((a) => a.element.matches('.project-rail__detail')).options.pseudoElement).toBe('::after');
   expect(JSON.stringify(animations.map((a) => a.keyframes))).not.toMatch(/[Bb]order/);
-  expect(doc.querySelector('.project-rail__rule').style.willChange).toBe('opacity, translate');
-  expect(animations.find((a) => a.element.matches('.project-rail__rule')).keyframes).toEqual([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }]);
+  expect(doc.querySelector('.project-divider > hr').style.willChange).toBe('opacity, translate');
+  expect(animations.find((a) => a.element.matches('.project-divider > hr')).keyframes).toEqual([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }]);
   expect(doc.querySelector('a[href="#b"]').querySelector('.site-rail-line')).toBeNull();
   expect(doc.querySelector('a[href="#a"]')).toBe(link);
   link.click(); expect(clicks).toBe(1);
   expect(doc.querySelector('p[data-site-title]').querySelector('.site-rail-line')).toBeNull();
   animations.forEach((a) => a.end()); await Promise.resolve(); await Promise.resolve();
-  expect(doc.querySelector('.project-rail__rule').style.willChange).toBe('');
+  expect(doc.querySelector('.project-divider > hr').style.willChange).toBe('');
   expect(link.innerHTML).toBe('One <em>two</em> three');
   expect(link.querySelector('em').textContent).toBe('two');
 });

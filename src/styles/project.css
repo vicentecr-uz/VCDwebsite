@@ -78,7 +78,7 @@
 /* One-sided stack: spacing lives between siblings, not as padding on each block */
 .project-page__main > * + *,
 .project-page__main [data-dev-project-drop-zone] > * + *,
-.listing-main [data-dev-project-drop-zone] > * + * {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > * + * {
   margin-top: var(--project-stack-margin, var(--space-group));
 }
 
@@ -96,37 +96,37 @@
 
 .project-page__main > .project-stack--precede-related + *,
 .project-page__main [data-dev-project-drop-zone] > .project-stack--precede-related + *,
-.listing-main [data-dev-project-drop-zone] > .project-stack--precede-related + * {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--precede-related + * {
   margin-top: var(--project-stack-margin, var(--project-stack-related-gap, var(--space-related)));
 }
 
 .project-page__main > .project-stack--related,
 .project-page__main [data-dev-project-drop-zone] > .project-stack--related,
-.listing-main [data-dev-project-drop-zone] > .project-stack--related {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--related {
   margin-top: var(--project-stack-margin, var(--space-related));
 }
 
 .project-page__main > .project-stack--group,
 .project-page__main [data-dev-project-drop-zone] > .project-stack--group,
-.listing-main [data-dev-project-drop-zone] > .project-stack--group {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--group {
   margin-top: var(--project-stack-margin, var(--space-group));
 }
 
 .project-page__main > .project-stack--major,
 .project-page__main [data-dev-project-drop-zone] > .project-stack--major,
-.listing-main [data-dev-project-drop-zone] > .project-stack--major {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--major {
   margin-top: var(--project-stack-margin, var(--space-major));
 }
 
 .project-page__main > .project-stack--section,
 .project-page__main [data-dev-project-drop-zone] > .project-stack--section,
-.listing-main [data-dev-project-drop-zone] > .project-stack--section {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--section {
   margin-top: var(--project-stack-margin, var(--space-section));
 }
 
 .project-page__main > .project-stack--none,
 .project-page__main [data-dev-project-drop-zone] > .project-stack--none,
-.listing-main [data-dev-project-drop-zone] > .project-stack--none {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--none {
   margin-top: var(--project-stack-margin, 0);
 }
 
@@ -223,7 +223,7 @@
    Explicit related / group / major / section spacing must still win (dev spacing preview + saved values). */
 .project-page__main > .project-stack--flush + .project-stack--flush:not(.project-stack--related):not(.project-stack--group):not(.project-stack--major):not(.project-stack--section):not([data-dev-spacing-value='section']):not([data-dev-spacing-value='related']):not([data-dev-spacing-value='group']):not([data-dev-spacing-value='major']),
 .project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush:not(.project-stack--related):not(.project-stack--group):not(.project-stack--major):not(.project-stack--section):not([data-dev-spacing-value='section']):not([data-dev-spacing-value='related']):not([data-dev-spacing-value='group']):not([data-dev-spacing-value='major']),
-.listing-main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush:not(.project-stack--related):not(.project-stack--group):not(.project-stack--major):not(.project-stack--section):not([data-dev-spacing-value='section']):not([data-dev-spacing-value='related']):not([data-dev-spacing-value='group']):not([data-dev-spacing-value='major']) {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush:not(.project-stack--related):not(.project-stack--group):not(.project-stack--major):not(.project-stack--section):not([data-dev-spacing-value='section']):not([data-dev-spacing-value='related']):not([data-dev-spacing-value='group']):not([data-dev-spacing-value='major']) {
   margin-top: var(--project-stack-margin, 0);
 }
 
@@ -231,8 +231,8 @@
 .project-page__main > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='related'],
 .project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush.project-stack--related,
 .project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='related'],
-.listing-main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush.project-stack--related,
-.listing-main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='related'] {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush.project-stack--related,
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='related'] {
   margin-top: var(--project-stack-margin, var(--space-related));
 }
 
@@ -240,8 +240,8 @@
 .project-page__main > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='group'],
 .project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush.project-stack--group,
 .project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='group'],
-.listing-main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush.project-stack--group,
-.listing-main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='group'] {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush.project-stack--group,
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='group'] {
   margin-top: var(--project-stack-margin, var(--space-group));
 }
 
@@ -249,14 +249,14 @@
 .project-page__main > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='major'],
 .project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush.project-stack--major,
 .project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='major'],
-.listing-main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush.project-stack--major,
-.listing-main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='major'] {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush.project-stack--major,
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='major'] {
   margin-top: var(--project-stack-margin, var(--space-major));
 }
 
 .project-page__main > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='section'],
 .project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='section'],
-.listing-main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='section'] {
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='section'] {
   margin-top: var(--project-stack-margin, var(--space-section));
 }
 
@@ -1727,6 +1727,12 @@ h3.project-section-title {
   min-width: 1ch;
   min-height: 1lh;
   margin-inline-start: var(--space-unit);
+}
+
+@media (min-width: 56em) {
+  html:not(.is-dev-mode) [data-site-page='case-study']:has([data-rail-block='projectContributions']) .project-page__main .project-details {
+    display: none;
+  }
 }
 
 .project-details {

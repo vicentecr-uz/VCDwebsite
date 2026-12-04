@@ -14,7 +14,7 @@ const ROW_TOLERANCE_PX = 3;
 const BLUR_PX = 4;
 const RISE = '0 8px';
 const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const RULE = '[data-site-rail-body] .project-rail__rule';
+const RULE = '[data-site-rail-body] .project-divider > hr';
 
 type Split = { node: Text; parts: Node[] };
 type Line = { top: number; bottom: number; visible: boolean };

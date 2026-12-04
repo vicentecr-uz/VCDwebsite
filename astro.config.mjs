@@ -32,6 +32,7 @@ import {
   projectSettingsDevWriter,
   seedProjectListings,
   readDevDocument,
+  isRailView,
   resolveDevFieldTarget,
   resolveEditableDocument,
   validateProjectOutline,
@@ -80,6 +81,7 @@ import { debugRecordDevApi } from './scripts/dev-debug-record.mjs';
 import { createSectionRestoreStore } from './scripts/dev-section-restore.mjs';
 import { isSafeContentPath, resolveContentTarget } from './src/lib/devContentTarget.mjs';
 import { buildProjectListSection, projectListError, supportsProjectList } from './src/lib/projectLists.mjs';
+import { buildRailSection, railInsertError } from './src/lib/projectRail.mjs';
 import { normalizeImageBackground } from './src/lib/imageBackground.mjs';
 import { imageAppearanceChangeError } from './src/lib/imageAppearance.mjs';
 import { isVideoSrc } from './src/lib/imageUpload.mjs';
@@ -1495,7 +1497,7 @@ function contentBatchDevWriter() {
             const sectionId = change?.target?.sectionId;
             const known = new Set(
               (change && Array.isArray(change.projects) ? change.projects : [])
-                .filter((slug) => typeof slug === 'string' && resolveEditableDocument(slug)?.startsWith('src/content/projects/')),
+                .filter((slug) => typeof slug === 'string' && resolveEditableDocument(slug)?.startsWith('src/content/projects/') && !isRailView(resolveEditableDocument(slug))),
             );
             const error = projectListError(change?.projects, known);
             if (error) {
@@ -1820,8 +1822,7 @@ export function contentSectionDevWriter() {
             return;
           }
 
-          const file = path.join(process.cwd(), relativeFile);
-          const data = JSON.parse(await readFile(file, 'utf8'));
+          const data = await readDevDocument(relativeFile);
           if (!Array.isArray(data.sections)) {
             send(400, { error: 'The sections list is out of date. Refresh and try again.' });
             return;
@@ -1859,7 +1860,7 @@ export function contentSectionDevWriter() {
             }
             const previousRows = Array.isArray(section.rows) ? structuredClone(section.rows) : [];
             section.rows = rows.map((row) => ({ label: row.label, value: row.value }));
-            await writeContentJson(file, data);
+            await writeDevDocument(relativeFile, data);
             send(200, { ok: true, action, index, previousRows, rows: section.rows, section });
             return;
           }
@@ -1870,7 +1871,7 @@ export function contentSectionDevWriter() {
               const section = restoreStore.restore(documentKey, body.restoreToken, restoreData, index);
               restoreData.sections.splice(index, 0, section);
               restoreStore.restoreOutline(restoreData, body.restoreToken);
-              await writeContentJson(file, restoreData);
+              await writeDevDocument(relativeFile, restoreData);
               restoreStore.commit(documentKey, body.restoreToken);
               send(200, {
                 ok: true,
@@ -1893,7 +1894,7 @@ export function contentSectionDevWriter() {
             try {
               const resolvedPath = resolveContentTarget(data, fieldPath, body.target);
               const section = removeMediaItemFromDocument(data, resolvedPath, itemId);
-              await writeContentJson(file, data);
+              await writeDevDocument(relativeFile, data);
               send(200, {
                 ok: true,
                 action: 'removeMediaItem',
@@ -1927,7 +1928,7 @@ export function contentSectionDevWriter() {
               if (!isDeepStrictEqual(current, undo.carousel)) throw new Error('That image changed after conversion.');
               if (resolvedPath.length === 4 && itemsKey === 'items' && section?.type === 'imageGrid') section.items[itemIndex] = structuredClone(undo.original);
               else data.sections[sectionIndex] = structuredClone(undo.original);
-              await writeContentJson(file, data);
+              await writeDevDocument(relativeFile, data);
               carouselUndoStore.delete(token);
               send(200, { ok: true, action, index: sectionIndex, section: data.sections[sectionIndex] });
             } catch (error) {
@@ -2025,7 +2026,7 @@ export function contentSectionDevWriter() {
               if (sectionIndex < 0 || sectionIndex >= data.sections.length) {
                 throw new Error('That media block no longer exists.');
               }
-              await writeContentJson(file, data);
+              await writeDevDocument(relativeFile, data);
               send(200, {
                 ok: true,
                 action: 'appendMediaItems',
@@ -2083,7 +2084,7 @@ export function contentSectionDevWriter() {
             };
             if (nested) section.items[itemIndex] = carousel;
             else data.sections[sectionIndex] = carousel;
-            await writeContentJson(file, data);
+            await writeDevDocument(relativeFile, data);
             const undoToken = rememberCarouselUndo({
               document: documentKey,
               path: resolvedPath,
@@ -2142,7 +2143,7 @@ export function contentSectionDevWriter() {
             }
             if (nested) section.items[itemIndex] = image;
             else data.sections[sectionIndex] = image;
-            await writeContentJson(file, data);
+            await writeDevDocument(relativeFile, data);
             const undoToken = rememberCarouselUndo({
               document: documentKey,
               path: resolvedPath,
@@ -2199,7 +2200,7 @@ export function contentSectionDevWriter() {
             const restoreToken = restoreStore.remember(documentKey, existing, outlineEntries);
             syncOutlineForSectionMutation(data, { action: 'delete', section: existing });
             data.sections.splice(index, 1);
-            await writeContentJson(file, data);
+            await writeDevDocument(relativeFile, data);
             send(200, { ok: true, action: 'delete', index, type: existingType, section: existing, restoreToken });
             return;
           }
@@ -2244,7 +2245,7 @@ export function contentSectionDevWriter() {
               });
               return;
             }
-            await writeContentJson(file, data);
+            await writeDevDocument(relativeFile, data);
             send(200, {
               ok: true,
               action: 'fillPlaceholder',
@@ -2325,7 +2326,7 @@ export function contentSectionDevWriter() {
               existing.level = nextLevel;
             }
 
-            await writeContentJson(file, data);
+            await writeDevDocument(relativeFile, data);
             send(200, {
               ok: true,
               action: 'convert',
@@ -2336,7 +2337,13 @@ export function contentSectionDevWriter() {
             return;
           }
 
-          if (!INSERTABLE_SECTION_TYPES.has(type) || index > data.sections.length) {
+          const railView = isRailView(relativeFile);
+          const railError = railView ? railInsertError(data.sections, type) : '';
+          if (railError) {
+            send(400, { error: railError });
+            return;
+          }
+          if ((!railView && !INSERTABLE_SECTION_TYPES.has(type)) || index > data.sections.length) {
             send(400, { error: 'That section cannot be inserted.' });
             return;
           }
@@ -2353,7 +2360,9 @@ export function contentSectionDevWriter() {
             insertSpacing = index === 0 ? 'none' : 'section';
           }
           const intro = body.intro === true || body.intro === 'true';
-          if (type === 'sectionTitle') {
+          if (railView && type !== 'divider') {
+            section = buildRailSection(type, insertSpacing);
+          } else if (type === 'sectionTitle') {
             const id = `title-${Date.now().toString(36)}`;
             const level = Number(body.level) === 3 ? 3 : 2;
             section = {
@@ -2466,7 +2475,7 @@ export function contentSectionDevWriter() {
 
           data.sections.splice(index, 0, section);
 
-          await writeContentJson(file, data);
+          await writeDevDocument(relativeFile, data);
           send(200, { ok: true, action: 'insert', index, id: section.id, type: section.type, section });
         } catch {
           send(400, { error: 'Could not parse or write the section update.' });
@@ -2705,7 +2714,7 @@ export function contentNavDevWriter() {
             outline = outlineFromNav(nav);
           }
 
-          if (!relativeFile || !outline) {
+          if (!relativeFile || isRailView(relativeFile) || !outline) {
             send(400, { error: 'That section outline cannot be updated.' });
             return;
           }

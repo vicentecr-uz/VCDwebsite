@@ -14,6 +14,7 @@ import { normalizeOutline } from '../src/lib/projectOutline.ts';
 import { isHeicUpload, isAcceptedVideoFile, isVideoSrc, uploadFilename } from '../src/lib/imageUpload.mjs';
 import { normalizeListingStage, stageVideoUrl } from '../src/lib/listingStage.mjs';
 import { standalonePageByKey } from '../src/lib/standalonePages.mjs';
+import { applyProjectRailView, isRailDocumentKey, projectRailView, railDocumentSlug } from '../src/lib/projectRail.mjs';
 import {
   derivativeKind,
   findOriginal,
@@ -224,12 +225,24 @@ async function assertModernProject(slug) {
   return { relativeFile, file, data };
 }
 
+const RAIL_VIEW_SUFFIX = '#rail';
+
+export const isRailView = (relativeFile) => typeof relativeFile === 'string' && relativeFile.endsWith(RAIL_VIEW_SUFFIX);
+
+const documentFile = (relativeFile) => path.join(process.cwd(), isRailView(relativeFile) ? relativeFile.slice(0, -RAIL_VIEW_SUFFIX.length) : relativeFile);
+
 export async function readDevDocument(relativeFile) {
-  return JSON.parse(await readFile(path.join(process.cwd(), relativeFile), 'utf8'));
+  const data = JSON.parse(await readFile(documentFile(relativeFile), 'utf8'));
+  return isRailView(relativeFile) ? projectRailView(data) : data;
 }
 
 export async function writeDevDocument(relativeFile, data) {
-  await writeProjectJson(path.join(process.cwd(), relativeFile), data);
+  const file = documentFile(relativeFile);
+  if (!isRailView(relativeFile)) {
+    await writeProjectJson(file, data);
+    return;
+  }
+  await writeProjectJson(file, applyProjectRailView(JSON.parse(await readFile(file, 'utf8')), data));
 }
 
 export function resolveDevFieldTarget(slug, _viewId, fieldPath) {
@@ -261,6 +274,10 @@ const STATIC_EDITABLE_DOCUMENTS = new Map([
 ]);
 
 export function resolveEditableDocument(documentKey) {
+  if (isRailDocumentKey(documentKey)) {
+    const file = resolveEditableDocument(railDocumentSlug(documentKey));
+    return file?.startsWith('src/content/projects/') ? `${file}${RAIL_VIEW_SUFFIX}` : undefined;
+  }
   const map = new Map(STATIC_EDITABLE_DOCUMENTS);
   const projectsDir = path.join(process.cwd(), 'src/content/projects');
   try {
@@ -1182,7 +1199,7 @@ export function sectionOrderDevWriter() {
             reordered.push(sections[index]);
           }
           data.sections = reordered;
-          if (Object.prototype.hasOwnProperty.call(body, 'outline')) {
+          if (!isRailView(relativeFile) && Object.prototype.hasOwnProperty.call(body, 'outline')) {
             if (!validateProjectOutline(body.outline)) {
               send(400, { error: 'The section outline is invalid.' });
               return;
@@ -1196,7 +1213,7 @@ export function sectionOrderDevWriter() {
             delete data.nav;
           }
           await writeDevDocument(relativeFile, data);
-          send(200, { ok: true, ...(Object.prototype.hasOwnProperty.call(body, 'outline') ? { outline: data.outline } : {}) });
+          send(200, { ok: true, ...(!isRailView(relativeFile) && Object.prototype.hasOwnProperty.call(body, 'outline') ? { outline: data.outline } : {}) });
         } catch {
           send(400, { error: 'Could not save section order.' });
         }

@@ -38,10 +38,11 @@ const position = siteIndexPosition(slug);
 const dateLabel = position?.entry.dateLabel?.replace(/['’](\d{2})\b/g, '20$1');
 const next = position?.next && { href: position.next.href, title: position.next.title };
 
-const detailRows = sections.find((section) => section.type === 'projectDetails')?.rows;
+const detailSectionIndex = sections.findIndex((section) => section.type === 'projectDetails');
+const detailRows = detailSectionIndex >= 0 ? sections[detailSectionIndex]?.rows : undefined;
 const details = (Array.isArray(detailRows) ? detailRows as Array<{ label?: string; value?: string }> : [])
-  .filter((row): row is { label: string; value: string } => Boolean(row?.label && row?.value))
-  .slice(0, 4);
+  .map((row, index) => ({ label: row?.label ?? '', value: row?.value ?? '', index }))
+  .filter((row): row is { label: string; value: string; index: number } => Boolean(row.label && row.value));
 
 const listingCover = Object.values(project.listings ?? {})
   .map((listing) => listing?.image)
@@ -55,7 +56,15 @@ const layoutProps = isWriteup
       contents: outline.filter(isOutlineSection).map((entry) => ({ id: outlineAnchorId(entry), label: entry.label })),
       titleBlock: hasWriteupTitleBlock(sections),
     }
-  : { documentKey: slug, dateLabel, details, outline };
+  : {
+      documentKey: slug,
+      dateLabel,
+      details,
+      detailSectionIndex: detailSectionIndex >= 0 ? detailSectionIndex : undefined,
+      outline,
+      rail: project.rail,
+      railTrailingSpacing: project.railTrailingSpacing,
+    };
 ---
 
 {project.stack === 'legacy' ? (
@@ -65,7 +74,7 @@ const layoutProps = isWriteup
 ) : (
   <PageLayout title={project.title} description={project.description} next={next} ogImage={ogImage} {...layoutProps}>
     <TeaserGate slug={slug} status={project.status}>
-      <div data-dev-project-drop-zone>
+      <div data-dev-project-drop-zone data-page-document={slug}>
         <ProjectSections documentKey={slug} sections={sections} scrollFinale={project.scrollFinale} />
         <div
           class:list={[projectStackClass(project.trailingSpacing ?? 'none')]}

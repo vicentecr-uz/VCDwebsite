@@ -1,88 +1,74 @@
 ---
 import SiteMasthead from '../site/SiteMasthead.astro';
-import { isSectionNavGroup, type SectionNavItem } from '../../lib/projectOutline';
+import ProjectSections from './ProjectSections.astro';
+import ProjectRailBlock, { type ProjectRailContext } from './ProjectRailBlock.astro';
+import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
+import { RAIL_SECTION_TYPES, RAIL_SINGLETON_TYPES } from '../../lib/projectRail.mjs';
 
 interface Props {
-  title: string;
-  titleAttrs?: Record<string, string>;
-  dateLabel?: string;
-  description?: string;
-  details?: Array<{ label: string; value: string }>;
-  outline?: SectionNavItem[];
-  editableOutline?: boolean;
+  context: ProjectRailContext;
+  documentKey?: string;
+  sections: Array<Record<string, unknown>>;
+  trailingSpacing?: ProjectStackSpacing;
 }
 
-const {
-  title,
-  titleAttrs,
-  dateLabel,
-  description,
-  details = [],
-  outline = [],
-  editableOutline = false,
-} = Astro.props;
+const { context, documentKey = '', sections, trailingSpacing = 'none' } = Astro.props;
+const editable = import.meta.env.DEV && Boolean(documentKey);
 ---
 
 <header class="project-rail">
   <SiteMasthead href="/" />
   <div class="site-rail-body project-rail__body" data-site-rail-body>
     <div class="project-rail__scroll site-scroll-fade">
-      <div class="project-rail__summary">
-        <h1 class="project-rail__title" data-site-title {...titleAttrs}>{title}</h1>
-        {dateLabel && <p class="project-rail__date">{dateLabel}</p>}
-        {description && <p class="project-rail__description">{description}</p>}
+      <div
+        class="project-rail__stack"
+        data-dev-project-drop-zone={editable ? '' : undefined}
+        data-dev-drop-zone-secondary={editable ? '' : undefined}
+        data-page-document={editable ? documentKey : undefined}
+        data-dev-section-types={editable ? RAIL_SECTION_TYPES.join(' ') : undefined}
+      >
+        <ProjectSections documentKey={documentKey} sections={sections} railContext={context} />
+        <div
+          class:list={[projectStackClass(trailingSpacing)]}
+          {...(spacingDevAttrs(documentKey, ['sections', sections.length], trailingSpacing, { writePath: ['trailingSpacing'] }) ?? {})}
+        />
       </div>
-
-      {details.length > 0 && <hr class="project-rail__rule" />}
-      {details.length > 0 && (
-        <dl class="project-rail__details">
-          {details.map((row) => (
-            <div class="project-rail__detail">
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-
-      {(outline.length > 0 || editableOutline) && <hr class="project-rail__rule" />}
-      {(outline.length > 0 || editableOutline) && (
-        <nav class="project-rail__outline" aria-label="On this page" data-site-outline hidden={outline.length === 0}>
-          <ul class="site-outline__list" data-site-outline-list>
-            {outline.map((item) => (
-              isSectionNavGroup(item) ? (
-                <li data-section-nav-group data-outline-id={item.id} data-outline-kind="group" data-nav-anchor={item.anchor} data-nav-label={item.label}>
-                  <a class="site-outline__link" href={item.anchor ? `#${item.anchor}` : undefined}>{item.label}</a>
-                  <ul class="site-outline__children">
-                    {item.children.map((link) => (
-                      <li data-section-nav-link data-nav-id={link.id} data-outline-id={link.outlineId || link.id} data-outline-kind="section" data-nav-label={link.label}>
-                        <a class="site-outline__link" href={`#${link.id}`}>{link.label}</a>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ) : (
-                <li data-section-nav-link data-nav-id={item.id} data-outline-id={item.outlineId || item.id} data-outline-kind="section" data-nav-label={item.label}>
-                  <a class="site-outline__link" href={`#${item.id}`}>{item.label}</a>
-                </li>
-              )
-            ))}
-          </ul>
-        </nav>
-      )}
     </div>
   </div>
+  {editable && RAIL_SINGLETON_TYPES.map((type) => (
+    <template data-rail-block-template={type}>
+      <ProjectRailBlock type={type as never} context={context} />
+    </template>
+  ))}
 </header>
 
 
 <script>
-  import { onPageLoad } from '../../lib/pageLifecycle';
+  import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
   import { mountSectionOutline } from '../../scripts/sectionOutline';
   import '../../scripts/siteScrollFade';
 
   onPageLoad(() => {
+    const scope = createPageScope();
     const outline = document.querySelector<HTMLElement>('.project-rail [data-site-outline]');
-    return outline ? mountSectionOutline(outline) : undefined;
+    if (outline) scope.add(mountSectionOutline(outline));
+    const editButton = outline?.querySelector<HTMLButtonElement>('[data-section-nav-edit]');
+    if (editButton) {
+      const syncButton = () => {
+        const active = document.documentElement.classList.contains('show-section-nav-editor')
+          && document.documentElement.classList.contains('is-dev-mode');
+        editButton.setAttribute('aria-pressed', String(active));
+        editButton.classList.toggle('is-selected', active);
+      };
+      scope.listen(editButton, 'click', () => {
+        const active = document.documentElement.classList.contains('show-section-nav-editor');
+        window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-request', { detail: { active: !active } }));
+      });
+      scope.listen(window, 'vcd:section-nav-editor-change', syncButton);
+      scope.listen(window, 'vcd:dev-mode-change', syncButton);
+      syncButton();
+    }
+    return () => scope.destroy();
   });
 </script>
 
@@ -118,7 +104,6 @@ const {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: var(--space-group);
     min-height: 0;
     margin: calc(-1 * var(--project-rail-bleed));
     padding: var(--project-rail-bleed);
@@ -131,15 +116,22 @@ const {
     display: none;
   }
 
-  .project-rail__rule {
-    flex: none;
-    height: 1px;
-    margin: 0;
-    border: 0;
-    background: var(--site-hairline);
+  .is-dev-mode .project-rail__scroll {
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
-  .project-rail__rule:has(+ [hidden]) {
+  .is-dev-mode .project-rail__body:is(:hover, :focus-within) {
+    z-index: 26;
+  }
+
+  .project-rail .project-divider > hr {
+    border-top-color: var(--site-hairline);
+  }
+
+  :is(html:not(.is-dev-mode), .project-rail__stack:not([data-page-document])) .project-rail-block:is([data-rail-empty], :has(> .project-rail__description:empty), :has(> .project-rail__outline[data-outline-empty])),
+  :is(html:not(.is-dev-mode), .project-rail__stack:not([data-page-document])) .project-divider:has(+ .project-rail-block:is([data-rail-empty], :has(> .project-rail__description:empty), :has(> .project-rail__outline[data-outline-empty]))) {
     display: none;
   }
 
@@ -160,8 +152,13 @@ const {
   }
 
   .project-rail__description {
-    margin: var(--space-unit) 0 0;
+    margin: 0;
     text-wrap: pretty;
+  }
+
+  .is-dev-mode .project-rail__description,
+  .is-dev-mode .project-rail__detail :is(dt, dd) {
+    min-height: 1lh;
   }
 
   .project-rail__details {
@@ -204,6 +201,19 @@ const {
     font-variant-numeric: tabular-nums;
   }
 
+  .project-rail__outline-edit {
+    margin-top: calc(var(--space-unit) * 0.75);
+  }
+
+  .project-rail__outline[data-outline-empty] .project-rail__outline-edit {
+    margin-top: 0;
+  }
+
+  .project-rail__outline-edit[hidden],
+  html:not(.is-dev-mode) .project-rail__outline-edit {
+    display: none;
+  }
+
   .project-rail__outline > .site-outline__list {
     position: relative;
   }
@@ -227,6 +237,10 @@ const {
 
   .project-rail__outline .site-outline__children .site-outline__link {
     padding-inline-start: calc(var(--space-unit) * 2);
+  }
+
+  .is-dev-mode .project-rail__outline .site-outline__link[data-dev-outline-label] {
+    border-radius: 0;
   }
 
   .project-rail__outline .site-outline__link[aria-current] {

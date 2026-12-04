@@ -178,3 +178,19 @@ test('a card dragged below body text previews the final card and heading margins
   expect(margin(heading)).toContain('--text-heading-1-leading');
   expect(projectDropMargins(2, '')(card)).toContain('--text-body-leading');
 });
+
+test('unkeyed drop zone lookup skips secondary zones and keyed lookup prefers an exact document', () => {
+  const railPath = new MockElement({ 'data-dev-carousel-path': JSON.stringify(['sections', 1]) });
+  const mainPath = new MockElement({ 'data-dev-carousel-path': JSON.stringify(['sections', 1]) });
+  const rail = new MockZone([railPath], 'case:rail');
+  rail.dataset.devDropZoneSecondary = '';
+  rail.querySelector = () => railPath as never;
+  const main = new MockZone([mainPath], 'case');
+  globalThis.document = { querySelectorAll: () => [rail, main] } as unknown as Document;
+
+  expect(getDropZone()).toBe(main);
+  expect(getDropZone('case')).toBe(main);
+  expect(getDropZone('case:rail')).toBe(rail);
+  main.dataset = {};
+  expect(getDropZone('case')).toBeNull();
+});
