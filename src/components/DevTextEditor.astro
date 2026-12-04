@@ -3759,9 +3759,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       if (document.querySelector('[data-dev-project-details]') !== root) return;
       const sectionPath = JSON.parse(root.dataset.devSpacingPath || '[]').slice(0, -1);
       const documentKey = root.dataset.devSpacingDocument || '';
-      const rows = readProjectDetailsRows(root)
-        .map((row, index) => ({ ...row, index }))
-        .filter((row) => Boolean(row.label || row.value));
+      const rows = readProjectDetailsRows(root).map((row, index) => ({ ...row, index }));
       detachSectionStates(rail);
       rail.replaceChildren(...rows.map((row) => {
         const item = document.createElement('div');
@@ -3781,7 +3779,11 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     };
     const addProjectRailDetailsRow = (documentKey: string) => {
       const existing = document.querySelector<HTMLElement>(`[data-dev-project-details][data-dev-spacing-document="${CSS.escape(documentKey)}"]`);
-      if (existing) { changeDetailsRows(existing, 'add'); return; }
+      if (existing) {
+        changeDetailsRows(existing, 'add');
+        document.querySelector<HTMLElement>(`[data-project-rail-details="${CSS.escape(documentKey)}"] > :last-child > dt`)?.focus();
+        return;
+      }
       const zone = document.querySelector<HTMLElement>(`[data-dev-project-drop-zone][data-page-document="${CSS.escape(documentKey)}"]`);
       const anchor = [...(zone?.children ?? [])].filter((child): child is HTMLElement => child instanceof HTMLElement && child.dataset.devSpacingDocument === documentKey).at(-1);
       if (!anchor) return;

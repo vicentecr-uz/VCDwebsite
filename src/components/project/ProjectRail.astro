@@ -225,9 +225,16 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     margin-top: 0;
   }
 
+  .project-rail__details-add {
+    margin-top: calc(var(--space-unit) * 0.75);
+  }
+
+  .project-rail-block[data-rail-empty] > .project-rail__details-add {
+    margin-top: 0;
+  }
+
   .project-rail__outline-edit[hidden],
   html:not(.is-dev-mode) .project-rail__outline-edit,
-  .project-rail-block:not([data-rail-empty]) > .project-rail__details-add,
   html:not(.is-dev-mode) .project-rail__details-add {
     display: none;
   }
