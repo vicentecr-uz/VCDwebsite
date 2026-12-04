@@ -1232,6 +1232,31 @@ function seedListingCard(grid, data, order) {
   };
 }
 
+/** Adding a project to a list needs card data in the list's grid: copy it from its other-grid listing. */
+export async function seedProjectListings(grid, slugs) {
+  const projectsDir = path.join(process.cwd(), 'src/content/projects');
+  const files = readdirSync(projectsDir).filter((file) => file.endsWith('.json') && !file.endsWith('-old.json'));
+  const docs = new Map();
+  let maxOrder = 0;
+  for (const file of files) {
+    try {
+      const data = JSON.parse(await readFile(path.join(projectsDir, file), 'utf8'));
+      docs.set(file.replace(/\.json$/, ''), { file: path.join(projectsDir, file), data });
+      const order = Number(data.listings?.[grid]?.order);
+      if (Number.isFinite(order) && order > maxOrder) maxOrder = order;
+    } catch {
+    }
+  }
+  for (const slug of slugs) {
+    const doc = docs.get(slug);
+    if (!doc || doc.data.listings?.[grid]) continue;
+    if (!doc.data.listings || typeof doc.data.listings !== 'object' || Array.isArray(doc.data.listings)) doc.data.listings = {};
+    maxOrder += 1;
+    doc.data.listings[grid] = seedListingCard(grid, doc.data, maxOrder);
+    await writeProjectJson(doc.file, doc.data);
+  }
+}
+
 function coverForGalleryPage(data, grid) {
   const listings = data.listings && typeof data.listings === 'object' ? data.listings : {};
   const onGallery = Boolean(listings[grid]);

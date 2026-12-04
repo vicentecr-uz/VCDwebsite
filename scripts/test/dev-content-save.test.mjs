@@ -291,3 +291,49 @@ test('a listing stage ratio saves only on that listing of its project', async ()
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('project list membership saves in the batch: hide keeps the listing, add seeds one, bad lists are rejected', async () => {
+  const previous = process.cwd();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-project-list-'));
+  const projects = path.join(root, 'src/content/projects');
+  const pages = path.join(root, 'src/content/pages');
+  await mkdir(projects, { recursive: true });
+  await mkdir(pages, { recursive: true });
+  const listing = { order: 1, image: 'a.png', bg: '#fff', dark: false, full: false };
+  await writeFile(path.join(projects, 'a.json'), JSON.stringify({ title: 'A', sections: [], listings: { home: { ...listing, year: "'24" } } }));
+  await writeFile(path.join(projects, 'b.json'), JSON.stringify({ title: 'B', sections: [], listings: { play: { ...listing, meta: 'Meta' } } }));
+  const homeFile = path.join(pages, 'home-index.json');
+  await writeFile(homeFile, JSON.stringify({ sections: [{ type: 'projectList', id: 'physical', title: 'Physical', grid: 'home' }] }));
+  process.chdir(root);
+  try {
+    const batch = writer('content-batch-dev-writer');
+    const save = async (projectsValue) => {
+      const result = response();
+      await batch(request({ lists: [{ document: 'home-index', target: { sectionId: 'physical' }, projects: projectsValue }] }), result, () => {});
+      return result.done;
+    };
+    const read = async (file) => JSON.parse(await readFile(file, 'utf8'));
+
+    assert.equal((await save(['b', 'a'])).status, 200);
+    let home = await read(homeFile);
+    assert.deepEqual(home.sections[0].projects, ['b', 'a']);
+    const seeded = (await read(path.join(projects, 'b.json'))).listings.home;
+    assert.equal(seeded.image, 'a.png');
+    assert.equal(seeded.year, 'Meta');
+    assert.equal((await read(path.join(projects, 'b.json'))).listings.play.meta, 'Meta');
+
+    assert.equal((await save(['b'])).status, 200);
+    home = await read(homeFile);
+    assert.deepEqual(home.sections[0].projects, ['b']);
+    assert.equal((await read(path.join(projects, 'a.json'))).listings.home.image, 'a.png');
+
+    const before = await readFile(homeFile, 'utf8');
+    assert.equal((await save(['a', 'a'])).status, 400);
+    assert.equal((await save(['a', 'nope'])).status, 400);
+    assert.equal((await save(['home-index'])).status, 400);
+    assert.equal(await readFile(homeFile, 'utf8'), before);
+  } finally {
+    process.chdir(previous);
+    await rm(root, { recursive: true, force: true });
+  }
+});

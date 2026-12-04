@@ -30,6 +30,7 @@ import {
   projectDeleteDevWriter,
   projectRenameDevWriter,
   projectSettingsDevWriter,
+  seedProjectListings,
   readDevDocument,
   resolveDevFieldTarget,
   resolveEditableDocument,
@@ -78,6 +79,7 @@ import { componentNotesDevApi } from './scripts/dev-component-notes.mjs';
 import { debugRecordDevApi } from './scripts/dev-debug-record.mjs';
 import { createSectionRestoreStore } from './scripts/dev-section-restore.mjs';
 import { isSafeContentPath, resolveContentTarget } from './src/lib/devContentTarget.mjs';
+import { projectListError } from './src/lib/projectLists.mjs';
 import { normalizeImageBackground } from './src/lib/imageBackground.mjs';
 import { imageAppearanceChangeError } from './src/lib/imageAppearance.mjs';
 import { isVideoSrc } from './src/lib/imageUpload.mjs';
@@ -1349,7 +1351,9 @@ function contentBatchDevWriter() {
           const captions = Array.isArray(body.captions) ? body.captions : [];
           const textChanges = Array.isArray(body.text) ? body.text : [];
           const spacingChanges = Array.isArray(body.spacing) ? body.spacing : [];
+          const listChanges = Array.isArray(body.lists) ? body.lists : [];
           if (
+            !listChanges.length &&
             !crops.length &&
             !grids.length &&
             !carousels.length &&
@@ -1485,6 +1489,30 @@ function contentBatchDevWriter() {
             });
           }
 
+          // A list owns its ordered projects: validate every list before any file is written.
+          const listTargets = [];
+          for (const change of listChanges) {
+            const relativeFile = resolveEditableDocument(String(change?.document || ''));
+            const sectionId = change?.target?.sectionId;
+            const known = new Set(
+              (change && Array.isArray(change.projects) ? change.projects : [])
+                .filter((slug) => typeof slug === 'string' && resolveEditableDocument(slug)?.startsWith('src/content/projects/')),
+            );
+            const error = projectListError(change?.projects, known);
+            if (error) {
+              send(400, { error });
+              return;
+            }
+            const section = relativeFile?.startsWith('src/content/pages/') && typeof sectionId === 'string'
+              ? (await readDevDocument(relativeFile)).sections?.find((entry) => entry?.type === 'projectList' && entry.id === sectionId)
+              : null;
+            if (!section) {
+              send(400, { error: 'That project list no longer exists.' });
+              return;
+            }
+            listTargets.push({ relativeFile, sectionId, projects: change.projects });
+          }
+
           for (const [relativeFile, group] of grouped) {
             const data = await readDevDocument(relativeFile);
 
@@ -1615,8 +1643,17 @@ function contentBatchDevWriter() {
             await writeDevDocument(relativeFile, data);
           }
 
+          for (const { relativeFile, sectionId, projects } of listTargets) {
+            const data = await readDevDocument(relativeFile);
+            const section = data.sections.find((entry) => entry?.type === 'projectList' && entry.id === sectionId);
+            section.projects = projects;
+            await writeDevDocument(relativeFile, data);
+            await seedProjectListings(section.grid === 'play' ? 'play' : 'home', projects);
+          }
+
           send(200, {
             ok: true,
+            lists: listChanges.length,
             crops: crops.length,
             grids: grids.length,
             carousels: carousels.length,
