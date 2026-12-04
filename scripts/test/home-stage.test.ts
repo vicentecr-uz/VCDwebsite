@@ -218,8 +218,19 @@ test('mouse hover waits for intent, then regroups instantly, and yields while th
   await wait(110);
   expect(stage.activeSlug).toBe('loader');
   expect(rail.hasAttribute('data-hover-suspended')).toBe(true);
+  bio.dataset.animating = 'true';
   over(1);
+  await wait(110);
+  expect(stage.activeSlug).toBe('loader');
+  expect(rail.hasAttribute('data-hover-suspended')).toBe(true);
+  delete bio.dataset.animating;
+  await wait(700);
+  over(1);
+  expect(rail.hasAttribute('data-hover-suspended')).toBe(true);
+  over(2);
   expect(rail.hasAttribute('data-hover-suspended')).toBe(false);
+  await wait(110);
+  expect(stage.activeSlug).toBe('sabi-input');
 });
 
 test('below the desktop breakpoint the row under the stage drives it', () => {
