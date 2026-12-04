@@ -199,10 +199,12 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     );
     frameFlips = windowAnim ? [windowAnim] : [];
     if (windowEl && (fromOutline || toOutline)) {
-      frameFlips.push(windowEl.animate(
-        [{ opacity: fromOutline }, { opacity: toOutline }],
-        { ...timing, pseudoElement: '::after' } as KeyframeAnimationOptions,
-      ));
+      for (const pseudoElement of ['::before', '::after']) {
+        frameFlips.push(windowEl.animate(
+          [{ opacity: fromOutline }, { opacity: toOutline }],
+          { ...timing, pseudoElement } as KeyframeAnimationOptions,
+        ));
+      }
     }
 
     if (sticky && !desktop.matches) {
