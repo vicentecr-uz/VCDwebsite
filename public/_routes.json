@@ -4,6 +4,8 @@
     "/",
     "/sabi",
     "/sabi/*",
+    "/playground",
+    "/playground/*",
     "/api/*",
     "/introduction",
     "/introduction/",
