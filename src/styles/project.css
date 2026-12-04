@@ -33,23 +33,23 @@
   border-radius: inherit;
   corner-shape: inherit;
   pointer-events: none;
-  mix-blend-mode: var(--site-image-outline-light-blend);
+  mix-blend-mode: var(--site-image-outline-dark-blend);
   transition: border-color 200ms ease-out;
 }
 
 .site-shell .project-page__main :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *):has(video)::before,
 .site-shell .project-page__main [data-image-outline] :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::before {
-  mix-blend-mode: var(--site-image-outline-dark-blend);
+  mix-blend-mode: var(--site-image-outline-light-blend);
 }
 
 .site-shell .project-page__main :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *):has(video)::before,
 .site-shell .project-page__main [data-image-outline='true'] :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::before {
-  border-color: var(--site-image-outline-dark);
+  border-color: var(--site-image-outline-light);
 }
 
 .site-shell .project-page__main :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *):has(video)::after,
 .site-shell .project-page__main [data-image-outline='true'] :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *)::after {
-  border-color: var(--site-image-outline-light);
+  border-color: var(--site-image-outline-dark);
 }
 
 .site-shell .project-page__main [data-image-rounded] :is(.project-crop-clip, .project-image-grid__frame) {
