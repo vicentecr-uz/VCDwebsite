@@ -182,6 +182,7 @@ const websiteHref = import.meta.env.DEV ? '/' : 'https://vicentecr.uz';
     .documentation-drawer, .documentation-drawer::backdrop { transition: none; }
   }
   .documentation-main { min-width: 0; width: calc(100% - 2rem); max-width: var(--page-text-max-width); justify-self: center; padding-block: 3rem 5rem; }
+  @media (max-width: 40em) { .documentation-main { --page-gutter: 1rem; } }
   .documentation-heading { margin-bottom: 1.5rem; }
   h1 { margin: 0; font-size: var(--text-heading-1-size); font-weight: var(--text-heading-1-weight); line-height: var(--text-heading-1-leading); letter-spacing: var(--text-heading-1-tracking); }
   .documentation-page-contents { display: none; }
