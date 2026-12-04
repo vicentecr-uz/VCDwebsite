@@ -3219,7 +3219,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       }, { signal: editorSignal });
       element.addEventListener('keydown', (event) => {
         if (event.isComposing || event.defaultPrevented) return;
-        if (element.closest('[data-dev-project-details]')) {
+        if (element.closest('[data-dev-project-details], [data-project-rail-details]')) {
           if (event.key === 'Enter') event.preventDefault();
           return;
         }
@@ -3710,6 +3710,32 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const add = root.querySelector<HTMLButtonElement>('[data-project-details-add]');
       if (add) add.disabled = detailsSnapshot(root).rows.length >= 100;
     };
+    const syncProjectRailDetails = (root: HTMLElement) => {
+      const rail = document.querySelector<HTMLElement>('[data-project-rail-details]');
+      if (!rail || rail.dataset.projectRailDetails !== root.dataset.devSpacingDocument) return;
+      if (document.querySelector('[data-dev-project-details]') !== root) return;
+      const sectionPath = JSON.parse(root.dataset.devSpacingPath || '[]').slice(0, -1);
+      const documentKey = root.dataset.devSpacingDocument || '';
+      const rows = readProjectDetailsRows(root)
+        .map((row, index) => ({ ...row, index }))
+        .filter((row) => Boolean(row.label || row.value))
+        .slice(0, 4);
+      detachSectionStates(rail);
+      rail.replaceChildren(...rows.map((row) => {
+        const item = document.createElement('div');
+        item.className = 'project-rail__detail';
+        for (const [tag, name] of [['dt', 'label'], ['dd', 'value']] as const) {
+          const field = document.createElement(tag);
+          field.dataset.devTextDocument = documentKey;
+          field.dataset.devTextPath = JSON.stringify([...sectionPath, 'rows', row.index, name]);
+          field.dataset.devTextKind = 'text';
+          field.textContent = row[name];
+          item.append(field);
+        }
+        return item;
+      }));
+      registerTextStates(rail);
+    };
     const restoreDetailsSnapshot = (root: HTMLElement, snapshot: DetailsSnapshot) => {
       const list = root.querySelector('dl');
       if (!list) return;
@@ -3717,6 +3743,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       list.replaceChildren(...snapshot.rows);
       textStates.push(...snapshot.fields);
       syncProjectDetailsRowPaths(root);
+      syncProjectRailDetails(root);
     };
     const stageProjectDetailsRows = (root: HTMLElement) => {
       const baseline = detailsBaselines.get(root);
@@ -3813,6 +3840,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       } else if (action === 'up') before.rows[index - 1].before(row!);
       else before.rows[index + 1].after(row!);
       syncProjectDetailsRowPaths(root);
+      syncProjectRailDetails(root);
       const after = detailsSnapshot(root);
       const restore = (snapshot: DetailsSnapshot) => {
         closeDetailsMenu();
@@ -4920,7 +4948,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 
     const syncBlockStyleSelect = (state: EditableTextState) => {
       const field = blockStyleSelect.closest<HTMLElement>('.dev-text-format__block-style');
-      if (field) field.hidden = Boolean(state.element.closest('[data-dev-project-details]'));
+      if (field) field.hidden = Boolean(state.element.closest('[data-dev-project-details], [data-project-rail-details]'));
       const next = blockStyleValue(state);
       syncingBlockStyle = true;
       if (blockStyleSelect.value !== next) {

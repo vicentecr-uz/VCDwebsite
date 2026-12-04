@@ -1,5 +1,6 @@
 ---
 import SiteMasthead from '../site/SiteMasthead.astro';
+import Button from '../ui/Button.astro';
 import { isSectionNavGroup, type SectionNavItem } from '../../lib/projectOutline';
 
 interface Props {
@@ -7,7 +8,10 @@ interface Props {
   titleAttrs?: Record<string, string>;
   dateLabel?: string;
   description?: string;
-  details?: Array<{ label: string; value: string }>;
+  descriptionAttrs?: Record<string, string>;
+  details?: Array<{ label: string; value: string; index?: number }>;
+  documentKey?: string;
+  detailSectionIndex?: number;
   outline?: SectionNavItem[];
   editableOutline?: boolean;
 }
@@ -17,10 +21,22 @@ const {
   titleAttrs,
   dateLabel,
   description,
+  descriptionAttrs,
   details = [],
+  documentKey,
+  detailSectionIndex,
   outline = [],
   editableOutline = false,
 } = Astro.props;
+
+const editableDetails = Boolean(documentKey && detailSectionIndex !== undefined);
+const detailFieldAttrs = (rowIndex: number, field: 'label' | 'value') => editableDetails
+  ? {
+      'data-dev-text-document': documentKey!,
+      'data-dev-text-path': JSON.stringify(['sections', detailSectionIndex, 'rows', rowIndex, field]),
+      'data-dev-text-kind': 'text',
+    }
+  : undefined;
 ---
 
 <header class="project-rail">
@@ -30,25 +46,40 @@ const {
       <div class="project-rail__summary">
         <h1 class="project-rail__title" data-site-title {...titleAttrs}>{title}</h1>
         {dateLabel && <p class="project-rail__date">{dateLabel}</p>}
-        {description && <p class="project-rail__description">{description}</p>}
+        {(description || descriptionAttrs) && (
+          <p class="project-rail__description" {...descriptionAttrs}>{description ?? ''}</p>
+        )}
       </div>
 
       {details.length > 0 && <hr class="project-rail__rule" />}
       {details.length > 0 && (
-        <dl class="project-rail__details">
-          {details.map((row) => (
-            <div class="project-rail__detail">
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
-          ))}
+        <dl
+          class="project-rail__details"
+          data-project-rail-details={editableDetails ? documentKey : undefined}
+          data-project-rail-details-section={editableDetails ? String(detailSectionIndex) : undefined}
+        >
+          {details.map((row, index) => {
+            const rowIndex = row.index ?? index;
+            return (
+              <div class="project-rail__detail">
+                <dt {...detailFieldAttrs(rowIndex, 'label')}>{row.label}</dt>
+                <dd {...detailFieldAttrs(rowIndex, 'value')}>{row.value}</dd>
+              </div>
+            );
+          })}
         </dl>
       )}
 
       {(outline.length > 0 || editableOutline) && <hr class="project-rail__rule" />}
       {(outline.length > 0 || editableOutline) && (
-        <nav class="project-rail__outline" aria-label="On this page" data-site-outline hidden={outline.length === 0}>
-          <ul class="site-outline__list" data-site-outline-list>
+        <nav
+          class="project-rail__outline"
+          aria-label="On this page"
+          data-site-outline
+          data-outline-empty={outline.length === 0 ? '' : undefined}
+          hidden={!editableOutline && outline.length === 0}
+        >
+          <ul class="site-outline__list" data-site-outline-list hidden={outline.length === 0}>
             {outline.map((item) => (
               isSectionNavGroup(item) ? (
                 <li data-section-nav-group data-outline-id={item.id} data-outline-kind="group" data-nav-anchor={item.anchor} data-nav-label={item.label}>
@@ -68,6 +99,17 @@ const {
               )
             ))}
           </ul>
+          {editableOutline && (
+            <Button
+              emphasis="ghost"
+              label="Edit sections"
+              class="project-rail__outline-edit"
+              data-section-nav-edit
+              data-dev-mode-only
+              aria-pressed="false"
+              hidden
+            />
+          )}
         </nav>
       )}
     </div>
@@ -76,13 +118,31 @@ const {
 
 
 <script>
-  import { onPageLoad } from '../../lib/pageLifecycle';
+  import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
   import { mountSectionOutline } from '../../scripts/sectionOutline';
   import '../../scripts/siteScrollFade';
 
   onPageLoad(() => {
+    const scope = createPageScope();
     const outline = document.querySelector<HTMLElement>('.project-rail [data-site-outline]');
-    return outline ? mountSectionOutline(outline) : undefined;
+    if (outline) scope.add(mountSectionOutline(outline));
+    const editButton = outline?.querySelector<HTMLButtonElement>('[data-section-nav-edit]');
+    if (editButton) {
+      const syncButton = () => {
+        const active = document.documentElement.classList.contains('show-section-nav-editor')
+          && document.documentElement.classList.contains('is-dev-mode');
+        editButton.setAttribute('aria-pressed', String(active));
+        editButton.classList.toggle('is-selected', active);
+      };
+      scope.listen(editButton, 'click', () => {
+        const active = document.documentElement.classList.contains('show-section-nav-editor');
+        window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-request', { detail: { active: !active } }));
+      });
+      scope.listen(window, 'vcd:section-nav-editor-change', syncButton);
+      scope.listen(window, 'vcd:dev-mode-change', syncButton);
+      syncButton();
+    }
+    return () => scope.destroy();
   });
 </script>
 
@@ -139,7 +199,8 @@ const {
     background: var(--site-hairline);
   }
 
-  .project-rail__rule:has(+ [hidden]) {
+  .project-rail__rule:has(+ [hidden]),
+  html:not(.is-dev-mode) .project-rail__rule:has(+ [data-outline-empty]) {
     display: none;
   }
 
@@ -162,6 +223,15 @@ const {
   .project-rail__description {
     margin: var(--space-unit) 0 0;
     text-wrap: pretty;
+  }
+
+  html:not(.is-dev-mode) .project-rail__description:empty {
+    display: none;
+  }
+
+  .is-dev-mode .project-rail__description,
+  .is-dev-mode .project-rail__detail :is(dt, dd) {
+    min-height: 1lh;
   }
 
   .project-rail__details {
@@ -202,6 +272,23 @@ const {
   .project-rail__detail dd {
     margin: 0;
     font-variant-numeric: tabular-nums;
+  }
+
+  html:not(.is-dev-mode) .project-rail__outline[data-outline-empty] {
+    display: none;
+  }
+
+  .project-rail__outline-edit {
+    margin-top: calc(var(--space-unit) * 0.75);
+  }
+
+  .project-rail__outline[data-outline-empty] .project-rail__outline-edit {
+    margin-top: 0;
+  }
+
+  .project-rail__outline-edit[hidden],
+  html:not(.is-dev-mode) .project-rail__outline-edit {
+    display: none;
   }
 
   .project-rail__outline > .site-outline__list {

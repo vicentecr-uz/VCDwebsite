@@ -292,3 +292,21 @@ test('row menu keyboard navigation returns focus on Escape and closes on Edit ex
   assert.equal(menu.dataset.open, undefined);
   assert.equal(trigger.getAttribute('aria-expanded'), 'false');
 });
+
+test('project rail details stay synced with ProjectDetails row add, reorder, and undo', () => {
+  const h = harness();
+  const rail = h.dom.document.createElement('dl');
+  rail.dataset.projectRailDetails = 'fixture';
+  h.dom.document.body.append(rail);
+  h.click('[data-project-details-add]');
+  const railRows = () => [...rail.querySelectorAll<HTMLElement>('.project-rail__detail')];
+  assert.equal(railRows().length, 2);
+  assert.equal(railRows()[0].querySelector('dt')?.textContent, 'Role <x>');
+  assert.deepEqual(JSON.parse(railRows()[1].querySelector('dt')!.dataset.devTextPath!), ['sections', 1, 'rows', 1, 'label']);
+  h.click('[data-project-details-row]:nth-child(2) [data-project-details-actions]');
+  h.click('[data-details-row-action=up]');
+  assert.equal(railRows()[0].querySelector('dt')?.textContent, 'Detail');
+  assert.equal(railRows()[1].querySelector('dt')?.textContent, 'Role <x>');
+  h.history.at(-1)!.undo();
+  assert.equal(railRows()[0].querySelector('dt')?.textContent, 'Role <x>');
+});

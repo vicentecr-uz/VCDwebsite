@@ -18,7 +18,8 @@ interface Props {
   description: string;
   documentKey?: string;
   dateLabel?: string;
-  details?: Array<{ label: string; value: string }>;
+  details?: Array<{ label: string; value: string; index?: number }>;
+  detailSectionIndex?: number;
   outline?: OutlineEntry[];
   next?: { href: string; title: string };
   ogImage?: string;
@@ -30,6 +31,7 @@ const {
   documentKey,
   dateLabel,
   details = [],
+  detailSectionIndex,
   outline = [],
   next,
   ogImage,
@@ -44,6 +46,13 @@ const titleEditAttrs = showDevTools && documentKey
   ? {
       'data-dev-text-document': documentKey,
       'data-dev-text-path': JSON.stringify(['title']),
+      'data-dev-text-kind': 'text',
+    }
+  : undefined;
+const descriptionEditAttrs = showDevTools && documentKey
+  ? {
+      'data-dev-text-document': documentKey,
+      'data-dev-text-path': JSON.stringify(['description']),
       'data-dev-text-kind': 'text',
     }
   : undefined;
@@ -71,7 +80,10 @@ const titleEditAttrs = showDevTools && documentKey
           titleAttrs={titleEditAttrs}
           dateLabel={dateLabel}
           description={description}
+          descriptionAttrs={descriptionEditAttrs}
           details={details}
+          documentKey={showDevTools ? documentKey : undefined}
+          detailSectionIndex={showDevTools ? detailSectionIndex : undefined}
           outline={sectionLinks}
           editableOutline={hasOutlineEditor}
         />
