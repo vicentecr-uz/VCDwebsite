@@ -1,0 +1,26 @@
+# 0016. Blocks own ordered children, and a column is a document
+
+Status: Accepted (2026-12-04)
+
+## Context
+The editor's north star is Notion-like: anything can be dragged anywhere, including beside something else (`docs/product-vision.md`). Page content was one flat `sections[]` list per document. Every edit tool addresses a block by its position (`["sections", 3, …]`), so nothing could hold children and a move between containers had no way to be expressed or saved.
+
+## Decision
+- **A container is a block that owns an ordered list of blocks.** The first one is `columns`: `{ type: 'columns', id, columns: [{ id, blocks: [...] }] }`. Membership lives on the parent, never on the child (`src/lib/blockTree.mjs`, `src/lib/content-schema.ts`).
+- **A column is addressed as its own document.** `blockDocumentKey(slug, columnId)` gives `slug:block:<columnId>`; `resolveEditableDocument`, `readDevDocument` and `writeDevDocument` in `scripts/dev-api-plugins.mjs` serve that key as a view whose `sections` are the column's blocks, the same way `slug:rail` works. Every existing writer (text, spacing, order, insert, delete, crop, captions, annotations) therefore edits nested blocks unchanged, and the container is found by id, not by position.
+- **A move between containers is an operation on ids.** `POST /api/content-blocks` applies `{ op: 'move', id, to, index }` and `{ op: 'beside', id, target, side }` through `applyBlockOps`. A move writes to disk at drop time, like a media insert; unsaved edits are saved first (`vcd:dev-save-request`).
+- **The page re-renders from the server after a move** (`refreshPage` in `src/scripts/devBlockMoves.ts`), through the client router with `info: BLOCK_REFRESH` so no site transition plays. The client never rebuilds nested paths by hand. Undo restores the exact `sections` and `outline` the server returned, and is refused if the page changed since.
+- **Rows tidy themselves.** A column left empty is removed and a row left with one column unwraps into its parent, on a move and on any save into a column (`normalizeColumns`).
+- **Placement rules are data.** `COLUMN_CHILD_TYPES` lists what may sit in a column; the schema, the insert writer, the move operations and the drop targets all read it. Rows do not nest and hold at most `MAX_COLUMNS`.
+- **Drop zones nest.** Each column is a secondary `[data-dev-project-drop-zone]` inside the page zone, so `queryZone` in `src/scripts/devSectionPaths.ts` scopes every path query to the zone that owns the node.
+- **Where a drag lands is a pure function.** `resolveBlockDrop` in `src/lib/blockDropTarget.ts` turns the pointer and measured rectangles into a move or a side placement; with no result the existing reorder proceeds untouched.
+
+## Consequences
+- Blocks in a column are outside the page outline: a heading moved into a column leaves it, and `applyBlockOps` drops the orphan entry.
+- A move resets earlier undo steps, because the page is re-rendered. Redo of a move is not offered.
+- Positional paths remain inside each container. Removing them needs every writer to address blocks by id.
+- Only project pages declare `data-dev-block-types`, so side placement is offered there and not on Home or the rail.
+- Undoing the view layer breaks every nested edit at once; `scripts/test/block-tree.test.mjs` exercises it through the real writers.
+
+## Where
+`src/lib/blockTree.mjs`; `src/lib/blockDropTarget.ts`; `src/scripts/devBlockMoves.ts`; `src/components/project/ProjectColumns.astro`; `scripts/dev-api-plugins.mjs` (`blockOpsDevWriter`, document views); `src/scripts/persistentNavigation.ts` (`BLOCK_REFRESH`); `scripts/test/block-tree.test.mjs`; `scripts/test/block-drop-target.test.ts`

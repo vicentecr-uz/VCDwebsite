@@ -23,6 +23,12 @@ Everything outside those paths is engine, except for the narrowly scoped colour-
 
 Image uploads and inserted media sections are the important exception: the upload writes `media/**` and `/api/content-section` patches JSON immediately so the new section can mount in place. `persistedMediaInserts` keeps that already-written insert reversible and includes it in the next Save manifest. Asset deletion and some project-cover writes likewise go straight to disk and dispatch `vcd:dev-content-written` so publish state refreshes. Do not assume every item labelled “unsaved” is DOM-only.
 
+### Columns and moves between containers
+
+A `columns` block holds up to four columns, each an ordered stack of blocks ([ADR 0016](adr/0016-block-tree.md)). On a project page in Edit mode, dragging a block to the left or right edge of another block places it beside that block; dragging it over a column moves it into that column, and dragging it out moves it back to the page. A row left with one column unwraps.
+
+These moves write to disk when the block is dropped: pending edits are saved first, `/api/content-blocks` applies the move, and the page re-renders in place. ⌘Z straight after undoes the move. Everything inside a column (text, spacing, order, insert, delete, media) saves through the usual routes with the column's document key, `slug:block:<columnId>`.
+
 ### Calm HMR and stale transforms
 
 `contentHmrGate` in `scripts/content-hmr-gate.mjs` drops every Vite `full-reload` WebSocket message and skips hot updates for `src/content/projects/**`, `src/content/pages/**`, and repo-root `media/**`. Other content paths are not covered by that matcher. Component and CSS edits still HMR through normal `update` messages. `suppressContentHmr()` also skips module invalidation briefly for writes whose live preview already matches, including colour-token saves. Save persists state; it is not a reload signal.

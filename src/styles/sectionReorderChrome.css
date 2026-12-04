@@ -571,3 +571,26 @@
     opacity: 0 !important;
     pointer-events: none !important;
   }
+
+  .is-dev-mode .project-columns:has(.is-section-lifted-session) { z-index: 61; }
+
+  html.is-section-reorder-dragging .project-columns__column:has(> .is-section-lifted-session) { z-index: 71; }
+
+  .dev-block-drop-line {
+    position: fixed;
+    z-index: 90;
+    border-radius: calc(var(--dev-hit-inset) / 2);
+    background: var(--sys-color-on-srf-variant);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 90ms ease-out;
+  }
+
+  .dev-block-drop-line.is-visible { opacity: 1; }
+
+  html.is-block-drop-target .dev-section-drop-indicator__body { opacity: 0; }
+
+  .is-dev-mode .project-columns__column:not(:has(> [data-dev-spacing-document]:not(:last-child))) {
+    min-height: var(--space-group);
+    outline: var(--dev-edit-dash);
+  }

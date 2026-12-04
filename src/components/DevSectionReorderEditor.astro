@@ -28,6 +28,7 @@ import '../styles/sectionReorderChrome.css';
   } from '../lib/sectionReorderChrome';
 
   import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+  import { commitBlockDrop, createBlockDropTracker } from '../scripts/devBlockMoves';
 
   const disposePage = onPageLoad(() => {
   const pageScope = createPageScope();
@@ -53,6 +54,7 @@ import '../styles/sectionReorderChrome.css';
   const GAP_BEFORE_PLACEMENT_KEY = 'gap-before';
   const GAP_AFTER_PLACEMENT_KEY = 'gap-after';
 
+  const blockDrops = createBlockDropTracker();
   let reorderActive = false;
   let dragItem: HTMLElement | null = null;
   let dragHandle: HTMLElement | null = null;
@@ -877,6 +879,7 @@ import '../styles/sectionReorderChrome.css';
     setSectionDragging(true);
     setSectionHolding(true);
     root.classList.add('is-section-lifted-session');
+    blockDrops.start(root, x, y);
     bindSessionPointerListeners();
   };
 
@@ -885,6 +888,12 @@ import '../styles/sectionReorderChrome.css';
     if (!controller.isActive() && !sessionButtonDown) return;
 
     const root = dragItem;
+    const blockDrop = blockDrops.stop();
+    if (blockDrop) {
+      abortActiveSession();
+      void commitBlockDrop(blockDrop.document, blockDrop.drop, root);
+      return;
+    }
     const sessionId = activeSessionId;
     sessionButtonDown = false;
     // Open the fist immediately — settle / card fade can keep running.
@@ -975,6 +984,7 @@ import '../styles/sectionReorderChrome.css';
 
   pageScope.listen(document, 'pointermove', (event) => {
     controller.setPointer(event.clientX, event.clientY);
+    blockDrops.setPointer(event.clientX, event.clientY);
   }, { capture: true, passive: true });
 
   pageScope.listen(document, 'mousemove', (event) => {
@@ -1128,6 +1138,7 @@ import '../styles/sectionReorderChrome.css';
   };
 
   const abortActiveSession = () => {
+    blockDrops.stop();
     if (!controller.isActive() && !dragItem) return;
     const root = dragItem;
     // Retire the session so an in-flight drop tail can't tear down after us.

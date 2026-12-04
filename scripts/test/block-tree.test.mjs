@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { contentSectionDevWriter } from '../../astro.config.mjs';
+import { blockOpsDevWriter, sectionOrderDevWriter } from '../dev-api-plugins.mjs';
+import { applyBlockOps, applyContainerView, blockDocumentKey, containerView, locateBlock, parseBlockDocumentKey } from '../../src/lib/blockTree.mjs';
+import { validateProjectDocument } from '../../src/lib/content-schema';
+
+const text = (id, spacing = 'group') => ({ type: 'bodyText', id, spacing, paragraphs: [id] });
+const page = () => ({
+  title: 'Fixture',
+  stack: 'modern',
+  sections: [text('a', 'none'), text('b'), text('c', 'section'), { type: 'productHero', id: 'hero', title: 'T', tagline: 'G', links: [] }],
+});
+const shape = (data) => data.sections.map((block) => (block.type === 'columns'
+  ? block.columns.map((column) => column.blocks.map((child) => child.id))
+  : block.id));
+
+test('dropping a block beside another wraps both in a columns block that keeps the anchor spacing', () => {
+  const data = applyBlockOps(page(), [{ op: 'beside', id: 'a', target: 'c', side: 'right' }]);
+  assert.deepEqual(shape(data), ['b', [['c'], ['a']], 'hero']);
+  const columns = data.sections[1];
+  assert.equal(columns.spacing, 'section');
+  assert.deepEqual(columns.columns.flatMap((column) => column.blocks.map((block) => block.spacing)), ['none', 'none']);
+  assert.equal(new Set([columns.id, ...columns.columns.map((column) => column.id)]).size, 3);
+  validateProjectDocument(data, 'fixture.json');
+});
+
+test('a block dropped beside a column or a columns block becomes a new column on that side', () => {
+  const data = applyBlockOps(page(), [
+    { op: 'beside', id: 'a', target: 'c', side: 'left' },
+    { op: 'beside', id: 'b', target: 'a', side: 'right' },
+  ]);
+  assert.deepEqual(shape(data), [[['a'], ['b'], ['c']], 'hero']);
+  const wide = applyBlockOps(page(), [{ op: 'beside', id: 'a', target: 'c', side: 'left' }]);
+  applyBlockOps(wide, [{ op: 'beside', id: 'b', target: wide.sections[1].id, side: 'right' }]);
+  assert.deepEqual(shape(wide), [[['a'], ['c'], ['b']], 'hero']);
+});
+
+test('blocks move between the page and a column, and a row left with one column unwraps', () => {
+  const data = applyBlockOps(page(), [{ op: 'beside', id: 'a', target: 'c', side: 'left' }]);
+  const [left, right] = data.sections[1].columns;
+  applyBlockOps(data, [{ op: 'move', id: 'b', to: right.id, index: 0 }]);
+  assert.deepEqual(shape(data), [[['a'], ['b', 'c']], 'hero']);
+  assert.deepEqual(right.blocks.map((block) => block.spacing), ['none', 'group']);
+  assert.equal(locateBlock(data, 'c').containerId, right.id);
+  applyBlockOps(data, [{ op: 'move', id: 'a', to: null, index: 0 }]);
+  assert.deepEqual(shape(data), ['a', 'b', 'c', 'hero']);
+  assert.equal(data.sections[1].spacing, 'section');
+  assert.ok(!data.sections.some((block) => block.id === left.id));
+});
+
+test('blocks that depend on the page column stay out of columns and rows cap at four', () => {
+  assert.throws(() => applyBlockOps(page(), [{ op: 'beside', id: 'hero', target: 'a', side: 'left' }]), /cannot go in a column/);
+  assert.throws(() => applyBlockOps(page(), [{ op: 'beside', id: 'a', target: 'hero', side: 'left' }]), /cannot go in a column/);
+  assert.throws(() => applyBlockOps(page(), [{ op: 'beside', id: 'a', target: 'a', side: 'left' }]), /beside itself/);
+  const data = { ...page(), sections: [...page().sections, text('d'), text('e')] };
+  applyBlockOps(data, [
+    { op: 'beside', id: 'b', target: 'a', side: 'right' },
+    { op: 'beside', id: 'c', target: 'a', side: 'right' },
+    { op: 'beside', id: 'd', target: 'a', side: 'right' },
+  ]);
+  assert.throws(() => applyBlockOps(data, [{ op: 'beside', id: 'e', target: 'a', side: 'right' }]), /up to 4/);
+  assert.throws(() => applyBlockOps(data, [{ op: 'move', id: data.sections[0].id, to: data.sections[0].columns[0].id, index: 0 }]), /cannot go in a column/);
+  assert.throws(() => applyBlockOps(page(), [{ op: 'move', id: 'a', to: 'missing', index: 0 }]), /no longer exists/);
+});
+
+test('a column is an editable document view over its blocks, and emptying it tidies the row', () => {
+  const data = applyBlockOps(page(), [{ op: 'beside', id: 'a', target: 'c', side: 'left' }]);
+  const column = data.sections[1].columns[1];
+  const key = blockDocumentKey('fixture', column.id);
+  assert.deepEqual(parseBlockDocumentKey(key), { rootKey: 'fixture', containerId: column.id });
+  const view = containerView(data, column.id);
+  assert.deepEqual(view.sections.map((block) => block.id), ['c']);
+  applyContainerView(data, column.id, { sections: [...view.sections, text('new')] });
+  assert.deepEqual(shape(data), ['b', [['a'], ['c', 'new']], 'hero']);
+  applyContainerView(data, column.id, { sections: [] });
+  assert.deepEqual(shape(data), ['b', 'a', 'hero']);
+});
+
+test('a heading moved into a column leaves the page outline without an orphan entry', () => {
+  const data = page();
+  data.sections.unshift({ type: 'sectionTitle', id: 'intro', sectionId: 'intro', title: 'Intro' });
+  data.outline = [{ kind: 'section', id: 'intro', label: 'Intro', anchor: 'intro' }];
+  applyBlockOps(data, [{ op: 'beside', id: 'intro', target: 'a', side: 'left' }]);
+  assert.deepEqual(data.outline, []);
+});
+
+const handlerFor = (plugin) => {
+  let handler;
+  plugin.configureServer({ middlewares: { use(_path, next) { handler = next; } } });
+  return async (body) => {
+    let resolve;
+    const done = new Promise((next) => { resolve = next; });
+    const response = { statusCode: 200, setHeader() {}, end(value) { resolve({ status: this.statusCode, body: JSON.parse(value) }); } };
+    await handler({ method: 'POST', async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify(body)); } }, response, () => {});
+    return done;
+  };
+};
+
+test('block moves save through the dev API, columns edit as documents, and a move restores exactly', async () => {
+  const previous = process.cwd();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-blocks-'));
+  const file = path.join(root, 'src/content/projects/fixture.json');
+  await mkdir(path.dirname(file), { recursive: true });
+  await mkdir(path.join(root, 'src/content/pages'), { recursive: true });
+  await writeFile(file, JSON.stringify(page()));
+  process.chdir(root);
+  const read = async () => JSON.parse(await readFile(file, 'utf8'));
+  try {
+    const blocks = handlerFor(blockOpsDevWriter());
+    const moved = await blocks({ document: 'fixture', ops: [{ op: 'beside', id: 'a', target: 'c', side: 'right' }] });
+    assert.equal(moved.status, 200);
+    assert.deepEqual(shape(await read()), ['b', [['c'], ['a']], 'hero']);
+    const column = (await read()).sections[1].columns[1].id;
+    const key = blockDocumentKey('fixture', column);
+
+    const inserted = await handlerFor(contentSectionDevWriter())({ document: key, action: 'insert', type: 'bodyText', index: 1 });
+    assert.equal(inserted.status, 200);
+    assert.equal((await read()).sections[1].columns[1].blocks.length, 2);
+    const rejected = await handlerFor(contentSectionDevWriter())({ document: key, action: 'insert', type: 'projectDetails', index: 0 });
+    assert.equal(rejected.status, 400);
+    const added = (await read()).sections[1].columns[1].blocks[1].id;
+    const ordered = await handlerFor(sectionOrderDevWriter())({ document: key, order: [1, 0], orderIds: [added, 'a'] });
+    assert.equal(ordered.status, 200);
+    assert.deepEqual(shape(await read()), ['b', [['c'], [added, 'a']], 'hero']);
+
+    assert.equal((await blocks({ document: key, ops: [{ op: 'move', id: 'a', to: null, index: 0 }] })).status, 400);
+    assert.equal((await blocks({ document: 'fixture', ops: [{ op: 'beside', id: 'hero', target: 'b', side: 'left' }] })).status, 400);
+    assert.equal((await blocks({ document: 'fixture', restore: moved.body.before, expect: moved.body.after })).status, 409);
+    const current = await read();
+    const restored = await blocks({ document: 'fixture', restore: moved.body.before, expect: { sections: current.sections, outline: current.outline } });
+    assert.equal(restored.status, 200);
+    assert.deepEqual(await read(), page());
+  } finally {
+    process.chdir(previous);
+    await rm(root, { recursive: true, force: true });
+  }
+});

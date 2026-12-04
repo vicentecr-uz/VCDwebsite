@@ -5,6 +5,7 @@ import ProjectImageGrid from './project/ProjectImageGrid.astro';
 import ProjectAward from './project/ProjectAward.astro';
 import ProjectDetails from './project/ProjectDetails.astro';
 import ProjectDivider from './project/ProjectDivider.astro';
+import ProjectColumns from './project/ProjectColumns.astro';
 import ProjectBodyText from './project/ProjectBodyText.astro';
 import ProjectSectionTitle from './project/ProjectSectionTitle.astro';
 import ProjectPressQuoteTicker from './project/ProjectPressQuoteTicker.astro';
@@ -238,6 +239,15 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                       )}
                       {component.preview === 'divider' && (
                         <ProjectDivider spacing="none" />
+                      )}
+                      {component.preview === 'columns' && (
+                        <ProjectColumns
+                          spacing="none"
+                          columns={[
+                            { id: 'styles-column-text', blocks: [{ type: 'bodyText', spacing: 'none', paragraphs: ['Blocks sit side by side in a row.'] }] },
+                            { id: 'styles-column-media', blocks: [{ type: 'image', spacing: 'none', src: previewHero, alt: 'ProjectColumns preview' }] },
+                          ]}
+                        />
                       )}
                       {component.preview === 'project-details' && (
                         <ProjectDetails title="Project details & credits" rows={examples.projectDetails} />

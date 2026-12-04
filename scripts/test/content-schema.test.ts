@@ -34,6 +34,15 @@ test('rejects unknown types, stack mismatches, and invalid nested fields with pa
   assert.throws(() => validateProjectDocument({ title: 'x', layout: 'poster', sections: [] }, 'sample.json'), /sample\.json: layout/);
 });
 
+test('columns hold blocks side by side but not rows or page-level blocks', () => {
+  const row = (blocks: unknown[]) => ({ title: 'x', stack: 'modern', sections: [{ type: 'columns', id: 'row', columns: [{ id: 'left', blocks }] }] });
+  validateProjectDocument(row([{ type: 'bodyText', paragraphs: ['Hello'] }]), 'sample.json');
+  assert.throws(() => validateProjectDocument(row([{ type: 'bodyText', paragraphs: 'no' }]), 'sample.json'), /sample\.json: sections\[0\]\.columns\[0\]\.blocks\[0\]\.paragraphs/);
+  assert.throws(() => validateProjectDocument(row([{ type: 'columns', columns: [] }]), 'sample.json'), /cannot go in a column/);
+  assert.throws(() => validateProjectDocument(row([{ type: 'projectDetails', rows: [] }]), 'sample.json'), /cannot go in a column/);
+  assert.throws(() => validateProjectDocument({ title: 'x', stack: 'modern', sections: [{ type: 'columns', columns: [{ blocks: [] }] }] }, 'sample.json'), /sample\.json: sections\[0\]\.columns\[0\]\.id/);
+});
+
 test('validates pages, settings, and schema versions', () => {
   validatePageDocument({ sections: [{ type: 'projectGrid', variant: 'home' }] }, 'home.json');
   validateHeaderSettings({ siteTitle: 'Vince', logoPath: '/logo.svg', menuLinks: [{ label: 'Home', href: '/' }] }, 'header.json');

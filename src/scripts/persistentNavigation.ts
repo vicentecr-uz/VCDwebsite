@@ -4,6 +4,8 @@ import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageCont
 import { setIntroFoldOffsets } from '../lib/safeVh';
 import { prepareSiteTransition, siteMotionEnabled } from './siteTransitions';
 
+export const BLOCK_REFRESH = 'vcd:block-refresh';
+
 type Hooks = {
   cover: () => Promise<void>;
   reveal: (skipVeil?: boolean) => void;
@@ -57,6 +59,16 @@ export function installPersistentNavigation(hooks: Hooks) {
     const preserveTitleMotionForNavigation = !fadeHeader && headerVisibleForTitleMotion();
     preserveTitleMotion = preserveTitleMotionForNavigation;
     if (event.formData) { event.preventDefault(); return; }
+    if (event.info === BLOCK_REFRESH) {
+      preserveTitleMotion = false;
+      const load = event.loader;
+      event.loader = async () => {
+        await load();
+        if (!supportsPersistentPage(document) || !supportsPersistentPage(event.newDocument)) event.preventDefault();
+        skipVeil = true;
+      };
+      return;
+    }
     if (document.documentElement.dataset.devTransition === 'visible') event.to.searchParams.set('dev-transition', 'visible');
     if (preserveTitleMotionForNavigation) document.documentElement.dataset.headerNavigation = '';
     else document.documentElement.removeAttribute('data-header-navigation');

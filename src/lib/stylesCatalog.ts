@@ -12,6 +12,7 @@ type PreviewKey =
   | 'project-layout'
   | 'image-lead'
   | 'divider'
+  | 'columns'
   | 'body-text'
   | 'section-title'
   | 'image-grid'
@@ -175,6 +176,17 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'documentKey?, sectionPath?, spacing?, sectionId?, contentId?',
     usedOn: ['Sabi API', 'Sabi Styling', 'Project details'],
     preview: 'divider',
+  },
+  {
+    id: 'component-project-columns',
+    name: 'ProjectColumns',
+    category: 'project-content',
+    purpose: 'A row of up to four columns, each an ordered stack of blocks. Columns stack below 40em.',
+    classRef: '.project-columns',
+    source: 'src/components/project/ProjectColumns.astro',
+    props: 'columns, documentKey?, sectionPath?, spacing?, contentId?',
+    usedOn: [],
+    preview: 'columns',
   },
   {
     id: 'component-project-details',

@@ -15,6 +15,7 @@ import { isHeicUpload, isAcceptedVideoFile, isVideoSrc, uploadFilename } from '.
 import { normalizeListingStage, stageVideoUrl } from '../src/lib/listingStage.mjs';
 import { standalonePageByKey } from '../src/lib/standalonePages.mjs';
 import { applyProjectRailView, isRailDocumentKey, projectRailView, railDocumentSlug } from '../src/lib/projectRail.mjs';
+import { applyBlockOps, applyContainerView, containerView, isBlockDocumentKey, parseBlockDocumentKey } from '../src/lib/blockTree.mjs';
 import {
   derivativeKind,
   findOriginal,
@@ -85,7 +86,7 @@ async function writeProjectJson(file, data) {
 const MUTATING_AUTHORING_PATHS = new Set([
   '/api/image-crop', '/api/image-grid', '/api/style-token', '/api/content-text',
   '/api/content-batch', '/api/content-section', '/api/content-spacing', '/api/content-nav',
-  '/api/project-create', '/api/project-settings', '/api/content-section-order',
+  '/api/project-create', '/api/project-settings', '/api/content-section-order', '/api/content-blocks',
   '/api/gallery-membership', '/api/listing-order', '/api/project-delete', '/api/project-rename',
   '/api/image-description-save',
 ]);
@@ -226,23 +227,30 @@ async function assertModernProject(slug) {
 }
 
 const RAIL_VIEW_SUFFIX = '#rail';
+const BLOCK_VIEW_INFIX = '#block:';
 
 export const isRailView = (relativeFile) => typeof relativeFile === 'string' && relativeFile.endsWith(RAIL_VIEW_SUFFIX);
+export const blockViewId = (relativeFile) => (typeof relativeFile === 'string' && relativeFile.includes(BLOCK_VIEW_INFIX)
+  ? relativeFile.slice(relativeFile.indexOf(BLOCK_VIEW_INFIX) + BLOCK_VIEW_INFIX.length) : undefined);
+export const isDocumentView = (relativeFile) => isRailView(relativeFile) || blockViewId(relativeFile) !== undefined;
 
-const documentFile = (relativeFile) => path.join(process.cwd(), isRailView(relativeFile) ? relativeFile.slice(0, -RAIL_VIEW_SUFFIX.length) : relativeFile);
+const documentFile = (relativeFile) => path.join(process.cwd(), relativeFile.split('#', 1)[0]);
 
 export async function readDevDocument(relativeFile) {
   const data = JSON.parse(await readFile(documentFile(relativeFile), 'utf8'));
-  return isRailView(relativeFile) ? projectRailView(data) : data;
+  if (isRailView(relativeFile)) return projectRailView(data);
+  const containerId = blockViewId(relativeFile);
+  return containerId === undefined ? data : containerView(data, containerId);
 }
 
 export async function writeDevDocument(relativeFile, data) {
   const file = documentFile(relativeFile);
-  if (!isRailView(relativeFile)) {
+  if (!isDocumentView(relativeFile)) {
     await writeProjectJson(file, data);
     return;
   }
-  await writeProjectJson(file, applyProjectRailView(JSON.parse(await readFile(file, 'utf8')), data));
+  const root = JSON.parse(await readFile(file, 'utf8'));
+  await writeProjectJson(file, isRailView(relativeFile) ? applyProjectRailView(root, data) : applyContainerView(root, blockViewId(relativeFile), data));
 }
 
 export function resolveDevFieldTarget(slug, _viewId, fieldPath) {
@@ -274,6 +282,11 @@ const STATIC_EDITABLE_DOCUMENTS = new Map([
 ]);
 
 export function resolveEditableDocument(documentKey) {
+  if (isBlockDocumentKey(documentKey)) {
+    const { rootKey, containerId } = parseBlockDocumentKey(documentKey);
+    const file = /^[\w-]+$/.test(containerId) ? resolveEditableDocument(rootKey) : undefined;
+    return file && !isDocumentView(file) ? `${file}${BLOCK_VIEW_INFIX}${containerId}` : undefined;
+  }
   if (isRailDocumentKey(documentKey)) {
     const file = resolveEditableDocument(railDocumentSlug(documentKey));
     return file?.startsWith('src/content/projects/') ? `${file}${RAIL_VIEW_SUFFIX}` : undefined;
@@ -1199,7 +1212,7 @@ export function sectionOrderDevWriter() {
             reordered.push(sections[index]);
           }
           data.sections = reordered;
-          if (!isRailView(relativeFile) && Object.prototype.hasOwnProperty.call(body, 'outline')) {
+          if (!isDocumentView(relativeFile) && Object.prototype.hasOwnProperty.call(body, 'outline')) {
             if (!validateProjectOutline(body.outline)) {
               send(400, { error: 'The section outline is invalid.' });
               return;
@@ -1213,9 +1226,70 @@ export function sectionOrderDevWriter() {
             delete data.nav;
           }
           await writeDevDocument(relativeFile, data);
-          send(200, { ok: true, ...(!isRailView(relativeFile) && Object.prototype.hasOwnProperty.call(body, 'outline') ? { outline: data.outline } : {}) });
+          send(200, { ok: true, ...(!isDocumentView(relativeFile) && Object.prototype.hasOwnProperty.call(body, 'outline') ? { outline: data.outline } : {}) });
         } catch {
           send(400, { error: 'Could not save section order.' });
+        }
+      });
+    },
+  };
+}
+
+export function blockOpsDevWriter() {
+  return {
+    name: 'block-ops-dev-writer',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/api/content-blocks', async (req, res, next) => {
+        if (req.method !== 'POST') {
+          next();
+          return;
+        }
+        const send = (status, payload) => {
+          res.statusCode = status;
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify(payload));
+        };
+        try {
+          const chunks = [];
+          let size = 0;
+          for await (const chunk of req) {
+            size += chunk.length;
+            if (size > 2_000_000) {
+              send(413, { error: 'The block update is too large.' });
+              return;
+            }
+            chunks.push(chunk);
+          }
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+          const relativeFile = resolveEditableDocument(String(body.document || '').trim());
+          if (!relativeFile || isDocumentView(relativeFile)) {
+            send(400, { error: 'That document cannot be updated.' });
+            return;
+          }
+          const data = await readDevDocument(relativeFile);
+          const snapshot = () => structuredClone({ sections: data.sections, outline: data.outline });
+          const before = snapshot();
+          if (Object.prototype.hasOwnProperty.call(body, 'restore')) {
+            if (!Array.isArray(body.restore?.sections) || JSON.stringify(body.expect) !== JSON.stringify(before)) {
+              send(409, { error: 'The page changed since that move. Reload and try again.' });
+              return;
+            }
+            data.sections = body.restore.sections;
+            if (body.restore.outline === undefined) delete data.outline;
+            else data.outline = body.restore.outline;
+          } else {
+            try {
+              applyBlockOps(data, body.ops);
+            } catch (error) {
+              send(400, { error: error instanceof Error ? error.message : 'Could not move that block.' });
+              return;
+            }
+          }
+          await writeDevDocument(relativeFile, data);
+          send(200, { ok: true, before, after: snapshot() });
+        } catch {
+          send(400, { error: 'Could not move that block.' });
         }
       });
     },

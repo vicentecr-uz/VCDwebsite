@@ -1,0 +1,67 @@
+---
+import ProjectSections from './ProjectSections.astro';
+import { blockDocumentKey } from '../../lib/blockTree.mjs';
+import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
+
+interface Props {
+  columns: Array<{ id: string; blocks: Array<Record<string, unknown>>; trailingSpacing?: ProjectStackSpacing }>;
+  documentKey?: string;
+  sectionPath?: Array<string | number>;
+  spacing?: ProjectStackSpacing;
+  contentId?: string;
+}
+
+const { columns, documentKey = '', sectionPath, spacing = 'group', contentId } = Astro.props;
+const editable = import.meta.env.DEV && Boolean(documentKey);
+const shown = editable ? columns : columns.filter((column) => column.blocks.length > 0);
+---
+
+{shown.length > 0 && (
+  <div
+    class:list={['project-columns', projectStackClass(spacing)]}
+    style={`--project-columns: ${shown.length}`}
+    data-block-id={editable ? contentId : undefined}
+    {...(spacingDevAttrs(documentKey, sectionPath, spacing, { contentId }) ?? {})}
+  >
+    {shown.map((column) => {
+      const columnKey = documentKey ? blockDocumentKey(documentKey, column.id) : '';
+      return (
+        <div
+          class="project-columns__column"
+          data-dev-project-drop-zone
+          data-dev-drop-zone-secondary={editable ? '' : undefined}
+          data-page-document={editable ? columnKey : undefined}
+          data-block-container={editable ? column.id : undefined}
+          data-dev-block-types={editable ? JSON.stringify(Object.fromEntries(column.blocks.map((block) => [block.id, block.type]))) : undefined}
+        >
+          <ProjectSections documentKey={columnKey} sections={column.blocks} />
+          <div
+            class:list={[projectStackClass(column.trailingSpacing ?? 'none')]}
+            {...(spacingDevAttrs(columnKey, ['sections', column.blocks.length], column.trailingSpacing ?? 'none', { writePath: ['trailingSpacing'] }) ?? {})}
+          />
+        </div>
+      );
+    })}
+  </div>
+)}
+
+<style>
+  .project-columns {
+    width: 100%;
+    max-width: var(--page-media-max-width);
+    margin-inline: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(var(--project-columns), minmax(0, 1fr));
+    column-gap: var(--space-group);
+    align-items: start;
+  }
+
+  .project-columns__column { min-width: 0; }
+
+  @media (max-width: 40em) {
+    .project-columns {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--space-group);
+    }
+  }
+</style>
