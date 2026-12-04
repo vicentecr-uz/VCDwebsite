@@ -138,7 +138,7 @@ const projectSchema = document.extend({
   stack: z.enum(['modern', 'legacy']).optional(),
   layout: z.enum(['case-study', 'writeup', 'standalone']).optional(),
   page: z.enum(standalonePages.map(({ key }) => key) as [string, ...string[]]).optional(),
-  status: z.enum(['published', 'draft', 'teaser', 'image']).optional(),
+  status: z.enum(['published', 'draft', 'teaser']).optional(),
   listings: z.record(text, listing).optional(),
   scrollFinale: z.boolean().optional(),
 });

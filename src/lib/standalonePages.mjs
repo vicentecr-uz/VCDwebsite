@@ -12,22 +12,9 @@ export const standalonePages = [
 
 export const standalonePageByKey = (key) => standalonePages.find((page) => page.key === key);
 
-export function normalizeStandaloneProject(project) {
-  if (project.status !== 'image' && project.layout !== 'standalone') return project;
-  const href = project.listings?.home?.href ?? project.listings?.play?.href;
-  const page = project.page ?? standalonePages.find((entry) => entry.href === href)?.key;
-  return {
-    ...project,
-    layout: 'standalone',
-    ...(page ? { page } : {}),
-    status: project.status === 'image' ? 'published' : project.status,
-  };
-}
-
 export function hiddenStandalonePages(projects) {
   const live = new Set(
     projects
-      .map(normalizeStandaloneProject)
       .filter((project) => project.layout === 'standalone' && (project.status ?? 'published') === 'published')
       .map((project) => project.page),
   );

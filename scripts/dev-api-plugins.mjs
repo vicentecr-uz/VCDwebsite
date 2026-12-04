@@ -13,7 +13,7 @@ import { PLACEHOLDER_COVER, EMPTY_COVER_FILL, isPlaceholderCoverSrc } from '../s
 import { normalizeOutline } from '../src/lib/projectOutline.ts';
 import { isHeicUpload, isAcceptedVideoFile, isVideoSrc, uploadFilename } from '../src/lib/imageUpload.mjs';
 import { normalizeListingStage, stageVideoUrl } from '../src/lib/listingStage.mjs';
-import { normalizeStandaloneProject, standalonePageByKey } from '../src/lib/standalonePages.mjs';
+import { standalonePageByKey } from '../src/lib/standalonePages.mjs';
 import {
   derivativeKind,
   findOriginal,
@@ -1016,7 +1016,7 @@ export function projectSettingsDevWriter() {
               send(404, { error: 'Project not found.' });
               return;
             }
-            const data = normalizeStandaloneProject(JSON.parse(await readFile(path.join(process.cwd(), relativeFile), 'utf8')));
+            const data = JSON.parse(await readFile(path.join(process.cwd(), relativeFile), 'utf8'));
             const grid = LISTING_GRIDS.find((key) => data.listings?.[key]) ?? 'home';
             const listing = data.listings?.[grid] ?? {};
             const resolvedListings = {};
@@ -1081,7 +1081,7 @@ export function projectSettingsDevWriter() {
             return;
           }
           const file = path.join(process.cwd(), relativeFile);
-          const data = normalizeStandaloneProject(JSON.parse(await readFile(file, 'utf8')));
+          const data = JSON.parse(await readFile(file, 'utf8'));
           const submittedGrids = Object.keys(body.listings ?? {});
           if (submittedGrids.some((grid) => !LISTING_GRIDS.includes(grid))) {
             send(400, { error: 'That gallery cannot be updated.' });
@@ -1342,12 +1342,11 @@ export function galleryMembershipDevWriter() {
               try {
                 const data = JSON.parse(await readFile(path.join(projectsDir, file), 'utf8'));
                 const cover = coverForGalleryPage(data, grid);
-                const project = normalizeStandaloneProject(data);
                 pages.push({
                   slug,
                   title: String(data.title || slug),
-                  status: validateStatus(project.status, 'published'),
-                  standalone: project.layout === 'standalone',
+                  status: validateStatus(data.status, 'published'),
+                  standalone: data.layout === 'standalone',
                   ...cover,
                 });
               } catch {

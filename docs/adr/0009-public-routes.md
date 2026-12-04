@@ -8,7 +8,7 @@ Status: Accepted (2026-11-22, recorded from code comments)
 
 **Short profile links are bare pages.** `/ig`, `/instagram` (alias, so curious hits do not 404), `/github`, `/linkedin`, `/threads` and `/x` redirect home with Umami campaign parameters. They render without the layout or analytics so only the destination is tracked.
 
-**Routable projects.** In dev every modern project is routable so authors can open teasers and drafts; Standalone projects (Page type Standalone, registered in `src/lib/standalonePages.mjs`) never get a `/slug`; their row links to the hand-built page, and the build omits that page's output unless the owning project is Public (the legacy `image` status is read as Public + Standalone). In production only published projects route; a teaser card still appears on galleries but its page does not exist, the same non-discovery as a draft.
+**Routable projects.** In dev every modern project is routable so authors can open teasers and drafts; Standalone projects (Page type Standalone, registered in `src/lib/standalonePages.mjs`) never get a `/slug`; their row links to the hand-built page, and the build omits that page's output unless the owning project is Public. In production only published projects route; a teaser card still appears on galleries but its page does not exist, the same non-discovery as a draft.
 
 **Write-up share cards** render with the bundled Hanken Grotesk TTF through Fontconfig (macOS Pango otherwise defaults to Core Text).
 
