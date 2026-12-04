@@ -603,18 +603,18 @@
     .dev-block-drop-squeeze, .dev-block-drop-shift, .dev-block-drop-glide { transition: none; }
   }
 
-  html.is-block-drop-target .dev-section-drop-indicator {
+  html:is(.is-block-drop-target, .is-block-drop-landing) .dev-section-drop-indicator {
     margin-top: 0 !important;
     grid-template-rows: 0 auto 0;
     transition: margin-top 140ms ease-out;
   }
 
-  html.is-block-drop-target .dev-section-drop-indicator .dev-section-drop-indicator__body {
+  html:is(.is-block-drop-target, .is-block-drop-landing) .dev-section-drop-indicator .dev-section-drop-indicator__body {
     height: 0;
     opacity: 0;
   }
 
-  html.is-block-drop-target .dev-section-source-gap-indicator { display: none; }
+  html:is(.is-block-drop-target, .is-block-drop-landing) .dev-section-source-gap-indicator { display: none; }
 
   .is-dev-mode .project-columns__column:not(:has(> [data-dev-spacing-document]:not(:last-child))) {
     min-height: var(--space-group);

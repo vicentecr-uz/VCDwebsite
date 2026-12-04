@@ -14,6 +14,8 @@ const placeable = (type: string | undefined) => type === undefined || COLUMN_CHI
 const SQUEEZE = 'dev-block-drop-squeeze';
 const SHIFT = 'dev-block-drop-shift';
 const TARGET = 'is-block-drop-target';
+const LANDING = 'is-block-drop-landing';
+let landing = 0;
 const EASE_MS = 180;
 const GLIDE_MS = 240;
 const HOLD_REACH_PX = 96;
@@ -324,10 +326,19 @@ export function createBlockDropTracker() {
       if (!session || !drop || !preview) { this.stop(); return null; }
       const held = preview;
       const row = filled;
-      const settle = () => document.documentElement.classList.remove(TARGET);
+      landing += 1;
+      document.documentElement.classList.add(LANDING);
+      let settled = false;
+      const settle = () => {
+        if (settled) return;
+        settled = true;
+        landing -= 1;
+        if (!landing) document.documentElement.classList.remove(LANDING);
+      };
       const result = { drop, document: session.context.document, slot: held.slot, settle, cancel: () => { held.clear(); row?.clear(); settle(); } };
       end();
       removeSlot();
+      document.documentElement.classList.remove(TARGET);
       return result;
     },
     stop() {
