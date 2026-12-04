@@ -89,10 +89,25 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     animations.delete(slide);
   };
 
+  const readMedia = (slide: HTMLElement): StageMedia => {
+    const { stageMode, stageVideo = '', stageDelay } = slide.dataset;
+    return {
+      mode: (stageMode === 'video' || stageMode === 'sequence') && stageVideo ? stageMode : 'image',
+      video: stageVideo,
+      delay: clampStageDelay(stageDelay),
+    };
+  };
+
+  const keepsVideo = (slide: HTMLElement) => readMedia(slide).mode === 'video' && !reducedMotion.matches;
+
   const rest = (slide: HTMLElement) => {
     cancelAnimations(slide);
     slide.removeAttribute('data-leaving');
     slide.style.zIndex = '';
+    const video = slide.hasAttribute('data-active') ? null : slide.querySelector('video');
+    if (!video) return;
+    if (!keepsVideo(slide)) video.removeAttribute('data-visible');
+    else if (video.readyState > 0) video.currentTime = 0;
   };
 
   const columns = root.matches('.home-columns') ? root : root.querySelector<HTMLElement>('.home-columns');
@@ -263,21 +278,13 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     };
   };
 
-  const readMedia = (slide: HTMLElement): StageMedia => {
-    const { stageMode, stageVideo = '', stageDelay } = slide.dataset;
-    return {
-      mode: (stageMode === 'video' || stageMode === 'sequence') && stageVideo ? stageMode : 'image',
-      video: stageVideo,
-      delay: clampStageDelay(stageDelay),
-    };
-  };
-
   const stopVideos = () => {
     window.clearTimeout(videoTimer);
     videoTimer = 0;
     frame?.querySelectorAll<HTMLVideoElement>('video').forEach((video) => {
       video.pause();
-      video.removeAttribute('data-visible');
+      const slide = video.closest<HTMLElement>('[data-stage-slide]');
+      if (!slide || !(slide.hasAttribute('data-leaving') || keepsVideo(slide))) video.removeAttribute('data-visible');
     });
   };
 
