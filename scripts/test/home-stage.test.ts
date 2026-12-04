@@ -273,11 +273,14 @@ test('refresh re-reads the stage media of the active slide', async () => {
   const slide = root.querySelector<HTMLElement>('[data-stage-slide="tapico"]')!;
   slide.dataset.stageMode = 'video';
   slide.dataset.stageVideo = '/images/clip.mp4';
+  slide.dataset.stagePoster = '/images/clip.mp4.poster.webp';
   stage.refresh('tapico');
   const video = slide.querySelector('video')!;
   expect(video.getAttribute('src')).toBe('/images/clip.mp4');
   expect(video.muted && video.loop && video.hasAttribute('playsinline')).toBe(true);
   expect(video.parentElement?.hasAttribute('data-stage-inner')).toBe(true);
+  expect(video.poster).toContain('/images/clip.mp4.poster.webp');
+  expect(video.hasAttribute('data-visible')).toBe(true);
   slide.dataset.stageMode = 'image';
   stage.refresh('tapico');
   expect(slide.querySelector('video')?.hasAttribute('data-visible')).toBe(false);
@@ -314,6 +317,25 @@ test('an outgoing video covers its cover until the slide fades, and video mode k
   expect(video.hasAttribute('data-visible')).toBe(true);
   finishEnter('loader');
   expect(video.hasAttribute('data-visible')).toBe(true);
+});
+
+test('a browser that forces video fullscreen falls back to covers for the session', () => {
+  const { win, root } = fixture();
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: win.sessionStorage });
+  cleanups.push(() => Reflect.deleteProperty(globalThis, 'sessionStorage'));
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  const slide = root.querySelector<HTMLElement>('[data-stage-slide="tapico"]')!;
+  slide.dataset.stageMode = 'video';
+  slide.dataset.stageVideo = '/images/clip.mp4';
+  stage.refresh('tapico');
+  const video = slide.querySelector('video')!;
+  expect(video.disablePictureInPicture && video.disableRemotePlayback).toBe(true);
+  video.dispatchEvent(new win.Event('webkitbeginfullscreen'));
+  expect(slide.querySelector('video')).toBeNull();
+  expect(win.sessionStorage.getItem('vcd:stage-inline-video-blocked')).toBe('1');
+  stage.refresh('tapico');
+  expect(slide.querySelector('video')).toBeNull();
 });
 
 test('the bio opens from its hash with the collapsed pane inert, and toggles back', () => {

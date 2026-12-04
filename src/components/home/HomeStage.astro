@@ -1,7 +1,7 @@
 ---
 import type { SiteIndexEntry } from '../../lib/siteIndex';
 import type { ImageVariants, ImageViewport } from '../../lib/responsiveImage';
-import { projectImage, projectImageTier } from '../../lib/images';
+import { projectImage, projectImageTier, projectVideoPoster } from '../../lib/images';
 import { isPlaceholderCoverSrc } from '../../lib/placeholderCover.mjs';
 import { normalizeImageVariants, responsiveImageStyle } from '../../lib/responsiveImage';
 import { hasCropVariants, imageSourceDims, joinMediaStyles, listingCoverDevEditAttrs } from '../../lib/projectImageFrame';
@@ -56,6 +56,7 @@ const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
       : undefined,
     mode: listing.stage?.mode ?? 'image',
     video: listing.stage?.video ? videoSrc(listing.stage.video) : undefined,
+    poster: listing.stage?.video ? projectVideoPoster(listing.stage.video) : undefined,
     delay: listing.stage?.delay,
   };
 });
@@ -72,6 +73,7 @@ const initial = slides.find((slide) => slide.cover) ?? slides[0];
           data-stage-kind={slide.cover ? 'cover' : 'specimen'}
           data-stage-mode={slide.mode}
           data-stage-video={slide.video}
+          data-stage-poster={slide.poster}
           data-stage-delay={slide.delay}
           data-stage-ratio={JSON.stringify(slide.slideRatios)}
           style={homeStageRatioVars(slide.slideRatios).map((entry) => entry.join(':')).join(';')}
