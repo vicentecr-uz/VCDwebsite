@@ -2228,6 +2228,7 @@ h3.project-section-title {
   font-weight: var(--text-caption-weight);
   letter-spacing: var(--text-caption-tracking);
   line-height: var(--text-caption-leading);
+  text-wrap: pretty;
   text-align: left;
   color: #fff;
   text-shadow: 0 1px 20px rgba(0, 0, 0, 0.31);
