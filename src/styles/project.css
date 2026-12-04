@@ -1747,7 +1747,7 @@ h3.project-section-title {
 }
 
 @media (min-width: 56em) {
-  html:not(.is-dev-mode) [data-site-page='case-study']:has([data-rail-block='projectContributions']) .project-page__main .project-details {
+  html:not(.is-dev-mode) [data-site-page='case-study']:has([data-rail-block='projectContributions']:not([data-rail-empty])) .project-page__main :is(.project-details, .project-divider:has(+ .project-details)) {
     display: none;
   }
 }
@@ -1789,16 +1789,11 @@ h3.project-section-title {
 .project-details__title { min-height: 1lh; }
 .project-details__label { color: var(--sys-color-on-srf-container-low-subtle); min-width: 0; overflow-wrap: anywhere; }
 .project-details__value { margin: 0; color: var(--sys-color-on-srf); min-width: 0; overflow-wrap: anywhere; }
-.project-details__add,
 .project-details__actions { display: none; }
-.project-details__add { font: inherit; font-size: 0.8125rem; color: var(--sys-color-on-srf-variant); padding: 0.5rem; cursor: pointer; margin-top: var(--space-unit); }
 .project-details__actions { position: absolute; inset-inline-end: calc(100% + 4px); top: 0; z-index: 3; opacity: 0; }
 /* Bridge above the block drag bridge (z2) so entering the gutter keeps the row hovered. */
 .is-dev-mode .project-details__row::before { content: ''; position: absolute; inset-block: 0; inset-inline-end: 100%; width: 40px; z-index: 3; }
-.project-details__add:focus-visible,
 .project-details__actions:focus-visible { outline: 2px solid var(--sys-color-on-srf); outline-offset: 2px; }
-.project-details__add:disabled { opacity: 0.4; cursor: default; }
-.is-dev-mode .project-details__add,
 .is-dev-mode .project-details__actions { display: inline-flex; }
 .is-dev-mode .project-details__row:hover .project-details__actions,
 .is-dev-mode .project-details__row:focus-within .project-details__actions { opacity: 1; }
@@ -1815,6 +1810,51 @@ h3.project-section-title {
   .is-dev-mode .project-details__label { padding-inline-end: 44px; }
   .project-details__value { margin-top: 0.25em; }
 }
+
+.project-details__row { --details-seam-offset: calc(var(--space-unit) / -2); }
+.project-details__row:last-child { --details-seam-offset: 0px; }
+
+.details-seam { display: none; }
+.is-dev-mode .details-seam {
+  display: block;
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--details-seam-offset, 0px);
+  z-index: 4;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  translate: 0 50%;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.is-dev-mode .details-seam::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--sys-color-on-srf);
+  translate: 0 -50%;
+}
+.details-seam__plus {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--sys-color-on-srf);
+  color: var(--sys-color-srf);
+  translate: -50% -50%;
+}
+.is-dev-mode .details-seam:is(:hover, :focus-visible) { opacity: 1; }
+.details-seam:focus-visible { outline: none; }
 
 .project-body-text p {
   margin: 0;
