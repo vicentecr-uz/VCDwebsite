@@ -52,6 +52,10 @@
   border-color: var(--site-image-outline-dark);
 }
 
+.site-shell .project-page__main [data-image-outline='true'] :is(.project-crop-clip, .project-image-grid__frame):not(.project-media--placeholder *) {
+  background: linear-gradient(var(--project-image-background, transparent), var(--project-image-background, transparent)) var(--sys-color-srf);
+}
+
 .site-shell .project-page__main [data-image-rounded] :is(.project-crop-clip, .project-image-grid__frame) {
   border-radius: 0px;
   corner-shape: var(--squircle-shape);

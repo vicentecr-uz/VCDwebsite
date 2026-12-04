@@ -335,6 +335,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
     </div>
 
     {showDevTools && <script is:inline type="module" src="/src/scripts/fontRevealPrototype.ts"></script>}
+    {showDevTools && <script is:inline type="module" src="/src/scripts/devOutlineTuner.ts"></script>}
 
     {(showDevTools || mediaFeatures.lightbox) && <ImageLightbox />}
 
