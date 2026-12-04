@@ -42,8 +42,7 @@ const detailSectionIndex = sections.findIndex((section) => section.type === 'pro
 const detailRows = detailSectionIndex >= 0 ? sections[detailSectionIndex]?.rows : undefined;
 const details = (Array.isArray(detailRows) ? detailRows as Array<{ label?: string; value?: string }> : [])
   .map((row, index) => ({ label: row?.label ?? '', value: row?.value ?? '', index }))
-  .filter((row): row is { label: string; value: string; index: number } => Boolean(row.label && row.value))
-  .slice(0, 4);
+  .filter((row): row is { label: string; value: string; index: number } => Boolean(row.label && row.value));
 
 const listingCover = Object.values(project.listings ?? {})
   .map((listing) => listing?.image)

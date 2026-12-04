@@ -3761,8 +3761,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const documentKey = root.dataset.devSpacingDocument || '';
       const rows = readProjectDetailsRows(root)
         .map((row, index) => ({ ...row, index }))
-        .filter((row) => Boolean(row.label || row.value))
-        .slice(0, 4);
+        .filter((row) => Boolean(row.label || row.value));
       detachSectionStates(rail);
       rail.replaceChildren(...rows.map((row) => {
         const item = document.createElement('div');

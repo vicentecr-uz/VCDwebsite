@@ -1729,6 +1729,12 @@ h3.project-section-title {
   margin-inline-start: var(--space-unit);
 }
 
+@media (min-width: 56em) {
+  html:not(.is-dev-mode) [data-site-page='case-study']:has([data-rail-block='projectContributions']) .project-page__main .project-details {
+    display: none;
+  }
+}
+
 .project-details {
   /* Keep block controls at the heading; row controls own the gutter below. */
   --dev-section-anchor-y: calc(var(--text-body-size) * var(--text-body-leading) / 2);

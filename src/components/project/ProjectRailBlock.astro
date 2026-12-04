@@ -42,6 +42,7 @@ const empty = (type === 'projectContributions' && context.details.length === 0)
   {...(spacingDevAttrs(documentKey, sectionPath, spacing, { contentId }) ?? {})}
   data-dev-section-deletable={editable && documentKey ? type : undefined}
   data-rail-empty={empty ? '' : undefined}
+  data-rail-block={type}
 >
   {type === 'projectTitle' && (
     <Fragment>
@@ -55,7 +56,7 @@ const empty = (type === 'projectContributions' && context.details.length === 0)
   {type === 'projectContributions' && (
     <dl
       class="project-rail__details"
-      data-project-rail-details={editableDetails ? context.documentKey : undefined}
+      data-project-rail-details={editable && context.documentKey ? context.documentKey : undefined}
     >
       {context.details.map((row) => (
         <div class="project-rail__detail">
