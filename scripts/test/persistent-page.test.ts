@@ -1,7 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
-import { persistentPageParts, sitePageKind, swapPageContent, supportsPersistentPage } from '../../src/lib/persistentPageSwap';
+import { hoistBodyStylesheets, persistentPageParts, sitePageKind, swapPageContent, supportsPersistentPage } from '../../src/lib/persistentPageSwap';
+import { moveStylesheetsAfterVeil } from '../veil-first-stylesheets.mjs';
 import { afterSiteTransition, createPageScope, onPageLoad, pageSetupPending } from '../../src/lib/pageLifecycle';
 
 const windows: Window[] = [];
@@ -29,7 +30,7 @@ function installNavigation(doc: any, win: Window, hooks: Record<string, unknown>
   const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.replace(/^import .*;$/gm, '').replace('export function', 'function'));
   const scope: Record<string, unknown> = {
     document: doc, CustomEvent: win.CustomEvent,
-    persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent,
+    hoistBodyStylesheets, persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent,
     swapFunctions: { deselectScripts() {}, swapRootAttributes() {}, swapHeadElements() {} },
     setIntroFoldOffsets() {}, siteMotionEnabled: () => true, prepareSiteTransition: async () => ({ arrive() {}, finish() {} }),
     hooks, ...overrides,
@@ -235,6 +236,29 @@ test('a fast fetch waiting on the cover is released when a newer navigation kill
   expect(overlay.dataset.loading).toBeUndefined();
   current!.finish(); await second;
   expect(overlay.dataset.loading).toBe('true');
+});
+
+test('the build moves head stylesheets to just after the veil so the veil paints first', () => {
+  const page = '<!DOCTYPE html><html><head><style>#transition-overlay{}</style><link rel="stylesheet" href="/a.css"><title>x</title><link rel="stylesheet" href="/b.css"><link rel="icon" href="/i.svg"></head><body><div id="transition-overlay"><div><svg></svg></div></div><main>x</main></body></html>';
+  expect(moveStylesheetsAfterVeil(page)).toBe('<!DOCTYPE html><html><head><style>#transition-overlay{}</style><title>x</title><link rel="icon" href="/i.svg"></head><body><div id="transition-overlay"><div><svg></svg></div></div><link rel="stylesheet" href="/a.css"><link rel="stylesheet" href="/b.css"><main>x</main></body></html>');
+  const veilless = '<html><head><link rel="stylesheet" href="/a.css"></head><body><main>x</main></body></html>';
+  expect(moveStylesheetsAfterVeil(veilless)).toBe(veilless);
+});
+
+test('body stylesheets already on the page stay attached; new ones go through the head and preload', () => {
+  const win = fixture(); const doc = win.document;
+  const links = (...hrefs: string[]) => hrefs.map((href) => `<link rel="stylesheet" href="${href}">`).join('');
+  doc.write(html('About').replace('<div id="transition-overlay"></div>', `<div id="transition-overlay"></div>${links('/shared.css', '/about.css')}`));
+  doc.head.innerHTML = links('/visited.css');
+  const shared = doc.querySelector('body > link[href="/shared.css"]');
+  const incoming = new win.DOMParser().parseFromString(html('Home').replace('<div id="transition-overlay"></div>', `<div id="transition-overlay"></div>${links('/shared.css', '/home.css', '/visited.css')}`), 'text/html');
+  void hoistBodyStylesheets(incoming as any);
+  expect([...incoming.body.querySelectorAll('link')].map((link) => link.getAttribute('href'))).toEqual(['/shared.css']);
+  expect([...incoming.head.querySelectorAll('link')].map((link) => link.getAttribute('href'))).toEqual(['/home.css', '/visited.css']);
+  expect([...doc.head.querySelectorAll('link[rel=preload]')].map((link) => link.getAttribute('href'))).toEqual(['/home.css']);
+  swapPageContent(doc as any, incoming as any);
+  expect(shared?.isConnected).toBe(true);
+  expect([...doc.body.querySelectorAll('link')]).toEqual([shared as any]);
 });
 
 test('annotation editor styles survive the native head swap', () => {

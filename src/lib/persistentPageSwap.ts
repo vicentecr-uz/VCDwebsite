@@ -41,6 +41,23 @@ function syncDocumentationSidebar(current: Element, incoming: Element) {
   }
 }
 
+export function hoistBodyStylesheets(incoming: Document) {
+  const loads: Promise<unknown>[] = [];
+  for (const link of incoming.querySelectorAll('body > link[rel=stylesheet]')) {
+    const href = link.getAttribute('href');
+    if (!href || document.querySelector(`body > link[rel=stylesheet][href="${href}"]`)) continue;
+    incoming.head.append(link);
+    if (document.querySelector(`head > link[rel=stylesheet][href="${href}"]`)) continue;
+    const preload = Object.assign(document.createElement('link'), { rel: 'preload', as: 'style', href });
+    loads.push(new Promise((resolve) => {
+      preload.addEventListener('load', resolve, { once: true });
+      preload.addEventListener('error', resolve, { once: true });
+      document.head.append(preload);
+    }));
+  }
+  return loads.length ? Promise.all(loads) : undefined;
+}
+
 export function sitePageKind(doc: Document) {
   return doc.querySelector<HTMLElement>('#site-wrapper > [data-page-shell][data-site-page]')?.dataset.sitePage;
 }
@@ -77,6 +94,10 @@ export function swapPageContent(current: Document, incoming: Document) {
   for (const [property, value] of timing) if (value) old.wrapper.style.setProperty(property, value);
   copyAttributes(old.page, next.page);
   const bodyRetained = new Map<Element, Element>([[old.wrapper, next.wrapper], [old.overlay, next.overlay]]);
+  for (const link of current.body.querySelectorAll(':scope > link[rel=stylesheet]')) {
+    const match = incoming.body.querySelector(`:scope > link[rel=stylesheet][href="${link.getAttribute('href')}"]`);
+    if (match) bodyRetained.set(link, match);
+  }
   replaceAround(current.body, incoming.body, bodyRetained);
   replaceAround(old.wrapper, next.wrapper, new Map([[old.page, next.page]]));
   const pageRetained = new Map<Element, Element>();

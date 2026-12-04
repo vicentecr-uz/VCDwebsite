@@ -1,6 +1,6 @@
 import { swapFunctions } from 'astro:transitions/client';
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from 'astro:transitions/client';
-import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../lib/persistentPageSwap';
+import { hoistBodyStylesheets, persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../lib/persistentPageSwap';
 import { setIntroFoldOffsets } from '../lib/safeVh';
 import { prepareSiteTransition, siteMotionEnabled } from './siteTransitions';
 
@@ -86,6 +86,11 @@ export function installPersistentNavigation(hooks: Hooks) {
         if (redirected) event.preventDefault();
         const fullDocument = redirected || (event.newDocument !== document && !event.newDocument.querySelector('[name="astro-view-transitions-enabled"]'));
         if (event.defaultPrevented && !fullDocument) return;
+        const stylesheets = fullDocument ? undefined : hoistBodyStylesheets(event.newDocument);
+        if (stylesheets) {
+          await stylesheets;
+          if (event.signal.aborted) return;
+        }
         if (!event.newDocument.querySelector('.site-header-slot')) {
           preserveTitleMotion = false;
           announceTitle(undefined, false);

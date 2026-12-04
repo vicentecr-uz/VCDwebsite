@@ -88,6 +88,7 @@ import { isVideoSrc } from './src/lib/imageUpload.mjs';
 import { isPlaceholderSrc } from './src/lib/projectImageFrame';
 import { imageDescriptionsDevWriter } from './scripts/dev-image-descriptions.mjs';
 import { devInspectors, lapseInstalled } from './scripts/dev-inspectors.mjs';
+import { veilFirstStylesheets } from './scripts/veil-first-stylesheets.mjs';
 
 const isSafePathPart = (part) => (
   (typeof part === 'string' || typeof part === 'number') &&
@@ -2840,6 +2841,7 @@ export default defineConfig({
     mediaCollectorIntegration(),
     devInspectors(),
     isolatedViteCommandCache(),
+    veilFirstStylesheets(),
   ],
   server: {
     host: true,
