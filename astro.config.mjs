@@ -79,7 +79,7 @@ import { componentNotesDevApi } from './scripts/dev-component-notes.mjs';
 import { debugRecordDevApi } from './scripts/dev-debug-record.mjs';
 import { createSectionRestoreStore } from './scripts/dev-section-restore.mjs';
 import { isSafeContentPath, resolveContentTarget } from './src/lib/devContentTarget.mjs';
-import { projectListError } from './src/lib/projectLists.mjs';
+import { buildProjectListSection, projectListError, supportsProjectList } from './src/lib/projectLists.mjs';
 import { normalizeImageBackground } from './src/lib/imageBackground.mjs';
 import { imageAppearanceChangeError } from './src/lib/imageAppearance.mjs';
 import { isVideoSrc } from './src/lib/imageUpload.mjs';
@@ -1679,6 +1679,7 @@ const INSERTABLE_SECTION_TYPES = new Set([
   'quote',
   'sidenotes',
   'award',
+  'projectList',
   'image',
   'imageGrid',
   'imageCarousel',
@@ -2405,6 +2406,12 @@ export function contentSectionDevWriter() {
               rows: [{ label: 'Role', value: '' }],
               spacing: insertSpacing,
             };
+          } else if (type === 'projectList') {
+            if (!supportsProjectList(documentKey)) {
+              send(400, { error: 'Project lists are available only on Home.' });
+              return;
+            }
+            section = buildProjectListSection(`projects-${Date.now().toString(36)}`, insertSpacing);
           } else if (type === 'award') {
             const id = `award-${Date.now().toString(36)}`;
             section = {

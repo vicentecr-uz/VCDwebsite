@@ -337,3 +337,38 @@ test('project list membership saves in the batch: hide keeps the listing, add se
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('the gap menu inserts an empty Project list with a fresh id on Home only', async () => {
+  const previous = process.cwd();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-project-list-insert-'));
+  const pages = path.join(root, 'src/content/pages');
+  await mkdir(pages, { recursive: true });
+  const homeFile = path.join(pages, 'home-index.json');
+  const aboutFile = path.join(pages, 'about.json');
+  await writeFile(homeFile, JSON.stringify({ sections: [{ type: 'projectList', id: 'physical', title: 'Physical', grid: 'home' }] }));
+  await writeFile(aboutFile, JSON.stringify({ sections: [] }));
+  process.chdir(root);
+  try {
+    const section = writer('content-section-dev-writer');
+    const inserted = response();
+    await section(request({ document: 'home-index', index: 1, type: 'projectList', spacing: 'group' }), inserted, () => {});
+    assert.equal((await inserted.done).status, 200);
+    const saved = JSON.parse(await readFile(homeFile, 'utf8')).sections[1];
+    assert.match(saved.id, /^projects-/);
+    assert.deepEqual({ ...saved, id: undefined }, { type: 'projectList', id: undefined, title: 'Projects', grid: 'home', projects: [], spacing: 'group' });
+
+    const rejected = response();
+    await section(request({ document: 'about', index: 0, type: 'projectList' }), rejected, () => {});
+    assert.equal((await rejected.done).status, 400);
+    assert.deepEqual(JSON.parse(await readFile(aboutFile, 'utf8')).sections, []);
+  } finally {
+    process.chdir(previous);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('the gap menu markup offers Project list only through the Home gate', async () => {
+  const editor = await readFile(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
+  assert.match(editor, /supportsProjectList\(docKey\)[\s\S]{0,200}data-dev-section-type="projectList">Project list/);
+  assert.match(editor, /\$\{projectListMenuItem\}/);
+});
