@@ -6,6 +6,11 @@ assert.deepEqual(validateDevPanelState('rail-reveal', { stagger: 0, duration: 12
 for (const bad of [{ stagger: 121, duration: 400 }, { stagger: 35, duration: 99 }, { stagger: '35', duration: 400 }, { stagger: NaN, duration: 400 }, { stagger: 35 }, { stagger: 35, duration: 400, extra: 1 }, null, []]) {
   assert.throws(() => validateDevPanelState('rail-reveal', bad), /Invalid/);
 }
+assert.deepEqual(validateDevPanelState('404-physics', { bounce: 0.9, drag: 0 }), { bounce: 0.9, drag: 0 });
+assert.deepEqual(DEV_PANELS['404-physics'], { file: 'src/lib/pileTuning.json', bounds: { bounce: [0, 0.9], drag: [0, 4] } });
+for (const bad of [{ bounce: 0.91, drag: 1 }, { bounce: -0.1, drag: 1 }, { bounce: 0.5, drag: 4.1 }, { bounce: 0.5 }, { bounce: '0.5', drag: 1 }]) {
+  assert.throws(() => validateDevPanelState('404-physics', bad), /Invalid/);
+}
 assert.throws(() => validateDevPanelState('nope', {}), /Unknown/);
 assert.throws(() => validateDevPanelState('__proto__', {}), /Unknown/);
 

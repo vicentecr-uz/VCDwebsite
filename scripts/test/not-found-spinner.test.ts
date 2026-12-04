@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { AURA_RADIUS, FLOOR, TIMING, FLOOR_DROP, SPOKE, auraAlpha, mountNotFoundSpinner } from '../../src/lib/notFoundSpinner';
+import tuning from '../../src/lib/pileTuning.json';
 import { PHYSICS, simulate, segmentGap } from '../../src/lib/pileSim';
 
 const HALF = (SPOKE.length - SPOKE.width) / 2;
@@ -137,4 +138,30 @@ test('home reveals by fade and rise with the rail duration and no blur', () => {
   expect(src).not.toMatch(/blur/);
   expect(src).toContain("EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'");
   expect(TIMING.homeWithin).toBe(3000);
+});
+
+const bounces = (bodies: ReturnType<typeof simulate>['bodies']) =>
+  bodies.reduce((n, b) => n + b.samples.filter((s, i, a) => i > 1 && a[i - 1].y - a[i - 2].y > 0 && s.y - a[i - 1].y < 0).length, 0);
+
+test('pileSim defaults come from pileTuning.json', () => {
+  expect(PHYSICS.restitution).toBe(tuning.bounce);
+  expect(PHYSICS.restDamping).toEqual({ linear: 0.5 * tuning.drag, angular: 2 * tuning.drag });
+  expect(simulate(5)).toEqual(simulate(5, { bounce: tuning.bounce, drag: tuning.drag }));
+});
+
+test('overrides change the outcome and stay deterministic', () => {
+  const o = { bounce: 0.8, drag: 2 };
+  expect(simulate(3, o)).toEqual(simulate(3, o));
+  expect(simulate(3, o)).not.toEqual(simulate(3));
+  expect(simulate(3, { bounce: 0.2 })).not.toEqual(simulate(3, { bounce: 0.8 }));
+});
+
+test('a higher bounce yields more bounces on average', () => {
+  const mean = (bounce: number) => seeds.slice(0, 30).reduce((n, s) => n + bounces(simulate(s, { bounce }).bodies), 0) / 30;
+  expect(mean(0.8)).toBeGreaterThan(mean(0.2));
+});
+
+test('the dev panel is mounted only in dev and replays through the spinner', () => {
+  expect(readFileSync('src/components/NotFoundSpinner.astro', 'utf8')).toContain('{import.meta.env.DEV && <DevPileTuning />}');
+  expect(readFileSync('src/components/dev/DevPileTuning.astro', 'utf8')).toContain("'404-physics'");
 });

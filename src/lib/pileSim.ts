@@ -1,3 +1,5 @@
+import tuning from './pileTuning.json';
+
 export const SPOKE = { length: 5.4696, width: 2.5 };
 export const FLOOR_DROP = 30;
 export const FLOOR = 24 + FLOOR_DROP;
@@ -6,14 +8,14 @@ export const SAG = { y: 0.8, r: -4 };
 export const PHYSICS = {
   g: 420,
   dt: 1 / 240,
-  restitution: 0.55,
+  restitution: tuning.bounce,
   restitutionThreshold: 16,
   friction: 0.6,
   iterations: 8,
   baumgarte: 0.2,
   slop: 0.02,
   maxPush: 30,
-  restDamping: { linear: 0.5, angular: 2 },
+  restDamping: { linear: 0.5 * tuning.drag, angular: 2 * tuning.drag },
   sleepLinear: 6,
   sleepAngular: 0.6,
   sleepFor: 0.15,
@@ -102,8 +104,10 @@ export function segmentGap(a: readonly number[], b: readonly number[]) {
   return d - 2 * R;
 }
 
-export function simulate(seed: number): Trajectory {
-  const { g, dt, restitution, restitutionThreshold, friction, iterations, baumgarte, slop, maxPush } = PHYSICS;
+export function simulate(seed: number, { bounce = tuning.bounce, drag = tuning.drag }: { bounce?: number; drag?: number } = {}): Trajectory {
+  const restitution = bounce;
+  const damping = { linear: 0.5 * drag, angular: 2 * drag };
+  const { g, dt, restitutionThreshold, friction, iterations, baumgarte, slop, maxPush } = PHYSICS;
   const random = mulberry32(seed);
   const between = (min: number, max: number) => min + random() * (max - min);
   const stat: Body = { x: 0, y: 0, a: 0, vx: 0, vy: 0, w: 0, im: 0, ii: 0 };
@@ -238,9 +242,9 @@ export function simulate(seed: number): Trajectory {
     for (const b of list) {
       if (!b.im) continue;
       if (touching.has(b)) {
-        b.vx /= 1 + PHYSICS.restDamping.linear * dt;
-        b.vy /= 1 + PHYSICS.restDamping.linear * dt;
-        b.w /= 1 + PHYSICS.restDamping.angular * dt;
+        b.vx /= 1 + damping.linear * dt;
+        b.vy /= 1 + damping.linear * dt;
+        b.w /= 1 + damping.angular * dt;
       }
       b.x += b.vx * dt;
       b.y += b.vy * dt;

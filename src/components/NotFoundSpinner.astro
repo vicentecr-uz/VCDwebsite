@@ -1,6 +1,7 @@
 ---
 import spinnerMarkup from './ui/LoadingSpinner.svg?raw';
 import WriteupBacklink from './WriteupBacklink.astro';
+import DevPileTuning from './dev/DevPileTuning.astro';
 
 const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-spinner not-found-spinner__svg"');
 ---
@@ -14,6 +15,8 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
     </div>
   </div>
 </div>
+
+{import.meta.env.DEV && <DevPileTuning />}
 
 <style>
   .not-found-spinner {
@@ -76,15 +79,24 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
   onPageLoad(() => {
     const root = document.querySelector<HTMLElement>('[data-not-found-spinner]');
     if (!root) return;
-    const spinner = mountNotFoundSpinner(root);
+    let spinner = mountNotFoundSpinner(root);
+    const begin = () => spinner.start();
     const overlay = document.getElementById('transition-overlay');
     if (!overlay || overlay.dataset.vcdInitialReveal === 'complete') {
-      spinner.start();
+      begin();
     } else {
-      window.addEventListener('vcd:initial-reveal-complete', spinner.start, { once: true });
+      window.addEventListener('vcd:initial-reveal-complete', begin, { once: true });
     }
+    // Dev tuning panel: re-run the whole sequence with a fresh seed and the panel's values.
+    const replay = ((event: CustomEvent<{ bounce: number; drag: number }>) => {
+      spinner.cleanup();
+      spinner = mountNotFoundSpinner(root, event.detail);
+      spinner.start();
+    }) as EventListener;
+    if (import.meta.env.DEV) window.addEventListener('vcd:not-found-replay', replay);
     return () => {
-      window.removeEventListener('vcd:initial-reveal-complete', spinner.start);
+      window.removeEventListener('vcd:initial-reveal-complete', begin);
+      window.removeEventListener('vcd:not-found-replay', replay);
       spinner.cleanup();
     };
   });
