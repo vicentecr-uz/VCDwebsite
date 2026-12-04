@@ -87,7 +87,6 @@ const markup = spinnerMarkup.replace('class="loading-spinner"', 'class="loading-
     } else {
       window.addEventListener('vcd:initial-reveal-complete', begin, { once: true });
     }
-    // Dev tuning panel: re-run the whole sequence with a fresh seed and the panel's values.
     const replay = ((event: CustomEvent<{ bounce: number; drag: number }>) => {
       spinner.cleanup();
       spinner = mountNotFoundSpinner(root, event.detail);

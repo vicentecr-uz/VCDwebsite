@@ -67,7 +67,6 @@ import tuning from '../../lib/pileTuning.json';
     };
     const fail = (error: unknown) => toast(error instanceof Error ? error.message : 'Could not save.', 'warning');
 
-    // The server-rendered values are the saved file at request time; re-read it so a reopened tab never shows a stale import.
     fetch(`/api/dev-panel-state?key=${KEY}`).then((response) => response.ok ? response.json() : null).then((state: Tuning | null) => {
       if (!state || scope.signal.aborted || JSON.stringify(current) !== JSON.stringify(saved)) return;
       saved = state;
@@ -106,7 +105,6 @@ import tuning from '../../lib/pileTuning.json';
     });
 
     registerHistoryScope(overlay, history, { signal: scope.signal });
-    // Edit mode routes undo/redo through devHistory; outside it the panel handles the shortcut itself.
     scope.listen(document, 'keydown', (event) => {
       const e = event as KeyboardEvent;
       if (e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z') return;
@@ -120,7 +118,6 @@ import tuning from '../../lib/pileTuning.json';
       setDismissed(true);
       toast('Dev panel dismissed', 'info', { label: 'Undo', run: () => { setDismissed(false); overlay.hidden = false; } });
     }) as EventListener);
-    // Dismissal is sticky across navigations, reloads and tabs.
     overlay.hidden = isDismissed();
     scope.listen(window, 'storage', ((event: StorageEvent) => {
       if (event.key === DISMISSED) overlay.hidden = isDismissed();
