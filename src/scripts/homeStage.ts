@@ -30,6 +30,7 @@ const HOVER_INTENT_MS = 80;
 const HOVER_GROUP_MS = 300;
 const TOUCH_HOVER_MS = 50;
 const SCROLL_HOVER_MS = 120;
+const INLINE_VIDEO_BLOCKED_KEY = 'vcd:stage-inline-video-blocked';
 const FOCUS_HANDOFF_PX = 16;
 const FOCUS_HYSTERESIS_PX = 8;
 const SCROLL_END_MS = 150;
@@ -84,6 +85,9 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   let spring: CushionState = { y: 0, v: 0 };
   let springFrame = 0;
   let springAt = 0;
+  let inlineVideoBlocked = (() => {
+    try { return sessionStorage.getItem(INLINE_VIDEO_BLOCKED_KEY) === '1'; } catch { return false; }
+  })();
 
   const cancelAnimations = (slide: HTMLElement) => {
     animations.get(slide)?.forEach((animation) => animation.cancel());
@@ -93,7 +97,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   const readMedia = (slide: HTMLElement): StageMedia => {
     const { stageMode, stageVideo = '', stageDelay } = slide.dataset;
     return {
-      mode: (stageMode === 'video' || stageMode === 'sequence') && stageVideo ? stageMode : 'image',
+      mode: (stageMode === 'video' || stageMode === 'sequence') && stageVideo && !inlineVideoBlocked ? stageMode : 'image',
       video: stageVideo,
       delay: clampStageDelay(stageDelay),
     };
@@ -310,6 +314,14 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       created.preload = 'metadata';
       created.setAttribute('muted', '');
       created.setAttribute('playsinline', '');
+      created.disablePictureInPicture = true;
+      created.disableRemotePlayback = true;
+      scope.listen(created, 'webkitbeginfullscreen', () => {
+        inlineVideoBlocked = true;
+        try { sessionStorage.setItem(INLINE_VIDEO_BLOCKED_KEY, '1'); } catch {}
+        (created as HTMLVideoElement & { webkitExitFullscreen?: () => void }).webkitExitFullscreen?.();
+        frame?.querySelectorAll('video').forEach((stale) => { stale.pause(); stale.remove(); });
+      });
       scope.listen(created, 'playing', () => {
         if (shownSlug === slug && !created.paused) created.dataset.visible = 'true';
       });
