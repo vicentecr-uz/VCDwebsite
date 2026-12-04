@@ -149,7 +149,7 @@
 }
 
 .home-bio__toggle:focus-visible {
-  color: var(--sys-color-on-srf);
+  color: var(--sys-color-on-srf-subtle);
 }
 
 .home-bio__toggle:active {
@@ -158,7 +158,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .home-bio__toggle:hover {
-    color: var(--sys-color-on-srf);
+    color: var(--sys-color-on-srf-subtle);
   }
 }
 
