@@ -116,10 +116,10 @@ test('the floor line is invisible by default and no per-pill shadows remain', ()
   expect(readFileSync('src/lib/notFoundSpinner.ts', 'utf8')).not.toMatch(/shadow/i);
 });
 
-test('the floor line uses the faint token and the home link sits two space units above the stage', () => {
+test('the floor line uses the faint token and the home link sits two space units above the floor line', () => {
   const css = readFileSync('src/components/NotFoundSpinner.astro', 'utf8');
   expect(css).toMatch(/__floor \{[^}]*background: var\(--sys-color-on-srf-faint\)/);
-  expect(css).toMatch(/__home \{[^}]*bottom: calc\(100% \+ var\(--space-unit\) \* 2\)/);
+  expect(css).toMatch(/__home \{[^}]*bottom: calc\(var\(--space-unit\) \* 2 - var\(--floor-drop\)\)/);
 });
 
 test('the floor line spans the viewport and the stage clips horizontally only', () => {
