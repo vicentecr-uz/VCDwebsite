@@ -273,6 +273,7 @@ test('refresh re-reads the stage media of the active slide', async () => {
   const slide = root.querySelector<HTMLElement>('[data-stage-slide="tapico"]')!;
   slide.dataset.stageMode = 'video';
   slide.dataset.stageVideo = '/images/clip.mp4';
+  slide.dataset.stagePoster = '/images/clip.mp4.poster.webp';
   stage.refresh('tapico');
   const video = slide.querySelector('video')!;
   expect(video.getAttribute('src')).toBe('/images/clip.mp4');
