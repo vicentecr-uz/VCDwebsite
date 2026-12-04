@@ -372,6 +372,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       return;
     }
     if (lockedRow === row) return;
+    rail?.removeAttribute('data-hover-suspended');
     if (now - lastTouchAt < TOUCH_HOVER_MS || now - lastScrollAt < SCROLL_HOVER_MS) return;
     clearHoverIntent();
     const slug = row.dataset.siteRow;
@@ -388,7 +389,10 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   };
 
   const leaveRow = (row: HTMLElement) => {
-    if (lockedRow === row) lockedRow = null;
+    if (lockedRow === row) {
+      lockedRow = null;
+      rail?.removeAttribute('data-hover-suspended');
+    }
     clearHoverIntent();
     hoverGroupUntil = performance.now() + HOVER_GROUP_MS;
   };
@@ -525,6 +529,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     clearHoverIntent();
     hoverLockUntil = performance.now() + LAYOUT_SHIFT_LOCK_MS;
     lockedRow = null;
+    rail?.setAttribute('data-hover-suspended', '');
   });
 
   scope.listen(rail, 'pointerover', (event) => {
@@ -539,6 +544,8 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   scope.listen(rail, 'pointerleave', () => {
     if (hoveredRow) leaveRow(hoveredRow);
     hoveredRow = null;
+    lockedRow = null;
+    rail?.removeAttribute('data-hover-suspended');
     pointerInRail = false;
     restartAutoAdvance();
   });

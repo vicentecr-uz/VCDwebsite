@@ -212,9 +212,14 @@ test('mouse hover waits for intent, then regroups instantly, and yields while th
   const bio = root.querySelector<HTMLElement>('[data-home-bio]')!;
   cleanups.push(mountHomeBio(bio));
   bio.querySelector<HTMLElement>('[data-bio-toggle]')!.dispatchEvent(new win.Event('click', { bubbles: true }) as never);
+  const rail = root.querySelector<HTMLElement>('[data-site-rail-body]')!;
+  expect(rail.hasAttribute('data-hover-suspended')).toBe(true);
   over(0);
   await wait(110);
   expect(stage.activeSlug).toBe('loader');
+  expect(rail.hasAttribute('data-hover-suspended')).toBe(true);
+  over(1);
+  expect(rail.hasAttribute('data-hover-suspended')).toBe(false);
 });
 
 test('below the desktop breakpoint the row under the stage drives it', () => {
