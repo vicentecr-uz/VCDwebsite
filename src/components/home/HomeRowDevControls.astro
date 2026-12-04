@@ -13,7 +13,7 @@ interface Props {
 }
 
 const { control, slug, title, status } = Astro.props;
-const statusLabels: Partial<Record<ProjectStatus, string>> = { draft: 'Draft', teaser: 'Teaser', image: 'Image' };
+const statusLabels: Partial<Record<ProjectStatus, string>> = { draft: 'Draft', teaser: 'Teaser' };
 const statusLabel = statusLabels[status] ?? '';
 ---
 

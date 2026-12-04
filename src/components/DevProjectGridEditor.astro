@@ -36,7 +36,7 @@ const galleryOptions = [
   { value: 'shown', label: 'Shown', icon: eyeIcon },
   { value: 'hidden', label: 'Hidden', icon: eyeOffIcon },
 ];
-const rowStatusLabels = Object.fromEntries(visibilityOptions.filter((option) => option.value !== 'published').map((option) => [option.value, option.label]));
+const rowStatusLabels = Object.fromEntries(visibilityOptions.filter((option) => !['published', 'image'].includes(option.value)).map((option) => [option.value, option.label]));
 const pageTypeOptions = [
   { value: 'case-study', label: 'Case study', icon: layoutPanelTopIcon },
   { value: 'writeup', label: 'Write-up', icon: fileTextIcon },
