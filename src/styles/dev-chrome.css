@@ -713,7 +713,7 @@
 /* Three fill buttons in one row — flex-basis 0 already equalizes; override
    the base .dev-btn--fill width:100% so they don't each claim the pill. */
 .dev-segmented .dev-btn--fill {
-  width: 0;
+  width: auto;
 }
 
 .dev-segmented .dev-btn:is(.is-selected, .is-active, [aria-pressed='true']) {
