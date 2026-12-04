@@ -230,7 +230,6 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
   }
 
   .project-rail__details-add,
-  .project-rail__row-add,
   .project-rail__row-actions {
     position: absolute;
     z-index: 2;
@@ -240,6 +239,8 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
 
   .project-rail__details-add {
     inset-inline-start: calc(-1 * var(--project-rail-bleed));
+    top: 50%;
+    translate: 0 -50%;
     color: var(--sys-color-on-srf-subtle);
   }
 
@@ -247,47 +248,25 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     color: var(--sys-color-on-srf);
   }
 
-  [data-rail-empty] > .project-rail__details-add {
-    top: 50%;
-    translate: 0 -50%;
-  }
-
-  [data-variant='ghost']:not([data-rail-empty]) > .project-rail__details-add {
-    top: 100%;
-  }
-
-  [data-variant]:not([data-variant='ghost'], [data-rail-empty]) > .project-rail__details-add,
-  :not([data-variant='menu']) > .project-rail__details > .project-rail__detail > .project-rail__row-actions,
-  :not([data-variant='seam']) > .project-rail__details > .project-rail__detail > .project-rail__row-add {
+  .project-rail-block:not([data-rail-empty]) > .project-rail__details-add {
     display: none;
   }
 
   .project-rail__row-actions {
-    inset-inline-start: 100%;
+    inset-inline-end: 0;
     top: 50%;
     translate: 0 -50%;
   }
 
-  .project-rail__row-add {
-    inset-inline-end: 0;
-    bottom: 0;
-    translate: 0 50%;
-    background: var(--sys-color-srf);
-  }
-
-  .project-rail__detail:last-child > .project-rail__row-add {
-    translate: 0 100%;
-  }
-
-  .is-dev-mode [data-rail-block='projectContributions']:is([data-rail-empty], [data-variant='ghost']):hover > .project-rail__details-add,
-  .is-dev-mode .project-rail__detail:hover > :is(.project-rail__row-add, .project-rail__row-actions),
-  .is-dev-mode :is(.project-rail__details-add, .project-rail__row-add, .project-rail__row-actions):is(:focus-visible, [aria-expanded='true']) {
+  .is-dev-mode [data-rail-empty]:hover > .project-rail__details-add,
+  .is-dev-mode .project-rail__detail:hover > .project-rail__row-actions,
+  .is-dev-mode :is(.project-rail__details-add, .project-rail__row-actions):is(:focus-visible, [aria-expanded='true']) {
     opacity: 1;
   }
 
   .project-rail__outline-edit[hidden],
   html:not(.is-dev-mode) .project-rail__outline-edit,
-  html:not(.is-dev-mode) :is(.project-rail__details-add, .project-rail__row-add, .project-rail__row-actions) {
+  html:not(.is-dev-mode) :is(.project-rail__details-add, .project-rail__row-actions) {
     display: none;
   }
 

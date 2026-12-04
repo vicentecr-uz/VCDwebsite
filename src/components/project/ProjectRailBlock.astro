@@ -2,7 +2,7 @@
 import Button from '../ui/Button.astro';
 import plusIcon from 'lucide-static/icons/plus.svg?raw';
 import ellipsisIcon from 'lucide-static/icons/ellipsis.svg?raw';
-import DevVariantPicker from '../DevVariantPicker.astro';
+import DetailsSeam from './DetailsSeam.astro';
 import { sizeIcon } from '../../lib/icons';
 import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
 import { isSectionNavGroup, type SectionNavItem } from '../../lib/projectOutline';
@@ -47,7 +47,6 @@ const empty = (type === 'projectContributions' && context.details.length === 0)
   data-dev-section-deletable={editable && documentKey ? type : undefined}
   data-rail-empty={empty ? '' : undefined}
   data-rail-block={type}
-  data-variant={type === 'projectContributions' && editable ? 'menu' : undefined}
 >
   {type === 'projectTitle' && (
     <Fragment>
@@ -82,15 +81,9 @@ const empty = (type === 'projectContributions' && context.details.length === 0)
         data-dev-mode-only
       ><span slot="icon" aria-hidden="true" set:html={sizeIcon(plusIcon, 16)} /></Button>
       <template data-project-rail-row-controls>
-        <Button label="" emphasis="ghost" class="project-rail__row-add" data-project-rail-row-add data-dev-mode-only aria-label="Add row below"><span slot="icon" aria-hidden="true" set:html={sizeIcon(plusIcon, 16)} /></Button>
         <Button label="" emphasis="ghost" class="project-rail__row-actions" data-project-rail-row-actions data-dev-mode-only aria-label="Row actions" aria-haspopup="menu" aria-expanded="false"><span slot="icon" aria-hidden="true" set:html={sizeIcon(ellipsisIcon, 16)} /></Button>
+        <DetailsSeam />
       </template>
-      <DevVariantPicker
-        label="Add row"
-        target="[data-rail-block='projectContributions']"
-        position="top"
-        variants={[{ id: 'menu', label: 'Row menu' }, { id: 'seam', label: 'Seam' }, { id: 'ghost', label: 'Ghost row' }]}
-      />
     </Fragment>
   )}
   {type === 'projectOutline' && (

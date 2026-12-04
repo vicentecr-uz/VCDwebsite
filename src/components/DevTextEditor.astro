@@ -24,6 +24,7 @@ import { getProjectSlugsForBuild } from '../lib/projects';
 import Menu from './ui/Menu.astro';
 import ProjectSidenotes from './project/ProjectSidenotes.astro';
 import Button from './ui/Button.astro';
+import DetailsSeam from './project/DetailsSeam.astro';
 
 const publishWarnSvg = sizeIcon(triangleAlertIcon, 16);
 const formatBoldSvg = sizeIcon(boldIcon, 16);
@@ -40,6 +41,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 
 <template data-divider-template><ProjectDivider documentKey="divider-template" sectionPath={['sections', 0]} spacing="group" /></template>
 <template data-project-details-trigger-template><Button label="" emphasis="ghost" class="project-details__actions" data-project-details-actions data-dev-mode-only aria-label="Row actions" aria-haspopup="menu" aria-expanded="false"><span slot="icon" aria-hidden="true" set:html={sizeIcon(ellipsisIcon, 16)} /></Button></template>
+<template data-details-seam-template><DetailsSeam /></template>
 <template data-project-details-menu-template>
   <Menu class="dev-menu project-details-row-menu" role="menu" aria-label="Row actions" popover="manual">
     <Button label="Add row below" emphasis="ghost" align="start" width="fill" class="dev-menu__item" role="menuitem" data-details-row-action="add" />
@@ -2909,13 +2911,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         const row = createDetailsRow(section);
         row.querySelector('dt')!.textContent = 'Role';
         list.append(row);
-        const add = document.createElement('button');
-        add.type = 'button';
-        add.className = 'project-details__add';
-        add.dataset.projectDetailsAdd = '';
-        add.dataset.devModeOnly = '';
-        add.textContent = 'Add row';
-        section.append(add);
         syncProjectDetailsRowPaths(section);
         return { root: section, textElement: title, textKind: 'text' as const, textPath: [...sectionPath, 'title'] };
       }
@@ -3751,12 +3746,10 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         const trigger = row.querySelector<HTMLButtonElement>('[data-project-details-actions]');
         if (trigger) trigger.setAttribute('aria-label', `Row actions for ${row.querySelector('dt')?.textContent?.trim() || `row ${index + 1}`}`);
       });
-      const add = root.querySelector<HTMLButtonElement>('[data-project-details-add]');
-      if (add) add.disabled = detailsSnapshot(root).rows.length >= 100;
     };
     const appendRailRowControls = (item: Element) => {
       const template = document.querySelector<HTMLTemplateElement>('[data-project-rail-row-controls]');
-      if (template && !item.querySelector('[data-project-rail-row-add]')) item.append(template.content.cloneNode(true));
+      if (template && !item.querySelector('[data-project-rail-row-actions]')) item.append(template.content.cloneNode(true));
     };
     document.querySelectorAll('[data-project-rail-details] > .project-rail__detail:has(> dt[data-dev-text-path])').forEach(appendRailRowControls);
     const railRowTarget = (control: Element) => {
@@ -3896,7 +3889,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       }
       const trigger = (root.querySelector<HTMLButtonElement>('[data-project-details-actions]') ?? document.querySelector<HTMLTemplateElement>('[data-project-details-trigger-template]')!.content.firstElementChild)!.cloneNode(true) as HTMLButtonElement;
       trigger.setAttribute('aria-expanded', 'false');
-      row.append(trigger);
+      row.append(trigger, document.querySelector<HTMLTemplateElement>('[data-details-seam-template]')!.content.cloneNode(true));
       return row;
     };
     const detailsMenuTemplate = document.querySelector<HTMLTemplateElement>('[data-project-details-menu-template]');
@@ -3969,17 +3962,18 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       if (railAdd && railDocument) {
         event.preventDefault(); addProjectRailDetailsRow(railDocument); return;
       }
-      const railControl = target.closest<HTMLButtonElement>('[data-project-rail-row-add], [data-project-rail-row-actions]');
+      const railControl = target.closest<HTMLButtonElement>('[data-project-rail-details] :is([data-details-insert], [data-project-rail-row-actions])');
       const railTarget = railControl && railRowTarget(railControl);
-      if (railControl && railControl.hasAttribute('data-project-rail-row-add')) {
+      if (railControl?.hasAttribute('data-details-insert')) {
         event.preventDefault();
         if (railTarget) changeDetailsRows(railTarget.root, 'add', railTarget.row, true);
         return;
       }
       const root = railTarget?.root ?? target.closest<HTMLElement>('[data-dev-project-details]');
       if (!root) return;
-      if (target.closest('[data-project-details-add]')) {
-        event.preventDefault(); changeDetailsRows(root, 'add'); return;
+      const seam = target.closest('[data-details-insert]');
+      if (seam) {
+        event.preventDefault(); changeDetailsRows(root, 'add', seam.closest<HTMLElement>('[data-project-details-row]') ?? undefined); return;
       }
       const trigger = railTarget ? railControl : target.closest<HTMLButtonElement>('[data-project-details-actions]');
       const row = railTarget?.row ?? trigger?.closest<HTMLElement>('[data-project-details-row]');

@@ -4,6 +4,7 @@ import Button from '../ui/Button.astro';
 import ellipsisIcon from 'lucide-static/icons/ellipsis.svg?raw';
 import { sizeIcon } from '../../lib/icons';
 import SiteAnnotationLayer from './SiteAnnotationLayer.astro';
+import DetailsSeam from './DetailsSeam.astro';
 
 interface Props {
   title: string;
@@ -64,9 +65,9 @@ const rowPath = (index: number, field: 'label' | 'value') => JSON.stringify([...
           data-dev-text-kind={editable ? 'text' : undefined}
         >{row.value}</dd>
         {editable && <Button label="" emphasis="ghost" class="project-details__actions" data-project-details-actions data-dev-mode-only aria-label={`Row actions for ${row.label || `row ${index + 1}`}`} aria-haspopup="menu" aria-expanded="false"><span slot="icon" aria-hidden="true" set:html={sizeIcon(ellipsisIcon, 16)} /></Button>}
+        {editable && <DetailsSeam />}
       </div>
     ))}
   </dl>
-  {editable && <button type="button" class="project-details__add" data-project-details-add data-dev-mode-only>Add row</button>}
   {contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}
 </section>
