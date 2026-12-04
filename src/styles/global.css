@@ -488,10 +488,10 @@
   --text-about-body-leading: 1.25;
   --text-about-body-tracking: -0.4px;
 
-  --text-caption-weight: 600;
-  --text-caption-size: 1.2em;
-  --text-caption-leading: 1.1;
-  --text-caption-tracking: -0.05ch;
+  --text-caption-weight: var(--text-body-weight);
+  --text-caption-size: var(--text-body-size);
+  --text-caption-leading: 1.35;
+  --text-caption-tracking: var(--text-body-tracking);
 
   --text-input-status-weight: 400;
   --text-input-status-size: 0.875rem;
@@ -535,7 +535,6 @@
     --text-about-heading-size: 1.75rem;
     --text-about-body-size: 1.1rem;
     --text-footer-size: 1rem;
-    --text-caption-size: 1.1em;
   }
 }
 
@@ -551,7 +550,6 @@
     --text-about-body-size: var(--text-body-size);
     --text-input-status-size: 1rem;
     --text-footer-size: 1rem;
-    --text-caption-size: 1.02em;
   }
 }
 
