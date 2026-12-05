@@ -11,7 +11,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const compact = window.matchMedia('(max-width: 55.999em)');
   if (!stage || !stack) return scope.destroy;
 
-  // `?bare` hides the pickers, for sharing or recording one layout on its own.
   document.documentElement.toggleAttribute('data-proto-bare', new URLSearchParams(location.search).has('bare'));
   scope.add(() => document.documentElement.removeAttribute('data-proto-bare'));
 
@@ -24,7 +23,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
     [...root.querySelectorAll<HTMLElement>('[data-site-row]')].find((row) => row.dataset.siteRow === slug && row.getClientRects().length > 0);
   const slides = () => [...stack.querySelectorAll<HTMLElement>('[data-stage-slide]')];
   const shown = () => slides().filter((slide) => !slide.hasAttribute('data-proto-hidden'));
-  // Measured from the slide's place in the strip, not its box: Flow sticks every cover to the centre.
   const centreOffset = (slide: HTMLElement) =>
     shown().indexOf(slide) * (slide.offsetWidth + Number.parseFloat(getComputedStyle(stack).columnGap)) - stack.scrollLeft;
 
@@ -40,16 +38,12 @@ export function mountHomeMobileProto(root: HTMLElement) {
     scope.add(() => caption.remove());
     const inner = slide.dataset.stageMode === 'video' && slide.dataset.stagePoster ? slide.querySelector('[data-stage-inner]') : null;
     if (!inner) return;
-    // A video cover rests on its first frame, not the stage image, before it has ever played.
-    // A div, not an img: crop rules resize any img inside a cropped cover.
     const poster = Object.assign(document.createElement('div'), { className: 'home-stage__video home-proto-poster' });
     poster.style.background = `url("${slide.dataset.stagePoster}") center / cover`;
     inner.append(poster);
     scope.add(() => poster.remove());
   });
 
-  // Flow and Shift: script moves the strip and a spring settles it, so a swipe can be caught mid-flight and always
-  // comes to rest on a cover. `at` is the strip's position in px; CSS reads it in covers.
   const flow = () => strip() && ['flow', 'shift'].includes(root.dataset.effect ?? '');
   const pitch = () => (shown()[0]?.offsetWidth ?? 0) + Number.parseFloat(getComputedStyle(stack).columnGap) || 1;
   let at = 0;
@@ -57,8 +51,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
   let spring = 0;
   let handled = false;
   let grip: { id: number; x: number; at: number; trail: [number, number][]; moved: boolean } | null = null;
-  // Where the strip last came to rest. Shift keeps the cover being left in front of the one arriving, which
-  // depends on which side of that resting place the strip now is.
   let home = 0;
   const place = (left: number) => {
     at = left;
@@ -71,7 +63,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
     cancelAnimationFrame(spring);
     let last = performance.now();
     const step = (now: number) => {
-      // Critically damped, in fixed slices so a slow frame cannot overshoot.
       for (let left = Math.min(now - last, 64) / 1000; left > 0; left -= 1 / 240) {
         const slice = Math.min(left, 1 / 240);
         speed += (-196 * (at - goal) - 28 * speed) * slice;
@@ -90,7 +81,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
   scope.add(() => stack.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove()));
   scope.listen(stack, 'pointerdown', (event: PointerEvent) => {
     if (!flow()) return;
-    // Catching a moving strip, or dragging it, is not a tap on a cover.
     handled = Boolean(spring);
     cancelAnimationFrame(spring);
     spring = 0;
@@ -104,7 +94,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
     grip.moved = true;
     handled = true;
     grip.trail = [...grip.trail.filter(([time]) => event.timeStamp - time < 100), [event.timeStamp, event.clientX]];
-    // Past either end the strip gives a little and the spring takes it back.
     const end = (shown().length - 1) * pitch();
     place(pull < 0 ? pull * 0.3 : pull > end ? end + (pull - end) * 0.3 : pull);
   });
@@ -113,15 +102,12 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const [[since, from], [until, to]] = [grip.trail[0], grip.trail[grip.trail.length - 1]];
     grip = null;
     speed = event.type === 'pointerup' && until > since ? (from - to) / (until - since) * 1000 : 0;
-    // Aim where a fifth of a second of coasting would reach, and at least one cover on in the swipe's direction.
     let index = Math.round((at + speed * 0.2) / pitch());
     if (speed > 300) index = Math.max(index, Math.ceil(at / pitch()));
     if (speed < -300) index = Math.min(index, Math.floor(at / pitch()));
     glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
   };
   scope.listen(stack, 'pointerup', drop);
-  // A trackpad swipe or a sideways wheel moves the strip directly. Once the deltas tail off (the trackpad's
-  // own coasting) or stop, the spring takes over, so it settles in one move instead of coasting then correcting.
   let roll: { from: number; trail: [number, number][]; last: number; falling: number; coasting: boolean } | null = null;
   let rollEnd = 0;
   const settle = () => {
@@ -130,7 +116,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const [first, final] = [roll.trail[0], roll.trail[roll.trail.length - 1]];
     speed = final[0] > first[0] ? roll.trail.reduce((sum, [, delta]) => sum + delta, 0) / (final[0] - first[0]) * 1000 : 0;
     let index = Math.round((at + speed * 0.2) / pitch());
-    // Any real push moves on at least one cover from where it began, so a single wheel notch counts.
     if (at - roll.from > pitch() * 0.15) index = Math.max(index, Math.floor(roll.from / pitch()) + 1);
     if (roll.from - at > pitch() * 0.15) index = Math.min(index, Math.ceil(roll.from / pitch()) - 1);
     glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
@@ -144,7 +129,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
       settle();
       roll = null;
     }, 100);
-    // While the spring has it, the trackpad's fading deltas are ignored; a stronger one is a new push.
     if (roll?.coasting && size <= roll.last + 4) return void (roll.last = size);
     if (!roll || roll.coasting) {
       cancelAnimationFrame(spring);
@@ -159,14 +143,12 @@ export function mountHomeMobileProto(root: HTMLElement) {
     if (roll.falling >= 4) settle();
   }, { passive: false });
   scope.add(() => window.clearTimeout(rollEnd));
-  // A mouse would otherwise start dragging the image and swallow the rest of the gesture.
   scope.listen(stack, 'dragstart', (event: DragEvent) => { if (flow()) event.preventDefault(); });
   scope.listen(stack, 'pointercancel', drop);
 
   const follow = () => {
     frame = 0;
     if (!strip()) return;
-    // Flow shows a caption only once its cover is nearly centred; CSS runs the fade on its own clock.
     slides().forEach((slide) => slide.toggleAttribute('data-proto-near', Math.abs(centreOffset(slide)) < slide.offsetWidth * 0.12));
     if (driven === stack) return;
     if (!shown().length) return;
@@ -177,7 +159,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
     mark();
   };
 
-  // Reel: the lists sit in one vertical scroller tied to the strip, each moving the other as it scrolls.
   const lists = [...root.querySelectorAll<HTMLElement>('[data-home-list]')];
   const typed = lists.filter((list) => !list.hidden);
   const well = Object.assign(document.createElement('div'), { className: 'home-proto-well' });
@@ -220,7 +201,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
       driven = null;
     }, 120);
   };
-  // The strip carries the list with it; the list only turns the strip once a row has settled on its detent.
   const tie = (driver: HTMLElement) => {
     if (!reel()) return;
     if (driven === driver) return hold();
@@ -284,8 +264,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
     rowFor(slug)?.querySelector<HTMLAnchorElement>('a[href]')?.click();
   });
 
-  // Snap: a type name sticks and unsticks with the stage's cushion spring: it overshoots a little where it
-  // stops and lags a little where it sets off, in proportion to how fast the page is moving.
   const heads = [...root.querySelectorAll<HTMLElement>('.home-list .site-heading')].map((el) => ({ el, stuck: false, spring: { y: 0, v: 0 }, frame: 0, at: 0 }));
   let pageY = window.scrollY;
   let pageAt = performance.now();
@@ -297,7 +275,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
     pageY = window.scrollY;
     pageAt = now;
     const snap = compact.matches && root.dataset.variant === 'snap';
-    // The page only catches on projects once the stage has pinned.
     root.toggleAttribute('data-proto-snapping', snap && stage.getBoundingClientRect().top <= 0.5);
     heads.forEach((head) => {
       const stuck = snap && Math.abs(head.el.getBoundingClientRect().top - head.spring.y - Number.parseFloat(getComputedStyle(head.el).top)) <= 0.5;

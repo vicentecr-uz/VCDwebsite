@@ -51,7 +51,6 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   const desktop = window.matchMedia('(min-width: 56em)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const animations = new WeakMap<HTMLElement, Animation[]>();
-  // Snap is Pinned with page scroll snapping added in CSS, so the stage treats the two alike.
   const protoVariant = () => (desktop.matches || root.dataset.variant === 'snap' ? 'pinned' : root.dataset.variant ?? 'pinned');
 
   const rows = () => [...root.querySelectorAll<HTMLElement>('[data-site-row]')].filter((row) => row.getClientRects().length > 0);
@@ -113,7 +112,6 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     slide.style.zIndex = '';
     const video = slide.hasAttribute('data-active') ? null : slide.querySelector('video');
     if (!video) return;
-    // In the strip prototypes a first-frame poster sits under the video, so it fades out to that and rewinds unseen.
     const poster = slide.querySelector('.home-proto-poster');
     const fades = poster && getComputedStyle(poster).opacity === '1';
     if (!keepsVideo(slide) || fades) video.removeAttribute('data-visible');
@@ -504,7 +502,6 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const first = list[0].getBoundingClientRect();
     const handoffY = protoVariant() === 'dock'
       ? Math.min(first.top + first.height / 2 + window.scrollY - 1, frame.getBoundingClientRect().top * 0.5)
-      // Snap rests a row's top edge on the stage, so its focal line sits nearer the stage than Pinned's.
       : frame.getBoundingClientRect().bottom - spring.y + (root.dataset.variant === 'snap' ? 4 : FOCUS_HANDOFF_PX);
     const current = list.findIndex((row) => row.dataset.siteRow === activeSlug);
     const focal = list[focalRowIndex(list.map((row) => {

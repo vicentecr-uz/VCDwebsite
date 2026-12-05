@@ -2,21 +2,13 @@
   to { opacity: 0; }
 }
 
-/*
- * Snap: Pinned, but the page catches on each project once the list reaches the stage. The focused row
- * rests right under the stage, so the row before it is out of sight. Above the list the page scrolls freely.
- */
 @media (max-width: 55.999em) {
-  /* Only once the stage has pinned (script sets the attribute). The browser's own
-     catch distance is far longer, and re-snaps on any layout change, which pulled a reader resting on the
-     bio down into the list whenever the stage moved on to its next project. */
   html:has(.home-shell[data-variant='snap'][data-proto-snapping]) {
     scroll-snap-type: y proximity;
   }
 
   .home-shell[data-variant='snap'] :is([data-site-row], .site-heading, .home-footer, .home-stage, .home-list),
   .home-shell[data-variant='snap'] .home-list::before {
-    /* The pinned stage's height: its top padding plus the frame. */
     --home-snap-top: calc(
       max(var(--site-gutter), env(safe-area-inset-top, 0px))
       + min(100cqw, var(--vh-safe, 1svh) * 50 * var(--home-stage-ratio-num)) / var(--home-stage-ratio-num)
@@ -28,18 +20,12 @@
     scroll-margin-top: var(--home-snap-top);
   }
 
-  /*
-   * The list: each type's name sits in a left column beside its projects and stays under the stage until
-   * its last project has passed. Every row is evenly spaced, with a hairline between rows and a full-width
-   * one between types.
-   */
   .home-shell[data-variant='snap'] .home-list {
     display: grid;
     grid-template-columns: 5.5rem minmax(0, 1fr);
     align-items: start;
   }
 
-  /* The hairline between types is its own box, so it can fade behind the stage like the rows do. */
   .home-shell[data-variant='snap'] .home-list::before {
     content: '';
     grid-area: 1 / 1 / auto / -1;
@@ -47,14 +33,8 @@
     background: var(--site-hairline);
   }
 
-  /*
-   * Exactly enough room for the last project to reach the stage: stage, one row, then the footer fill the
-   * screen at its tallest.
-   */
   .home-shell[data-variant='snap'] .home-footer {
     min-height: calc(100lvh - var(--home-snap-top) - 45px);
-    /* Sized by the tallest the screen gets, which does not change as the browser's bar shows and hides, so
-       nothing reflows mid-scroll. The padding keeps the copyright above where that bar sits when shown. */
     padding-bottom: calc(100lvh - 100svh);
   }
 
@@ -82,10 +62,6 @@
     border-top: 1px solid var(--site-hairline);
   }
 
-  /*
-   * Anything passing behind the stage fades out completely as it crosses the stage's bottom edge, so no
-   * text can show past the stage's top, where the phone's status bar is.
-   */
   @supports (animation-timeline: view()) {
     .home-shell[data-variant='snap'] :is([data-site-row], .site-heading),
     .home-shell[data-variant='snap'] .home-list::before {
@@ -95,11 +71,6 @@
     }
   }
 
-  /*
-   * The stage's bottom margin reaches exactly to the page's end when the last project is under it, and a
-   * pinned box cannot leave its container. So the stage lets go there and rides up with the page when it
-   * is pulled past its end. The first list's negative margin takes that extra room back out of the layout.
-   */
   .home-shell[data-variant='snap'] .home-stage {
     --home-stage-fade: 10px;
     margin-bottom: calc(100lvh - var(--home-snap-top));
@@ -188,7 +159,6 @@
     display: flex;
     align-items: flex-start;
     gap: calc(var(--site-gutter) * 0.5);
-    /* A horizontal scroller clips vertically too; this room lets Focus's blur spill. */
     margin-block: -12px;
     padding: 12px var(--site-gutter);
     overflow-x: auto;
@@ -215,7 +185,6 @@
     cursor: pointer;
   }
 
-  /* Flow animates the stacking order, which an important declaration would pin. */
   .home-shell:is([data-variant='filmstrip'], [data-variant='reel']):not([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
     z-index: auto !important;
   }
@@ -229,12 +198,10 @@
     filter: none !important;
   }
 
-  /* Overshoot: a rounded cover set exactly on the gutter reads as inset, so it runs about 2px past each side. */
   .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) .home-stage__slide > .home-stage__media {
     scale: 1.012;
   }
 
-  /* Safari lets a playing video escape its cover's rounded clip, so the video carries the radius itself. */
   .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) :is(.home-stage__inner, .home-stage__video) {
     border-radius: inherit;
   }
@@ -311,7 +278,6 @@ html[data-proto-bare] .dev-picker-bar {
     font-weight: var(--text-body-emphasis-weight);
   }
 
-  /* Four 44px rows; the focused one rests right under the stage, so the row before it is out of sight. The bottom padding lets the last row reach the top detent. */
   .home-proto-well {
     order: 3;
     height: 176px;
@@ -388,11 +354,6 @@ html[data-proto-bare] .dev-picker-bar {
 
 @media (max-width: 55.999em) {
   @supports (animation-timeline: view()) {
-    /*
-     * The covers take no room in the strip: empty stops, one per cover, give it its length.
-     * Script moves the strip and settles it with a spring, publishing its position in covers as
-     * --home-flow-at. The phone's own scrolling coasted to rest between covers before snapping.
-     */
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-proto-stop {
       display: block;
       flex: none;
@@ -408,11 +369,6 @@ html[data-proto-bare] .dev-picker-bar {
       user-select: none;
     }
 
-    /*
-     * Every cover is stuck to the centre of the strip, so scrolling never moves it and only the transform
-     * below does.
-     * The two covers either side of mid-swipe sit in front; a cover fades out on its way to two places back.
-     */
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
       position: sticky;
       inset-inline: 0;
@@ -423,21 +379,10 @@ html[data-proto-bare] .dev-picker-bar {
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
       --home-flow-raw: calc(var(--home-flow-at, 0) - var(--home-flow-index, 0));
       --home-flow: clamp(-1, var(--home-flow-raw), 1);
-      /* Opacity only: 0 up to one place from the centre, easing to 1 at two. */
       --home-flow-far: clamp(0, abs(var(--home-flow-raw)) - 1, 1);
       --home-flow-gone: calc(var(--home-flow-far) * var(--home-flow-far) * var(--home-flow-far) * var(--home-flow-far) * (35 + var(--home-flow-far) * (var(--home-flow-far) * (70 - 20 * var(--home-flow-far)) - 84)));
     }
 
-    /*
-     * Each cover follows one unbroken path set only by --home-flow-raw, its distance from the centre in
-     * covers, so it passes through the neighbour's place at speed and never parks there.
-     * --side is its place across the screen, in covers: it tracks the swipe at the centre and levels off, so
-     * a receding cover heads straight away from the viewer. --depth is how far back it sits, in px: a
-     * hyperbola, rounded at the centre and steady beyond. Both are smooth at every order.
-     * The turn rises as a cover leaves the centre and then holds, mirrored on both sides, so a cover arrives
-     * already turned enough for the near edges to clear as two covers swap.
-     * The caption shares the transform, turning about the cover's centre, so it stays attached.
-     */
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
       --side: calc(var(--home-flow-raw) / sqrt(1 + var(--home-flow-raw) * var(--home-flow-raw) * 1.31));
@@ -453,7 +398,6 @@ html[data-proto-bare] .dev-picker-bar {
         translateX(var(--across))
         translateZ(calc(var(--depth) * -1px))
         rotateY(var(--turn));
-      /* The caption blurs with its cover as it recedes; its fade is separate and runs on its own clock. */
       filter: blur(calc(var(--depth) * 1px / 30));
     }
 
@@ -467,11 +411,6 @@ html[data-proto-bare] .dev-picker-bar {
       transition: opacity 240ms ease;
     }
 
-    /*
-     * Shift: covers stay nearly in place. One leaving slides a fifth of its width, blurring and fading out
-     * across most of the swipe, while the next starts to arrive from the other side after a tenth of it.
-     */
-    /* The cover being left stays in front of the one arriving, whichever way the strip is going. */
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='shift'] .home-stage__slide {
       z-index: calc(var(--home-flow-index, 0) * -1);
     }
@@ -482,16 +421,12 @@ html[data-proto-bare] .dev-picker-bar {
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='shift'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       transform: translateX(calc(var(--home-flow) * -20cqw));
-      /* Both reach their resting values a little short of centre: the spring's last few px take long enough
-         that a cover still carrying a trace of blur there reads as settling late. */
       opacity: clamp(0, 1.08 - abs(var(--home-flow)) * 1.2, 1);
-      /* Squared, so an arriving cover is sharp a little before it is fully opaque. */
       filter: blur(calc(max(0, var(--home-flow) * var(--home-flow) - 0.006) * 14px));
     }
 
     .home-shell[data-effect='flow'] [data-proto-near] > .home-proto-caption {
       opacity: 1;
-      /* Waits before appearing, so covers swiped straight past never start to show theirs. */
       transition-delay: 180ms;
     }
   }
