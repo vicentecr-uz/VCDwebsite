@@ -176,17 +176,29 @@ const options = [
 
     .home-poll__head > * {
       grid-area: 1 / 1;
-      transition: opacity 320ms ease 1000ms, visibility 0s 1000ms;
     }
 
-    .home-poll__thanks,
+    /* Once the plane is back, the question blurs and fades out as the thanks blurs and fades in. */
+    #home-poll-question {
+      transition: opacity 360ms ease 1000ms, filter 360ms ease 1000ms, visibility 0s 1360ms;
+    }
+
     .home-poll[data-sent] #home-poll-question {
       opacity: 0;
+      filter: blur(4px);
       visibility: hidden;
+    }
+
+    .home-poll__thanks {
+      opacity: 0;
+      filter: blur(4px);
+      visibility: hidden;
+      transition: opacity 360ms ease 1100ms, filter 360ms ease 1100ms, visibility 0s 1100ms;
     }
 
     .home-poll[data-sent] .home-poll__thanks {
       opacity: 1;
+      filter: blur(0);
       visibility: visible;
     }
 
