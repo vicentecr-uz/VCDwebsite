@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFile as execFileCallback } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, stat, symlink, unlink, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { CONTENT_REPO_PATHS, contentGitArgs, hasContentRepository } from '../content-repository.mjs';
-import { prepareContentSnapshot } from '../content-snapshot.mjs';
+import { findSnapshotEdits, prepareContentSnapshot } from '../content-snapshot.mjs';
 
 const execFile = promisify(execFileCallback);
 const git = (cwd, ...args) => execFile('git', args, { cwd });
@@ -56,6 +56,30 @@ try {
     assert.equal(await readFile(path.join(destination, '.github/workflows/content-deploy.yml'), 'utf8'), 'name: local draft\n');
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+
+  const edited = await fixture();
+  try {
+    await prepareContentSnapshot(edited.destination, edited.source);
+    assert.deepEqual((await findSnapshotEdits(edited.destination)).edits, []);
+    const marker = await stat(path.join(edited.destination, '.dev-session/content-snapshot.json'));
+    const later = new Date(marker.mtimeMs + 10_000);
+    const touch = async (root, relative, text) => {
+      await writeFile(path.join(root, relative), text);
+      await utimes(path.join(root, relative), later, later);
+    };
+    await touch(edited.source, 'public/images/image.txt', 'primary moved on\n');
+    await touch(edited.destination, 'src/content/project.json', '{"title":"saved in preview"}\n');
+    await touch(edited.destination, 'src/content/new.json', '{}\n');
+    await unlink(path.join(edited.destination, 'uploads/upload.txt'));
+    const { edits } = await findSnapshotEdits(edited.destination);
+    assert.deepEqual(edits.map(({ file, change }) => `${change} ${file}`).sort(), [
+      'added src/content/new.json',
+      'deleted uploads/upload.txt',
+      'modified src/content/project.json',
+    ]);
+  } finally {
+    await rm(edited.root, { recursive: true, force: true });
   }
 
   const failing = await fixture();

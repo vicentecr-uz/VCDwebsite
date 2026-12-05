@@ -1,6 +1,6 @@
 import { execFile as execFileCallback } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, rm, lstat, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, lstat, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -101,6 +101,40 @@ export async function prepareContentSnapshot(cwd = process.cwd(), source) {
     for (const created of plan.created.reverse()) await rm(created, { recursive: true, force: true });
     throw error;
   }
+}
+
+async function listFiles(root, relative, files = new Map()) {
+  const full = path.join(root, relative);
+  const entry = await lstat(full).catch(() => null);
+  if (!entry) return files;
+  if (entry.isDirectory()) {
+    for (const name of await readdir(full)) {
+      if (name !== '.DS_Store') await listFiles(root, path.join(relative, name), files);
+    }
+  } else {
+    files.set(relative, entry.mtimeMs);
+  }
+  return files;
+}
+
+export async function findSnapshotEdits(cwd = process.cwd()) {
+  const destination = path.resolve(cwd);
+  const marker = path.join(destination, MARKER);
+  const markerStat = await stat(marker).catch(() => null);
+  if (!markerStat) return { snapshot: false, edits: [] };
+  const { source, paths } = JSON.parse(await readFile(marker, 'utf8'));
+  const edits = [];
+  for (const relative of paths) {
+    const here = await listFiles(destination, relative);
+    const primary = await listFiles(source, relative);
+    for (const [file, mtime] of here) {
+      if (mtime > markerStat.mtimeMs) edits.push({ file, change: primary.has(file) ? 'modified' : 'added' });
+    }
+    for (const [file, mtime] of primary) {
+      if (!here.has(file) && mtime <= markerStat.mtimeMs) edits.push({ file, change: 'deleted' });
+    }
+  }
+  return { snapshot: true, source, edits };
 }
 
 if (import.meta.main) {
