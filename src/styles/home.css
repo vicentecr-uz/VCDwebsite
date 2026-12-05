@@ -98,7 +98,7 @@
 }
 
 .home-bio__line {
-  display: inline-block;
+  /* Inline, not inline-block: a box of its own drops the kerning with its neighbour, which nudged the text. */
   white-space: nowrap;
   text-decoration: inherit;
 }
