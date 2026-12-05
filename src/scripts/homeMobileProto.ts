@@ -284,6 +284,9 @@ export function mountHomeMobileProto(root: HTMLElement) {
     pageY = window.scrollY;
     pageAt = now;
     const snap = compact.matches && root.dataset.variant === 'snap';
+    // The page only catches on projects once the first one is within 56px of its place under the stage.
+    const first = snap && [...root.querySelectorAll<HTMLElement>('[data-site-row]')].find((row) => row.getClientRects().length > 0);
+    root.toggleAttribute('data-proto-snapping', Boolean(first) && (first as HTMLElement).getBoundingClientRect().top - stage.getBoundingClientRect().bottom <= 56);
     heads.forEach((head) => {
       const stuck = snap && Math.abs(head.el.getBoundingClientRect().top - head.spring.y - Number.parseFloat(getComputedStyle(head.el).top)) <= 0.5;
       if (stuck === head.stuck) return;
@@ -306,6 +309,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
     cancelAnimationFrame(head.frame);
     head.el.style.translate = '';
   }));
+  scope.add(() => root.removeAttribute('data-proto-snapping'));
 
   const observer = new MutationObserver(sync);
   observer.observe(root, { attributes: true, attributeFilter: ['data-variant', 'data-effect'] });
