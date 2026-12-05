@@ -482,9 +482,11 @@ html[data-proto-bare] .dev-picker-bar {
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='shift'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       transform: translateX(calc(var(--home-flow) * -20cqw));
-      opacity: clamp(0, 1 - abs(var(--home-flow)) / 0.9, 1);
+      /* Both reach their resting values a little short of centre: the spring's last few px take long enough
+         that a cover still carrying a trace of blur there reads as settling late. */
+      opacity: clamp(0, 1.08 - abs(var(--home-flow)) * 1.2, 1);
       /* Squared, so an arriving cover is sharp a little before it is fully opaque. */
-      filter: blur(calc(var(--home-flow) * var(--home-flow) * 14px));
+      filter: blur(calc(max(0, var(--home-flow) * var(--home-flow) - 0.006) * 14px));
     }
 
     .home-shell[data-effect='flow'] [data-proto-near] > .home-proto-caption {
