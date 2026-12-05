@@ -30,7 +30,7 @@ const options = [
         />
       ))}
     </SegmentedControl>
-    <button class="dev-btn dev-btn--soft home-poll__send" type="button" aria-label="Hold to send your vote" data-poll-send>
+    <button class="dev-btn dev-btn--soft home-poll__send" type="button" aria-label="Hold to send your vote" disabled data-poll-send>
       <span class="home-poll__fill" aria-hidden="true"></span>
       <span class="dev-btn__icon" set:html={sendIcon} />
     </button>
@@ -57,6 +57,7 @@ const options = [
   import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
 
   const STORED = 'vcd:layout-vote';
+  const SEEN = 'vcd:layout-vote-seen';
 
   onPageLoad(() => {
     const scope = createPageScope();
@@ -70,8 +71,13 @@ const options = [
     const results = poll.querySelector<HTMLDialogElement>('[data-poll-results]')!;
     let choice = options[0];
 
+    // Sending unlocks once every option has been looked at; the first is on show from the start.
+    const tried = new Set([choice]);
+    let sent = false;
     const choose = (option: HTMLButtonElement) => {
       choice = option;
+      tried.add(option);
+      send.disabled = sent || tried.size < options.length;
       options.forEach((other) => {
         other.classList.toggle('is-active', other === option);
         other.setAttribute('aria-pressed', String(other === option));
@@ -88,6 +94,7 @@ const options = [
       });
     };
     const voted = (fresh = false) => {
+      sent = true;
       send.disabled = true;
       send.classList.add('is-done');
       send.classList.toggle('is-sending', fresh);
@@ -96,7 +103,10 @@ const options = [
 
     options.forEach((option) => scope.listen(option, 'click', () => choose(option)));
     let stored: string | null = null;
-    try { stored = localStorage.getItem(STORED); } catch {}
+    try {
+      stored = localStorage.getItem(STORED);
+      poll.hidden = localStorage.getItem(SEEN) !== null;
+    } catch {}
     const before = options.find((option) => option.dataset.pollOption === stored);
     if (before) {
       voted();
@@ -134,12 +144,21 @@ const options = [
     });
     scope.listen(poll.querySelector('[data-poll-close]')!, 'click', () => results.close());
     scope.listen(results, 'click', (event: Event) => { if (event.target === results) results.close(); });
+    // Having voted and seen the results, the visitor is done with the poll; it stays away on later visits.
+    scope.listen(results, 'close', () => {
+      poll.hidden = true;
+      try { localStorage.setItem(SEEN, '1'); } catch {}
+    });
     return scope.destroy;
   });
 </script>
 
 <style>
   .home-poll {
+    display: none;
+  }
+
+  .home-poll[hidden] {
     display: none;
   }
 
@@ -196,13 +215,9 @@ const options = [
       background: var(--comp-button-soft-container);
     }
 
-    /* Sent: the plane flies off, clipped by the button. On a later visit it has already gone. */
-    .home-poll__send.is-done .dev-btn__icon {
-      opacity: 0;
-    }
-
+    /* Sent: the plane flies off through the button's top corner and comes back in through the bottom one. */
     .home-poll__send.is-sending .dev-btn__icon {
-      animation: home-poll-fly 520ms cubic-bezier(0.5, 0, 0.9, 0.4) both;
+      animation: home-poll-fly 900ms both;
     }
 
     .home-poll__send .dev-btn__icon {
@@ -271,8 +286,10 @@ const options = [
   }
 
   @keyframes home-poll-fly {
-    from { opacity: 1; translate: 0 0; }
-    to { opacity: 1; translate: 2.25rem -2.25rem; }
+    0% { translate: 0 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4); }
+    48% { translate: 2.25rem -2.25rem; animation-timing-function: step-end; }
+    52% { translate: -2.25rem 2.25rem; animation-timing-function: cubic-bezier(0.1, 0.6, 0.3, 1); }
+    100% { translate: 0 0; }
   }
 
   .home-poll__close {
@@ -296,7 +313,7 @@ const options = [
     padding: 0;
     list-style: none;
     font: var(--dev-text-field-label);
-    color: var(--sys-color-on-srf-variant);
+    color: var(--sys-color-on-srf-subtle);
   }
 
   /* The option's name sits as far below the bar's foot as the count sits above it. */
@@ -327,5 +344,6 @@ const options = [
     bottom: 14px;
     text-align: center;
     font-variant-numeric: tabular-nums;
+    color: var(--sys-color-on-srf-variant);
   }
 </style>
