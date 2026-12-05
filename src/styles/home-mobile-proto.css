@@ -1,3 +1,7 @@
+@keyframes home-snap-under {
+  to { opacity: 0; }
+}
+
 /*
  * Snap: Pinned, but the page catches on each project once the list reaches the stage. The focused row
  * rests right under the stage, so the row before it is out of sight. Above the list the page scrolls freely.
@@ -7,13 +11,79 @@
     scroll-snap-type: y proximity;
   }
 
-  .home-shell[data-variant='snap'] [data-site-row] {
-    scroll-snap-align: start;
+  .home-shell[data-variant='snap'] :is([data-site-row], .site-heading),
+  .home-shell[data-variant='snap'] .home-list::before {
     /* The pinned stage's height: its top padding plus the frame. */
-    scroll-margin-top: calc(
+    --home-snap-top: calc(
       max(var(--site-gutter), env(safe-area-inset-top, 0px))
       + min(100cqw, var(--vh-safe, 1svh) * 50 * var(--home-stage-ratio-num)) / var(--home-stage-ratio-num)
     );
+  }
+
+  .home-shell[data-variant='snap'] [data-site-row] {
+    scroll-snap-align: start;
+    scroll-margin-top: var(--home-snap-top);
+  }
+
+  /*
+   * The list: each type's name sits in a left column beside its projects and stays under the stage until
+   * its last project has passed. Every row is evenly spaced, with a hairline between rows and a full-width
+   * one between types.
+   */
+  .home-shell[data-variant='snap'] .home-list {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* The hairline between types is its own box, so it can fade behind the stage like the rows do. */
+  .home-shell[data-variant='snap'] .home-list::before {
+    content: '';
+    grid-area: 1 / 1 / auto / -1;
+    height: 1px;
+    background: var(--site-hairline);
+  }
+
+  /* Room for the last project to reach the stage now that rows carry a hairline. */
+  .home-shell[data-variant='snap'] .home-footer {
+    margin-top: 16px;
+  }
+
+  .home-shell[data-variant='snap'] .home-list ~ .home-list {
+    margin-top: 0;
+  }
+
+  .home-shell[data-variant='snap'] .site-heading {
+    position: sticky;
+    top: var(--home-snap-top);
+    grid-area: 2 / 1;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .home-shell[data-variant='snap'] .home-list__rows {
+    grid-area: 2 / 2;
+  }
+
+  .home-shell[data-variant='snap'] [data-site-row] + [data-site-row] {
+    border-top: 1px solid var(--site-hairline);
+  }
+
+  /*
+   * Anything passing behind the stage fades out completely as it crosses the stage's bottom edge, so no
+   * text can show past the stage's top, where the phone's status bar is.
+   */
+  @supports (animation-timeline: view()) {
+    .home-shell[data-variant='snap'] :is([data-site-row], .site-heading),
+    .home-shell[data-variant='snap'] .home-list::before {
+      animation: home-snap-under linear both;
+      animation-timeline: view(block var(--home-snap-top) 0px);
+      animation-range: exit 0% exit 100%;
+    }
   }
 
   .home-shell[data-variant='snap'] .home-stage {
