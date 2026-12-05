@@ -3,12 +3,7 @@ import SegmentedControl from '../ui/SegmentedControl.astro';
 import Button from '../ui/Button.astro';
 import sendIcon from 'lucide-static/icons/send.svg?raw';
 
-const options = [
-  { id: 'A', variant: 'snap', effect: 'none' },
-  { id: 'B', variant: 'tabs', effect: 'flow' },
-  { id: 'C', variant: 'gutter', effect: 'flow' },
-  { id: 'D', variant: 'gutter', effect: 'shift' },
-];
+import { layoutPollOptions as options } from '../../lib/layoutPoll';
 ---
 
 <section class="home-poll" data-home-poll aria-labelledby="home-poll-question">
@@ -42,6 +37,15 @@ const options = [
       </div>
     </div>
   </div>
+  <script is:inline>
+    (() => {
+      const first = document.querySelector('[data-site-page="home"]')?.dataset.pollFirst;
+      document.querySelectorAll('[data-poll-option]').forEach((option) => {
+        option.classList.toggle('is-active', option.dataset.pollOption === first);
+        option.setAttribute('aria-pressed', String(option.dataset.pollOption === first));
+      });
+    })();
+  </script>
   <dialog class="home-poll__results" aria-label="Results" tabindex="-1" data-poll-results>
     <ol class="home-poll__bars" data-poll-bars>
       {options.map((option) => (
@@ -68,7 +72,9 @@ const options = [
     const fill = send.querySelector<HTMLElement>('.home-poll__fill')!;
     const fold = poll.querySelector<HTMLElement>('[data-poll-fold]')!;
     const results = poll.querySelector<HTMLDialogElement>('[data-poll-results]')!;
-    let choice = options[0];
+    if (!root.dataset.pollFirst) root.dataset.pollFirst = options[Math.floor(Math.random() * options.length)].dataset.pollOption;
+    const first = options.find((option) => option.dataset.pollOption === root.dataset.pollFirst) ?? options[0];
+    let choice = first;
 
     const tried = new Set([choice]);
     let sent = false;
@@ -100,6 +106,7 @@ const options = [
     };
 
     options.forEach((option) => scope.listen(option, 'click', () => choose(option)));
+    scope.frame(() => choose(first));
     const hint = poll.querySelector<HTMLElement>('[data-poll-hint]')!;
     let holding = false;
     let pressedAt = 0;
@@ -128,7 +135,7 @@ const options = [
       holding = false;
       send.classList.replace('is-holding', 'is-full');
       const id = choice.dataset.pollOption ?? '';
-      const response = await fetch('/api/layout-vote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ choice: id }) }).catch(() => null);
+      const response = await fetch('/api/layout-vote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ choice: id, first: first.dataset.pollOption }) }).catch(() => null);
       if (!response?.ok) return;
       show(await response.json());
       voted();

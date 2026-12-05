@@ -2,7 +2,7 @@ export const LAYOUT_CHOICES = ['A', 'B', 'C', 'D'] as const;
 export type LayoutTally = Record<(typeof LAYOUT_CHOICES)[number], number>;
 
 export type LayoutVoteStore = {
-  cast(voter: string, choice: string): Promise<void>;
+  cast(voter: string, choice: string, first: string | null): Promise<void>;
   tally(): Promise<Partial<Record<string, number>>>;
 };
 
@@ -11,12 +11,12 @@ type D1 = {
 };
 
 export function d1LayoutVoteStore(db: D1): LayoutVoteStore {
-  const ready = db.prepare('CREATE TABLE IF NOT EXISTS layout_votes (voter TEXT PRIMARY KEY, choice TEXT NOT NULL, at INTEGER NOT NULL)').run();
+  const ready = db.prepare('CREATE TABLE IF NOT EXISTS layout_votes (voter TEXT PRIMARY KEY, choice TEXT NOT NULL, at INTEGER NOT NULL, first TEXT)').run();
   return {
-    async cast(voter, choice) {
+    async cast(voter, choice, first) {
       await ready;
-      await db.prepare('INSERT INTO layout_votes (voter, choice, at) VALUES (?, ?, ?) ON CONFLICT(voter) DO UPDATE SET choice = excluded.choice, at = excluded.at')
-        .bind(voter, choice, Date.now()).run();
+      await db.prepare('INSERT INTO layout_votes (voter, choice, at, first) VALUES (?, ?, ?, ?) ON CONFLICT(voter) DO UPDATE SET choice = excluded.choice, at = excluded.at, first = excluded.first')
+        .bind(voter, choice, Date.now(), first).run();
     },
     async tally() {
       await ready;
@@ -52,10 +52,11 @@ export async function handleLayoutVote(request: Request, store: LayoutVoteStore 
   if (request.method === 'POST') {
     const origin = request.headers.get('origin');
     if (!origin || new URL(origin).host !== new URL(request.url).host) return json(403, { error: 'Not allowed.' });
-    const body = await request.json().catch(() => null) as { choice?: unknown } | null;
+    const body = await request.json().catch(() => null) as { choice?: unknown; first?: unknown } | null;
     const choice = body?.choice;
     if (typeof choice !== 'string' || !(LAYOUT_CHOICES as readonly string[]).includes(choice)) return json(400, { error: 'Unknown option.' });
-    await store.cast(await voterId(request), choice);
+    const known = (value: unknown): value is string => typeof value === 'string' && (LAYOUT_CHOICES as readonly string[]).includes(value);
+    await store.cast(await voterId(request), choice, known(body?.first) ? body.first : null);
   } else if (request.method !== 'GET') return json(405, { error: 'Method not allowed.' });
   const counts = await store.tally();
   return json(200, Object.fromEntries(LAYOUT_CHOICES.map((choice) => [choice, counts[choice] ?? 0])));

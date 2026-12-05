@@ -37,6 +37,7 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 
 ### The layout poll (`HomeLayoutPoll.astro`, `layout-vote-handler.ts`, `functions/api/layout-vote.ts`)
 - **Options are a layout plus an effect**: A Snap, B Tabs with Flow, C Gutter with Flow, D Gutter with Shift. Picking one writes `data-variant` and `data-effect` on the shell. It is mobile only.
+- **The option shown first is random; the letters are fixed.** Whatever loads first is judged longest and anchors the rest, so an inline script in `index.astro` picks one of `layoutPollOptions` before first paint and records it as `data-poll-first` (the poll script picks instead after a client-side navigation, where inline scripts do not rerun). Letters stay put so people can talk about "C" in replies. Each vote stores the option its voter was shown first (`first`), to check afterwards whether that still skews the result.
 - **Send unlocks once every option has been picked**, and is held, not tapped. The fill's own `clip-path` transition is the timer: reaching the far edge while still held sends. The button has no pressed colour because the fill is that colour.
 - **A quick tap on Send shows a "Hold" hint**, a manual popover placed from the button's box, because the fill is easy to miss under a thumb. It is a popover so the collapsing picker cannot clip it.
 - **`touchstart` is cancelled on the send button and the block is unselectable.** iOS answers a long press by selecting nearby text; pointer events still arrive.
@@ -50,4 +51,4 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 Snap depends on real iOS scrolling; the gating, `lvh` sizing and stage release cannot be verified in a desktop browser. Removing the snapping gate or returning the footer to `dvh` brings back the pull-down and the bottom-of-page fight.
 
 ## Where
-`src/styles/home-mobile-proto.css`; `src/scripts/homeMobileProto.ts`; `src/scripts/homeStage.ts`; `src/pages/index.astro`; `src/styles/home-mobile-refs.css`; `src/components/home/HomeLayoutPoll.astro`; `src/lib/layout-vote-handler.ts`; `functions/api/layout-vote.ts`; `scripts/layout-vote-dev-api.mjs`
+`src/styles/home-mobile-proto.css`; `src/scripts/homeMobileProto.ts`; `src/scripts/homeStage.ts`; `src/pages/index.astro`; `src/styles/home-mobile-refs.css`; `src/components/home/HomeLayoutPoll.astro`; `src/lib/layoutPoll.ts`; `src/lib/layout-vote-handler.ts`; `functions/api/layout-vote.ts`; `scripts/layout-vote-dev-api.mjs`

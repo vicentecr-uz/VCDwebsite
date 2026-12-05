@@ -19,6 +19,20 @@ describe('layout vote', () => {
     expect(await read.json()).toEqual({ A: 0, B: 2, C: 0, D: 0 });
   });
 
+  test('records which option the voter was shown first, when it is a known one', async () => {
+    const seen: (string | null)[] = [];
+    const store = { ...memoryLayoutVoteStore(), cast: async (_voter: string, _choice: string, first: string | null) => { seen.push(first); } };
+    const send = (first: unknown) => handleLayoutVote(new Request('https://vicentecr.uz/api/layout-vote', {
+      method: 'POST',
+      headers: { origin: 'https://vicentecr.uz', 'content-type': 'application/json' },
+      body: JSON.stringify({ choice: 'A', first }),
+    }), store);
+    await send('C');
+    await send('nonsense');
+    await send(undefined);
+    expect(seen).toEqual(['C', null, null]);
+  });
+
   test('refuses unknown options, other origins and a missing store', async () => {
     const store = memoryLayoutVoteStore();
     expect((await handleLayoutVote(post('Z'), store)).status).toBe(400);
