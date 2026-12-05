@@ -88,7 +88,6 @@
   .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__slide {
     position: relative;
     inset: auto;
-    z-index: auto !important;
     flex: none;
     width: 100cqw;
     margin-bottom: var(--home-strip-caption);
@@ -98,6 +97,11 @@
     pointer-events: auto;
     scroll-snap-align: center;
     cursor: pointer;
+  }
+
+  /* Flow animates the stacking order, which an important declaration would pin. */
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):not([data-effect='flow']) .home-stage__slide {
+    z-index: auto !important;
   }
 
   .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__slide[data-proto-hidden] {
@@ -260,6 +264,43 @@
         animation: home-strip-drift linear both;
         animation-timeline: view(inline);
       }
+    }
+  }
+}
+
+@keyframes home-strip-flow {
+  0% { transform: perspective(900px) translateX(-15%) translateZ(-200px) rotateY(-18deg); filter: blur(4px); }
+  50% { transform: perspective(900px); filter: blur(0); }
+  100% { transform: perspective(900px) translateX(15%) translateZ(-200px) rotateY(18deg); filter: blur(4px); }
+}
+
+@keyframes home-strip-flow-order {
+  0%, 100% { z-index: 0; }
+  50% { z-index: 100; }
+}
+
+@keyframes home-strip-flow-caption {
+  0%, 32% { opacity: 0; filter: blur(8px); }
+  50% { opacity: 1; filter: blur(0); }
+  68%, 100% { opacity: 0; filter: blur(8px); }
+}
+
+/* Outside a strip the inline view timeline is inactive, so this needs no variant list. */
+@media (max-width: 55.999em) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .home-shell[data-effect='flow'] .home-stage__slide > .home-stage__media {
+      animation: home-strip-flow linear both;
+      animation-timeline: view(inline);
+    }
+
+    .home-shell[data-effect='flow'] .home-stage__slide {
+      animation: home-strip-flow-order linear both;
+      animation-timeline: view(inline);
+    }
+
+    .home-shell[data-effect='flow'] .home-proto-caption {
+      animation: home-strip-flow-caption linear both;
+      animation-timeline: view(inline);
     }
   }
 }
