@@ -217,7 +217,7 @@ const options = [
 
     /* Sent: the plane flies off through the button's top corner and comes back in through the bottom one. */
     .home-poll__send.is-sending .dev-btn__icon {
-      animation: home-poll-fly 900ms both;
+      animation: home-poll-fly 1100ms both;
     }
 
     .home-poll__send .dev-btn__icon {
@@ -286,9 +286,11 @@ const options = [
   }
 
   @keyframes home-poll-fly {
-    0% { translate: 0 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4); }
-    48% { translate: 2.25rem -2.25rem; animation-timing-function: step-end; }
-    52% { translate: -2.25rem 2.25rem; animation-timing-function: cubic-bezier(0.1, 0.6, 0.3, 1); }
+    /* It draws back first, as if gathering itself, then launches. */
+    0% { translate: 0 0; animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+    22% { translate: -0.3rem 0.3rem; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4); }
+    55% { translate: 2.25rem -2.25rem; animation-timing-function: step-end; }
+    58% { translate: -2.25rem 2.25rem; animation-timing-function: cubic-bezier(0.1, 0.6, 0.3, 1); }
     100% { translate: 0 0; }
   }
 
