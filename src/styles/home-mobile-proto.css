@@ -113,6 +113,11 @@
     filter: none !important;
   }
 
+  /* Safari lets a playing video escape its cover's rounded clip, so the video carries the radius itself. */
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) :is(.home-stage__inner, .home-stage__video) {
+    border-radius: inherit;
+  }
+
   .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) [data-site-row]:not([data-active]) .home-list__row {
     opacity: var(--home-dim);
   }
@@ -297,6 +302,8 @@
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__stack {
       animation: home-strip-flow linear both;
       animation-timeline: scroll(self inline);
+      /* Measured in covers, not as a share of the scroll range, which the piled covers' transforms lengthen. */
+      animation-range: 0 calc(var(--home-flow-last, 0) * (100cqw + var(--site-gutter) * 0.5));
     }
 
     /*
@@ -304,9 +311,14 @@
      * below does. Cancelling the scroll with a transform instead made resting covers jitter on a phone,
      * where the scroll and the animation are sampled at different moments.
      * A pile shows its nearest cover; the two covers either side of mid-swipe sit above both piles.
+     * Covers further back recede and fade out, so a pile is only ever its nearest cover.
      */
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide {
-      --home-flow: clamp(-1, var(--home-flow-scroll) * var(--home-flow-last, 0) - var(--home-flow-index, 0), 1);
+      --home-flow-raw: calc(var(--home-flow-scroll) * var(--home-flow-last, 0) - var(--home-flow-index, 0));
+      --home-flow: clamp(-1, var(--home-flow-raw), 1);
+      /* 0 for the covers either side of the focused one, easing to 1 for covers two or more away. */
+      --home-flow-far: clamp(0, abs(var(--home-flow-raw)) - 1, 1);
+      --home-flow-gone: calc(var(--home-flow-far) * var(--home-flow-far) * var(--home-flow-far) * var(--home-flow-far) * (35 + var(--home-flow-far) * (var(--home-flow-far) * (70 - 20 * var(--home-flow-far)) - 84)));
       position: sticky;
       inset-inline: 0;
       z-index: calc((1 - round(abs(var(--home-flow)))) * 1000 + round(abs(var(--home-flow))) * sign(var(--home-flow)) * var(--home-flow-index, 0));
@@ -334,12 +346,13 @@
       transform:
         perspective(900px)
         translateX(calc(sin(var(--arc)) * -66cqw))
-        translateZ(calc((cos(var(--arc)) - 1) * 120px))
+        translateZ(calc((cos(var(--arc)) - 1) * 120px - var(--home-flow-gone) * 240px))
         rotateY(calc(sin(var(--arc)) * 5deg + sin(var(--arc) * 2) * 18deg));
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media {
       filter: blur(calc((1 - cos(var(--arc))) * 4px));
+      opacity: calc(1 - var(--home-flow-gone));
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
