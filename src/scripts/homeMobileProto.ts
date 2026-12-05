@@ -47,6 +47,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const plan = Object.assign(document.createElement('div'), { className: 'home-proto-plan' });
   stage.append(plan);
   scope.add(() => plan.remove());
+  scope.add(() => stack.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove()));
   const survey = () => {
     const first = shown()[0];
     if (first) plan.style.setProperty('--home-flow-at', String(stack.scrollLeft / (first.offsetWidth + Number.parseFloat(getComputedStyle(stack).columnGap))));
@@ -152,6 +153,8 @@ export function mountHomeMobileProto(root: HTMLElement) {
       cover.style.backgroundImage = `url("${slide.querySelector('img')?.currentSrc ?? ''}")`;
       return cover;
     }));
+    stack.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove());
+    stack.append(...shown().map(() => Object.assign(document.createElement('div'), { className: 'home-proto-stop' })));
     window.dispatchEvent(new Event('resize'));
     if (!strip()) return;
     const slug = currentHomeStage()?.activeSlug;

@@ -302,13 +302,22 @@
   display: none;
 }
 
+.home-proto-stop {
+  display: none;
+}
+
 @media (max-width: 55.999em) and (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    /* Room past the last cover, so the covers' transforms never change how far the strip can scroll. */
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__stack::after {
-      content: '';
+    /*
+     * The covers take no room in the strip: empty stops, one per cover, give it its length and its snap
+     * points. Snapping to covers that are themselves stuck in place settled between covers on a phone.
+     */
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-stop {
+      display: block;
       flex: none;
       width: 100cqw;
+      height: 1px;
+      scroll-snap-align: center;
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__stack {
@@ -327,7 +336,9 @@
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide {
       --home-flow-raw: calc(var(--home-flow-scroll) * var(--home-flow-last, 0) - var(--home-flow-index, 0));
       position: sticky;
-      inset-inline: 0;
+      left: 0;
+      margin-inline-end: calc(-100cqw - var(--site-gutter) * 0.5);
+      scroll-snap-align: none;
       z-index: calc((1 - round(abs(var(--home-flow)))) * 1000 + round(abs(var(--home-flow))) * sign(var(--home-flow)) * var(--home-flow-index, 0));
     }
 
