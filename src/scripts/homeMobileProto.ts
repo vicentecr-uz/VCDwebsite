@@ -55,7 +55,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const row = source === 'strip' && reel() && !placed ? rowFor(target) : undefined;
     if (row) {
       placed = true;
-      const top = row.getBoundingClientRect().top - (stack.getBoundingClientRect().bottom - stage.getBoundingClientRect().top) - 16;
+      const top = row.getBoundingClientRect().top - ((stack.parentElement ?? stack).getBoundingClientRect().bottom - stage.getBoundingClientRect().top) - 16;
       window.scrollBy({ top, behavior: 'smooth' });
       settle = window.setTimeout(settled, 150);
       return;
