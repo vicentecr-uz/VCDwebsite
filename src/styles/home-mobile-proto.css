@@ -355,7 +355,8 @@
      * --side is its place across the screen, in covers: it tracks the swipe at the centre and levels off, so
      * a receding cover heads straight away from the viewer. --depth is how far back it sits, in px: a
      * hyperbola, rounded at the centre and steady beyond. Both are smooth at every order.
-     * The turn peaks mid-swipe, mirrored on both covers, so their near edges clear as they swap.
+     * The turn rises as a cover leaves the centre and then holds, mirrored on both sides, so a cover arrives
+     * already turned enough for the near edges to clear as two covers swap.
      * The caption shares the transform, turning about the cover's centre, so it stays attached.
      */
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
@@ -364,7 +365,7 @@
       --side: calc(var(--home-flow-raw) / sqrt(1 + var(--home-flow-raw) * var(--home-flow-raw) * 1.31));
       --depth: calc(290 * (sqrt(1 + var(--home-flow-raw) * var(--home-flow-raw)) - 1));
       --across: calc(var(--side) * (900 + var(--depth)) / -900 * (100cqw + var(--site-gutter) * 0.5));
-      --turn: calc(var(--side) * 7.3deg + var(--home-flow-raw) * exp(-4 * pow(var(--home-flow-raw), 4)) * 46deg);
+      --turn: calc(var(--home-flow-raw) / sqrt(0.16 + var(--home-flow-raw) * var(--home-flow-raw)) * 27deg);
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
