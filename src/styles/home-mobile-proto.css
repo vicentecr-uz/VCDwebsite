@@ -34,7 +34,7 @@
     top: max(12px, env(safe-area-inset-top));
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray']) .home-stage {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage {
     --home-strip-caption: calc(var(--text-body-size) * var(--text-body-leading) + var(--space-unit) * 0.5);
     display: flex;
     flex-direction: column;
@@ -59,7 +59,7 @@
     margin-top: auto;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray']) .home-stage__frame {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__frame {
     width: auto;
     aspect-ratio: auto;
     overflow: visible;
@@ -67,7 +67,7 @@
     transform: none !important;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray']) .home-stage__stack {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__stack {
     position: static;
     display: flex;
     align-items: flex-start;
@@ -79,11 +79,11 @@
     scrollbar-width: none;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray']) .home-stage__stack::-webkit-scrollbar {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__stack::-webkit-scrollbar {
     display: none;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray']) .home-stage__slide {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__slide {
     position: relative;
     inset: auto;
     z-index: auto !important;
@@ -98,11 +98,11 @@
     cursor: pointer;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray']) .home-stage__slide[data-proto-hidden] {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__slide[data-proto-hidden] {
     display: none;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray']) .home-stage__inner {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__inner {
     transform: none !important;
     filter: none !important;
   }
@@ -158,6 +158,10 @@
     margin-bottom: 0;
   }
 
+  .home-shell[data-variant='reel'] .home-stage__slide {
+    margin-bottom: 0;
+  }
+
   .home-shell[data-variant='tray'] .home-proto-caption {
     top: auto;
     bottom: 100%;
@@ -165,7 +169,7 @@
     padding-bottom: calc(var(--space-unit) * 0.5);
   }
 
-  html:has(.home-shell:is([data-variant='filmstrip'], [data-variant='tray'])) .dev-picker-bar[data-variant-attribute='effect'] {
+  html:has(.home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])) .dev-picker-bar[data-variant-attribute='effect'] {
     display: flex;
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 52px);
   }
@@ -176,18 +180,18 @@
   }
 
   @supports (animation-timeline: view()) {
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'])[data-effect='fade'] .home-stage__slide > .home-stage__media {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='fade'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       animation: home-strip-fade linear both;
       animation-timeline: view(inline);
     }
 
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'])[data-effect='focus'] .home-stage__slide > .home-stage__media {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='focus'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       animation: home-strip-focus linear both;
       animation-timeline: view(inline);
     }
 
     @media (prefers-reduced-motion: no-preference) {
-      .home-shell:is([data-variant='filmstrip'], [data-variant='tray'])[data-effect='scale'] .home-stage__slide > .home-stage__media {
+      .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='scale'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
         animation: home-strip-scale linear both;
         animation-timeline: view(inline);
       }

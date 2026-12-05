@@ -416,7 +416,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   const autoAdvancePaused = () =>
     (!desktop.matches && focusEngaged) || reducedMotion.matches || document.hidden || pinned !== null
-    || pointerInRail || pointerInStage || focusInRail || protoVariant() === 'filmstrip' || protoVariant() === 'tray';
+    || pointerInRail || pointerInStage || focusInRail || ['filmstrip', 'tray', 'reel'].includes(protoVariant());
 
   const restartAutoAdvance = () => {
     window.clearInterval(autoTimer);
@@ -484,7 +484,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   const syncEngaged = () => {
     const variant = protoVariant();
-    const engaged = !desktop.matches && (variant === 'dock' ? window.scrollY > 8 : variant === 'pinned' && stickyTop() <= FOCUS_ENGAGE_PX);
+    const engaged = !desktop.matches && (variant === 'dock' ? window.scrollY > 8 : (variant === 'pinned' || variant === 'reel') && stickyTop() <= FOCUS_ENGAGE_PX);
     if (engaged === focusEngaged) return engaged;
     focusEngaged = engaged;
     root.toggleAttribute('data-stage-focus', engaged);
