@@ -128,7 +128,7 @@
   display: none;
 }
 
-.dev-picker-bar:is([data-variant-attribute='effect'], [data-variant-attribute='carry']) {
+.dev-picker-bar:is([data-variant-attribute='effect'], [data-variant-attribute='blur']) {
   display: none;
 }
 
@@ -254,14 +254,14 @@
     top: calc(max(12px, env(safe-area-inset-top)) + 52px);
   }
 
-  /* Flow's flick distance, while it is being tuned. */
-  html:has(.home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow']) .dev-picker-bar[data-variant-attribute='carry'] {
+  /* The caption's blur as it fades, while it is being tuned. */
+  html:has(.home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow']) .dev-picker-bar[data-variant-attribute='blur'] {
     display: block;
     width: 260px;
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 104px);
   }
 
-  html:has(.home-shell:is([data-variant='tray'], [data-variant='reel'])[data-effect='flow']) .dev-picker-bar[data-variant-attribute='carry'] {
+  html:has(.home-shell:is([data-variant='tray'], [data-variant='reel'])[data-effect='flow']) .dev-picker-bar[data-variant-attribute='blur'] {
     bottom: auto;
     top: calc(max(12px, env(safe-area-inset-top)) + 104px);
   }
@@ -376,7 +376,7 @@
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
       transform-origin: 50% calc(-50cqw / (var(--home-stage-ratio-mobile, 16 / 10)));
       opacity: 0;
-      filter: blur(3px);
+      filter: blur(var(--home-flow-caption-blur, 3px));
       transition: opacity 240ms ease, filter 240ms ease;
     }
 
