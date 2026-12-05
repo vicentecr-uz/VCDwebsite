@@ -113,7 +113,9 @@ const options = [
     const release = () => { holding = false; send.classList.remove('is-holding'); };
     scope.listen(fill, 'transitionend', async () => {
       if (!holding) return;
-      release();
+      // Full: it stays pressed-dark for as long as it is held, and only fades once let go.
+      holding = false;
+      send.classList.replace('is-holding', 'is-full');
       const id = choice.dataset.pollOption ?? '';
       const response = await fetch('/api/layout-vote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ choice: id }) }).catch(() => null);
       if (!response?.ok) return;
@@ -124,6 +126,10 @@ const options = [
     (['pointerup', 'pointerleave', 'pointercancel', 'blur'] as const).forEach((type) => scope.listen(send, type, release));
     scope.listen(send, 'keydown', (event: KeyboardEvent) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) press(); });
     scope.listen(send, 'keyup', release);
+    // On the window: a button that has just been disabled may not hear its own release.
+    (['pointerup', 'pointercancel', 'keyup'] as const).forEach((type) => scope.listen(window, type, () => {
+      if (send.classList.contains('is-full')) send.classList.add('is-let-go');
+    }));
     scope.listen(send, 'contextmenu', (event: Event) => event.preventDefault());
     // iOS answers a long press by selecting nearby text; cancelling the touch stops that, and pointer events still arrive.
     scope.listen(send, 'touchstart', (event: Event) => event.preventDefault(), { passive: false });
@@ -290,9 +296,13 @@ const options = [
       transition: clip-path 1100ms linear;
     }
 
-    .home-poll__send.is-done .home-poll__fill {
+    .home-poll__send.is-full .home-poll__fill {
       clip-path: inset(0);
-      transition: none;
+      transition: opacity 360ms ease;
+    }
+
+    .home-poll__send.is-let-go .home-poll__fill {
+      opacity: 0;
     }
   }
 
