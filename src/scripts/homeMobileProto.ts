@@ -11,6 +11,8 @@ export function mountHomeMobileProto(root: HTMLElement) {
   if (!stage || !stack) return scope.destroy;
 
   let frame = 0;
+  let driven: HTMLElement | null = null;
+  let release = 0;
   const reel = () => compact.matches && root.dataset.variant === 'reel';
   const strip = () => compact.matches && STRIP_VARIANTS.has(root.dataset.variant ?? '');
   const rowFor = (slug: string | undefined) =>
@@ -36,7 +38,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
 
   const follow = () => {
     frame = 0;
-    if (!strip()) return;
+    if (!strip() || driven === stack) return;
     const shown = slides().filter((slide) => !slide.hasAttribute('data-proto-hidden'));
     if (!shown.length) return;
     const slug = shown.reduce((best, slide) => (Math.abs(centreOffset(slide)) < Math.abs(centreOffset(best)) ? slide : best)).dataset.stageSlide;
@@ -83,13 +85,21 @@ export function mountHomeMobileProto(root: HTMLElement) {
     if (next <= 0) return to[next < 0 ? to.length - 1 : 0];
     return to[next - 1] + (to[next] - to[next - 1]) * (value - from[next - 1]) / (from[next] - from[next - 1] || 1);
   };
-  let driven: HTMLElement | null = null;
-  let release = 0;
+  const hold = () => {
+    window.clearTimeout(release);
+    release = window.setTimeout(() => {
+      driven?.removeAttribute('data-proto-driven');
+      driven = null;
+    }, 120);
+  };
+  // The strip carries the list with it; the list only turns the strip once a row has settled on its detent.
   const tie = (driver: HTMLElement) => {
-    if (!reel() || driven === driver) return;
+    if (!reel()) return;
+    if (driven === driver) return hold();
+    const inset = Number.parseFloat(getComputedStyle(well).scrollPaddingTop) || 0;
     const pairs = shown().flatMap((slide) => {
       const row = rowFor(slide.dataset.stageSlide);
-      return row ? [{ x: stack.scrollLeft + centreOffset(slide), y: well.scrollTop + row.getBoundingClientRect().top - well.getBoundingClientRect().top }] : [];
+      return row ? [{ slide, x: stack.scrollLeft + centreOffset(slide), y: well.scrollTop + row.getBoundingClientRect().top - well.getBoundingClientRect().top - inset }] : [];
     });
     if (!pairs.length) return;
     const x = pairs.map((pair) => pair.x);
@@ -98,12 +108,17 @@ export function mountHomeMobileProto(root: HTMLElement) {
     driven = follower;
     follower.toggleAttribute('data-proto-driven', true);
     if (driver === stack) well.scrollTop = translate(x, y, stack.scrollLeft);
-    else stack.scrollLeft = translate(y, x, well.scrollTop);
-    window.clearTimeout(release);
-    release = window.setTimeout(() => {
-      follower.removeAttribute('data-proto-driven');
-      driven = null;
-    }, 120);
+    else {
+      const near = y.reduce((best, stop, index) => (Math.abs(stop - well.scrollTop) < Math.abs(y[best] - well.scrollTop) ? index : best), 0);
+      const slug = pairs[near].slide.dataset.stageSlide;
+      const controller = currentHomeStage();
+      if (slug && controller && slug !== controller.activeSlug && Math.abs(y[near] - well.scrollTop) <= 12) {
+        controller.activate(slug, { instant: true });
+        mark();
+        stack.scrollBy({ left: x[near] - stack.scrollLeft, behavior: 'smooth' });
+      }
+    }
+    hold();
   };
   scope.add(() => window.clearTimeout(release));
   scope.listen(well, 'scroll', () => tie(well), { passive: true });

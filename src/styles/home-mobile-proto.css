@@ -192,17 +192,23 @@
     font-weight: var(--text-body-emphasis-weight);
   }
 
-  /* Four 44px rows show; the bottom padding lets the last row reach the top detent. */
+  /* Four 44px rows show below the pinned stage's fade; the bottom padding lets the last row reach the top detent. */
   .home-proto-well {
+    --home-stage-fade: 28px;
     order: 3;
-    height: 176px;
-    margin-top: calc(var(--space-unit) * 0.5) !important;
+    height: calc(176px + var(--home-stage-fade));
+    margin-top: 0 !important;
+    padding-top: var(--home-stage-fade);
     padding-bottom: 132px;
     box-sizing: border-box;
     overflow-y: auto;
+    scroll-padding-top: var(--home-stage-fade);
     scroll-snap-type: y mandatory;
     scrollbar-width: none;
-    mask-image: linear-gradient(#000 45%, transparent);
+    mask-image:
+      linear-gradient(transparent 0, rgb(0 0 0 / 18%) 8px, rgb(0 0 0 / 46%) 15px, rgb(0 0 0 / 78%) 22px, #000 var(--home-stage-fade)),
+      linear-gradient(#000 45%, transparent);
+    mask-composite: intersect;
   }
 
   .home-proto-well::-webkit-scrollbar {
