@@ -14,11 +14,11 @@
     scroll-snap-type: y proximity;
   }
 
-  .home-shell[data-variant='snap'] :is([data-site-row], .site-heading, .home-footer),
+  .home-shell[data-variant='snap'] :is([data-site-row], .site-heading, .home-footer, .home-stage, .home-list),
   .home-shell[data-variant='snap'] .home-list::before {
     /* The pinned stage's height: its top padding plus the frame. */
     --home-snap-top: calc(
-      max(var(--site-gutter), env(safe-area-inset-top, 0px))
+      max(var(--space-group), env(safe-area-inset-top, 0px))
       + min(100cqw, var(--vh-safe, 1svh) * 50 * var(--home-stage-ratio-num)) / var(--home-stage-ratio-num)
     );
   }
@@ -92,8 +92,22 @@
     }
   }
 
+  /*
+   * The stage's bottom margin reaches exactly to the page's end when the last project is under it, and a
+   * pinned box cannot leave its container. So the stage lets go there and rides up with the page when it
+   * is pulled past its end. The first list's negative margin takes that extra room back out of the layout.
+   */
   .home-shell[data-variant='snap'] .home-stage {
     --home-stage-fade: 10px;
+    /* The gap under the bio is the stage's own padding, so it pins the moment the bio has gone, with the
+       same space above the cover as there is below it down to the first project. */
+    margin-top: 0;
+    padding-top: max(var(--space-group), env(safe-area-inset-top, 0px));
+    margin-bottom: calc(100dvh - var(--home-snap-top));
+  }
+
+  .home-shell[data-variant='snap'] .home-list:not([hidden]):not(.home-list:not([hidden]) ~ .home-list) {
+    margin-top: calc(var(--space-group) + var(--home-snap-top) - 100dvh);
   }
 
   .home-shell[data-variant='snap'] .home-stage::after {
