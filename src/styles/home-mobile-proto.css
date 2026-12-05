@@ -300,22 +300,33 @@
     }
 
     /*
-     * Every part of the path is one continuous curve of --home-flow, so nothing changes speed abruptly.
-     * Both sides mirror each other: a cover swings out of the pile behind the focused one like a door
-     * (--door, signed by side) while the focused one swings aside the same way and sinks onto the other
-     * pile. The caption shares the transform, turning about the cover's centre, so it stays attached.
+     * Position, turn and depth (which sets the scale and blur) are each built from the septic
+     * smoothstep 35x^4 - 84x^5 + 70x^6 - 20x^7, whose first three derivatives are zero at its ends. Every
+     * curve therefore joins the centred pose, the resting pile and its own mirror with matching speed,
+     * curvature and rate of change of curvature (G3). --out is how far a cover has left to one side, --in how far it still has to come
+     * from the other; each side gets an eased, a late-starting and a rise-then-fall (door) curve.
+     * The caption shares the transform, turning about the cover's centre, so it stays attached.
      */
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
-      --depth: calc(sin(var(--home-flow) * 90deg) * sin(var(--home-flow) * 90deg));
-      --door-out: calc(1 - (1 - max(0, var(--home-flow))) * (1 - max(0, var(--home-flow))));
-      --door-in: calc(1 - (1 - max(0, -1 * var(--home-flow))) * (1 - max(0, -1 * var(--home-flow))));
-      --door: calc(sin(var(--door-out) * 180deg) * sin(var(--door-out) * 180deg) - sin(var(--door-in) * 180deg) * sin(var(--door-in) * 180deg));
+      --out: max(0, var(--home-flow));
+      --out-sq: calc(var(--out) * var(--out));
+      --out-fast: min(1, calc(var(--out) / 0.35));
+      --out-ease: calc(var(--out) * var(--out) * var(--out) * var(--out) * (35 + var(--out) * (var(--out) * (70 - 20 * var(--out)) - 84)));
+      --out-late: calc(var(--out-sq) * var(--out-sq) * var(--out-sq) * var(--out-sq) * (35 + var(--out-sq) * (var(--out-sq) * (70 - 20 * var(--out-sq)) - 84)));
+      --out-door: calc(calc(var(--out-fast) * var(--out-fast) * var(--out-fast) * var(--out-fast) * (35 + var(--out-fast) * (var(--out-fast) * (70 - 20 * var(--out-fast)) - 84))) * (1 - var(--out-ease)));
+      --in: max(0, -1 * var(--home-flow));
+      --in-sq: calc(var(--in) * var(--in));
+      --in-fast: min(1, calc(var(--in) / 0.35));
+      --in-ease: calc(var(--in) * var(--in) * var(--in) * var(--in) * (35 + var(--in) * (var(--in) * (70 - 20 * var(--in)) - 84)));
+      --in-late: calc(var(--in-sq) * var(--in-sq) * var(--in-sq) * var(--in-sq) * (35 + var(--in-sq) * (var(--in-sq) * (70 - 20 * var(--in-sq)) - 84)));
+      --in-door: calc(calc(var(--in-fast) * var(--in-fast) * var(--in-fast) * var(--in-fast) * (35 + var(--in-fast) * (var(--in-fast) * (70 - 20 * var(--in-fast)) - 84))) * (1 - var(--in-ease)));
+      --depth: calc(var(--out-ease) + var(--in-ease));
       transform:
         perspective(900px)
-        translateX(calc((var(--home-flow) - sin(var(--home-flow) * 180deg) / 3.1416) * 88% - var(--door) * 12%))
+        translateX(calc((var(--out-late) - var(--in-late)) * 88% - (var(--out-door) - var(--in-door)) * 10%))
         translateZ(calc(var(--depth) * -220px))
-        rotateY(calc(sin(var(--home-flow) * 90deg) * 10deg + var(--door) * 32deg));
+        rotateY(calc((var(--out-ease) - var(--in-ease)) * 10deg + (var(--out-door) - var(--in-door)) * 40deg));
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media {
