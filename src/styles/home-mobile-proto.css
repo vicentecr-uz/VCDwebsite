@@ -274,20 +274,21 @@
   }
 }
 
-/* A cover rises from the pile behind the focused one while that one turns aside like a door to let it through, then sinks onto the other pile. */
+/* Flow's position across the strip: -1 as a cover enters, 0 centred, 1 as it leaves. */
+@property --home-flow {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
 @keyframes home-strip-flow {
-  0% { transform: perspective(900px) translateX(-88%) translateZ(-220px) rotateY(-10deg); filter: blur(4px); }
-  12% { transform: perspective(900px) translateX(-40%) translateZ(-140px) rotateY(-15deg); filter: blur(3px); }
-  30% { transform: perspective(900px) translateX(-20%) translateZ(-40px) rotateY(-12deg); filter: blur(1px); }
-  50% { transform: perspective(900px) translateX(0) translateZ(0) rotateY(0deg); filter: blur(0); }
-  62% { transform: perspective(900px) translateX(-11%) translateZ(-60px) rotateY(40deg); filter: blur(1px); }
-  80% { transform: perspective(900px) translateX(32%) translateZ(-150px) rotateY(30deg); filter: blur(3px); }
-  100% { transform: perspective(900px) translateX(88%) translateZ(-220px) rotateY(10deg); filter: blur(4px); }
+  from { --home-flow: -1; }
+  to { --home-flow: 1; }
 }
 
 @keyframes home-strip-flow-order {
-  0%, 11% { z-index: 0; }
-  13%, 50% { z-index: 100; }
+  0%, 19% { z-index: 0; }
+  21%, 50% { z-index: 100; }
   100% { z-index: 0; }
 }
 
@@ -297,23 +298,38 @@
   56%, 100% { opacity: 0; filter: blur(8px); }
 }
 
-/* Outside a strip the inline view timeline is inactive, so this needs no variant list. */
 @media (max-width: 55.999em) and (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    .home-shell[data-effect='flow'] .home-stage__slide > .home-stage__media {
-      animation: home-strip-flow linear both;
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide {
+      animation: home-strip-flow linear both, home-strip-flow-order linear both;
       animation-timeline: view(inline);
     }
 
-    .home-shell[data-effect='flow'] .home-stage__slide {
-      animation: home-strip-flow-order linear both;
-      animation-timeline: view(inline);
+    /*
+     * Every part of the path is one continuous curve of --home-flow, so nothing changes speed abruptly.
+     * A cover rises from the pile behind the focused one; that one turns aside like a door (--door, which
+     * only exists on the way out) and sinks onto the other pile. The caption shares the transform, turning
+     * about the cover's centre, so it stays attached to its edge.
+     */
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
+      --depth: calc(sin(var(--home-flow) * 90deg) * sin(var(--home-flow) * 90deg));
+      --door-at: calc(1 - (1 - max(0, var(--home-flow))) * (1 - max(0, var(--home-flow))));
+      --door: calc(sin(var(--door-at) * 180deg) * sin(var(--door-at) * 180deg));
+      transform:
+        perspective(900px)
+        translateX(calc((var(--home-flow) - sin(var(--home-flow) * 180deg) / 3.1416) * 88% - var(--door) * 12%))
+        translateZ(calc(var(--depth) * -220px))
+        rotateY(calc(sin(var(--home-flow) * 90deg) * 10deg + var(--door) * 32deg));
     }
 
-    /* The caption turns about the cover's centre, so it stays attached to its edge. */
-    .home-shell[data-effect='flow'] .home-proto-caption {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media {
+      filter: blur(calc(var(--depth) * 4px));
+    }
+
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
       transform-origin: 50% calc(-50cqw / (var(--home-stage-ratio-mobile, 16 / 10)));
-      animation: home-strip-flow linear both, home-strip-flow-caption linear both;
+      animation: home-strip-flow-caption linear both;
       animation-timeline: view(inline);
     }
 
