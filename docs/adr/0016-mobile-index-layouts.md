@@ -1,0 +1,38 @@
+# 0016. Mobile index: Snap layout and the strip prototypes
+
+Status: Accepted (2026-12-05)
+
+## Context
+The home page's mobile index was explored as a set of layouts and carousel effects, switched by `data-variant` and `data-effect` on `.home-shell`. Snap ships as the mobile default; the others stay behind the dev-only `DevVariantPicker`. Several rules below exist only because of how iOS Safari scrolls, and look arbitrary in the code.
+
+## Decision
+
+### Snap (`[data-variant='snap']`, `home-mobile-proto.css`, `homeMobileProto.ts`)
+- **Snap is Pinned plus page scroll snapping.** `homeStage.ts` maps it to `pinned` in `protoVariant`, and uses a focal line 4px under the stage because a snapped row rests its top edge on the stage.
+- **Snapping is on only while the stage is pinned.** Script sets `data-proto-snapping` when `.home-stage` reaches the top. The browser's own proximity distance is about 200px and it re-snaps on any layout change, which pulled a reader resting on the bio down into the list whenever the stage advanced.
+- **`--home-snap-top` is the pinned stage's height** (top padding plus frame). It is declared on the elements that use it, not on the shell, because it references container units and variables that only resolve inside `.home-columns`.
+- **Rows, type names and the type hairline fade out as they cross the stage's bottom edge** (`home-snap-under`, a view timeline inset by `--home-snap-top`), so no text shows past the stage's top where the status bar is. The hairline is a `::before` box for that reason; a border on the section could not fade.
+- **The stage's bottom margin reaches exactly to the page's end when the last project is under it**, and the first list's negative margin takes that room back. A pinned box cannot leave its container, so the stage lets go there and rides up when the page is pulled past its end.
+- **The footer is sized in `lvh`, with `lvh - svh` of bottom padding.** Sizing by the visible height made the page change length as the browser bar hid mid-scroll, and the snap and the overshoot fought over it.
+- **Type names stick with the stage's cushion spring** (`kickCushionSpring`, `stepCushionSpring`): they overshoot where they stop and lag where they set off.
+
+### Strips (`filmstrip`, `reel`)
+- **Covers overshoot the gutter by 1.2%.** A rounded cover set exactly on the gutter reads as inset.
+- **A video cover rests on its first-frame poster** (`.home-proto-poster`, a `div` because crop rules resize any `img` in a cropped cover). `homeStage.ts` fades a paused video out to that poster and rewinds it unseen.
+- **A playing video carries the cover's radius itself.** Safari lets it escape the cover's rounded clip.
+- **Reel ties its list to the strip.** The strip carries the list continuously; the list turns the strip only once a row has settled on its detent.
+- **`?bare` hides the pickers**, for sharing or recording one layout.
+
+### Flow and Shift (`[data-effect='flow' | 'shift']`)
+- **Script moves the strip and a critically damped spring settles it** (`place`, `glide`), publishing the position in covers as `--home-flow-at`. iOS's own scrolling coasted to rest between covers before snapping. A flick aims where 0.2s of coasting would reach, and at least one cover on.
+- **Covers are stuck to the centre and take no room; empty `.home-proto-stop` boxes give the strip its length.** Cancelling the scroll with a transform made resting covers jitter on a phone, where scroll and animation are sampled at different moments.
+- **A trackpad swipe or sideways wheel moves the strip directly**, and the spring takes over once the deltas tail off or stop, so it settles in one move.
+- **Flow's path is one function of a cover's distance from the centre** (`--side`, `--depth`, `--turn`): it tracks the swipe at the centre, recedes straight away from the viewer, arrives already turned so two covers clear as they swap, and fades by two places back.
+- **Shift keeps the cover being left in front of the one arriving** (`data-proto-back`, set from the side of the last resting place the strip is on), and its blur and opacity reach rest slightly short of centre so the spring's tail does not read as settling late.
+- **The carousel effects ignore reduced motion**, by the owner's choice for these prototypes.
+
+## Consequences
+Snap depends on real iOS scrolling; the gating, `lvh` sizing and stage release cannot be verified in a desktop browser. Removing the snapping gate or returning the footer to `dvh` brings back the pull-down and the bottom-of-page fight.
+
+## Where
+`src/styles/home-mobile-proto.css`; `src/scripts/homeMobileProto.ts`; `src/scripts/homeStage.ts`; `src/pages/index.astro`

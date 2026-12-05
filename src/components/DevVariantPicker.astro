@@ -10,12 +10,14 @@ interface Props {
   variants: Array<{ id: string; label: string }>;
   /** Top when the variants themselves sit at the bottom of the screen. */
   position?: 'bottom' | 'top';
+  attribute?: string;
+  param?: string;
 }
 
-const { label, target, variants, position = 'bottom' } = Astro.props;
+const { label, target, variants, position = 'bottom', attribute = 'variant', param = 'v' } = Astro.props;
 ---
 
-<div class="dev-picker-bar dev-surface" data-variant-picker={target} data-position={position}>
+<div class="dev-picker-bar dev-surface" data-variant-picker={target} data-variant-attribute={attribute} data-variant-param={param} data-position={position}>
   <SegmentedControl label={label}>
     {variants.map(({ id, label }, index) => (
       <Button emphasis="ghost" width="fill" label={label} class={index === 0 ? 'is-active' : undefined} data-variant-option={id} />
@@ -27,10 +29,12 @@ const { label, target, variants, position = 'bottom' } = Astro.props;
   import { onPageLoad, createPageScope } from '../lib/pageLifecycle';
 
   onPageLoad(() => {
-    const picker = document.querySelector<HTMLElement>('[data-variant-picker]');
-    const target = picker && document.querySelector<HTMLElement>(picker.dataset.variantPicker!);
-    if (!picker || !target) return;
     const scope = createPageScope();
+    document.querySelectorAll<HTMLElement>('[data-variant-picker]').forEach((picker, pickerIndex) => {
+    const target = document.querySelector<HTMLElement>(picker.dataset.variantPicker!);
+    if (!target) return;
+    const attribute = picker.dataset.variantAttribute ?? 'variant';
+    const param = picker.dataset.variantParam ?? 'v';
     const options = [...picker.querySelectorAll<HTMLButtonElement>('[data-variant-option]')];
     let current = 0;
 
@@ -40,9 +44,9 @@ const { label, target, variants, position = 'bottom' } = Astro.props;
         option.classList.toggle('is-active', i === index);
         option.setAttribute('aria-pressed', String(i === index));
       });
-      target.dataset.variant = options[index].dataset.variantOption;
+      target.setAttribute(`data-${attribute}`, options[index].dataset.variantOption ?? '');
       const url = new URL(location.href);
-      url.searchParams.set('v', String(index + 1));
+      url.searchParams.set(param, String(index + 1));
       history.replaceState(history.state, '', url);
       // Inside the dev canvas the shell owns the address bar; without this a reload drops the choice.
       if (window.parent !== window && window.name === 'vcd-canvas') {
@@ -53,7 +57,7 @@ const { label, target, variants, position = 'bottom' } = Astro.props;
     const choose = (index: number) => options[index]?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
 
     options.forEach((option, index) => scope.listen(option, 'click', () => apply(index)));
-    scope.listen(document, 'keydown', (event: KeyboardEvent) => {
+    if (pickerIndex === 0) scope.listen(document, 'keydown', (event: KeyboardEvent) => {
       const element = event.target instanceof HTMLElement ? event.target : null;
       if (element?.isContentEditable || element?.closest('input, textarea, select')) return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -65,8 +69,9 @@ const { label, target, variants, position = 'bottom' } = Astro.props;
       event.preventDefault();
     });
 
-    const requested = Number.parseInt(new URLSearchParams(location.search).get('v') ?? '', 10) - 1;
+    const requested = Number.parseInt(new URLSearchParams(location.search).get(param) ?? '', 10) - 1;
     apply(requested >= 0 && requested < options.length ? requested : 0);
+    });
     return () => scope.destroy();
   });
 </script>
