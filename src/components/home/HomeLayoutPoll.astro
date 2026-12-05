@@ -36,7 +36,7 @@ const options = [
     </button>
   </div>
   <p class="home-poll__text home-poll__thanks" data-poll-thanks hidden>
-    Thanks! <a href="#results" data-poll-open>Wanna see the results?</a>
+    Thanks! <a class="text-link" href="#results" data-poll-open>Wanna see the results?</a>
   </p>
   <dialog class="home-poll__results" aria-label="Results" data-poll-results>
     <button class="dev-btn dev-btn--ghost home-poll__close" type="button" aria-label="Close" data-poll-close>
@@ -182,11 +182,6 @@ const options = [
 
     .home-poll__thanks {
       margin-top: var(--space-unit);
-    }
-
-    .home-poll__thanks a {
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
     }
 
     .home-poll__row {
