@@ -113,6 +113,11 @@
     filter: none !important;
   }
 
+  /* Overshoot: a rounded cover set exactly on the gutter reads as inset, so it runs about 2px past each side. */
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__slide > .home-stage__media {
+    scale: 1.012;
+  }
+
   /* Safari lets a playing video escape its cover's rounded clip, so the video carries the radius itself. */
   .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) :is(.home-stage__inner, .home-stage__video) {
     border-radius: inherit;
