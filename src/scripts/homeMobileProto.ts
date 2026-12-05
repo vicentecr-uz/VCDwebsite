@@ -18,11 +18,10 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const rowFor = (slug: string | undefined) =>
     [...root.querySelectorAll<HTMLElement>('[data-site-row]')].find((row) => row.dataset.siteRow === slug && row.getClientRects().length > 0);
   const slides = () => [...stack.querySelectorAll<HTMLElement>('[data-stage-slide]')];
-  const centreOffset = (slide: HTMLElement) => {
-    const box = stack.getBoundingClientRect();
-    const rect = slide.getBoundingClientRect();
-    return rect.left + rect.width / 2 - (box.left + box.width / 2);
-  };
+  const shown = () => slides().filter((slide) => !slide.hasAttribute('data-proto-hidden'));
+  // Measured from the slide's place in the strip, not its box: Flow sticks every cover to the centre.
+  const centreOffset = (slide: HTMLElement) =>
+    shown().indexOf(slide) * (slide.offsetWidth + Number.parseFloat(getComputedStyle(stack).columnGap)) - stack.scrollLeft;
 
   slides().forEach((slide) => {
     const row = rowFor(slide.dataset.stageSlide);
@@ -50,9 +49,8 @@ export function mountHomeMobileProto(root: HTMLElement) {
     // Flow shows a caption only once its cover is nearly centred; CSS runs the fade on its own clock.
     slides().forEach((slide) => slide.toggleAttribute('data-proto-near', Math.abs(centreOffset(slide)) < slide.offsetWidth * 0.12));
     if (driven === stack) return;
-    const shown = slides().filter((slide) => !slide.hasAttribute('data-proto-hidden'));
-    if (!shown.length) return;
-    const slug = shown.reduce((best, slide) => (Math.abs(centreOffset(slide)) < Math.abs(centreOffset(best)) ? slide : best)).dataset.stageSlide;
+    if (!shown().length) return;
+    const slug = shown().reduce((best, slide) => (Math.abs(centreOffset(slide)) < Math.abs(centreOffset(best)) ? slide : best)).dataset.stageSlide;
     const controller = currentHomeStage();
     if (!slug || !controller) return;
     if (slug !== controller.activeSlug) controller.activate(slug, { instant: true });
@@ -64,7 +62,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const typed = lists.filter((list) => !list.hidden);
   const well = Object.assign(document.createElement('div'), { className: 'home-proto-well' });
   const types = Object.assign(document.createElement('div'), { className: 'home-proto-types' });
-  const shown = () => slides().filter((slide) => !slide.hasAttribute('data-proto-hidden'));
   typed.forEach((list) => {
     const button = Object.assign(document.createElement('button'), { type: 'button', textContent: list.querySelector('.site-heading')?.textContent?.trim() ?? '' });
     button.addEventListener('click', () => {
@@ -137,6 +134,10 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const sync = () => {
     house(reel());
     slides().forEach((slide) => slide.toggleAttribute('data-proto-hidden', !rowFor(slide.dataset.stageSlide)));
+    shown().forEach((slide, index, all) => {
+      slide.style.setProperty('--home-flow-index', String(index));
+      stack.style.setProperty('--home-flow-last', String(all.length - 1));
+    });
     window.dispatchEvent(new Event('resize'));
     if (!strip()) return;
     const slug = currentHomeStage()?.activeSlug;

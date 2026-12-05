@@ -280,29 +280,36 @@
   }
 }
 
-/* Flow's position across the strip: -1 as a cover enters, 0 centred, 1 as it leaves. */
-@property --home-flow {
+/* How far the strip has scrolled, 0 to 1; a cover's --home-flow is then -1 in the pile ahead, 0 centred, 1 in the pile behind. */
+@property --home-flow-scroll {
   syntax: '<number>';
   inherits: true;
   initial-value: 0;
 }
 
 @keyframes home-strip-flow {
-  from { --home-flow: -1; }
-  to { --home-flow: 1; }
-}
-
-@keyframes home-strip-flow-order {
-  0%, 24% { z-index: 0; }
-  26%, 74% { z-index: 100; }
-  76%, 100% { z-index: 0; }
+  from { --home-flow-scroll: 0; }
+  to { --home-flow-scroll: 1; }
 }
 
 @media (max-width: 55.999em) and (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__stack {
+      animation: home-strip-flow linear both;
+      animation-timeline: scroll(self inline);
+    }
+
+    /*
+     * Every cover is stuck to the centre of the strip, so scrolling never moves it and only the transform
+     * below does. Cancelling the scroll with a transform instead made resting covers jitter on a phone,
+     * where the scroll and the animation are sampled at different moments.
+     * A pile shows its nearest cover; the two covers either side of mid-swipe sit above both piles.
+     */
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide {
-      animation: home-strip-flow linear both, home-strip-flow-order linear both;
-      animation-timeline: view(inline);
+      --home-flow: clamp(-1, var(--home-flow-scroll) * var(--home-flow-last, 0) - var(--home-flow-index, 0), 1);
+      position: sticky;
+      inset-inline: 0;
+      z-index: calc((1 - round(abs(var(--home-flow)))) * 1000 + round(abs(var(--home-flow))) * sign(var(--home-flow)) * var(--home-flow-index, 0));
     }
 
     /*
@@ -312,7 +319,6 @@
      * swipe and then eases into the pile along the septic smoothstep 35x^4 - 84x^5 + 70x^6 - 20x^7, whose
      * first three derivatives are zero at its ends, so position, depth (hence scale and blur) and turn keep
      * matching speed, curvature and rate of change of curvature throughout (G3).
-     * translateX first cancels the strip's own travel, which is linear in --home-flow.
      * The sin(2 * arc) turn peaks mid-swipe, mirrored on both covers, so their near edges clear as they swap.
      * The caption shares the transform, turning about the cover's centre, so it stays attached.
      */
@@ -327,7 +333,7 @@
       --arc: calc((var(--out-turn) - var(--in-turn)) * 90deg);
       transform:
         perspective(900px)
-        translateX(calc(var(--home-flow) * (100cqw + var(--site-gutter)) - sin(var(--arc)) * 60cqw))
+        translateX(calc(sin(var(--arc)) * -66cqw))
         translateZ(calc((cos(var(--arc)) - 1) * 120px))
         rotateY(calc(sin(var(--arc)) * 5deg + sin(var(--arc) * 2) * 18deg));
     }
