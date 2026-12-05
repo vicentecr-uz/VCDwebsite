@@ -13,7 +13,9 @@ import { projectStackClass, spacingDevAttrs } from '../lib/projectStack';
 import { siteIndexPageEntries } from '../lib/siteIndex';
 import '../styles/home.css';
 import '../styles/home-mobile-proto.css';
+import '../styles/home-mobile-refs.css';
 import DevVariantPicker from '../components/DevVariantPicker.astro';
+import HomeLayoutPoll from '../components/home/HomeLayoutPoll.astro';
 
 const documentKey = 'home-index';
 const page = loadPageDocument(documentKey);
@@ -45,6 +47,7 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
             {...(spacingDevAttrs(documentKey, ['sections', page.sections.length], trailingSpacing, { writePath: ['trailingSpacing'] }) ?? {})}
           />
         </main>
+        <HomeLayoutPoll />
         <HomeStage entries={stageEntries} ratios={stageRatios} />
         <div class="home-stage-rest" aria-hidden="true"><div></div></div>
         <div class="home-footer"><Footer /></div>
@@ -59,10 +62,10 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
       target='[data-site-page="home"]'
       variants={[
         { id: 'snap', label: 'Snap' },
-        { id: 'pinned', label: 'Pinned' },
-        { id: 'dock', label: 'Dock' },
-        { id: 'filmstrip', label: 'Filmstrip' },
+        { id: 'tabs', label: 'Tabs' },
+        { id: 'gutter', label: 'Gutter' },
         { id: 'reel', label: 'Reel' },
+        { id: 'pinned', label: 'Pinned' },
       ]}
     />
   )}

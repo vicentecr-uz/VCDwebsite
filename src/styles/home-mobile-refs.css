@@ -1,0 +1,161 @@
+@media (max-width: 55.999em) {
+  .home-shell:is([data-variant='index'], [data-variant='gutter'], [data-variant='feed']) .home-footer {
+    min-height: 0;
+    margin-top: auto;
+  }
+
+  .home-shell:is([data-variant='index'], [data-variant='feed']) .home-stage {
+    display: none;
+  }
+
+  .home-shell[data-variant='index'] .home-list__row {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+  }
+
+  .home-shell[data-variant='index'] .home-list__date {
+    width: 3.5em;
+  }
+
+  .home-shell[data-variant='gutter'] {
+    --home-gutter-column: 5.5rem;
+  }
+
+  .home-shell[data-variant='gutter'] .home-stage {
+    position: relative;
+    top: auto;
+    z-index: auto;
+    margin-top: var(--space-group);
+    margin-bottom: var(--space-group);
+    padding-top: 0;
+    background: none;
+  }
+
+  .home-shell[data-variant='gutter'] .home-stage__slide {
+    margin-bottom: 0;
+  }
+
+  .home-shell[data-variant='gutter'] .home-stage::after {
+    content: none;
+  }
+
+  .home-shell[data-variant='gutter'] .home-list {
+    --project-stack-margin: var(--space-related);
+    display: grid;
+    grid-template-columns: var(--home-gutter-column) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .home-shell[data-variant='gutter'] .home-bio + .home-list {
+    --project-stack-margin: var(--space-group);
+  }
+
+  .home-shell[data-variant='gutter'] .site-heading {
+    margin: 0;
+    padding-block: calc(var(--space-unit) * 0.375);
+    border-bottom: 0;
+  }
+
+  .home-shell[data-variant='gutter'] .home-list__link {
+    min-height: 0;
+    padding-block: calc(var(--space-unit) * 0.375);
+  }
+
+  .home-shell[data-variant='feed'] [data-site-row] > .home-stage__slide {
+    position: relative;
+    inset: auto;
+    z-index: auto !important;
+    aspect-ratio: var(--home-stage-ratio-mobile, 16 / 10);
+    opacity: 1 !important;
+    visibility: visible;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  .home-shell[data-variant='feed'] [data-site-row]:has(> .home-stage__slide) {
+    margin-top: var(--space-unit);
+  }
+
+  .home-shell[data-variant='feed'] [data-site-row]:has(> .home-stage__slide) + [data-site-row] {
+    margin-top: var(--space-unit);
+  }
+
+  .home-shell[data-variant='feed'] .home-stage__inner {
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .home-shell[data-variant='tabs'] .home-list {
+    display: none;
+  }
+}
+
+@media (max-width: 55.999em) {
+  .home-shell[data-variant='tabs'] .home-proto-types {
+    display: flex;
+    gap: calc(var(--space-unit) * 1.25);
+  }
+}
+
+.home-proto-dots {
+  display: none;
+}
+
+@keyframes home-dot-fill {
+  from { width: var(--project-carousel-dot-size); }
+  to { width: 100%; }
+}
+
+@media (max-width: 55.999em) {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel'], [data-variant='tabs'], [data-variant='gutter'])[data-effect='shift'] .home-proto-dots {
+    --project-carousel-dot-size: 0.4rem;
+    --project-carousel-dot-slot: 0.9rem;
+    --home-dot-line: 0px;
+    display: flex;
+    justify-content: center;
+    padding-top: var(--space-unit);
+  }
+
+  .home-proto-dots .project-image-carousel__dot {
+    cursor: auto;
+  }
+
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel'], [data-variant='tabs'], [data-variant='gutter'])[data-effect='shift'][data-proto-auto] .home-proto-dots {
+    --home-dot-line: 1.4rem;
+  }
+
+  .home-proto-dots .project-image-carousel__dot-window {
+    width: calc(var(--project-carousel-dot-count, 3) * var(--project-carousel-dot-slot) + var(--home-dot-line));
+    transition: width 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .home-proto-dots .project-image-carousel__dot {
+    transition: flex-basis 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .home-proto-dots .project-image-carousel__dot[data-active] {
+    flex-basis: calc(var(--project-carousel-dot-slot) + var(--home-dot-line));
+  }
+
+  .home-proto-dots .project-image-carousel__dot-mark {
+    position: relative;
+    border-radius: calc(var(--project-carousel-dot-size) / 2);
+    transition: width 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  [data-proto-auto] .home-proto-dots [data-active] .project-image-carousel__dot-mark {
+    width: calc(var(--project-carousel-dot-size) + var(--home-dot-line));
+    background: color-mix(in srgb, var(--ref-palette-grey-100) 25%, transparent);
+    opacity: 1;
+  }
+
+  [data-proto-auto] .home-proto-dots [data-active] .project-image-carousel__dot-mark::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--ref-palette-grey-100) 80%, transparent);
+    animation: home-dot-fill 5s linear 320ms both;
+  }
+}
