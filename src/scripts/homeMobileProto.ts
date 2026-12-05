@@ -1,5 +1,6 @@
 import { createPageScope } from '../lib/pageLifecycle';
 import { currentHomeStage } from './homeStage';
+import { kickCushionSpring, smoothScrollVelocity, stepCushionSpring } from '../lib/homeMotion';
 
 const STRIP_VARIANTS = new Set(['filmstrip', 'reel']);
 
@@ -269,6 +270,42 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const slug = event.target.closest<HTMLElement>('[data-stage-slide]')?.dataset.stageSlide;
     rowFor(slug)?.querySelector<HTMLAnchorElement>('a[href]')?.click();
   });
+
+  // Snap: a type name sticks and unsticks with the stage's cushion spring: it overshoots a little where it
+  // stops and lags a little where it sets off, in proportion to how fast the page is moving.
+  const heads = [...root.querySelectorAll<HTMLElement>('.home-list .site-heading')].map((el) => ({ el, stuck: false, spring: { y: 0, v: 0 }, frame: 0, at: 0 }));
+  let pageY = window.scrollY;
+  let pageAt = performance.now();
+  let pageSpeed = 0;
+  scope.listen(window, 'scroll', () => {
+    const now = performance.now();
+    const delta = window.scrollY - pageY;
+    pageSpeed = smoothScrollVelocity(pageSpeed, delta, now - pageAt);
+    pageY = window.scrollY;
+    pageAt = now;
+    const snap = compact.matches && root.dataset.variant === 'snap';
+    heads.forEach((head) => {
+      const stuck = snap && Math.abs(head.el.getBoundingClientRect().top - head.spring.y - Number.parseFloat(getComputedStyle(head.el).top)) <= 0.5;
+      if (stuck === head.stuck) return;
+      head.stuck = stuck;
+      if (!snap || !delta) return;
+      head.spring.v += kickCushionSpring({ y: 0, v: 0 }, stuck ? 'down' : 'up', pageSpeed).v * Math.sign(delta) * (stuck ? 1 : -1);
+      if (head.frame) return;
+      head.at = now;
+      const run = (time: number) => {
+        const next = stepCushionSpring(head.spring, time - head.at);
+        head.at = time;
+        head.spring = { y: next.y, v: next.v };
+        head.el.style.translate = next.settled ? '' : `0 ${next.y}px`;
+        head.frame = next.settled ? 0 : requestAnimationFrame(run);
+      };
+      head.frame = requestAnimationFrame(run);
+    });
+  }, { passive: true });
+  scope.add(() => heads.forEach((head) => {
+    cancelAnimationFrame(head.frame);
+    head.el.style.translate = '';
+  }));
 
   const observer = new MutationObserver(sync);
   observer.observe(root, { attributes: true, attributeFilter: ['data-variant', 'data-effect'] });
