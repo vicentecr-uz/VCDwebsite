@@ -1,7 +1,7 @@
 import { createPageScope } from '../lib/pageLifecycle';
 import { currentHomeStage } from './homeStage';
 
-const STRIP_VARIANTS = new Set(['filmstrip', 'tray', 'reel']);
+const STRIP_VARIANTS = new Set(['filmstrip', 'reel']);
 
 export function mountHomeMobileProto(root: HTMLElement) {
   const scope = createPageScope();

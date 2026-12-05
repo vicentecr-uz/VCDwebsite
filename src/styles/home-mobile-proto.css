@@ -1,5 +1,32 @@
+/*
+ * Snap: Pinned, but the page catches on each project once the list reaches the stage. The focused row
+ * rests right under the stage, so the row before it is out of sight. Above the list the page scrolls freely.
+ */
 @media (max-width: 55.999em) {
-  .home-shell:is([data-variant='dock'], [data-variant='tray']) .home-stage {
+  html:has(.home-shell[data-variant='snap']) {
+    scroll-snap-type: y proximity;
+  }
+
+  .home-shell[data-variant='snap'] [data-site-row] {
+    scroll-snap-align: start;
+    /* The pinned stage's height: its top padding plus the frame. */
+    scroll-margin-top: calc(
+      max(var(--site-gutter), env(safe-area-inset-top, 0px))
+      + min(100cqw, var(--vh-safe, 1svh) * 50 * var(--home-stage-ratio-num)) / var(--home-stage-ratio-num)
+    );
+  }
+
+  .home-shell[data-variant='snap'] .home-stage {
+    --home-stage-fade: 10px;
+  }
+
+  .home-shell[data-variant='snap'] .home-stage::after {
+    background: linear-gradient(to bottom, var(--sys-color-srf), transparent);
+  }
+}
+
+@media (max-width: 55.999em) {
+  .home-shell[data-variant='dock'] .home-stage {
     top: auto;
     bottom: 0;
     order: 5;
@@ -9,7 +36,7 @@
     padding-bottom: max(var(--site-gutter), env(safe-area-inset-bottom, 0px));
   }
 
-  .home-shell:is([data-variant='dock'], [data-variant='tray']) .home-stage::after {
+  .home-shell[data-variant='dock'] .home-stage::after {
     top: auto;
     bottom: 100%;
     background: linear-gradient(
@@ -29,12 +56,12 @@
     );
   }
 
-  html:has(.home-shell:is([data-variant='dock'], [data-variant='tray'], [data-variant='reel'])) .dev-picker-bar {
+  html:has(.home-shell:is([data-variant='dock'], [data-variant='reel'])) .dev-picker-bar {
     bottom: auto;
     top: max(12px, env(safe-area-inset-top));
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) .home-stage {
     --home-strip-caption: calc(var(--text-body-size) * var(--text-body-leading) + var(--space-unit) * 0.5);
     display: flex;
     flex-direction: column;
@@ -54,12 +81,12 @@
     content: none;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-footer {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) .home-footer {
     min-height: 0;
     margin-top: auto;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__frame {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) .home-stage__frame {
     width: auto;
     aspect-ratio: auto;
     overflow: visible;
@@ -67,7 +94,7 @@
     transform: none !important;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__stack {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) .home-stage__stack {
     position: static;
     display: flex;
     align-items: flex-start;
@@ -81,11 +108,11 @@
     scrollbar-width: none;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__stack::-webkit-scrollbar {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) .home-stage__stack::-webkit-scrollbar {
     display: none;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__slide {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) .home-stage__slide {
     position: relative;
     inset: auto;
     flex: none;
@@ -100,30 +127,30 @@
   }
 
   /* Flow animates the stacking order, which an important declaration would pin. */
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):not([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']):not([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
     z-index: auto !important;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__slide[data-proto-hidden] {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) .home-stage__slide[data-proto-hidden] {
     display: none;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__inner {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) .home-stage__inner {
     transform: none !important;
     filter: none !important;
   }
 
   /* Overshoot: a rounded cover set exactly on the gutter reads as inset, so it runs about 2px past each side. */
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-stage__slide > .home-stage__media {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) .home-stage__slide > .home-stage__media {
     scale: 1.012;
   }
 
   /* Safari lets a playing video escape its cover's rounded clip, so the video carries the radius itself. */
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) :is(.home-stage__inner, .home-stage__video) {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) :is(.home-stage__inner, .home-stage__video) {
     border-radius: inherit;
   }
 
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) [data-site-row]:not([data-active]) .home-list__row {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) [data-site-row]:not([data-active]) .home-list__row {
     opacity: var(--home-dim);
   }
 }
@@ -153,7 +180,7 @@
 }
 
 @media (max-width: 55.999em) {
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray']) .home-proto-caption {
+  .home-shell[data-variant='filmstrip'] .home-proto-caption {
     position: absolute;
     inset-inline: 0;
     top: 100%;
@@ -162,11 +189,6 @@
     justify-content: space-between;
     gap: var(--space-unit);
     padding-top: calc(var(--space-unit) * 0.5);
-  }
-
-  .home-shell[data-variant='tray'] .home-stage__slide {
-    margin-top: var(--home-strip-caption);
-    margin-bottom: 0;
   }
 
   .home-shell[data-variant='reel'] .home-stage__slide {
@@ -233,35 +255,28 @@
     scroll-snap-type: none !important;
   }
 
-  .home-shell[data-variant='tray'] .home-proto-caption {
-    top: auto;
-    bottom: 100%;
-    padding-top: 0;
-    padding-bottom: calc(var(--space-unit) * 0.5);
-  }
-
-  html:has(.home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])) .dev-picker-bar[data-variant-attribute='effect'] {
+  html:has(.home-shell:is([data-variant='filmstrip'], [data-variant='reel'])) .dev-picker-bar[data-variant-attribute='effect'] {
     display: flex;
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 52px);
   }
 
-  html:has(.home-shell:is([data-variant='tray'], [data-variant='reel'])) .dev-picker-bar[data-variant-attribute='effect'] {
+  html:has(.home-shell[data-variant='reel']) .dev-picker-bar[data-variant-attribute='effect'] {
     bottom: auto;
     top: calc(max(12px, env(safe-area-inset-top)) + 52px);
   }
 
   @supports (animation-timeline: view()) {
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='fade'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='fade'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       animation: home-strip-fade linear both;
       animation-timeline: view(inline);
     }
 
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='focus'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='focus'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       animation: home-strip-focus linear both;
       animation-timeline: view(inline);
     }
 
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='scale'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='scale'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       animation: home-strip-scale linear both;
       animation-timeline: view(inline);
     }
@@ -269,7 +284,7 @@
 }
 
 @media (max-width: 55.999em) {
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-proto-poster {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel']) .home-proto-poster {
     opacity: 1;
   }
 }
@@ -285,14 +300,14 @@
      * Script moves the strip and settles it with a spring, publishing its position in covers as
      * --home-flow-at. The phone's own scrolling coasted to rest between covers before snapping.
      */
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-proto-stop {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-proto-stop {
       display: block;
       flex: none;
       width: 100cqw;
       height: 1px;
     }
 
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-stage__stack {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-stage__stack {
       overflow-x: hidden;
       scroll-snap-type: none;
       touch-action: pan-y;
@@ -305,14 +320,14 @@
      * below does.
      * The two covers either side of mid-swipe sit in front; a cover fades out on its way to two places back.
      */
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
       position: sticky;
       inset-inline: 0;
       margin-inline-end: calc(-100cqw - var(--site-gutter) * 0.5);
       z-index: calc((1 - round(abs(var(--home-flow)))) * 1000 + round(abs(var(--home-flow))) * sign(var(--home-flow)) * var(--home-flow-index, 0));
     }
 
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
       --home-flow-raw: calc(var(--home-flow-at, 0) - var(--home-flow-index, 0));
       --home-flow: clamp(-1, var(--home-flow-raw), 1);
       /* Opacity only: 0 up to one place from the centre, easing to 1 at two. */
@@ -330,16 +345,16 @@
      * already turned enough for the near edges to clear as two covers swap.
      * The caption shares the transform, turning about the cover's centre, so it stays attached.
      */
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
       --side: calc(var(--home-flow-raw) / sqrt(1 + var(--home-flow-raw) * var(--home-flow-raw) * 1.31));
       --depth: calc(290 * (sqrt(1 + var(--home-flow-raw) * var(--home-flow-raw)) - 1));
       --across: calc(var(--side) * (900 + var(--depth)) / -900 * (100cqw + var(--site-gutter) * 0.5));
       --turn: calc(var(--home-flow-raw) / sqrt(0.16 + var(--home-flow-raw) * var(--home-flow-raw)) * 27deg);
     }
 
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
       transform:
         perspective(900px)
         translateX(var(--across))
@@ -349,11 +364,11 @@
       filter: blur(calc(var(--depth) * 1px / 30));
     }
 
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media {
       opacity: calc(1 - var(--home-flow-gone));
     }
 
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
       transform-origin: 50% calc(-50cqw / (var(--home-stage-ratio-mobile, 16 / 10)));
       opacity: 0;
       transition: opacity 240ms ease;
@@ -363,7 +378,7 @@
      * Shift: covers stay nearly in place. One leaving slides a fifth of its width, blurring and fading out
      * before half-way; the next arrives the same way from the other side.
      */
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='shift'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='shift'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       transform: translateX(calc(var(--home-flow) * -20cqw));
       opacity: clamp(0, 1 - abs(var(--home-flow)) * 1.6, 1);
       /* Squared, so an arriving cover is sharp a little before it is fully opaque. */
@@ -374,10 +389,6 @@
       opacity: 1;
       /* Waits before appearing, so covers swiped straight past never start to show theirs. */
       transition-delay: 180ms;
-    }
-
-    .home-shell[data-variant='tray'][data-effect='flow'] .home-proto-caption {
-      transform-origin: 50% calc(100% + 50cqw / (var(--home-stage-ratio-mobile, 16 / 10)));
     }
   }
 }

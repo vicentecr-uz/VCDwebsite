@@ -51,7 +51,8 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   const desktop = window.matchMedia('(min-width: 56em)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const animations = new WeakMap<HTMLElement, Animation[]>();
-  const protoVariant = () => (desktop.matches ? 'pinned' : root.dataset.variant ?? 'pinned');
+  // Snap is Pinned with page scroll snapping added in CSS, so the stage treats the two alike.
+  const protoVariant = () => (desktop.matches || root.dataset.variant === 'snap' ? 'pinned' : root.dataset.variant ?? 'pinned');
 
   const rows = () => [...root.querySelectorAll<HTMLElement>('[data-site-row]')].filter((row) => row.getClientRects().length > 0);
   const slides = () => [...(frame?.querySelectorAll<HTMLElement>('[data-stage-slide]') ?? [])];
@@ -420,7 +421,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   const autoAdvancePaused = () =>
     (!desktop.matches && focusEngaged) || reducedMotion.matches || document.hidden || pinned !== null
-    || pointerInRail || pointerInStage || focusInRail || ['filmstrip', 'tray', 'reel'].includes(protoVariant());
+    || pointerInRail || pointerInStage || focusInRail || ['filmstrip', 'reel'].includes(protoVariant());
 
   const restartAutoAdvance = () => {
     window.clearInterval(autoTimer);
@@ -503,7 +504,8 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const first = list[0].getBoundingClientRect();
     const handoffY = protoVariant() === 'dock'
       ? Math.min(first.top + first.height / 2 + window.scrollY - 1, frame.getBoundingClientRect().top * 0.5)
-      : frame.getBoundingClientRect().bottom - spring.y + FOCUS_HANDOFF_PX;
+      // Snap rests a row's top edge on the stage, so its focal line sits nearer the stage than Pinned's.
+      : frame.getBoundingClientRect().bottom - spring.y + (root.dataset.variant === 'snap' ? 4 : FOCUS_HANDOFF_PX);
     const current = list.findIndex((row) => row.dataset.siteRow === activeSlug);
     const focal = list[focalRowIndex(list.map((row) => {
       const rect = row.getBoundingClientRect();
