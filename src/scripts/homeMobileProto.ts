@@ -11,6 +11,10 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const compact = window.matchMedia('(max-width: 55.999em)');
   if (!stage || !stack) return scope.destroy;
 
+  // `?bare` hides the pickers, for sharing or recording one layout on its own.
+  document.documentElement.toggleAttribute('data-proto-bare', new URLSearchParams(location.search).has('bare'));
+  scope.add(() => document.documentElement.removeAttribute('data-proto-bare'));
+
   let frame = 0;
   let driven: HTMLElement | null = null;
   let release = 0;

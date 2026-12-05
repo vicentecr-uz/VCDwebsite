@@ -257,6 +257,10 @@
   display: none;
 }
 
+html[data-proto-bare] .dev-picker-bar {
+  display: none !important;
+}
+
 @keyframes home-strip-fade {
   0%, 100% { opacity: 0.35; }
   50% { opacity: 1; }
