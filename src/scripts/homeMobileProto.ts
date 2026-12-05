@@ -113,8 +113,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
   // A mouse would otherwise start dragging the image and swallow the rest of the gesture.
   scope.listen(stack, 'dragstart', (event: DragEvent) => { if (flow()) event.preventDefault(); });
   scope.listen(stack, 'pointercancel', drop);
-  const blur = document.querySelector<HTMLInputElement>('#home-flow-blur');
-  if (blur) scope.listen(blur, 'input', () => root.style.setProperty('--home-flow-caption-blur', `${blur.value}px`));
 
   const follow = () => {
     frame = 0;

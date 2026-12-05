@@ -128,7 +128,7 @@
   display: none;
 }
 
-.dev-picker-bar:is([data-variant-attribute='effect'], [data-variant-attribute='blur']) {
+.dev-picker-bar[data-variant-attribute='effect'] {
   display: none;
 }
 
@@ -254,18 +254,6 @@
     top: calc(max(12px, env(safe-area-inset-top)) + 52px);
   }
 
-  /* The caption's blur as it fades, while it is being tuned. */
-  html:has(.home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow']) .dev-picker-bar[data-variant-attribute='blur'] {
-    display: block;
-    width: 260px;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 104px);
-  }
-
-  html:has(.home-shell:is([data-variant='tray'], [data-variant='reel'])[data-effect='flow']) .dev-picker-bar[data-variant-attribute='blur'] {
-    bottom: auto;
-    top: calc(max(12px, env(safe-area-inset-top)) + 104px);
-  }
-
   @supports (animation-timeline: view()) {
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='fade'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       animation: home-strip-fade linear both;
@@ -366,23 +354,22 @@
         translateX(var(--across))
         translateZ(calc(var(--depth) * -1px))
         rotateY(var(--turn));
+      /* The caption blurs with its cover as it recedes; its fade is separate and runs on its own clock. */
+      filter: blur(calc(var(--depth) * 1px / 30));
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media {
-      filter: blur(calc(var(--depth) * 1px / 30));
       opacity: calc(1 - var(--home-flow-gone));
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
       transform-origin: 50% calc(-50cqw / (var(--home-stage-ratio-mobile, 16 / 10)));
       opacity: 0;
-      filter: blur(var(--home-flow-caption-blur, 3px));
-      transition: opacity 240ms ease, filter 240ms ease;
+      transition: opacity 240ms ease;
     }
 
     .home-shell[data-effect='flow'] [data-proto-near] > .home-proto-caption {
       opacity: 1;
-      filter: blur(0);
       /* Waits before appearing, so covers swiped straight past never start to show theirs. */
       transition-delay: 180ms;
     }
