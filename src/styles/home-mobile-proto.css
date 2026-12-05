@@ -287,9 +287,9 @@
 }
 
 @keyframes home-strip-flow-order {
-  0%, 19% { z-index: 0; }
-  21%, 50% { z-index: 100; }
-  100% { z-index: 0; }
+  0%, 24% { z-index: 0; }
+  26%, 74% { z-index: 100; }
+  76%, 100% { z-index: 0; }
 }
 
 @media (max-width: 55.999em) and (prefers-reduced-motion: no-preference) {
@@ -300,37 +300,33 @@
     }
 
     /*
-     * Position, turn and depth (which sets the scale and blur) are each built from the septic
-     * smoothstep 35x^4 - 84x^5 + 70x^6 - 20x^7, whose first three derivatives are zero at its ends. Every
-     * curve therefore joins the centred pose, the resting pile and its own mirror with matching speed,
-     * curvature and rate of change of curvature (G3). --out is how far a cover has left to one side, --in how far it still has to come
-     * from the other; each side gets an eased, a late-starting and a rise-then-fall (door) curve.
+     * Each cover travels half an ellipse seen from above: out of one pile, forward to the centred pose at
+     * the apex, and back into the other pile. --arc is its angle round that ellipse, -90deg to 90deg, so it
+     * only ever moves outward as it recedes and never doubles back. The angle advances evenly with the
+     * swipe and then eases into the pile along the septic smoothstep 35x^4 - 84x^5 + 70x^6 - 20x^7, whose
+     * first three derivatives are zero at its ends, so position, depth (hence scale and blur) and turn keep
+     * matching speed, curvature and rate of change of curvature throughout (G3).
+     * translateX first cancels the strip's own travel, which is linear in --home-flow.
      * The caption shares the transform, turning about the cover's centre, so it stays attached.
      */
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
       --out: max(0, var(--home-flow));
-      --out-sq: calc(var(--out) * var(--out));
-      --out-fast: min(1, calc(var(--out) / 0.35));
-      --out-ease: calc(var(--out) * var(--out) * var(--out) * var(--out) * (35 + var(--out) * (var(--out) * (70 - 20 * var(--out)) - 84)));
-      --out-late: calc(var(--out-sq) * var(--out-sq) * var(--out-sq) * var(--out-sq) * (35 + var(--out-sq) * (var(--out-sq) * (70 - 20 * var(--out-sq)) - 84)));
-      --out-door: calc(calc(var(--out-fast) * var(--out-fast) * var(--out-fast) * var(--out-fast) * (35 + var(--out-fast) * (var(--out-fast) * (70 - 20 * var(--out-fast)) - 84))) * (1 - var(--out-ease)));
+      --out-settle: max(0, calc(var(--out) * 2 - 1));
+      --out-turn: calc(var(--out) + (1 - var(--out)) * calc(var(--out-settle) * var(--out-settle) * var(--out-settle) * var(--out-settle) * (35 + var(--out-settle) * (var(--out-settle) * (70 - 20 * var(--out-settle)) - 84))));
       --in: max(0, -1 * var(--home-flow));
-      --in-sq: calc(var(--in) * var(--in));
-      --in-fast: min(1, calc(var(--in) / 0.35));
-      --in-ease: calc(var(--in) * var(--in) * var(--in) * var(--in) * (35 + var(--in) * (var(--in) * (70 - 20 * var(--in)) - 84)));
-      --in-late: calc(var(--in-sq) * var(--in-sq) * var(--in-sq) * var(--in-sq) * (35 + var(--in-sq) * (var(--in-sq) * (70 - 20 * var(--in-sq)) - 84)));
-      --in-door: calc(calc(var(--in-fast) * var(--in-fast) * var(--in-fast) * var(--in-fast) * (35 + var(--in-fast) * (var(--in-fast) * (70 - 20 * var(--in-fast)) - 84))) * (1 - var(--in-ease)));
-      --depth: calc(var(--out-ease) + var(--in-ease));
+      --in-settle: max(0, calc(var(--in) * 2 - 1));
+      --in-turn: calc(var(--in) + (1 - var(--in)) * calc(var(--in-settle) * var(--in-settle) * var(--in-settle) * var(--in-settle) * (35 + var(--in-settle) * (var(--in-settle) * (70 - 20 * var(--in-settle)) - 84))));
+      --arc: calc((var(--out-turn) - var(--in-turn)) * 90deg);
       transform:
         perspective(900px)
-        translateX(calc((var(--out-late) - var(--in-late)) * 74% - (var(--out-door) - var(--in-door)) * 10%))
-        translateZ(calc(var(--depth) * -120px))
-        rotateY(calc((var(--out-ease) - var(--in-ease)) * 6deg + (var(--out-door) - var(--in-door)) * 14deg));
+        translateX(calc(var(--home-flow) * (100cqw + var(--site-gutter)) - sin(var(--arc)) * 60cqw))
+        translateZ(calc((cos(var(--arc)) - 1) * 120px))
+        rotateY(calc(sin(var(--arc)) * 5deg));
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media {
-      filter: blur(calc(var(--depth) * 4px));
+      filter: blur(calc((1 - cos(var(--arc))) * 4px));
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
