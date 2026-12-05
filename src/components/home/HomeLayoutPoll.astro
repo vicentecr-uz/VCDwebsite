@@ -14,30 +14,36 @@ const options = [
 ---
 
 <section class="home-poll" data-home-poll aria-labelledby="home-poll-question">
-  <p class="home-poll__text" id="home-poll-question">Which mobile layout do you prefer?</p>
-  <div class="home-poll__row">
-    <SegmentedControl label="Mobile layout">
-      {options.map((option, index) => (
-        <Button
-          emphasis="ghost"
-          width="fill"
-          label={option.id}
-          class={index === 0 ? 'is-active' : undefined}
-          aria-pressed={String(index === 0)}
-          data-poll-option={option.id}
-          data-poll-variant={option.variant}
-          data-poll-effect={option.effect}
-        />
-      ))}
-    </SegmentedControl>
-    <button class="dev-btn dev-btn--soft home-poll__send" type="button" aria-label="Hold to send your vote" disabled data-poll-send>
-      <span class="home-poll__fill" aria-hidden="true"></span>
-      <span class="dev-btn__icon" set:html={sendIcon} />
-    </button>
+  <div class="home-poll__head">
+    <p class="home-poll__text" id="home-poll-question">Which mobile layout do you prefer?</p>
+    <p class="home-poll__text home-poll__thanks" data-poll-thanks>
+      Thanks! <a class="text-link" href="#results" data-poll-open>Wanna see the results?</a>
+    </p>
   </div>
-  <p class="home-poll__text home-poll__thanks" data-poll-thanks hidden>
-    Thanks! <a class="text-link" href="#results" data-poll-open>Wanna see the results?</a>
-  </p>
+  <div class="home-poll__fold" data-poll-fold>
+    <div class="home-poll__anchor">
+      <div class="home-poll__row">
+        <SegmentedControl label="Mobile layout">
+          {options.map((option, index) => (
+            <Button
+              emphasis="ghost"
+              width="fill"
+              label={option.id}
+              class={index === 0 ? 'is-active' : undefined}
+              aria-pressed={String(index === 0)}
+              data-poll-option={option.id}
+              data-poll-variant={option.variant}
+              data-poll-effect={option.effect}
+            />
+          ))}
+        </SegmentedControl>
+        <button class="dev-btn dev-btn--soft home-poll__send" type="button" aria-label="Hold to send your vote" disabled data-poll-send>
+          <span class="home-poll__fill" aria-hidden="true"></span>
+          <span class="dev-btn__icon" set:html={sendIcon} />
+        </button>
+      </div>
+    </div>
+  </div>
   <dialog class="home-poll__results" aria-label="Results" data-poll-results>
     <button class="dev-btn dev-btn--ghost home-poll__close" type="button" aria-label="Close" data-poll-close>
       <span class="dev-btn__icon" set:html={closeIcon} />
@@ -67,7 +73,7 @@ const options = [
     const options = [...poll.querySelectorAll<HTMLButtonElement>('[data-poll-option]')];
     const send = poll.querySelector<HTMLButtonElement>('[data-poll-send]')!;
     const fill = send.querySelector<HTMLElement>('.home-poll__fill')!;
-    const thanks = poll.querySelector<HTMLElement>('[data-poll-thanks]')!;
+    const fold = poll.querySelector<HTMLElement>('[data-poll-fold]')!;
     const results = poll.querySelector<HTMLDialogElement>('[data-poll-results]')!;
     let choice = options[0];
 
@@ -98,7 +104,10 @@ const options = [
       send.disabled = true;
       send.classList.add('is-done');
       send.classList.toggle('is-sending', fresh);
-      thanks.hidden = false;
+      // The picker folds away and the question becomes the thanks; at once when the vote is from an earlier visit.
+      poll.toggleAttribute('data-instant', !fresh);
+      poll.toggleAttribute('data-sent', true);
+      fold.inert = true;
     };
 
     options.forEach((option) => scope.listen(option, 'click', () => choose(option)));
@@ -180,8 +189,45 @@ const options = [
       color: var(--sys-color-on-srf-variant);
     }
 
-    .home-poll__thanks {
-      margin-top: var(--space-unit);
+    /* The question and the thanks share one line; sending swaps them. */
+    .home-poll__head {
+      display: grid;
+    }
+
+    .home-poll__head > * {
+      grid-area: 1 / 1;
+      transition: opacity 320ms ease 1000ms, visibility 0s 1000ms;
+    }
+
+    .home-poll__thanks,
+    .home-poll[data-sent] #home-poll-question {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .home-poll[data-sent] .home-poll__thanks {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    /*
+     * Once the plane is back, the picker's line closes from the bottom: its top edge stays put and the
+     * controls ride up under a short fade there, the way projects pass under the stage.
+     */
+    .home-poll__fold {
+      display: grid;
+      grid-template-rows: 1fr;
+      overflow: hidden;
+      mask-image: linear-gradient(to bottom, transparent, #000 var(--space-unit));
+      transition: grid-template-rows 620ms cubic-bezier(0.3, 0, 0.2, 1) 1000ms;
+    }
+
+    .home-poll[data-sent] .home-poll__fold {
+      grid-template-rows: 0fr;
+    }
+
+    .home-poll[data-instant] :is(.home-poll__fold, .home-poll__head > *) {
+      transition: none;
     }
 
     /* The site's link style, with the underline strength the bio's links use just above. */
@@ -193,7 +239,19 @@ const options = [
       display: flex;
       align-items: center;
       gap: var(--space-unit);
-      margin-top: var(--space-unit);
+      padding-top: var(--space-unit);
+    }
+
+    /* Shrinks to nothing with the fold while the line inside keeps its height, hanging from the bottom edge. */
+    .home-poll__anchor {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-height: 0;
+    }
+
+    .home-poll__anchor > * {
+      flex: none;
     }
 
     .home-poll__send {
