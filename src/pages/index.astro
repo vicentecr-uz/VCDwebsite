@@ -13,6 +13,7 @@ import { projectStackClass, spacingDevAttrs } from '../lib/projectStack';
 import { siteIndexPageEntries } from '../lib/siteIndex';
 import '../styles/home.css';
 import '../styles/home-mobile-proto.css';
+import '../styles/home-mobile-refs.css';
 import DevVariantPicker from '../components/DevVariantPicker.astro';
 
 const documentKey = 'home-index';
@@ -59,10 +60,10 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
       target='[data-site-page="home"]'
       variants={[
         { id: 'pinned', label: 'Pinned' },
-        { id: 'dock', label: 'Dock' },
-        { id: 'filmstrip', label: 'Filmstrip' },
-        { id: 'reel', label: 'Reel' },
-        { id: 'snap', label: 'Snap' },
+        { id: 'index', label: 'Index' },
+        { id: 'gutter', label: 'Gutter' },
+        { id: 'feed', label: 'Feed' },
+        { id: 'tabs', label: 'Tabs' },
       ]}
     />
   )}
