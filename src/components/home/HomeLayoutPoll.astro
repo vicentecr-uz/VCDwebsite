@@ -123,6 +123,8 @@ const options = [
     scope.listen(send, 'keydown', (event: KeyboardEvent) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) press(); });
     scope.listen(send, 'keyup', release);
     scope.listen(send, 'contextmenu', (event: Event) => event.preventDefault());
+    // iOS answers a long press by selecting nearby text; cancelling the touch stops that, and pointer events still arrive.
+    scope.listen(send, 'touchstart', (event: Event) => event.preventDefault(), { passive: false });
 
     scope.listen(poll.querySelector('[data-poll-open]')!, 'click', async (event: Event) => {
       event.preventDefault();
@@ -146,6 +148,9 @@ const options = [
       order: 1;
       display: block;
       margin-top: var(--space-group);
+      /* Nothing here is worth selecting, and selectable text beside the button is what a long press grabs. */
+      -webkit-user-select: none;
+      user-select: none;
     }
 
     .home-poll__text {
