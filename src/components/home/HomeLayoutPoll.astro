@@ -1,0 +1,295 @@
+---
+import SegmentedControl from '../ui/SegmentedControl.astro';
+import Button from '../ui/Button.astro';
+import sendIcon from 'lucide-static/icons/send.svg?raw';
+import closeIcon from 'lucide-static/icons/x.svg?raw';
+
+// Mobile only: visitors try four index layouts and vote for one. Each option is a layout plus a carousel effect.
+const options = [
+  { id: 'A', variant: 'snap', effect: 'none' },
+  { id: 'B', variant: 'tabs', effect: 'flow' },
+  { id: 'C', variant: 'gutter', effect: 'flow' },
+  { id: 'D', variant: 'gutter', effect: 'shift' },
+];
+---
+
+<section class="home-poll" data-home-poll aria-labelledby="home-poll-question">
+  <p class="home-poll__text" id="home-poll-question">Which mobile layout do you prefer?</p>
+  <div class="home-poll__row">
+    <SegmentedControl label="Mobile layout">
+      {options.map((option, index) => (
+        <Button
+          emphasis="ghost"
+          width="fill"
+          label={option.id}
+          class={index === 0 ? 'is-active' : undefined}
+          aria-pressed={String(index === 0)}
+          data-poll-option={option.id}
+          data-poll-variant={option.variant}
+          data-poll-effect={option.effect}
+        />
+      ))}
+    </SegmentedControl>
+    <button class="dev-btn dev-btn--soft home-poll__send" type="button" aria-label="Hold to send your vote" data-poll-send>
+      <span class="home-poll__fill" aria-hidden="true"></span>
+      <span class="dev-btn__icon" set:html={sendIcon} />
+    </button>
+  </div>
+  <p class="home-poll__text home-poll__thanks" data-poll-thanks hidden>
+    Thanks! <a href="#results" data-poll-open>Wanna see the results?</a>
+  </p>
+  <dialog class="home-poll__results" aria-label="Results" data-poll-results>
+    <button class="dev-btn dev-btn--ghost home-poll__close" type="button" aria-label="Close" data-poll-close>
+      <span class="dev-btn__icon" set:html={closeIcon} />
+    </button>
+    <ol class="home-poll__bars" data-poll-bars>
+      {options.map((option) => (
+        <li data-poll-bar={option.id}>
+          <span>{option.id}</span>
+          <span class="home-poll__track"><span class="home-poll__bar"></span></span>
+          <output>0</output>
+        </li>
+      ))}
+    </ol>
+  </dialog>
+</section>
+
+<script>
+  import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
+
+  const STORED = 'vcd:layout-vote';
+
+  onPageLoad(() => {
+    const scope = createPageScope();
+    const poll = document.querySelector<HTMLElement>('[data-home-poll]');
+    const root = document.querySelector<HTMLElement>('[data-site-page="home"]');
+    if (!poll || !root) return scope.destroy;
+    const options = [...poll.querySelectorAll<HTMLButtonElement>('[data-poll-option]')];
+    const send = poll.querySelector<HTMLButtonElement>('[data-poll-send]')!;
+    const fill = send.querySelector<HTMLElement>('.home-poll__fill')!;
+    const thanks = poll.querySelector<HTMLElement>('[data-poll-thanks]')!;
+    const results = poll.querySelector<HTMLDialogElement>('[data-poll-results]')!;
+    let choice = options[0];
+
+    const choose = (option: HTMLButtonElement) => {
+      choice = option;
+      options.forEach((other) => {
+        other.classList.toggle('is-active', other === option);
+        other.setAttribute('aria-pressed', String(other === option));
+      });
+      root.dataset.variant = option.dataset.pollVariant;
+      root.dataset.effect = option.dataset.pollEffect;
+    };
+    const show = (counts: Record<string, number>) => {
+      const most = Math.max(1, ...Object.values(counts));
+      poll.querySelectorAll<HTMLElement>('[data-poll-bar]').forEach((row) => {
+        const votes = counts[row.dataset.pollBar ?? ''] ?? 0;
+        row.style.setProperty('--share', String(votes / most));
+        row.querySelector('output')!.textContent = String(votes);
+      });
+    };
+    const voted = () => {
+      send.disabled = true;
+      send.classList.add('is-done');
+      thanks.hidden = false;
+    };
+
+    options.forEach((option) => scope.listen(option, 'click', () => choose(option)));
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(STORED); } catch {}
+    const before = options.find((option) => option.dataset.pollOption === stored);
+    if (before) {
+      voted();
+      // After the dev pickers have applied their own defaults, which would otherwise win.
+      scope.frame(() => choose(before));
+    }
+
+    // Hold to send. The fill's own transition is the timer: reaching the far edge while still held sends.
+    let holding = false;
+    const press = () => { if (!send.disabled) { holding = true; send.classList.add('is-holding'); } };
+    const release = () => { holding = false; send.classList.remove('is-holding'); };
+    scope.listen(fill, 'transitionend', async () => {
+      if (!holding) return;
+      release();
+      const id = choice.dataset.pollOption ?? '';
+      const response = await fetch('/api/layout-vote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ choice: id }) }).catch(() => null);
+      if (!response?.ok) return;
+      show(await response.json());
+      try { localStorage.setItem(STORED, id); } catch {}
+      voted();
+    });
+    scope.listen(send, 'pointerdown', press);
+    (['pointerup', 'pointerleave', 'pointercancel', 'blur'] as const).forEach((type) => scope.listen(send, type, release));
+    scope.listen(send, 'keydown', (event: KeyboardEvent) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) press(); });
+    scope.listen(send, 'keyup', release);
+    scope.listen(send, 'contextmenu', (event: Event) => event.preventDefault());
+
+    scope.listen(poll.querySelector('[data-poll-open]')!, 'click', async (event: Event) => {
+      event.preventDefault();
+      results.showModal();
+      const response = await fetch('/api/layout-vote').catch(() => null);
+      if (response?.ok) show(await response.json());
+    });
+    scope.listen(poll.querySelector('[data-poll-close]')!, 'click', () => results.close());
+    scope.listen(results, 'click', (event: Event) => { if (event.target === results) results.close(); });
+    return scope.destroy;
+  });
+</script>
+
+<style>
+  .home-poll {
+    display: none;
+  }
+
+  @media (max-width: 55.999em) {
+    .home-poll {
+      order: 1;
+      display: block;
+      margin-top: var(--space-group);
+    }
+
+    .home-poll__text {
+      margin: 0;
+      font-size: var(--text-body-size);
+      line-height: var(--text-body-leading);
+      letter-spacing: var(--text-body-tracking);
+      color: var(--sys-color-on-srf-variant);
+    }
+
+    .home-poll__thanks {
+      margin-top: var(--space-unit);
+    }
+
+    .home-poll__thanks a {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+
+    .home-poll__row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-unit);
+      margin-top: var(--space-unit);
+    }
+
+    .home-poll__send {
+      flex: none;
+      align-self: stretch;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .home-poll__send:disabled {
+      cursor: default;
+    }
+
+    .home-poll__send :global(svg),
+    .home-poll__close :global(svg) {
+      width: 16px;
+      height: 16px;
+    }
+
+    .home-poll__send .dev-btn__icon {
+      position: relative;
+    }
+
+    .home-poll__fill {
+      position: absolute;
+      inset: 0;
+      background: var(--comp-button-soft-container-pressed);
+      clip-path: inset(0 100% 0 0);
+      /* Letting go rewinds faster than holding fills. */
+      transition: clip-path 200ms ease-out;
+    }
+
+    .home-poll__send.is-holding .home-poll__fill {
+      clip-path: inset(0);
+      transition: clip-path 1100ms linear;
+    }
+
+    .home-poll__send.is-done .home-poll__fill {
+      clip-path: inset(0);
+      transition: none;
+    }
+  }
+
+  .home-poll__results {
+    box-sizing: border-box;
+    margin: auto;
+    width: min(20rem, calc(100vw - var(--site-gutter) * 2));
+    padding: calc(var(--space-unit) * 3) calc(var(--space-unit) * 1.5) calc(var(--space-unit) * 1.5);
+    border: 0;
+    border-radius: var(--radius-card-smooth);
+    background: var(--sys-color-srf);
+    color: var(--sys-color-on-srf-variant);
+    box-shadow: 0 12px 48px var(--sys-color-surface-shadow);
+    opacity: 0;
+    scale: 0.97;
+    filter: blur(6px);
+    transition: opacity 220ms ease-out, scale 220ms ease-out, filter 220ms ease-out, overlay 220ms allow-discrete, display 220ms allow-discrete;
+  }
+
+  .home-poll__results[open] {
+    opacity: 1;
+    scale: 1;
+    filter: blur(0);
+  }
+
+  @starting-style {
+    .home-poll__results[open] {
+      opacity: 0;
+      scale: 0.97;
+      filter: blur(6px);
+    }
+  }
+
+  .home-poll__results::backdrop {
+    background: color-mix(in srgb, var(--sys-color-srf) 60%, transparent);
+  }
+
+  .home-poll__close {
+    position: absolute;
+    top: calc(var(--space-unit) * 0.5);
+    right: calc(var(--space-unit) * 0.5);
+  }
+
+  .home-poll__bars {
+    display: grid;
+    gap: var(--space-unit);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .home-poll__bars li {
+    display: grid;
+    grid-template-columns: 1.25em minmax(0, 1fr) 2.5em;
+    align-items: center;
+    gap: var(--space-unit);
+    font-size: var(--text-body-size);
+  }
+
+  .home-poll__bars output {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .home-poll__track {
+    height: 0.5rem;
+    border-radius: 0.25rem;
+    background: var(--comp-button-soft-container);
+    overflow: hidden;
+  }
+
+  .home-poll__bar {
+    display: block;
+    height: 100%;
+    width: calc(var(--share, 0) * 100%);
+    border-radius: inherit;
+    background: var(--sys-color-on-srf-variant);
+    transition: width 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+</style>
