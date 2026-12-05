@@ -186,7 +186,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
   }
 
   const dots = Object.assign(document.createElement('div'), { className: 'home-proto-dots' });
-  dots.setAttribute('aria-hidden', 'true');
   const dotWindow = Object.assign(document.createElement('div'), { className: 'project-image-carousel__dot-window' });
   const dotRow = Object.assign(document.createElement('div'), { className: 'project-image-carousel__dot-strip' });
   dotWindow.append(dotRow);
@@ -212,6 +211,12 @@ export function mountHomeMobileProto(root: HTMLElement) {
     idle = window.setTimeout(() => root.toggleAttribute('data-proto-auto', true), 15000);
   };
   (['pointerdown', 'touchstart', 'wheel'] as const).forEach((type) => scope.listen(stack, type, pause, { passive: true }));
+  scope.listen(dotRow, 'click', (event: Event) => {
+    const at = [...dotRow.children].indexOf((event.target as Element).closest('button') as Element);
+    if (at < 0) return;
+    pause();
+    glide(at * pitch());
+  });
   scope.listen(dots, 'animationend', () => {
     const at = [...dotRow.children].findIndex((dot) => dot.hasAttribute('data-active'));
     if (strip() && at >= 0) glide(((at + 1) % dotRow.children.length) * pitch());
@@ -286,8 +291,9 @@ export function mountHomeMobileProto(root: HTMLElement) {
       }
     });
     shown().forEach((slide, index) => slide.style.setProperty('--home-flow-index', String(index)));
-    dotRow.replaceChildren(...shown().map(() => {
-      const dot = Object.assign(document.createElement('span'), { className: 'project-image-carousel__dot' });
+    dotRow.replaceChildren(...shown().map((slide) => {
+      const dot = Object.assign(document.createElement('button'), { type: 'button', className: 'project-image-carousel__dot' });
+      dot.setAttribute('aria-label', rowFor(slide.dataset.stageSlide)?.querySelector('.home-list__title')?.textContent?.trim() ?? '');
       dot.append(Object.assign(document.createElement('span'), { className: 'project-image-carousel__dot-mark' }));
       return dot;
     }));

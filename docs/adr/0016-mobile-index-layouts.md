@@ -17,6 +17,7 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 - **Type names stick with the stage's cushion spring** (`kickCushionSpring`, `stepCushionSpring`): they overshoot where they stop and lag where they set off.
 
 ### Strips (`filmstrip`, `reel`, `tabs`, `gutter`)
+- **The strip bleeds to the viewport's edges** (`50vw - 50cqw` of padding, the same as negative margin on the frame), so on a tablet the neighbouring covers are not cut off at the content rail.
 - **Covers overshoot the gutter by 1.2%.** A rounded cover set exactly on the gutter reads as inset.
 - **A video cover rests on its first-frame poster** (`.home-proto-poster`, a `div` because crop rules resize any `img` in a cropped cover). `homeStage.ts` fades a paused video out to that poster and rewinds it unseen.
 - **A playing video carries the cover's radius itself.** Safari lets it escape the cover's rounded clip.
@@ -31,7 +32,7 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 - **A trackpad swipe or sideways wheel moves the strip directly**, and the spring takes over once the deltas tail off or stop, so it settles in one move.
 - **Flow's path is one function of a cover's distance from the centre** (`--side`, `--depth`, `--turn`): it tracks the swipe at the centre, recedes straight away from the viewer, arrives already turned so two covers clear as they swap, and fades by two places back.
 - **Shift keeps the cover being left in front of the one arriving** (`data-proto-back`, set from the side of the last resting place the strip is on), and its blur and opacity reach rest slightly short of centre so the spring's tail does not read as settling late.
-- **Shift carries the image carousel block's dots** (`.home-proto-dots`, built from `carouselDotGeometry` and `carouselDotAppearance` with that block's own classes), plus autoplay: left alone, the active dot's mark stretches to a line that fills over five seconds and then `glide`s to the next cover. CSS runs that clock through `animationend`. Touching the strip clears `data-proto-auto` for fifteen seconds.
+- **Shift carries the image carousel block's dots** (`.home-proto-dots`, built from `carouselDotGeometry` and `carouselDotAppearance` with that block's own classes), plus autoplay: left alone, the active dot's mark stretches to a line that fills over five seconds and then `glide`s to the next cover. CSS runs that clock through `animationend`. Touching the strip clears `data-proto-auto` for fifteen seconds. Each dot is a button, 44px tall, that glides to its cover.
 - **The carousel effects ignore reduced motion**, by the owner's choice for these prototypes.
 
 ### The layout poll (`HomeLayoutPoll.astro`, `layout-vote-handler.ts`, `functions/api/layout-vote.ts`)

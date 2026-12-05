@@ -113,11 +113,11 @@
     --home-dot-line: 0px;
     display: flex;
     justify-content: center;
-    padding-top: var(--space-unit);
+    margin-bottom: calc(var(--space-unit) + var(--project-carousel-dot-slot) - 44px);
   }
 
-  .home-proto-dots .project-image-carousel__dot {
-    cursor: auto;
+  .home-proto-dots :is(.project-image-carousel__dot-window, .project-image-carousel__dot) {
+    height: 44px;
   }
 
   .home-shell:is([data-variant='filmstrip'], [data-variant='reel'], [data-variant='tabs'], [data-variant='gutter'])[data-effect='shift'][data-proto-auto] .home-proto-dots {
