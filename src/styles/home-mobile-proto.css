@@ -7,7 +7,7 @@
  * rests right under the stage, so the row before it is out of sight. Above the list the page scrolls freely.
  */
 @media (max-width: 55.999em) {
-  /* Only once the first project is nearly under the stage (script sets the attribute). The browser's own
+  /* Only once the stage has pinned (script sets the attribute). The browser's own
      catch distance is far longer, and re-snaps on any layout change, which pulled a reader resting on the
      bio down into the list whenever the stage moved on to its next project. */
   html:has(.home-shell[data-variant='snap'][data-proto-snapping]) {
