@@ -17,7 +17,7 @@ const options = [
   <div class="home-poll__head">
     <p class="home-poll__text" id="home-poll-question">Which mobile layout do you prefer?</p>
     <p class="home-poll__text home-poll__thanks" data-poll-thanks>
-      Thanks! <a class="text-link" href="#results" data-poll-open>Wanna see the results?</a>
+      <span data-poll-lead>Thanks!</span> <a class="text-link" href="#results" data-poll-open>Wanna see the results?</a>
     </p>
   </div>
   <div class="home-poll__fold" data-poll-fold>
@@ -44,7 +44,7 @@ const options = [
       </div>
     </div>
   </div>
-  <dialog class="home-poll__results" aria-label="Results" data-poll-results>
+  <dialog class="home-poll__results" aria-label="Results" tabindex="-1" data-poll-results>
     <button class="dev-btn dev-btn--ghost home-poll__close" type="button" aria-label="Close" data-poll-close>
       <span class="dev-btn__icon" set:html={closeIcon} />
     </button>
@@ -128,16 +128,22 @@ const options = [
     // iOS answers a long press by selecting nearby text; cancelling the touch stops that, and pointer events still arrive.
     scope.listen(send, 'touchstart', (event: Event) => event.preventDefault(), { passive: false });
 
-    scope.listen(poll.querySelector('[data-poll-open]')!, 'click', async (event: Event) => {
+    const open = poll.querySelector<HTMLElement>('[data-poll-open]')!;
+    scope.listen(open, 'click', async (event: Event) => {
       event.preventDefault();
       results.showModal();
+      // Focus goes to the panel itself, so the close button does not open wearing a focus ring.
+      results.focus();
       const response = await fetch('/api/layout-vote').catch(() => null);
       if (response?.ok) show(await response.json());
     });
     scope.listen(poll.querySelector('[data-poll-close]')!, 'click', () => results.close());
     scope.listen(results, 'click', (event: Event) => { if (event.target === results) results.close(); });
-    // Having voted and seen the results, the visitor is done with the poll until the page next loads.
-    scope.listen(results, 'close', () => { poll.hidden = true; });
+    // Once the results have been seen, the line settles into a plain way back to them.
+    scope.listen(results, 'close', () => {
+      poll.querySelector('[data-poll-lead]')!.textContent = 'Thanks for voting.';
+      open.textContent = 'See results';
+    });
     return scope.destroy;
   });
 </script>
@@ -293,6 +299,7 @@ const options = [
   .home-poll__results {
     box-sizing: border-box;
     margin: auto;
+    outline: none;
     width: min(20rem, calc(100vw - var(--site-gutter) * 2));
     padding: calc(var(--space-unit) * 3.5) calc(var(--space-unit) * 1.5) calc(var(--space-unit) * 1.5);
     border: 0;
