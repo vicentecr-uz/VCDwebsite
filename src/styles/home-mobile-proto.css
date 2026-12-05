@@ -49,10 +49,13 @@
 
   /*
    * Exactly enough room for the last project to reach the stage: stage, one row, then the footer fill the
-   * visible screen, so the footer sits on its bottom edge and not behind the browser's bar.
+   * screen at its tallest.
    */
   .home-shell[data-variant='snap'] .home-footer {
-    min-height: calc(100dvh - var(--home-snap-top) - 45px);
+    min-height: calc(100lvh - var(--home-snap-top) - 45px);
+    /* Sized by the tallest the screen gets, which does not change as the browser's bar shows and hides, so
+       nothing reflows mid-scroll. The padding keeps the copyright above where that bar sits when shown. */
+    padding-bottom: calc(100lvh - 100svh);
   }
 
   .home-shell[data-variant='snap'] .home-list ~ .home-list {
@@ -103,11 +106,11 @@
        same space above the cover as there is below it down to the first project. */
     margin-top: 0;
     padding-top: max(var(--space-group), env(safe-area-inset-top, 0px));
-    margin-bottom: calc(100dvh - var(--home-snap-top));
+    margin-bottom: calc(100lvh - var(--home-snap-top));
   }
 
   .home-shell[data-variant='snap'] .home-list:not([hidden]):not(.home-list:not([hidden]) ~ .home-list) {
-    margin-top: calc(var(--space-group) + var(--home-snap-top) - 100dvh);
+    margin-top: calc(var(--space-group) + var(--home-snap-top) - 100lvh);
   }
 
   .home-shell[data-variant='snap'] .home-stage::after {
