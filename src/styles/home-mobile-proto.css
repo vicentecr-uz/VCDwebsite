@@ -274,13 +274,14 @@
   }
 }
 
-/* A cover leaves the pile behind the focused one, swings out and round to face up in front, then sinks straight back onto the other pile. */
+/* A cover rises from the pile behind the focused one while that one turns aside like a door to let it through, then sinks onto the other pile. */
 @keyframes home-strip-flow {
   0% { transform: perspective(900px) translateX(-88%) translateZ(-220px) rotateY(-10deg); filter: blur(4px); }
-  12% { transform: perspective(900px) translateX(-5%) translateZ(-120px) rotateY(-22deg); filter: blur(3px); }
-  30% { transform: perspective(900px) translateX(-4%) translateZ(0) rotateY(-26deg); filter: blur(1px); }
+  12% { transform: perspective(900px) translateX(-40%) translateZ(-140px) rotateY(-15deg); filter: blur(3px); }
+  30% { transform: perspective(900px) translateX(-20%) translateZ(-40px) rotateY(-12deg); filter: blur(1px); }
   50% { transform: perspective(900px) translateX(0) translateZ(0) rotateY(0deg); filter: blur(0); }
-  75% { transform: perspective(900px) translateX(44%) translateZ(-110px) rotateY(5deg); filter: blur(2px); }
+  62% { transform: perspective(900px) translateX(-11%) translateZ(-60px) rotateY(40deg); filter: blur(1px); }
+  80% { transform: perspective(900px) translateX(32%) translateZ(-150px) rotateY(30deg); filter: blur(3px); }
   100% { transform: perspective(900px) translateX(88%) translateZ(-220px) rotateY(10deg); filter: blur(4px); }
 }
 
@@ -291,9 +292,9 @@
 }
 
 @keyframes home-strip-flow-caption {
-  0%, 32% { opacity: 0; filter: blur(8px); }
+  0%, 36% { opacity: 0; filter: blur(8px); }
   50% { opacity: 1; filter: blur(0); }
-  68%, 100% { opacity: 0; filter: blur(8px); }
+  56%, 100% { opacity: 0; filter: blur(8px); }
 }
 
 /* Outside a strip the inline view timeline is inactive, so this needs no variant list. */
@@ -309,9 +310,15 @@
       animation-timeline: view(inline);
     }
 
+    /* The caption turns about the cover's centre, so it stays attached to its edge. */
     .home-shell[data-effect='flow'] .home-proto-caption {
-      animation: home-strip-flow-caption linear both;
+      transform-origin: 50% calc(-50cqw / (var(--home-stage-ratio-mobile, 16 / 10)));
+      animation: home-strip-flow linear both, home-strip-flow-caption linear both;
       animation-timeline: view(inline);
+    }
+
+    .home-shell[data-variant='tray'][data-effect='flow'] .home-proto-caption {
+      transform-origin: 50% calc(100% + 50cqw / (var(--home-stage-ratio-mobile, 16 / 10)));
     }
   }
 }
