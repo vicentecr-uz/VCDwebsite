@@ -57,8 +57,12 @@ export function mountHomeMobileProto(root: HTMLElement) {
   let spring = 0;
   let handled = false;
   let grip: { id: number; x: number; at: number; trail: [number, number][]; moved: boolean } | null = null;
+  // Where the strip last came to rest. Shift keeps the cover being left in front of the one arriving, which
+  // depends on which side of that resting place the strip now is.
+  let home = 0;
   const place = (left: number) => {
     at = left;
+    stage.toggleAttribute('data-proto-back', left < home);
     stage.style.setProperty('--home-flow-at', String(left / pitch()));
     stack.scrollLeft = left;
   };
@@ -76,6 +80,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       last = now;
       const done = Math.abs(at - goal) < 0.25 && Math.abs(speed) < 4;
       if (done) speed = 0;
+      if (done) home = goal;
       place(done ? goal : at);
       spring = done ? 0 : requestAnimationFrame(step);
     };
@@ -257,14 +262,18 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const slug = currentHomeStage()?.activeSlug;
     const active = slides().find((slide) => slide.dataset.stageSlide === slug && !slide.hasAttribute('data-proto-hidden'));
     if (active) stack.scrollLeft += centreOffset(active);
-    place(stack.scrollLeft);
+    home = stack.scrollLeft;
+    place(home);
     follow();
     mark();
     tie(stack);
   };
 
   scope.listen(stack, 'scroll', () => {
-    if (flow() && !grip && !spring && Math.abs(stack.scrollLeft - at) > 1) place(stack.scrollLeft);
+    if (flow() && !grip && !spring && Math.abs(stack.scrollLeft - at) > 1) {
+      home = stack.scrollLeft;
+      place(home);
+    }
     tie(stack);
     if (!frame) frame = scope.frame(follow);
   }, { passive: true });

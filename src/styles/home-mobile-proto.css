@@ -471,6 +471,15 @@ html[data-proto-bare] .dev-picker-bar {
      * Shift: covers stay nearly in place. One leaving slides a fifth of its width, blurring and fading out
      * across most of the swipe, while the next starts to arrive from the other side after a tenth of it.
      */
+    /* The cover being left stays in front of the one arriving, whichever way the strip is going. */
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='shift'] .home-stage__slide {
+      z-index: calc(var(--home-flow-index, 0) * -1);
+    }
+
+    .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='shift'] [data-proto-back] .home-stage__slide {
+      z-index: var(--home-flow-index, 0);
+    }
+
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='shift'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       transform: translateX(calc(var(--home-flow) * -20cqw));
       opacity: clamp(0, 1 - abs(var(--home-flow)) / 0.9, 1);
