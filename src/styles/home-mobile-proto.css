@@ -307,6 +307,7 @@
      * first three derivatives are zero at its ends, so position, depth (hence scale and blur) and turn keep
      * matching speed, curvature and rate of change of curvature throughout (G3).
      * translateX first cancels the strip's own travel, which is linear in --home-flow.
+     * The sin(2 * arc) turn peaks mid-swipe, mirrored on both covers, so their near edges clear as they swap.
      * The caption shares the transform, turning about the cover's centre, so it stays attached.
      */
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
@@ -322,7 +323,7 @@
         perspective(900px)
         translateX(calc(var(--home-flow) * (100cqw + var(--site-gutter)) - sin(var(--arc)) * 60cqw))
         translateZ(calc((cos(var(--arc)) - 1) * 120px))
-        rotateY(calc(sin(var(--arc)) * 5deg));
+        rotateY(calc(sin(var(--arc)) * 5deg + sin(var(--arc) * 2) * 18deg));
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media {
