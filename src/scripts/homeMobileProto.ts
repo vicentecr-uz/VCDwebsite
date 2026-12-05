@@ -43,12 +43,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
     scope.add(() => poster.remove());
   });
 
-  // Plan: Flow's covers again, seen from above. CSS places them from the strip's position, counted in covers.
-  const plan = Object.assign(document.createElement('div'), { className: 'home-proto-plan' });
-  stage.append(plan);
-  scope.add(() => plan.remove());
-  scope.add(() => stack.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove()));
-
   // Flow: script moves the strip and a spring settles it, so a swipe can be caught mid-flight and always
   // comes to rest on a cover. `at` is the strip's position in px; CSS reads it in covers.
   const flow = () => strip() && root.dataset.effect === 'flow';
@@ -83,6 +77,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
     spring = requestAnimationFrame(step);
   };
   scope.add(() => cancelAnimationFrame(spring));
+  scope.add(() => stack.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove()));
   scope.listen(stack, 'pointerdown', (event: PointerEvent) => {
     if (!flow()) return;
     // Catching a moving strip, or dragging it, is not a tap on a cover.
@@ -210,13 +205,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const sync = () => {
     house(reel());
     slides().forEach((slide) => slide.toggleAttribute('data-proto-hidden', !rowFor(slide.dataset.stageSlide)));
-    plan.replaceChildren(...shown().map((slide, index) => {
-      slide.style.setProperty('--home-flow-index', String(index));
-      const cover = Object.assign(document.createElement('div'), { className: 'home-proto-plan__cover' });
-      cover.style.setProperty('--home-flow-index', String(index));
-      cover.style.backgroundImage = `url("${slide.querySelector('img')?.currentSrc ?? ''}")`;
-      return cover;
-    }));
+    shown().forEach((slide, index) => slide.style.setProperty('--home-flow-index', String(index)));
     stack.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove());
     stack.append(...shown().map(() => Object.assign(document.createElement('div'), { className: 'home-proto-stop' })));
     window.dispatchEvent(new Event('resize'));

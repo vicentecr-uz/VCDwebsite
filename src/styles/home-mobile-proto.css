@@ -285,11 +285,6 @@
   }
 }
 
-.home-proto-plan {
-  position: relative;
-  display: none;
-}
-
 .home-proto-stop {
   display: none;
 }
@@ -326,7 +321,7 @@
       z-index: calc((1 - round(abs(var(--home-flow)))) * 1000 + round(abs(var(--home-flow))) * sign(var(--home-flow)) * var(--home-flow-index, 0));
     }
 
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] :is(.home-stage__slide, .home-proto-plan__cover) {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide {
       --home-flow-raw: calc(var(--home-flow-at, 0) - var(--home-flow-index, 0));
       --home-flow: clamp(-1, var(--home-flow-raw), 1);
       /* Opacity only: 0 up to one place from the centre, easing to 1 at two. */
@@ -345,8 +340,7 @@
      * The caption shares the transform, turning about the cover's centre, so it stays attached.
      */
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media,
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption,
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-plan__cover {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-caption {
       --side: calc(var(--home-flow-raw) / sqrt(1 + var(--home-flow-raw) * var(--home-flow-raw) * 1.31));
       --depth: calc(290 * (sqrt(1 + var(--home-flow-raw) * var(--home-flow-raw)) - 1));
       --across: calc(var(--side) * (900 + var(--depth)) / -900 * (100cqw + var(--site-gutter) * 0.5));
@@ -374,38 +368,11 @@
       transition: opacity 240ms ease, filter 240ms ease;
     }
 
-    /* Plan: every cover again in one shared space, seen from above and behind, to read the motion. */
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-plan {
-      display: block;
-      height: 190px;
-      pointer-events: none;
-    }
-
-    .home-proto-plan__cover {
-      position: absolute;
-      inset: 0;
-      width: 100cqw;
-      aspect-ratio: 16 / 10;
-      margin: auto;
-      border-radius: var(--radius-card-smooth);
-      outline: 2px solid color-mix(in srgb, currentColor 30%, transparent);
-      background: var(--color-surface, #eee) center / cover;
-      opacity: calc(1 - var(--home-flow-gone) * 0.75);
-      z-index: calc((1 - round(abs(var(--home-flow)))) * 1000 + round(abs(var(--home-flow))) * sign(var(--home-flow)) * var(--home-flow-index, 0));
-      /* The camera comes first in each cover's own transform, so the view needs no shared 3D space. */
-      transform:
-        perspective(1400px)
-        translateY(60px)
-        scale(0.36)
-        rotateX(-58deg)
-        translateX(var(--across))
-        translateZ(calc(var(--depth) * -1px))
-        rotateY(var(--turn));
-    }
-
     .home-shell[data-effect='flow'] [data-proto-near] > .home-proto-caption {
       opacity: 1;
       filter: blur(0);
+      /* Waits before appearing, so covers swiped straight past never start to show theirs. */
+      transition-delay: 180ms;
     }
 
     .home-shell[data-variant='tray'][data-effect='flow'] .home-proto-caption {
