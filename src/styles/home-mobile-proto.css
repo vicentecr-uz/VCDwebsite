@@ -11,7 +11,7 @@
     scroll-snap-type: y proximity;
   }
 
-  .home-shell[data-variant='snap'] :is([data-site-row], .site-heading),
+  .home-shell[data-variant='snap'] :is([data-site-row], .site-heading, .home-footer),
   .home-shell[data-variant='snap'] .home-list::before {
     /* The pinned stage's height: its top padding plus the frame. */
     --home-snap-top: calc(
@@ -44,9 +44,12 @@
     background: var(--site-hairline);
   }
 
-  /* Room for the last project to reach the stage now that rows carry a hairline. */
+  /*
+   * Exactly enough room for the last project to reach the stage: stage, one row, then the footer fill the
+   * visible screen, so the footer sits on its bottom edge and not behind the browser's bar.
+   */
   .home-shell[data-variant='snap'] .home-footer {
-    margin-top: 16px;
+    min-height: calc(100dvh - var(--home-snap-top) - 45px);
   }
 
   .home-shell[data-variant='snap'] .home-list ~ .home-list {
