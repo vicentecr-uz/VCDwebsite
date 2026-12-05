@@ -336,7 +336,7 @@
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide {
       --home-flow-raw: calc(var(--home-flow-scroll) * var(--home-flow-last, 0) - var(--home-flow-index, 0));
       position: sticky;
-      left: 0;
+      inset-inline: 0;
       margin-inline-end: calc(-100cqw - var(--site-gutter) * 0.5);
       scroll-snap-align: none;
       z-index: calc((1 - round(abs(var(--home-flow)))) * 1000 + round(abs(var(--home-flow))) * sign(var(--home-flow)) * var(--home-flow-index, 0));
