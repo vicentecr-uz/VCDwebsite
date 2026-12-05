@@ -506,10 +506,10 @@
   --text-heading-2-leading: var(--text-body-leading);
   --text-heading-2-tracking: var(--text-body-tracking);
 
-  --text-footer-weight: 700;
+  --text-footer-weight: var(--text-body-weight);
   --text-footer-size: 1.1rem;
   --text-footer-leading: 1;
-  --text-footer-tracking: -0.03em;
+  --text-footer-tracking: var(--text-body-tracking);
 
   --text-press-quote-style: italic;
   --text-press-quote-weight: 400;

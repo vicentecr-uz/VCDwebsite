@@ -21,6 +21,7 @@ Each record names files and symbols, never line numbers, so `rg` finds the code.
 | [0013](0013-motion.md) | Chosen motion models and the rejected alternatives |
 | [0014](0014-untrusted-input.md) | Links, colours, client IPs and the teaser gate |
 | [0015](0015-webkit-view-transition-workarounds.md) | WebKit needs blur on the snapshot pair, clipped live snapshots and no filtered inline spans |
+| [0016](0016-mobile-index-layouts.md) | Mobile index: Snap pins and snaps per project; the strip prototypes are driven by script |
 
 ## Template
 
