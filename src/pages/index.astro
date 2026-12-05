@@ -14,6 +14,7 @@ import { siteIndexPageEntries } from '../lib/siteIndex';
 import '../styles/home.css';
 import '../styles/home-mobile-proto.css';
 import DevVariantPicker from '../components/DevVariantPicker.astro';
+import RangeField from '../components/ui/RangeField.astro';
 
 const documentKey = 'home-index';
 const page = loadPageDocument(documentKey);
@@ -81,6 +82,11 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
         { id: 'flow', label: 'Flow' },
       ]}
     />
+  )}
+  {import.meta.env.DEV && (
+    <div class="dev-picker-bar dev-surface" data-variant-attribute="carry">
+      <RangeField variant="compact" label="Carry" id="home-flow-carry" unit="s" min="0" max="0.4" step="0.01" value="0.25" />
+    </div>
   )}
 </Layout>
 

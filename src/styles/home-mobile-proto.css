@@ -128,7 +128,7 @@
   display: none;
 }
 
-.dev-picker-bar[data-variant-attribute='effect'] {
+.dev-picker-bar:is([data-variant-attribute='effect'], [data-variant-attribute='carry']) {
   display: none;
 }
 
@@ -252,6 +252,18 @@
   html:has(.home-shell:is([data-variant='tray'], [data-variant='reel'])) .dev-picker-bar[data-variant-attribute='effect'] {
     bottom: auto;
     top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  }
+
+  /* Flow's flick distance, while it is being tuned. */
+  html:has(.home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow']) .dev-picker-bar[data-variant-attribute='carry'] {
+    display: block;
+    width: 260px;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 104px);
+  }
+
+  html:has(.home-shell:is([data-variant='tray'], [data-variant='reel'])[data-effect='flow']) .dev-picker-bar[data-variant-attribute='carry'] {
+    bottom: auto;
+    top: calc(max(12px, env(safe-area-inset-top)) + 104px);
   }
 
   @supports (animation-timeline: view()) {

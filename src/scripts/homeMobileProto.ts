@@ -103,8 +103,9 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const [[since, from], [until, to]] = [grip.trail[0], grip.trail[grip.trail.length - 1]];
     grip = null;
     speed = event.type === 'pointerup' && until > since ? (from - to) / (until - since) * 1000 : 0;
-    // Aim where a quarter second of coasting would reach, and at least one cover on in the swipe's direction.
-    let index = Math.round((at + speed * 0.25) / pitch());
+    // Aim where this long a coast would reach, and at least one cover on in the swipe's direction.
+    const carry = Number(document.querySelector<HTMLInputElement>('#home-flow-carry')?.value ?? 0.25);
+    let index = Math.round((at + speed * carry) / pitch());
     if (speed > 300) index = Math.max(index, Math.ceil(at / pitch()));
     if (speed < -300) index = Math.min(index, Math.floor(at / pitch()));
     glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
