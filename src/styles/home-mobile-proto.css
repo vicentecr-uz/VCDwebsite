@@ -324,9 +324,9 @@
       --depth: calc(var(--out-ease) + var(--in-ease));
       transform:
         perspective(900px)
-        translateX(calc((var(--out-late) - var(--in-late)) * 88% - (var(--out-door) - var(--in-door)) * 10%))
-        translateZ(calc(var(--depth) * -220px))
-        rotateY(calc((var(--out-ease) - var(--in-ease)) * 10deg + (var(--out-door) - var(--in-door)) * 40deg));
+        translateX(calc((var(--out-late) - var(--in-late)) * 74% - (var(--out-door) - var(--in-door)) * 10%))
+        translateZ(calc(var(--depth) * -120px))
+        rotateY(calc((var(--out-ease) - var(--in-ease)) * 6deg + (var(--out-door) - var(--in-door)) * 14deg));
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide > .home-stage__media {
