@@ -44,9 +44,9 @@ const options = [
     </button>
     <ol class="home-poll__bars" data-poll-bars>
       {options.map((option) => (
-        <li class="home-poll__bar" data-poll-bar={option.id}>
-          <output>0</output>
-          <span>{option.id}</span>
+        <li data-poll-bar={option.id}>
+          <span class="home-poll__bar"><output>0</output></span>
+          {option.id}
         </li>
       ))}
     </ol>
@@ -290,57 +290,42 @@ const options = [
 
   .home-poll__bars {
     display: flex;
-    gap: var(--dev-control-padding, 4px);
+    justify-content: center;
+    gap: calc(var(--space-unit) * 1.5);
     margin: 0;
     padding: 0;
     list-style: none;
+    font: var(--dev-text-field-label);
+    color: var(--sys-color-on-srf-variant);
+  }
+
+  /* The option's name sits as far below the bar's foot as the count sits above it. */
+  .home-poll__bars li {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
   }
 
   /*
-   * The dev panel's compact slider stood on end: track and fill are one painted shape, the fill rises from
-   * the bottom with the thin thumb at its top, the option's name sits inside at the foot and its count at
-   * the head.
+   * The dev panel's compact slider stood on end, without its thumb: track and fill are one painted shape
+   * and the fill rises from the bottom. The count sits inside at the foot.
    */
   .home-poll__bar {
-    --fill: var(--sys-color-srf-container-high);
     --fill-end: calc(100% * var(--home-poll-share));
     position: relative;
-    flex: 1 1 0;
+    width: 2.75rem;
     height: 11rem;
-    overflow: hidden;
     border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
     corner-shape: var(--squircle-shape);
-    background: linear-gradient(to top, var(--fill) var(--fill-end), var(--comp-field-container) var(--fill-end));
-    font: var(--dev-text-field-label);
-    color: var(--sys-color-on-srf-variant);
+    background: linear-gradient(to top, var(--sys-color-srf-container-high) var(--fill-end), var(--comp-field-container) var(--fill-end));
     transition: --home-poll-share 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .home-poll__bar::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    bottom: max(8px, calc(var(--fill-end) - 8px));
-    width: 16px;
-    height: 3px;
-    translate: -50% 50%;
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--sys-color-on-srf-subtle) 70%, var(--fill));
-  }
-
-  .home-poll__bar :is(span, output) {
+  .home-poll__bar output {
     position: absolute;
     inset-inline: 0;
-    z-index: 1;
-    text-align: center;
-  }
-
-  .home-poll__bar span {
     bottom: 14px;
-  }
-
-  .home-poll__bar output {
-    top: 14px;
+    text-align: center;
     font-variant-numeric: tabular-nums;
   }
 </style>
