@@ -110,6 +110,45 @@ export function mountHomeMobileProto(root: HTMLElement) {
     glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
   };
   scope.listen(stack, 'pointerup', drop);
+  // A trackpad swipe or a sideways wheel moves the strip directly. Once the deltas tail off (the trackpad's
+  // own coasting) or stop, the spring takes over, so it settles in one move instead of coasting then correcting.
+  let roll: { from: number; trail: [number, number][]; last: number; falling: number; coasting: boolean } | null = null;
+  let rollEnd = 0;
+  const settle = () => {
+    if (!roll || roll.coasting) return;
+    roll.coasting = true;
+    const [first, final] = [roll.trail[0], roll.trail[roll.trail.length - 1]];
+    speed = final[0] > first[0] ? roll.trail.reduce((sum, [, delta]) => sum + delta, 0) / (final[0] - first[0]) * 1000 : 0;
+    let index = Math.round((at + speed * 0.2) / pitch());
+    // Any real push moves on at least one cover from where it began, so a single wheel notch counts.
+    if (at - roll.from > pitch() * 0.15) index = Math.max(index, Math.floor(roll.from / pitch()) + 1);
+    if (roll.from - at > pitch() * 0.15) index = Math.min(index, Math.ceil(roll.from / pitch()) - 1);
+    glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
+  };
+  scope.listen(stack, 'wheel', (event: WheelEvent) => {
+    if (!flow() || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    const size = Math.abs(event.deltaX);
+    window.clearTimeout(rollEnd);
+    rollEnd = window.setTimeout(() => {
+      settle();
+      roll = null;
+    }, 100);
+    // While the spring has it, the trackpad's fading deltas are ignored; a stronger one is a new push.
+    if (roll?.coasting && size <= roll.last + 4) return void (roll.last = size);
+    if (!roll || roll.coasting) {
+      cancelAnimationFrame(spring);
+      spring = 0;
+      roll = { from: at, trail: [], last: 0, falling: 0, coasting: false };
+    }
+    roll.falling = size < roll.last ? roll.falling + 1 : 0;
+    roll.last = size;
+    roll.trail = [...roll.trail.filter(([time]) => event.timeStamp - time < 100), [event.timeStamp, event.deltaX]];
+    const end = (shown().length - 1) * pitch();
+    place(at + event.deltaX * (at < 0 || at > end ? 0.3 : 1));
+    if (roll.falling >= 4) settle();
+  }, { passive: false });
+  scope.add(() => window.clearTimeout(rollEnd));
   // A mouse would otherwise start dragging the image and swallow the rest of the gesture.
   scope.listen(stack, 'dragstart', (event: DragEvent) => { if (flow()) event.preventDefault(); });
   scope.listen(stack, 'pointercancel', drop);
