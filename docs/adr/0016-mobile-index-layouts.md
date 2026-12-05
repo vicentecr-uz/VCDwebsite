@@ -43,7 +43,7 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 - **Nothing is remembered on the device.** Every page load starts the poll afresh.
 - **The server keeps one vote per network address, replaceable**, in D1 (`LAYOUT_VOTES`, table `layout_votes`). The key is a SHA-256 of the address, so the table never holds the address. Posts are same-origin only. Without the binding the endpoint answers 503.
 - **The dev server uses an in-memory store** (`layout-vote-dev-api.mjs`) through the same handler.
-- **Results open in a native `<dialog>`** that takes focus itself, so the close button does not open with a focus ring.
+- **Results open in a native `<dialog>` with no close button.** A tap outside it or Escape dismisses it; `is-leaving` plays the exit and `animationend` closes it.
 
 ## Consequences
 Snap depends on real iOS scrolling; the gating, `lvh` sizing and stage release cannot be verified in a desktop browser. Removing the snapping gate or returning the footer to `dvh` brings back the pull-down and the bottom-of-page fight.

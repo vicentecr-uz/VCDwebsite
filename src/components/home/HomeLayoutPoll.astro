@@ -2,7 +2,6 @@
 import SegmentedControl from '../ui/SegmentedControl.astro';
 import Button from '../ui/Button.astro';
 import sendIcon from 'lucide-static/icons/send.svg?raw';
-import closeIcon from 'lucide-static/icons/x.svg?raw';
 
 const options = [
   { id: 'A', variant: 'snap', effect: 'none' },
@@ -52,9 +51,6 @@ const options = [
         </li>
       ))}
     </ol>
-    <button class="dev-btn dev-btn--ghost home-poll__close" type="button" aria-label="Close" data-poll-close>
-      <span class="dev-btn__icon" set:html={closeIcon} />
-    </button>
   </dialog>
   <span class="home-poll__hint" popover="manual" role="status" data-poll-hint>Hold</span>
 </section>
@@ -155,8 +151,17 @@ const options = [
       const response = await fetch('/api/layout-vote').catch(() => null);
       if (response?.ok) show(await response.json());
     });
-    scope.listen(poll.querySelector('[data-poll-close]')!, 'click', () => results.close());
-    scope.listen(results, 'click', (event: Event) => { if (event.target === results) results.close(); });
+    const leave = () => results.classList.add('is-leaving');
+    scope.listen(results, 'click', (event: Event) => { if (event.target === results) leave(); });
+    scope.listen(results, 'cancel', (event: Event) => {
+      event.preventDefault();
+      leave();
+    });
+    scope.listen(results, 'animationend', () => {
+      if (!results.classList.contains('is-leaving')) return;
+      results.close();
+      results.classList.remove('is-leaving');
+    });
     return scope.destroy;
   });
 </script>
@@ -305,7 +310,7 @@ const options = [
     box-sizing: border-box;
     margin: auto;
     outline: none;
-    padding: calc(var(--space-unit) * 2) calc(var(--space-unit) * 2) var(--space-unit);
+    padding: calc(var(--space-unit) * 2);
     border: 0;
     border-radius: var(--radius-card-smooth);
     background: var(--sys-color-srf);
@@ -318,9 +323,6 @@ const options = [
   }
 
   .home-poll__results[open] {
-    display: grid;
-    justify-items: center;
-    gap: var(--space-unit);
     opacity: 1;
     scale: 1;
     filter: blur(0);
@@ -336,10 +338,24 @@ const options = [
 
   .home-poll__results::backdrop {
     background: color-mix(in srgb, var(--sys-color-srf) 60%, transparent);
+    transition: opacity 360ms ease;
   }
 
-  .home-poll__send :global(svg),
-  .home-poll__close :global(svg) {
+  .home-poll__results.is-leaving {
+    animation: home-poll-leave 360ms both;
+  }
+
+  .home-poll__results.is-leaving::backdrop {
+    opacity: 0;
+  }
+
+  @keyframes home-poll-leave {
+    0% { translate: 0 0; opacity: 1; filter: blur(0); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+    38% { translate: 0 -10px; opacity: 1; filter: blur(0); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+    100% { translate: 0 8px; opacity: 0; filter: blur(6px); }
+  }
+
+  .home-poll__send :global(svg) {
     width: 16px;
     height: 16px;
     stroke-width: 1.5;
