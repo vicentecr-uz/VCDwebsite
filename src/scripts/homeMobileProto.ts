@@ -11,11 +11,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
   if (!stage || !stack) return scope.destroy;
 
   let frame = 0;
-  // Reel: whichever axis the finger moved drives the other, until both scrollers settle.
-  let source: 'page' | 'strip' | null = null;
-  let target = '';
-  let placed = false;
-  let settle = 0;
   const reel = () => compact.matches && root.dataset.variant === 'reel';
   const strip = () => compact.matches && STRIP_VARIANTS.has(root.dataset.variant ?? '');
   const rowFor = (slug: string | undefined) =>
@@ -48,43 +43,73 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const controller = currentHomeStage();
     if (!slug || !controller) return;
     if (slug !== controller.activeSlug) controller.activate(slug, { instant: true });
-    target = slug;
+    mark();
   };
 
-  const settled = () => {
-    const row = source === 'strip' && reel() && !placed ? rowFor(target) : undefined;
-    if (row) {
-      placed = true;
-      const top = row.getBoundingClientRect().top - ((stack.parentElement ?? stack).getBoundingClientRect().bottom - stage.getBoundingClientRect().top) - 16;
-      window.scrollBy({ top, behavior: 'smooth' });
-      settle = window.setTimeout(settled, 150);
-      return;
-    }
-    if (placed) currentHomeStage()?.activate(target, { instant: true });
-    placed = false;
-    source = null;
-  };
-  const settleSoon = () => {
-    window.clearTimeout(settle);
-    settle = window.setTimeout(settled, 150);
-  };
-  scope.add(() => window.clearTimeout(settle));
-  scope.listen(window, 'scroll', () => {
-    if (source) settleSoon();
-  }, { passive: true });
-
-  const rows = new MutationObserver(() => {
-    if (!reel() || source === 'strip') return;
-    const active = slides().find((slide) => slide.dataset.stageSlide === currentHomeStage()?.activeSlug && !slide.hasAttribute('data-proto-hidden'));
-    if (!active || Math.abs(centreOffset(active)) < 1) return;
-    source = 'page';
-    stack.scrollBy({ left: centreOffset(active), behavior: 'smooth' });
-    settleSoon();
+  // Reel: the lists sit in one vertical scroller tied to the strip, each moving the other as it scrolls.
+  const lists = [...root.querySelectorAll<HTMLElement>('[data-home-list]')];
+  const typed = lists.filter((list) => !list.hidden);
+  const well = Object.assign(document.createElement('div'), { className: 'home-proto-well' });
+  const types = Object.assign(document.createElement('div'), { className: 'home-proto-types' });
+  const shown = () => slides().filter((slide) => !slide.hasAttribute('data-proto-hidden'));
+  typed.forEach((list) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: list.querySelector('.site-heading')?.textContent?.trim() ?? '' });
+    button.addEventListener('click', () => {
+      const first = shown().find((slide) => list.contains(rowFor(slide.dataset.stageSlide) ?? null));
+      if (first) stack.scrollBy({ left: centreOffset(first), behavior: 'smooth' });
+    });
+    types.append(button);
   });
-  rows.observe(root.querySelector('.home-rail-body') ?? root, { subtree: true, attributes: true, attributeFilter: ['data-active'] });
-  scope.add(() => rows.disconnect());
+  stage.prepend(types);
+  scope.add(() => types.remove());
+  function mark() {
+    const row = rowFor(currentHomeStage()?.activeSlug);
+    typed.forEach((list, index) => types.children[index].setAttribute('aria-pressed', String(Boolean(row && list.contains(row)))));
+  }
+  const house = (inside: boolean) => {
+    if (inside === well.isConnected || !lists.length) return;
+    if (inside) {
+      lists[0].before(well);
+      well.append(...lists);
+    } else {
+      well.before(...lists);
+      well.remove();
+    }
+  };
+  scope.add(() => house(false));
+
+  const translate = (from: number[], to: number[], value: number) => {
+    const next = from.findIndex((stop) => stop >= value);
+    if (next <= 0) return to[next < 0 ? to.length - 1 : 0];
+    return to[next - 1] + (to[next] - to[next - 1]) * (value - from[next - 1]) / (from[next] - from[next - 1] || 1);
+  };
+  let driven: HTMLElement | null = null;
+  let release = 0;
+  const tie = (driver: HTMLElement) => {
+    if (!reel() || driven === driver) return;
+    const pairs = shown().flatMap((slide) => {
+      const row = rowFor(slide.dataset.stageSlide);
+      return row ? [{ x: stack.scrollLeft + centreOffset(slide), y: well.scrollTop + row.getBoundingClientRect().top - well.getBoundingClientRect().top }] : [];
+    });
+    if (!pairs.length) return;
+    const x = pairs.map((pair) => pair.x);
+    const y = pairs.map((pair) => pair.y);
+    const follower = driver === stack ? well : stack;
+    driven = follower;
+    follower.toggleAttribute('data-proto-driven', true);
+    if (driver === stack) well.scrollTop = translate(x, y, stack.scrollLeft);
+    else stack.scrollLeft = translate(y, x, well.scrollTop);
+    window.clearTimeout(release);
+    release = window.setTimeout(() => {
+      follower.removeAttribute('data-proto-driven');
+      driven = null;
+    }, 120);
+  };
+  scope.add(() => window.clearTimeout(release));
+  scope.listen(well, 'scroll', () => tie(well), { passive: true });
 
   const sync = () => {
+    house(reel());
     slides().forEach((slide) => slide.toggleAttribute('data-proto-hidden', !rowFor(slide.dataset.stageSlide)));
     window.dispatchEvent(new Event('resize'));
     if (!strip()) return;
@@ -92,15 +117,12 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const active = slides().find((slide) => slide.dataset.stageSlide === slug && !slide.hasAttribute('data-proto-hidden'));
     if (active) stack.scrollLeft += centreOffset(active);
     follow();
+    mark();
+    tie(stack);
   };
 
   scope.listen(stack, 'scroll', () => {
-    if (reel()) {
-      settleSoon();
-      if (source === 'page') return;
-      source = 'strip';
-      placed = false;
-    }
+    tie(stack);
     if (!frame) frame = scope.frame(follow);
   }, { passive: true });
 
