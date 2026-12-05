@@ -112,8 +112,12 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     slide.style.zIndex = '';
     const video = slide.hasAttribute('data-active') ? null : slide.querySelector('video');
     if (!video) return;
-    if (!keepsVideo(slide)) video.removeAttribute('data-visible');
-    else if (video.readyState > 0) video.currentTime = 0;
+    // In the strip prototypes a first-frame poster sits under the video, so it fades out to that and rewinds unseen.
+    const poster = slide.querySelector('.home-proto-poster');
+    const fades = poster && getComputedStyle(poster).opacity === '1';
+    if (!keepsVideo(slide) || fades) video.removeAttribute('data-visible');
+    if (fades) scope.timeout(() => { if (!slide.hasAttribute('data-active') && video.readyState > 0) video.currentTime = 0; }, 420);
+    else if (keepsVideo(slide) && video.readyState > 0) video.currentTime = 0;
   };
 
   const columns = root.matches('.home-columns') ? root : root.querySelector<HTMLElement>('.home-columns');

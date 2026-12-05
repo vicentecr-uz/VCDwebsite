@@ -270,16 +270,14 @@
       animation-timeline: view(inline);
     }
 
-    @media (prefers-reduced-motion: no-preference) {
-      .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='scale'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
-        animation: home-strip-scale linear both;
-        animation-timeline: view(inline);
-      }
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='scale'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
+      animation: home-strip-scale linear both;
+      animation-timeline: view(inline);
+    }
 
-      .home-shell:is([data-variant='filmstrip'], [data-variant='tray'])[data-effect='drift'] .home-proto-caption > span {
-        animation: home-strip-drift linear both;
-        animation-timeline: view(inline);
-      }
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'])[data-effect='drift'] .home-proto-caption > span {
+      animation: home-strip-drift linear both;
+      animation-timeline: view(inline);
     }
   }
 }
@@ -294,7 +292,7 @@
   display: none;
 }
 
-@media (max-width: 55.999em) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 55.999em) {
   @supports (animation-timeline: view()) {
     /*
      * The covers take no room in the strip: empty stops, one per cover, give it its length.
@@ -312,6 +310,8 @@
       overflow-x: hidden;
       scroll-snap-type: none;
       touch-action: pan-y;
+      -webkit-user-select: none;
+      user-select: none;
     }
 
     /*
