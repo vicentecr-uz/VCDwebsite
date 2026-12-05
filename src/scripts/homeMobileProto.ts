@@ -43,9 +43,9 @@ export function mountHomeMobileProto(root: HTMLElement) {
     scope.add(() => poster.remove());
   });
 
-  // Flow: script moves the strip and a spring settles it, so a swipe can be caught mid-flight and always
+  // Flow and Shift: script moves the strip and a spring settles it, so a swipe can be caught mid-flight and always
   // comes to rest on a cover. `at` is the strip's position in px; CSS reads it in covers.
-  const flow = () => strip() && root.dataset.effect === 'flow';
+  const flow = () => strip() && ['flow', 'shift'].includes(root.dataset.effect ?? '');
   const pitch = () => (shown()[0]?.offsetWidth ?? 0) + Number.parseFloat(getComputedStyle(stack).columnGap) || 1;
   let at = 0;
   let speed = 0;

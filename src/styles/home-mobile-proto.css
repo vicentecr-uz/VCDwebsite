@@ -100,7 +100,7 @@
   }
 
   /* Flow animates the stacking order, which an important declaration would pin. */
-  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):not([data-effect='flow']) .home-stage__slide {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):not([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
     z-index: auto !important;
   }
 
@@ -150,12 +150,6 @@
 @keyframes home-strip-focus {
   0%, 100% { filter: blur(6px); }
   50% { filter: blur(0); }
-}
-
-@keyframes home-strip-drift {
-  0% { transform: translateX(1.5rem); }
-  50% { transform: none; }
-  100% { transform: translateX(-1.5rem); }
 }
 
 @media (max-width: 55.999em) {
@@ -271,11 +265,6 @@
       animation: home-strip-scale linear both;
       animation-timeline: view(inline);
     }
-
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'])[data-effect='drift'] .home-proto-caption > span {
-      animation: home-strip-drift linear both;
-      animation-timeline: view(inline);
-    }
   }
 }
 
@@ -296,14 +285,14 @@
      * Script moves the strip and settles it with a spring, publishing its position in covers as
      * --home-flow-at. The phone's own scrolling coasted to rest between covers before snapping.
      */
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-proto-stop {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-proto-stop {
       display: block;
       flex: none;
       width: 100cqw;
       height: 1px;
     }
 
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__stack {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-stage__stack {
       overflow-x: hidden;
       scroll-snap-type: none;
       touch-action: pan-y;
@@ -316,14 +305,14 @@
      * below does.
      * The two covers either side of mid-swipe sit in front; a cover fades out on its way to two places back.
      */
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
       position: sticky;
       inset-inline: 0;
       margin-inline-end: calc(-100cqw - var(--site-gutter) * 0.5);
       z-index: calc((1 - round(abs(var(--home-flow)))) * 1000 + round(abs(var(--home-flow))) * sign(var(--home-flow)) * var(--home-flow-index, 0));
     }
 
-    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='flow'] .home-stage__slide {
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']):is([data-effect='flow'], [data-effect='shift']) .home-stage__slide {
       --home-flow-raw: calc(var(--home-flow-at, 0) - var(--home-flow-index, 0));
       --home-flow: clamp(-1, var(--home-flow-raw), 1);
       /* Opacity only: 0 up to one place from the centre, easing to 1 at two. */
@@ -368,6 +357,16 @@
       transform-origin: 50% calc(-50cqw / (var(--home-stage-ratio-mobile, 16 / 10)));
       opacity: 0;
       transition: opacity 240ms ease;
+    }
+
+    /*
+     * Shift: covers stay nearly in place. One leaving slides a fifth of its width, blurring and fading out
+     * before half-way; the next arrives the same way from the other side.
+     */
+    .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='shift'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
+      transform: translateX(calc(var(--home-flow) * -20cqw));
+      opacity: clamp(0, 1 - abs(var(--home-flow)) * 1.6, 1);
+      filter: blur(calc(abs(var(--home-flow)) * 12px));
     }
 
     .home-shell[data-effect='flow'] [data-proto-near] > .home-proto-caption {
