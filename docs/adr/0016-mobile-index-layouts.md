@@ -1,9 +1,9 @@
-# 0016. Mobile index: Snap layout and the strip prototypes
+# 0016. Mobile index: Snap layout, the strip prototypes and the layout poll
 
 Status: Accepted (2026-12-05)
 
 ## Context
-The home page's mobile index was explored as a set of layouts and carousel effects, switched by `data-variant` and `data-effect` on `.home-shell`. Snap ships as the mobile default; the others stay behind the dev-only `DevVariantPicker`. Several rules below exist only because of how iOS Safari scrolls, and look arbitrary in the code.
+The home page's mobile index was explored as a set of layouts and carousel effects, switched by `data-variant` and `data-effect` on `.home-shell`. Snap ships as the mobile default. A public poll on the home page lets visitors switch between four of them and vote; the rest stay behind the dev-only `DevVariantPicker`. Several rules below exist only because of how iOS Safari scrolls, and look arbitrary in the code.
 
 ## Decision
 
@@ -16,12 +16,15 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 - **The footer is sized in `lvh`, with `lvh - svh` of bottom padding.** Sizing by the visible height made the page change length as the browser bar hid mid-scroll, and the snap and the overshoot fought over it.
 - **Type names stick with the stage's cushion spring** (`kickCushionSpring`, `stepCushionSpring`): they overshoot where they stop and lag where they set off.
 
-### Strips (`filmstrip`, `reel`)
+### Strips (`filmstrip`, `reel`, `tabs`, `gutter`)
+- **The strip bleeds to the viewport's edges** (`50vw - 50cqw` of padding, the same as negative margin on the frame), so on a tablet the neighbouring covers are not cut off at the content rail.
 - **Covers overshoot the gutter by 1.2%.** A rounded cover set exactly on the gutter reads as inset.
 - **A video cover rests on its first-frame poster** (`.home-proto-poster`, a `div` because crop rules resize any `img` in a cropped cover). `homeStage.ts` fades a paused video out to that poster and rewinds it unseen.
 - **A playing video carries the cover's radius itself.** Safari lets it escape the cover's rounded clip.
 - **Reel ties its list to the strip.** The strip carries the list continuously; the list turns the strip only once a row has settled on its detent.
 - **`?bare` hides the pickers**, for sharing or recording one layout.
+- **Tabs and Gutter reuse Reel's type row** (`.home-proto-types`): it names the focused cover's type, and a tap glides to that type's first cover without hiding the others.
+- **Gutter's stage is a captionless strip**, so the list names the focused cover. Index and Feed (`home-mobile-refs.css`) are not strips: Feed moves each cover into its list row.
 
 ### Flow and Shift (`[data-effect='flow' | 'shift']`)
 - **Script moves the strip and a critically damped spring settles it** (`place`, `glide`), publishing the position in covers as `--home-flow-at`. iOS's own scrolling coasted to rest between covers before snapping. A flick aims where 0.2s of coasting would reach, and at least one cover on.
@@ -29,10 +32,23 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 - **A trackpad swipe or sideways wheel moves the strip directly**, and the spring takes over once the deltas tail off or stop, so it settles in one move.
 - **Flow's path is one function of a cover's distance from the centre** (`--side`, `--depth`, `--turn`): it tracks the swipe at the centre, recedes straight away from the viewer, arrives already turned so two covers clear as they swap, and fades by two places back.
 - **Shift keeps the cover being left in front of the one arriving** (`data-proto-back`, set from the side of the last resting place the strip is on), and its blur and opacity reach rest slightly short of centre so the spring's tail does not read as settling late.
+- **Shift carries the image carousel block's dots** (`.home-proto-dots`, built from `carouselDotGeometry` and `carouselDotAppearance` with that block's own classes), plus autoplay: left alone, the active dot's mark stretches to a line that fills over five seconds and then `glide`s to the next cover. CSS runs that clock through `animationend`. Touching the strip clears `data-proto-auto` for fifteen seconds. Each dot is a button, 44px tall, that glides to its cover.
 - **The carousel effects ignore reduced motion**, by the owner's choice for these prototypes.
+
+### The layout poll (`HomeLayoutPoll.astro`, `layout-vote-handler.ts`, `functions/api/layout-vote.ts`)
+- **Options are a layout plus an effect**: A Snap, B Tabs with Flow, C Gutter with Flow, D Gutter with Shift. Picking one writes `data-variant` and `data-effect` on the shell. It is mobile only.
+- **The option shown first is random; the letters are fixed.** Whatever loads first is judged longest and anchors the rest, so an inline script in `index.astro` picks one of `layoutPollOptions` before first paint and records it as `data-poll-first` (the poll script picks instead after a client-side navigation, where inline scripts do not rerun). Letters stay put so people can talk about "C" in replies. Each vote stores the option its voter was shown first (`first`), to check afterwards whether that still skews the result.
+- **Send unlocks once every option has been picked**, and is held, not tapped. The fill's own `clip-path` transition is the timer: reaching the far edge while still held sends. The button has no pressed colour because the fill is that colour.
+- **A quick tap on Send shows a "Hold" hint**, a manual popover placed from the button's box, because the fill is easy to miss under a thumb. It is a popover so the collapsing picker cannot clip it.
+- **`touchstart` is cancelled on the send button and the block is unselectable.** iOS answers a long press by selecting nearby text; pointer events still arrive.
+- **Release is heard on the window.** A button that has just been disabled may not hear its own `pointerup`, and the fill only fades once it is let go.
+- **Nothing is remembered on the device.** Every page load starts the poll afresh.
+- **The server keeps one vote per network address, replaceable**, in D1 (`LAYOUT_VOTES`, table `layout_votes`). The key is a SHA-256 of the address, so the table never holds the address. Posts are same-origin only. Without the binding the endpoint answers 503.
+- **The dev server uses an in-memory store** (`layout-vote-dev-api.mjs`) through the same handler.
+- **Results open in a native `<dialog>` with no close button.** A tap outside it or Escape dismisses it; `is-leaving` plays the exit and `animationend` closes it.
 
 ## Consequences
 Snap depends on real iOS scrolling; the gating, `lvh` sizing and stage release cannot be verified in a desktop browser. Removing the snapping gate or returning the footer to `dvh` brings back the pull-down and the bottom-of-page fight.
 
 ## Where
-`src/styles/home-mobile-proto.css`; `src/scripts/homeMobileProto.ts`; `src/scripts/homeStage.ts`; `src/pages/index.astro`
+`src/styles/home-mobile-proto.css`; `src/scripts/homeMobileProto.ts`; `src/scripts/homeStage.ts`; `src/pages/index.astro`; `src/styles/home-mobile-refs.css`; `src/components/home/HomeLayoutPoll.astro`; `src/lib/layoutPoll.ts`; `src/lib/layout-vote-handler.ts`; `functions/api/layout-vote.ts`; `scripts/layout-vote-dev-api.mjs`

@@ -13,7 +13,10 @@ import { projectStackClass, spacingDevAttrs } from '../lib/projectStack';
 import { siteIndexPageEntries } from '../lib/siteIndex';
 import '../styles/home.css';
 import '../styles/home-mobile-proto.css';
+import '../styles/home-mobile-refs.css';
 import DevVariantPicker from '../components/DevVariantPicker.astro';
+import HomeLayoutPoll from '../components/home/HomeLayoutPoll.astro';
+import { layoutPollOptions } from '../lib/layoutPoll';
 
 const documentKey = 'home-index';
 const page = loadPageDocument(documentKey);
@@ -26,6 +29,13 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
 
 <Layout persistentNavigation title="Vicente Cruz">
   <div data-page-shell data-site-page="home" data-variant="snap" data-effect="none" class="site-shell home-shell">
+    <script is:inline define:vars={{ layouts: layoutPollOptions }}>
+      const shell = document.querySelector('[data-site-page="home"]');
+      const pick = layouts[Math.floor(Math.random() * layouts.length)];
+      shell.dataset.variant = pick.variant;
+      shell.dataset.effect = pick.effect;
+      shell.dataset.pollFirst = pick.id;
+    </script>
     <div class="site-frame home-frame">
       <div
         class="site-columns home-columns listing-main"
@@ -45,6 +55,7 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
             {...(spacingDevAttrs(documentKey, ['sections', page.sections.length], trailingSpacing, { writePath: ['trailingSpacing'] }) ?? {})}
           />
         </main>
+        <HomeLayoutPoll />
         <HomeStage entries={stageEntries} ratios={stageRatios} />
         <div class="home-stage-rest" aria-hidden="true"><div></div></div>
         <div class="home-footer"><Footer /></div>
@@ -59,10 +70,10 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
       target='[data-site-page="home"]'
       variants={[
         { id: 'snap', label: 'Snap' },
-        { id: 'pinned', label: 'Pinned' },
-        { id: 'dock', label: 'Dock' },
-        { id: 'filmstrip', label: 'Filmstrip' },
+        { id: 'tabs', label: 'Tabs' },
+        { id: 'gutter', label: 'Gutter' },
         { id: 'reel', label: 'Reel' },
+        { id: 'pinned', label: 'Pinned' },
       ]}
     />
   )}

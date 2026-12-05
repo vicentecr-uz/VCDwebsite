@@ -1,8 +1,9 @@
 import { createPageScope } from '../lib/pageLifecycle';
 import { currentHomeStage } from './homeStage';
+import { carouselDotAppearance, carouselDotGeometry } from '../lib/projectImageCarousel';
 import { kickCushionSpring, smoothScrollVelocity, stepCushionSpring } from '../lib/homeMotion';
 
-const STRIP_VARIANTS = new Set(['filmstrip', 'reel']);
+const STRIP_VARIANTS = new Set(['filmstrip', 'reel', 'tabs', 'gutter']);
 
 export function mountHomeMobileProto(root: HTMLElement) {
   const scope = createPageScope();
@@ -11,17 +12,20 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const compact = window.matchMedia('(max-width: 55.999em)');
   if (!stage || !stack) return scope.destroy;
 
+  const order = [...stack.querySelectorAll<HTMLElement>('[data-stage-slide]')];
+
   document.documentElement.toggleAttribute('data-proto-bare', new URLSearchParams(location.search).has('bare'));
   scope.add(() => document.documentElement.removeAttribute('data-proto-bare'));
 
   let frame = 0;
   let driven: HTMLElement | null = null;
   let release = 0;
+  const feed = () => compact.matches && root.dataset.variant === 'feed';
   const reel = () => compact.matches && root.dataset.variant === 'reel';
   const strip = () => compact.matches && STRIP_VARIANTS.has(root.dataset.variant ?? '');
   const rowFor = (slug: string | undefined) =>
-    [...root.querySelectorAll<HTMLElement>('[data-site-row]')].find((row) => row.dataset.siteRow === slug && row.getClientRects().length > 0);
-  const slides = () => [...stack.querySelectorAll<HTMLElement>('[data-stage-slide]')];
+    [...root.querySelectorAll<HTMLElement>('[data-site-row]')].find((row) => row.dataset.siteRow === slug && getComputedStyle(row).display !== 'none');
+  const slides = () => order;
   const shown = () => slides().filter((slide) => !slide.hasAttribute('data-proto-hidden'));
   const centreOffset = (slide: HTMLElement) =>
     shown().indexOf(slide) * (slide.offsetWidth + Number.parseFloat(getComputedStyle(stack).columnGap)) - stack.scrollLeft;
@@ -149,6 +153,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const follow = () => {
     frame = 0;
     if (!strip()) return;
+    drawDots();
     slides().forEach((slide) => slide.toggleAttribute('data-proto-near', Math.abs(centreOffset(slide)) < slide.offsetWidth * 0.12));
     if (driven === stack) return;
     if (!shown().length) return;
@@ -176,7 +181,50 @@ export function mountHomeMobileProto(root: HTMLElement) {
   function mark() {
     const row = rowFor(currentHomeStage()?.activeSlug);
     typed.forEach((list, index) => types.children[index].setAttribute('aria-pressed', String(Boolean(row && list.contains(row)))));
+    const slug = currentHomeStage()?.activeSlug;
+    shown().forEach((slide, index) => dotRow.children[index]?.toggleAttribute('data-active', slide.dataset.stageSlide === slug));
   }
+
+  const dots = Object.assign(document.createElement('div'), { className: 'home-proto-dots' });
+  const dotWindow = Object.assign(document.createElement('div'), { className: 'project-image-carousel__dot-window' });
+  const dotRow = Object.assign(document.createElement('div'), { className: 'project-image-carousel__dot-strip' });
+  dotWindow.append(dotRow);
+  dots.append(dotWindow);
+  stage.append(dots);
+  const drawDots = () => {
+    const progress = stack.scrollLeft / pitch();
+    const { centre, first, span } = carouselDotGeometry(progress, dotRow.children.length);
+    dotWindow.style.setProperty('--project-carousel-dot-count', span.toFixed(4));
+    dotRow.style.setProperty('--project-carousel-dot-offset', first.toFixed(4));
+    [...dotRow.children].forEach((dot, index) => {
+      const { activeness, scale } = carouselDotAppearance(index, progress, centre);
+      (dot as HTMLElement).style.setProperty('--project-carousel-dot-activeness', activeness.toFixed(3));
+      (dot as HTMLElement).style.setProperty('--project-carousel-dot-scale', scale.toFixed(3));
+    });
+  };
+  scope.add(() => dots.remove());
+  let idle = 0;
+  root.toggleAttribute('data-proto-auto', true);
+  const pause = () => {
+    root.removeAttribute('data-proto-auto');
+    window.clearTimeout(idle);
+    idle = window.setTimeout(() => root.toggleAttribute('data-proto-auto', true), 15000);
+  };
+  (['pointerdown', 'touchstart', 'wheel'] as const).forEach((type) => scope.listen(stack, type, pause, { passive: true }));
+  scope.listen(dotRow, 'click', (event: Event) => {
+    const at = [...dotRow.children].indexOf((event.target as Element).closest('button') as Element);
+    if (at < 0) return;
+    pause();
+    glide(at * pitch());
+  });
+  scope.listen(dots, 'animationend', () => {
+    const at = [...dotRow.children].findIndex((dot) => dot.hasAttribute('data-active'));
+    if (strip() && at >= 0) glide(((at + 1) % dotRow.children.length) * pitch());
+  });
+  scope.add(() => {
+    window.clearTimeout(idle);
+    root.removeAttribute('data-proto-auto');
+  });
   const house = (inside: boolean) => {
     if (inside === well.isConnected || !lists.length) return;
     if (inside) {
@@ -233,8 +281,23 @@ export function mountHomeMobileProto(root: HTMLElement) {
 
   const sync = () => {
     house(reel());
-    slides().forEach((slide) => slide.toggleAttribute('data-proto-hidden', !rowFor(slide.dataset.stageSlide)));
+    slides().forEach((slide) => {
+      const row = rowFor(slide.dataset.stageSlide);
+      slide.toggleAttribute('data-proto-hidden', !row);
+      const home = feed() && row && slide.dataset.stageKind === 'cover' ? row : stack;
+      if (home === stack ? order.some((other) => other.parentElement !== stack) : slide.parentElement !== home) {
+        if (home === stack) order.forEach((other) => stack.append(other));
+        else home.prepend(slide);
+      }
+    });
     shown().forEach((slide, index) => slide.style.setProperty('--home-flow-index', String(index)));
+    dotRow.replaceChildren(...shown().map((slide) => {
+      const dot = Object.assign(document.createElement('button'), { type: 'button', className: 'project-image-carousel__dot' });
+      dot.setAttribute('aria-label', rowFor(slide.dataset.stageSlide)?.querySelector('.home-list__title')?.textContent?.trim() ?? '');
+      dot.append(Object.assign(document.createElement('span'), { className: 'project-image-carousel__dot-mark' }));
+      return dot;
+    }));
+    drawDots();
     stack.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove());
     stack.append(...shown().map(() => Object.assign(document.createElement('div'), { className: 'home-proto-stop' })));
     window.dispatchEvent(new Event('resize'));
@@ -258,8 +321,8 @@ export function mountHomeMobileProto(root: HTMLElement) {
     if (!frame) frame = scope.frame(follow);
   }, { passive: true });
 
-  scope.listen(stack, 'click', (event) => {
-    if (!strip() || (flow() && handled) || !(event.target instanceof Element)) return;
+  scope.listen(root, 'click', (event) => {
+    if (!(strip() || feed()) || (flow() && handled) || !(event.target instanceof Element)) return;
     const slug = event.target.closest<HTMLElement>('[data-stage-slide]')?.dataset.stageSlide;
     rowFor(slug)?.querySelector<HTMLAnchorElement>('a[href]')?.click();
   });
@@ -303,6 +366,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const observer = new MutationObserver(sync);
   observer.observe(root, { attributes: true, attributeFilter: ['data-variant', 'data-effect'] });
   scope.add(() => observer.disconnect());
+  scope.add(() => order.forEach((slide) => stack.append(slide)));
   scope.listen(compact, 'change', sync);
   scope.frame(sync);
 
