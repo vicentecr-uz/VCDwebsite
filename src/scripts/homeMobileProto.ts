@@ -38,7 +38,10 @@ export function mountHomeMobileProto(root: HTMLElement) {
 
   const follow = () => {
     frame = 0;
-    if (!strip() || driven === stack) return;
+    if (!strip()) return;
+    // Flow shows a caption only once its cover is nearly centred; CSS runs the fade on its own clock.
+    slides().forEach((slide) => slide.toggleAttribute('data-proto-near', Math.abs(centreOffset(slide)) < slide.offsetWidth * 0.12));
+    if (driven === stack) return;
     const shown = slides().filter((slide) => !slide.hasAttribute('data-proto-hidden'));
     if (!shown.length) return;
     const slug = shown.reduce((best, slide) => (Math.abs(centreOffset(slide)) < Math.abs(centreOffset(best)) ? slide : best)).dataset.stageSlide;
