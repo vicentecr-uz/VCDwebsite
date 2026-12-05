@@ -48,15 +48,80 @@ export function mountHomeMobileProto(root: HTMLElement) {
   stage.append(plan);
   scope.add(() => plan.remove());
   scope.add(() => stack.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove()));
-  const survey = () => {
-    const first = shown()[0];
-    if (first) plan.style.setProperty('--home-flow-at', String(stack.scrollLeft / (first.offsetWidth + Number.parseFloat(getComputedStyle(stack).columnGap))));
+
+  // Flow: script moves the strip and a spring settles it, so a swipe can be caught mid-flight and always
+  // comes to rest on a cover. `at` is the strip's position in px; CSS reads it in covers.
+  const flow = () => strip() && root.dataset.effect === 'flow';
+  const pitch = () => (shown()[0]?.offsetWidth ?? 0) + Number.parseFloat(getComputedStyle(stack).columnGap) || 1;
+  let at = 0;
+  let speed = 0;
+  let spring = 0;
+  let handled = false;
+  let grip: { id: number; x: number; at: number; trail: [number, number][]; moved: boolean } | null = null;
+  const place = (left: number) => {
+    at = left;
+    stage.style.setProperty('--home-flow-at', String(left / pitch()));
+    stack.scrollLeft = left;
   };
+  const glide = (goal: number) => {
+    if (!flow()) return stack.scrollTo({ left: goal, behavior: 'smooth' });
+    cancelAnimationFrame(spring);
+    let last = performance.now();
+    const step = (now: number) => {
+      // Critically damped, in fixed slices so a slow frame cannot overshoot.
+      for (let left = Math.min(now - last, 64) / 1000; left > 0; left -= 1 / 240) {
+        const slice = Math.min(left, 1 / 240);
+        speed += (-196 * (at - goal) - 28 * speed) * slice;
+        at += speed * slice;
+      }
+      last = now;
+      const done = Math.abs(at - goal) < 0.25 && Math.abs(speed) < 4;
+      if (done) speed = 0;
+      place(done ? goal : at);
+      spring = done ? 0 : requestAnimationFrame(step);
+    };
+    spring = requestAnimationFrame(step);
+  };
+  scope.add(() => cancelAnimationFrame(spring));
+  scope.listen(stack, 'pointerdown', (event: PointerEvent) => {
+    if (!flow()) return;
+    // Catching a moving strip, or dragging it, is not a tap on a cover.
+    handled = Boolean(spring);
+    cancelAnimationFrame(spring);
+    spring = 0;
+    grip = { id: event.pointerId, x: event.clientX, at, trail: [[event.timeStamp, event.clientX]], moved: false };
+  });
+  scope.listen(stack, 'pointermove', (event: PointerEvent) => {
+    if (event.pointerId !== grip?.id) return;
+    const pull = grip.at - (event.clientX - grip.x);
+    if (!grip.moved && Math.abs(pull - grip.at) < 6) return;
+    if (!grip.moved) stack.setPointerCapture(event.pointerId);
+    grip.moved = true;
+    handled = true;
+    grip.trail = [...grip.trail.filter(([time]) => event.timeStamp - time < 100), [event.timeStamp, event.clientX]];
+    // Past either end the strip gives a little and the spring takes it back.
+    const end = (shown().length - 1) * pitch();
+    place(pull < 0 ? pull * 0.3 : pull > end ? end + (pull - end) * 0.3 : pull);
+  });
+  const drop = (event: PointerEvent) => {
+    if (event.pointerId !== grip?.id) return;
+    const [[since, from], [until, to]] = [grip.trail[0], grip.trail[grip.trail.length - 1]];
+    grip = null;
+    speed = event.type === 'pointerup' && until > since ? (from - to) / (until - since) * 1000 : 0;
+    // Aim where a quarter second of coasting would reach, and at least one cover on in the swipe's direction.
+    let index = Math.round((at + speed * 0.25) / pitch());
+    if (speed > 300) index = Math.max(index, Math.ceil(at / pitch()));
+    if (speed < -300) index = Math.min(index, Math.floor(at / pitch()));
+    glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
+  };
+  scope.listen(stack, 'pointerup', drop);
+  // A mouse would otherwise start dragging the image and swallow the rest of the gesture.
+  scope.listen(stack, 'dragstart', (event: DragEvent) => { if (flow()) event.preventDefault(); });
+  scope.listen(stack, 'pointercancel', drop);
 
   const follow = () => {
     frame = 0;
     if (!strip()) return;
-    survey();
     // Flow shows a caption only once its cover is nearly centred; CSS runs the fade on its own clock.
     slides().forEach((slide) => slide.toggleAttribute('data-proto-near', Math.abs(centreOffset(slide)) < slide.offsetWidth * 0.12));
     if (driven === stack) return;
@@ -77,7 +142,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const button = Object.assign(document.createElement('button'), { type: 'button', textContent: list.querySelector('.site-heading')?.textContent?.trim() ?? '' });
     button.addEventListener('click', () => {
       const first = shown().find((slide) => list.contains(rowFor(slide.dataset.stageSlide) ?? null));
-      if (first) stack.scrollBy({ left: centreOffset(first), behavior: 'smooth' });
+      if (first) glide(stack.scrollLeft + centreOffset(first));
     });
     types.append(button);
   });
@@ -134,7 +199,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       if (slug && controller && slug !== controller.activeSlug && Math.abs(y[near] - well.scrollTop) <= 12) {
         controller.activate(slug, { instant: true });
         mark();
-        stack.scrollBy({ left: x[near] - stack.scrollLeft, behavior: 'smooth' });
+        glide(x[near]);
       }
     }
     hold();
@@ -145,9 +210,8 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const sync = () => {
     house(reel());
     slides().forEach((slide) => slide.toggleAttribute('data-proto-hidden', !rowFor(slide.dataset.stageSlide)));
-    plan.replaceChildren(...shown().map((slide, index, all) => {
+    plan.replaceChildren(...shown().map((slide, index) => {
       slide.style.setProperty('--home-flow-index', String(index));
-      stack.style.setProperty('--home-flow-last', String(all.length - 1));
       const cover = Object.assign(document.createElement('div'), { className: 'home-proto-plan__cover' });
       cover.style.setProperty('--home-flow-index', String(index));
       cover.style.backgroundImage = `url("${slide.querySelector('img')?.currentSrc ?? ''}")`;
@@ -160,24 +224,26 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const slug = currentHomeStage()?.activeSlug;
     const active = slides().find((slide) => slide.dataset.stageSlide === slug && !slide.hasAttribute('data-proto-hidden'));
     if (active) stack.scrollLeft += centreOffset(active);
+    place(stack.scrollLeft);
     follow();
     mark();
     tie(stack);
   };
 
   scope.listen(stack, 'scroll', () => {
+    if (flow() && !grip && !spring && Math.abs(stack.scrollLeft - at) > 1) place(stack.scrollLeft);
     tie(stack);
     if (!frame) frame = scope.frame(follow);
   }, { passive: true });
 
   scope.listen(stack, 'click', (event) => {
-    if (!strip() || !(event.target instanceof Element)) return;
+    if (!strip() || (flow() && handled) || !(event.target instanceof Element)) return;
     const slug = event.target.closest<HTMLElement>('[data-stage-slide]')?.dataset.stageSlide;
     rowFor(slug)?.querySelector<HTMLAnchorElement>('a[href]')?.click();
   });
 
   const observer = new MutationObserver(sync);
-  observer.observe(root, { attributes: true, attributeFilter: ['data-variant'] });
+  observer.observe(root, { attributes: true, attributeFilter: ['data-variant', 'data-effect'] });
   scope.add(() => observer.disconnect());
   scope.listen(compact, 'change', sync);
   scope.frame(sync);
