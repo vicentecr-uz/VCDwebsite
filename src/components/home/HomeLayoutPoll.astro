@@ -44,10 +44,9 @@ const options = [
     </button>
     <ol class="home-poll__bars" data-poll-bars>
       {options.map((option) => (
-        <li data-poll-bar={option.id}>
-          <span>{option.id}</span>
-          <span class="home-poll__track"><span class="home-poll__bar"></span></span>
+        <li class="home-poll__bar" data-poll-bar={option.id}>
           <output>0</output>
+          <span>{option.id}</span>
         </li>
       ))}
     </ol>
@@ -84,13 +83,14 @@ const options = [
       const most = Math.max(1, ...Object.values(counts));
       poll.querySelectorAll<HTMLElement>('[data-poll-bar]').forEach((row) => {
         const votes = counts[row.dataset.pollBar ?? ''] ?? 0;
-        row.style.setProperty('--share', String(votes / most));
+        row.style.setProperty('--home-poll-share', String(votes / most));
         row.querySelector('output')!.textContent = String(votes);
       });
     };
-    const voted = () => {
+    const voted = (fresh = false) => {
       send.disabled = true;
       send.classList.add('is-done');
+      send.classList.toggle('is-sending', fresh);
       thanks.hidden = false;
     };
 
@@ -116,7 +116,7 @@ const options = [
       if (!response?.ok) return;
       show(await response.json());
       try { localStorage.setItem(STORED, id); } catch {}
-      voted();
+      voted(true);
     });
     scope.listen(send, 'pointerdown', press);
     (['pointerup', 'pointerleave', 'pointercancel', 'blur'] as const).forEach((type) => scope.listen(send, type, release));
@@ -186,10 +186,18 @@ const options = [
       cursor: default;
     }
 
-    .home-poll__send :global(svg),
-    .home-poll__close :global(svg) {
-      width: 16px;
-      height: 16px;
+    /* No pressed colour of its own: the fill is the same colour, and would be invisible against it. */
+    .home-poll__send:active {
+      background: var(--comp-button-soft-container);
+    }
+
+    /* Sent: the plane flies off, clipped by the button. On a later visit it has already gone. */
+    .home-poll__send.is-done .dev-btn__icon {
+      opacity: 0;
+    }
+
+    .home-poll__send.is-sending .dev-btn__icon {
+      animation: home-poll-fly 520ms cubic-bezier(0.5, 0, 0.9, 0.4) both;
     }
 
     .home-poll__send .dev-btn__icon {
@@ -220,7 +228,7 @@ const options = [
     box-sizing: border-box;
     margin: auto;
     width: min(20rem, calc(100vw - var(--site-gutter) * 2));
-    padding: calc(var(--space-unit) * 3) calc(var(--space-unit) * 1.5) calc(var(--space-unit) * 1.5);
+    padding: calc(var(--space-unit) * 3.5) calc(var(--space-unit) * 1.5) calc(var(--space-unit) * 1.5);
     border: 0;
     border-radius: var(--radius-card-smooth);
     background: var(--sys-color-srf);
@@ -250,46 +258,84 @@ const options = [
     background: color-mix(in srgb, var(--sys-color-srf) 60%, transparent);
   }
 
+  .home-poll__send :global(svg),
+  .home-poll__close :global(svg) {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.5;
+  }
+
+  @keyframes home-poll-fly {
+    from { opacity: 1; translate: 0 0; }
+    to { opacity: 1; translate: 2.25rem -2.25rem; }
+  }
+
   .home-poll__close {
     position: absolute;
     top: calc(var(--space-unit) * 0.5);
     right: calc(var(--space-unit) * 0.5);
   }
 
+  /* Each bar's height, 0 to 1, registered so it can ease. */
+  @property --home-poll-share {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+  }
+
   .home-poll__bars {
-    display: grid;
-    gap: var(--space-unit);
+    display: flex;
+    gap: var(--dev-control-padding, 4px);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .home-poll__bars li {
-    display: grid;
-    grid-template-columns: 1.25em minmax(0, 1fr) 2.5em;
-    align-items: center;
-    gap: var(--space-unit);
-    font-size: var(--text-body-size);
-  }
-
-  .home-poll__bars output {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .home-poll__track {
-    height: 0.5rem;
-    border-radius: 0.25rem;
-    background: var(--comp-button-soft-container);
-    overflow: hidden;
-  }
-
+  /*
+   * The dev panel's compact slider stood on end: track and fill are one painted shape, the fill rises from
+   * the bottom with the thin thumb at its top, the option's name sits inside at the foot and its count at
+   * the head.
+   */
   .home-poll__bar {
-    display: block;
-    height: 100%;
-    width: calc(var(--share, 0) * 100%);
-    border-radius: inherit;
-    background: var(--sys-color-on-srf-variant);
-    transition: width 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    --fill: var(--sys-color-srf-container-high);
+    --fill-end: calc(100% * var(--home-poll-share));
+    position: relative;
+    flex: 1 1 0;
+    height: 11rem;
+    overflow: hidden;
+    border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
+    corner-shape: var(--squircle-shape);
+    background: linear-gradient(to top, var(--fill) var(--fill-end), var(--comp-field-container) var(--fill-end));
+    font: var(--dev-text-field-label);
+    color: var(--sys-color-on-srf-variant);
+    transition: --home-poll-share 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .home-poll__bar::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: max(8px, calc(var(--fill-end) - 8px));
+    width: 16px;
+    height: 3px;
+    translate: -50% 50%;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--sys-color-on-srf-subtle) 70%, var(--fill));
+  }
+
+  .home-poll__bar :is(span, output) {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 1;
+    text-align: center;
+  }
+
+  .home-poll__bar span {
+    bottom: 14px;
+  }
+
+  .home-poll__bar output {
+    top: 14px;
+    font-variant-numeric: tabular-nums;
   }
 </style>
