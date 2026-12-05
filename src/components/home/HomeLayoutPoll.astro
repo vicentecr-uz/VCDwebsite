@@ -62,9 +62,6 @@ const options = [
 <script>
   import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
 
-  const STORED = 'vcd:layout-vote';
-  const SEEN = 'vcd:layout-vote-seen';
-
   onPageLoad(() => {
     const scope = createPageScope();
     const poll = document.querySelector<HTMLElement>('[data-home-poll]');
@@ -99,30 +96,17 @@ const options = [
         row.querySelector('output')!.textContent = String(votes);
       });
     };
-    const voted = (fresh = false) => {
+    // Nothing is remembered between page loads: every visit starts the poll afresh.
+    const voted = () => {
       sent = true;
       send.disabled = true;
-      send.classList.add('is-done');
-      send.classList.toggle('is-sending', fresh);
-      // The picker folds away and the question becomes the thanks; at once when the vote is from an earlier visit.
-      poll.toggleAttribute('data-instant', !fresh);
+      send.classList.add('is-done', 'is-sending');
+      // The picker folds away and the question becomes the thanks.
       poll.toggleAttribute('data-sent', true);
       fold.inert = true;
     };
 
     options.forEach((option) => scope.listen(option, 'click', () => choose(option)));
-    let stored: string | null = null;
-    try {
-      stored = localStorage.getItem(STORED);
-      poll.hidden = localStorage.getItem(SEEN) !== null;
-    } catch {}
-    const before = options.find((option) => option.dataset.pollOption === stored);
-    if (before) {
-      voted();
-      // After the dev pickers have applied their own defaults, which would otherwise win.
-      scope.frame(() => choose(before));
-    }
-
     // Hold to send. The fill's own transition is the timer: reaching the far edge while still held sends.
     let holding = false;
     const press = () => { if (!send.disabled) { holding = true; send.classList.add('is-holding'); } };
@@ -134,8 +118,7 @@ const options = [
       const response = await fetch('/api/layout-vote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ choice: id }) }).catch(() => null);
       if (!response?.ok) return;
       show(await response.json());
-      try { localStorage.setItem(STORED, id); } catch {}
-      voted(true);
+      voted();
     });
     scope.listen(send, 'pointerdown', press);
     (['pointerup', 'pointerleave', 'pointercancel', 'blur'] as const).forEach((type) => scope.listen(send, type, release));
@@ -153,11 +136,8 @@ const options = [
     });
     scope.listen(poll.querySelector('[data-poll-close]')!, 'click', () => results.close());
     scope.listen(results, 'click', (event: Event) => { if (event.target === results) results.close(); });
-    // Having voted and seen the results, the visitor is done with the poll; it stays away on later visits.
-    scope.listen(results, 'close', () => {
-      poll.hidden = true;
-      try { localStorage.setItem(SEEN, '1'); } catch {}
-    });
+    // Having voted and seen the results, the visitor is done with the poll until the page next loads.
+    scope.listen(results, 'close', () => { poll.hidden = true; });
     return scope.destroy;
   });
 </script>
@@ -224,10 +204,6 @@ const options = [
 
     .home-poll[data-sent] .home-poll__fold {
       grid-template-rows: 0fr;
-    }
-
-    .home-poll[data-instant] :is(.home-poll__fold, .home-poll__head > *) {
-      transition: none;
     }
 
     /* The site's link style, with the underline strength the bio's links use just above. */
