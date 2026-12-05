@@ -43,9 +43,19 @@ export function mountHomeMobileProto(root: HTMLElement) {
     scope.add(() => poster.remove());
   });
 
+  // Plan: Flow's covers again, seen from above. CSS places them from the strip's position, counted in covers.
+  const plan = Object.assign(document.createElement('div'), { className: 'home-proto-plan' });
+  stage.append(plan);
+  scope.add(() => plan.remove());
+  const survey = () => {
+    const first = shown()[0];
+    if (first) plan.style.setProperty('--home-flow-at', String(stack.scrollLeft / (first.offsetWidth + Number.parseFloat(getComputedStyle(stack).columnGap))));
+  };
+
   const follow = () => {
     frame = 0;
     if (!strip()) return;
+    survey();
     // Flow shows a caption only once its cover is nearly centred; CSS runs the fade on its own clock.
     slides().forEach((slide) => slide.toggleAttribute('data-proto-near', Math.abs(centreOffset(slide)) < slide.offsetWidth * 0.12));
     if (driven === stack) return;
@@ -134,10 +144,14 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const sync = () => {
     house(reel());
     slides().forEach((slide) => slide.toggleAttribute('data-proto-hidden', !rowFor(slide.dataset.stageSlide)));
-    shown().forEach((slide, index, all) => {
+    plan.replaceChildren(...shown().map((slide, index, all) => {
       slide.style.setProperty('--home-flow-index', String(index));
       stack.style.setProperty('--home-flow-last', String(all.length - 1));
-    });
+      const cover = Object.assign(document.createElement('div'), { className: 'home-proto-plan__cover' });
+      cover.style.setProperty('--home-flow-index', String(index));
+      cover.style.backgroundImage = `url("${slide.querySelector('img')?.currentSrc ?? ''}")`;
+      return cover;
+    }));
     window.dispatchEvent(new Event('resize'));
     if (!strip()) return;
     const slug = currentHomeStage()?.activeSlug;
