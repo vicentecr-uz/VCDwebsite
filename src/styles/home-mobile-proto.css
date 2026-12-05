@@ -469,13 +469,13 @@ html[data-proto-bare] .dev-picker-bar {
 
     /*
      * Shift: covers stay nearly in place. One leaving slides a fifth of its width, blurring and fading out
-     * before half-way; the next arrives the same way from the other side.
+     * across most of the swipe, while the next starts to arrive from the other side after a tenth of it.
      */
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel'])[data-effect='shift'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       transform: translateX(calc(var(--home-flow) * -20cqw));
-      opacity: clamp(0, 1 - abs(var(--home-flow)) * 1.6, 1);
+      opacity: clamp(0, 1 - abs(var(--home-flow)) / 0.9, 1);
       /* Squared, so an arriving cover is sharp a little before it is fully opaque. */
-      filter: blur(calc(var(--home-flow) * var(--home-flow) * 24px));
+      filter: blur(calc(var(--home-flow) * var(--home-flow) * 14px));
     }
 
     .home-shell[data-effect='flow'] [data-proto-near] > .home-proto-caption {
