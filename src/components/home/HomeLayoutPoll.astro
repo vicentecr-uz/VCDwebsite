@@ -44,9 +44,6 @@ const options = [
     </div>
   </div>
   <dialog class="home-poll__results" aria-label="Results" tabindex="-1" data-poll-results>
-    <button class="dev-btn dev-btn--ghost home-poll__close" type="button" aria-label="Close" data-poll-close>
-      <span class="dev-btn__icon" set:html={closeIcon} />
-    </button>
     <ol class="home-poll__bars" data-poll-bars>
       {options.map((option) => (
         <li data-poll-bar={option.id}>
@@ -55,7 +52,11 @@ const options = [
         </li>
       ))}
     </ol>
+    <button class="dev-btn dev-btn--ghost home-poll__close" type="button" aria-label="Close" data-poll-close>
+      <span class="dev-btn__icon" set:html={closeIcon} />
+    </button>
   </dialog>
+  <span class="home-poll__hint" popover="manual" role="status" data-poll-hint>Hold</span>
 </section>
 
 <script>
@@ -103,9 +104,29 @@ const options = [
     };
 
     options.forEach((option) => scope.listen(option, 'click', () => choose(option)));
+    const hint = poll.querySelector<HTMLElement>('[data-poll-hint]')!;
     let holding = false;
-    const press = () => { if (!send.disabled) { holding = true; send.classList.add('is-holding'); } };
-    const release = () => { holding = false; send.classList.remove('is-holding'); };
+    let pressedAt = 0;
+    let hintTimer = 0;
+    const press = () => {
+      if (send.disabled) return;
+      holding = true;
+      pressedAt = performance.now();
+      send.classList.add('is-holding');
+    };
+    const release = () => {
+      if (holding && performance.now() - pressedAt < 500) {
+        const box = send.getBoundingClientRect();
+        hint.style.left = `${box.left + box.width / 2}px`;
+        hint.style.top = `${box.top}px`;
+        if (!hint.matches(':popover-open')) hint.showPopover();
+        window.clearTimeout(hintTimer);
+        hintTimer = window.setTimeout(() => hint.hidePopover(), 1600);
+      }
+      holding = false;
+      send.classList.remove('is-holding');
+    };
+    scope.add(() => window.clearTimeout(hintTimer));
     scope.listen(fill, 'transitionend', async () => {
       if (!holding) return;
       holding = false;
@@ -284,8 +305,7 @@ const options = [
     box-sizing: border-box;
     margin: auto;
     outline: none;
-    width: min(20rem, calc(100vw - var(--site-gutter) * 2));
-    padding: calc(var(--space-unit) * 3.5) calc(var(--space-unit) * 1.5) calc(var(--space-unit) * 1.5);
+    padding: calc(var(--space-unit) * 2) calc(var(--space-unit) * 2) var(--space-unit);
     border: 0;
     border-radius: var(--radius-card-smooth);
     background: var(--sys-color-srf);
@@ -298,6 +318,9 @@ const options = [
   }
 
   .home-poll__results[open] {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-unit);
     opacity: 1;
     scale: 1;
     filter: blur(0);
@@ -330,10 +353,32 @@ const options = [
     100% { translate: 0 0; }
   }
 
-  .home-poll__close {
-    position: absolute;
-    top: calc(var(--space-unit) * 0.5);
-    right: calc(var(--space-unit) * 0.5);
+  .home-poll__hint {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--sys-color-on-srf);
+    color: var(--sys-color-srf);
+    font: var(--dev-text-field-label);
+    translate: -50% calc(-100% - 6px);
+    opacity: 0;
+    scale: 0.97;
+    transition: opacity 160ms ease-out, scale 160ms ease-out, overlay 160ms allow-discrete, display 160ms allow-discrete;
+  }
+
+  .home-poll__hint:popover-open {
+    opacity: 1;
+    scale: 1;
+  }
+
+  @starting-style {
+    .home-poll__hint:popover-open {
+      opacity: 0;
+      scale: 0.97;
+    }
   }
 
   @property --home-poll-share {

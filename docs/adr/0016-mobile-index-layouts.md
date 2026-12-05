@@ -37,6 +37,7 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 ### The layout poll (`HomeLayoutPoll.astro`, `layout-vote-handler.ts`, `functions/api/layout-vote.ts`)
 - **Options are a layout plus an effect**: A Snap, B Tabs with Flow, C Gutter with Flow, D Gutter with Shift. Picking one writes `data-variant` and `data-effect` on the shell. It is mobile only.
 - **Send unlocks once every option has been picked**, and is held, not tapped. The fill's own `clip-path` transition is the timer: reaching the far edge while still held sends. The button has no pressed colour because the fill is that colour.
+- **A quick tap on Send shows a "Hold" hint**, a manual popover placed from the button's box, because the fill is easy to miss under a thumb. It is a popover so the collapsing picker cannot clip it.
 - **`touchstart` is cancelled on the send button and the block is unselectable.** iOS answers a long press by selecting nearby text; pointer events still arrive.
 - **Release is heard on the window.** A button that has just been disabled may not hear its own `pointerup`, and the fill only fades once it is let go.
 - **Nothing is remembered on the device.** Every page load starts the poll afresh.
