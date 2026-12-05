@@ -98,7 +98,6 @@
 }
 
 .home-bio__line {
-  display: inline-block;
   white-space: nowrap;
   text-decoration: inherit;
 }
