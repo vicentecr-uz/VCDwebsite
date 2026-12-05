@@ -366,7 +366,8 @@
     .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel'])[data-effect='shift'] .home-stage__slide > :is(.home-stage__media, .home-proto-caption) {
       transform: translateX(calc(var(--home-flow) * -20cqw));
       opacity: clamp(0, 1 - abs(var(--home-flow)) * 1.6, 1);
-      filter: blur(calc(abs(var(--home-flow)) * 12px));
+      /* Squared, so an arriving cover is sharp a little before it is fully opaque. */
+      filter: blur(calc(var(--home-flow) * var(--home-flow) * 24px));
     }
 
     .home-shell[data-effect='flow'] [data-proto-near] > .home-proto-caption {
