@@ -274,6 +274,12 @@
   }
 }
 
+@media (max-width: 55.999em) {
+  .home-shell:is([data-variant='filmstrip'], [data-variant='tray'], [data-variant='reel']) .home-proto-poster {
+    opacity: 1;
+  }
+}
+
 /* Flow's position across the strip: -1 as a cover enters, 0 centred, 1 as it leaves. */
 @property --home-flow {
   syntax: '<number>';

@@ -34,6 +34,14 @@ export function mountHomeMobileProto(root: HTMLElement) {
     );
     slide.append(caption);
     scope.add(() => caption.remove());
+    const inner = slide.dataset.stageMode === 'video' && slide.dataset.stagePoster ? slide.querySelector('[data-stage-inner]') : null;
+    if (!inner) return;
+    // A video cover rests on its first frame, not the stage image, before it has ever played.
+    // A div, not an img: crop rules resize any img inside a cropped cover.
+    const poster = Object.assign(document.createElement('div'), { className: 'home-stage__video home-proto-poster' });
+    poster.style.background = `url("${slide.dataset.stagePoster}") center / cover`;
+    inner.append(poster);
+    scope.add(() => poster.remove());
   });
 
   const follow = () => {
