@@ -14,7 +14,6 @@ import { siteIndexPageEntries } from '../lib/siteIndex';
 import '../styles/home.css';
 import '../styles/home-mobile-proto.css';
 import '../styles/home-mobile-refs.css';
-import DevVariantPicker from '../components/DevVariantPicker.astro';
 import HomeLayoutPoll from '../components/home/HomeLayoutPoll.astro';
 import { layoutPollOptions } from '../lib/layoutPoll';
 
@@ -64,35 +63,6 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
   </div>
   <DevImageDrop documentKey={documentKey} />
   {import.meta.env.DEV && <StageMediaEditor />}
-  {import.meta.env.DEV && (
-    <DevVariantPicker
-      label="Mobile index"
-      target='[data-site-page="home"]'
-      variants={[
-        { id: 'snap', label: 'Snap' },
-        { id: 'tabs', label: 'Tabs' },
-        { id: 'gutter', label: 'Gutter' },
-        { id: 'reel', label: 'Reel' },
-        { id: 'pinned', label: 'Pinned' },
-      ]}
-    />
-  )}
-  {import.meta.env.DEV && (
-    <DevVariantPicker
-      label="Carousel effect"
-      target='[data-site-page="home"]'
-      attribute="effect"
-      param="fx"
-      variants={[
-        { id: 'none', label: 'None' },
-        { id: 'fade', label: 'Fade' },
-        { id: 'scale', label: 'Scale' },
-        { id: 'focus', label: 'Focus' },
-        { id: 'shift', label: 'Shift' },
-        { id: 'flow', label: 'Flow' },
-      ]}
-    />
-  )}
 </Layout>
 
 <script>

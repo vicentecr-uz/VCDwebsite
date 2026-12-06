@@ -3,7 +3,7 @@
 Status: Accepted (2026-12-05)
 
 ## Context
-The home page's mobile index was explored as a set of layouts and carousel effects, switched by `data-variant` and `data-effect` on `.home-shell`. Snap ships as the mobile default. A public poll on the home page lets visitors switch between four of them and vote; the rest stay behind the dev-only `DevVariantPicker`. Several rules below exist only because of how iOS Safari scrolls, and look arbitrary in the code.
+The home page's mobile index was explored as a set of layouts and carousel effects, switched by `data-variant` and `data-effect` on `.home-shell`. Snap ships as the mobile default. A public poll on the home page lets visitors switch between four of them and vote. The dev-only pickers for the rest were removed; the other layouts and effects remain in code, reachable only by setting `data-variant` and `data-effect`. Several rules below exist only because of how iOS Safari scrolls, and look arbitrary in the code.
 
 ## Decision
 
@@ -23,7 +23,6 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 - **A video cover rests on its first-frame poster** (`.home-proto-poster`, a `div` because crop rules resize any `img` in a cropped cover). `homeStage.ts` fades a paused video out to that poster and rewinds it unseen.
 - **A playing video carries the cover's radius itself.** Safari lets it escape the cover's rounded clip.
 - **Reel ties its list to the strip.** The strip carries the list continuously; the list turns the strip only once a row has settled on its detent.
-- **`?bare` hides the pickers**, for sharing or recording one layout.
 - **Tabs and Gutter reuse Reel's type row** (`.home-proto-types`): it names the focused cover's type, and a tap glides to that type's first cover without hiding the others.
 - **Gutter's stage is a captionless strip**, so the list names the focused cover. Index and Feed (`home-mobile-refs.css`) are not strips: Feed moves each cover into its list row.
 
