@@ -34,8 +34,8 @@ const glyph = (icon: string, size: number) =>
 <style>
   .theme-switcher {
     --slot: calc(var(--text-body-size) * var(--text-body-leading));
-    --theme-switcher-ease: cubic-bezier(0.22, 1, 0.36, 1);
-    --theme-switcher-blur: 4px;
+    --theme-switcher-ease: cubic-bezier(0.25, 0.6, 0.3, 1);
+    --theme-switcher-blur: 6px;
     --theme-switcher-scale: 0.8;
     position: relative;
     width: calc(var(--slot) * 3);
@@ -59,9 +59,9 @@ const glyph = (icon: string, size: number) =>
     color: var(--sys-color-on-srf-subtle);
     cursor: pointer;
     transition:
-      opacity 200ms var(--theme-switcher-ease) var(--delay),
-      filter 200ms var(--theme-switcher-ease) var(--delay),
-      scale 200ms var(--theme-switcher-ease) var(--delay),
+      opacity 320ms var(--theme-switcher-ease) var(--delay),
+      filter 320ms var(--theme-switcher-ease) var(--delay),
+      scale 320ms var(--theme-switcher-ease) var(--delay),
       visibility 0s;
   }
 
@@ -77,10 +77,10 @@ const glyph = (icon: string, size: number) =>
     visibility: hidden;
     pointer-events: none;
     transition:
-      opacity 150ms ease,
-      filter 150ms ease,
-      scale 150ms ease,
-      visibility 0s 150ms;
+      opacity 200ms ease,
+      filter 200ms ease,
+      scale 200ms ease,
+      visibility 0s 200ms;
   }
 
   .theme-switcher[data-expanded] .theme-switcher__option {
@@ -132,7 +132,6 @@ const glyph = (icon: string, size: number) =>
 
   @media (prefers-reduced-motion: reduce) {
     .theme-switcher {
-      --theme-switcher-blur: 0px;
       --theme-switcher-scale: 1;
     }
   }
