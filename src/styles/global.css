@@ -589,7 +589,7 @@ html[data-theme="dark"] {
 }
 
 html[data-theme-switching],
-html[data-theme-switching] :not(.theme-switcher__option, .theme-switcher__option svg),
+html[data-theme-switching] :not(.theme-switcher__trigger, .theme-switcher__option),
 html[data-theme-switching] *::before,
 html[data-theme-switching] *::after {
   transition: none !important;

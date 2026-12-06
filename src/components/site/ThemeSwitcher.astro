@@ -15,6 +15,9 @@ const glyph = (icon: string, size: number) =>
 
 <noscript><style>[data-theme-switcher] { display: none; }</style></noscript>
 <div class="theme-switcher" role="group" aria-label="Theme" data-theme-switcher>
+  <button type="button" class="theme-switcher__trigger" aria-expanded="false" data-theme-trigger>
+    {modes.map(({ mode, icon, size }) => <span data-glyph={mode} set:html={glyph(icon, size)} />)}
+  </button>
   {modes.map(({ mode, label, icon, size }, index) => (
     <button
       type="button"
@@ -22,29 +25,27 @@ const glyph = (icon: string, size: number) =>
       style={`--i: ${index}`}
       data-mode={mode}
       aria-label={label}
+      inert
       set:html={glyph(icon, size)}
     />
   ))}
 </div>
 
 <style>
-  @property --theme-switcher-reveal {
-    syntax: '<percentage>';
-    inherits: false;
-    initial-value: 0%;
-  }
-
   .theme-switcher {
     --slot: calc(var(--text-body-size) * var(--text-body-leading));
     --theme-switcher-ease: cubic-bezier(0.22, 1, 0.36, 1);
-    --theme-switcher-travel: 300ms;
+    --theme-switcher-blur: 4px;
+    --theme-switcher-scale: 0.8;
     position: relative;
     width: calc(var(--slot) * 3);
     margin-inline-end: calc((1rem - var(--slot)) / 2);
     height: calc(var(--text-body-size) * var(--text-body-leading));
   }
 
+  .theme-switcher__trigger,
   .theme-switcher__option {
+    --delay: 0s;
     position: absolute;
     top: 0;
     left: calc(var(--i) * var(--slot));
@@ -57,63 +58,67 @@ const glyph = (icon: string, size: number) =>
     background: none;
     color: var(--sys-color-on-srf-subtle);
     cursor: pointer;
-    pointer-events: none;
-    visibility: hidden;
-    translate: calc((2 - var(--i)) * var(--slot)) 0;
-    transition: translate var(--theme-switcher-travel) var(--theme-switcher-ease), visibility 0s 300ms;
+    transition:
+      opacity 200ms var(--theme-switcher-ease) var(--delay),
+      filter 200ms var(--theme-switcher-ease) var(--delay),
+      scale 200ms var(--theme-switcher-ease) var(--delay),
+      visibility 0s;
   }
 
+  .theme-switcher__trigger {
+    --i: 2;
+  }
+
+  .theme-switcher[data-expanded] .theme-switcher__trigger,
+  .theme-switcher:not([data-expanded]) .theme-switcher__option {
+    opacity: 0;
+    filter: blur(var(--theme-switcher-blur));
+    scale: var(--theme-switcher-scale);
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 150ms ease,
+      filter 150ms ease,
+      scale 150ms ease,
+      visibility 0s 150ms;
+  }
+
+  .theme-switcher[data-expanded] .theme-switcher__option {
+    --delay: calc((2 - var(--i)) * 20ms);
+  }
+
+  .theme-switcher__trigger:active,
+  .theme-switcher__option:active {
+    scale: 0.9;
+  }
+
+  .theme-switcher__trigger::before,
   .theme-switcher__option::before {
     content: '';
     position: absolute;
     inset: calc(var(--space-unit) * -0.5) 0;
   }
 
-  .theme-switcher__option :global(svg) {
+  .theme-switcher :global(svg) {
     translate: 0 -0.05em;
-    --theme-switcher-reveal: 0%;
-    --theme-switcher-wipe: to right;
-    -webkit-mask-image: linear-gradient(var(--theme-switcher-wipe), #000 calc(var(--theme-switcher-reveal) - 50%), transparent var(--theme-switcher-reveal));
-    mask-image: linear-gradient(var(--theme-switcher-wipe), #000 calc(var(--theme-switcher-reveal) - 50%), transparent var(--theme-switcher-reveal));
-    transition: --theme-switcher-reveal 300ms var(--theme-switcher-ease);
   }
 
-  :global(html[data-theme-mode='system']) .theme-switcher__option:is([data-mode='light'], [data-mode='dark']) :global(svg),
-  :global(html[data-theme-mode='light']) .theme-switcher__option[data-mode='dark'] :global(svg) {
-    --theme-switcher-wipe: to left;
+  .theme-switcher__trigger span {
+    display: none;
   }
 
-  :global(html:not([data-theme-mode='light'], [data-theme-mode='dark'])) .theme-switcher__option[data-mode='system'],
-  :global(html[data-theme-mode='light']) .theme-switcher__option[data-mode='light'],
-  :global(html[data-theme-mode='dark']) .theme-switcher__option[data-mode='dark'],
-  .theme-switcher[data-expanded] .theme-switcher__option {
-    pointer-events: auto;
-    visibility: visible;
-    transition: translate var(--theme-switcher-travel) var(--theme-switcher-ease), visibility 0s;
+  :global(html:not([data-theme-mode='light'], [data-theme-mode='dark'])) .theme-switcher__trigger [data-glyph='system'],
+  :global(html[data-theme-mode='light']) .theme-switcher__trigger [data-glyph='light'],
+  :global(html[data-theme-mode='dark']) .theme-switcher__trigger [data-glyph='dark'] {
+    display: grid;
   }
 
-  :global(html:not([data-theme-mode='light'], [data-theme-mode='dark'])) .theme-switcher__option[data-mode='system'],
-  :global(html[data-theme-mode='light']) .theme-switcher__option[data-mode='light'],
-  :global(html[data-theme-mode='dark']) .theme-switcher__option[data-mode='dark'] {
-    z-index: 1;
-  }
-
-  :global(html:not([data-theme-mode='light'], [data-theme-mode='dark'])) .theme-switcher__option[data-mode='system'] :global(svg),
-  :global(html[data-theme-mode='light']) .theme-switcher__option[data-mode='light'] :global(svg),
-  :global(html[data-theme-mode='dark']) .theme-switcher__option[data-mode='dark'] :global(svg),
-  .theme-switcher[data-expanded] .theme-switcher__option :global(svg) {
-    --theme-switcher-reveal: 150%;
-  }
-
-  .theme-switcher[data-expanded] .theme-switcher__option {
-    translate: 0 0;
-  }
-
-  .theme-switcher[data-expanded] .theme-switcher__option[aria-pressed='true'] {
+  .theme-switcher__option[aria-pressed='true'] {
     color: var(--sys-color-on-srf);
   }
 
   @media (hover: hover) and (pointer: fine) {
+    .theme-switcher__trigger:hover,
     .theme-switcher__option:hover {
       color: var(--sys-color-on-srf);
     }
@@ -127,7 +132,8 @@ const glyph = (icon: string, size: number) =>
 
   @media (prefers-reduced-motion: reduce) {
     .theme-switcher {
-      --theme-switcher-travel: 0s;
+      --theme-switcher-blur: 0px;
+      --theme-switcher-scale: 1;
     }
   }
 </style>
@@ -140,17 +146,25 @@ const glyph = (icon: string, size: number) =>
     const scope = createPageScope();
     const root = document.querySelector<HTMLElement>('[data-theme-switcher]');
     if (!root) return scope.destroy;
+    const trigger = root.querySelector<HTMLButtonElement>('[data-theme-trigger]')!;
     const options = [...root.querySelectorAll<HTMLButtonElement>('[data-mode]')];
     const expanded = () => root.hasAttribute('data-expanded');
 
     const sync = () => {
       const mode = currentThemeMode();
+      const open = expanded();
+      const shown = open ? options : [trigger];
+      const hidden = open ? [trigger] : options;
+      shown.forEach((button) => { button.inert = false; });
+      if (hidden.includes(document.activeElement as HTMLButtonElement)) {
+        (open ? options.find((option) => option.dataset.mode === mode) : trigger)?.focus();
+      }
+      hidden.forEach((button) => { button.inert = true; });
+      trigger.setAttribute('aria-expanded', String(open));
       options.forEach((option) => {
         const active = option.dataset.mode === mode;
-        option.inert = !active && !expanded();
         option.setAttribute('aria-pressed', String(active));
-        if (active) option.setAttribute('aria-expanded', String(expanded()));
-        else option.removeAttribute('aria-expanded');
+        if (active) trigger.setAttribute('aria-label', option.getAttribute('aria-label')!);
       });
     };
 
@@ -159,12 +173,10 @@ const glyph = (icon: string, size: number) =>
       sync();
     };
 
+    scope.listen(trigger, 'click', () => setExpanded(true));
+
     options.forEach((option) => {
       scope.listen(option, 'click', () => {
-        if (!expanded()) {
-          setExpanded(true);
-          return;
-        }
         const mode = option.dataset.mode as ThemeMode;
         if (mode !== currentThemeMode()) setThemeMode(mode);
         setExpanded(false);
@@ -178,7 +190,6 @@ const glyph = (icon: string, size: number) =>
     scope.listen(root, 'keydown', (event) => {
       if (event.key !== 'Escape' || !expanded()) return;
       setExpanded(false);
-      options.find((option) => option.dataset.mode === currentThemeMode())?.focus();
     });
 
     scope.listen(root, 'focusout', (event) => {
