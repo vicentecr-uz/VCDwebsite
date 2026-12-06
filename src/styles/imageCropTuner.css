@@ -219,7 +219,8 @@
     content: '';
     position: absolute;
     inset: 0.75em;
-    border: 2px dashed var(--ref-palette-grey-600);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
+    border: 2px dashed var(--on-surface-faint);
     pointer-events: none;
     z-index: 1;
   }

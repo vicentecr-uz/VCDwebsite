@@ -225,11 +225,13 @@ const loopItems = [...items, ...items];
     object-position: center;
     opacity: var(--press-ticker-logo-opacity, 0.6);
     transition: opacity 0.2s ease;
-    /* Dark mode: invert black→white when theme lands — see GitHub issue. */
-    /* filter: invert(1); */
   }
 
-  /* Whole card hover: quote + logo go full black. */
+  :global(html[data-theme='dark']) .press-quote-ticker__logo {
+    filter: invert(1);
+  }
+
+  /* Whole card hover: quote + logo go full opacity. */
   .press-quote-ticker__item:hover .press-quote-ticker__quote,
   .press-quote-ticker__item:focus-within .press-quote-ticker__quote,
   .press-quote-ticker__item:hover .press-quote-ticker__logo,

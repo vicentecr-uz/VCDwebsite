@@ -18,7 +18,7 @@ const policy = [
 ---
 
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme={import.meta.env.DEV ? undefined : 'light'}>
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="Content-Security-Policy" content={policy} />
@@ -28,6 +28,21 @@ const policy = [
     <link rel="stylesheet" href="/fonts/hanken-grotesk/hanken.css" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
+    {import.meta.env.DEV && (
+      <script is:inline>
+        (function () {
+          var apply = function () {
+            try {
+              var mode = localStorage.getItem('vcd:theme');
+              if (mode === 'light' || mode === 'dark') document.documentElement.setAttribute('data-theme', mode);
+              else document.documentElement.removeAttribute('data-theme');
+            } catch (e) {}
+          };
+          apply();
+          addEventListener('storage', function (event) { if (event.key === 'vcd:theme') apply(); });
+        })();
+      </script>
+    )}
   </head>
   <body>
     {scrolling ? <main class="demo-page demo-page--scrolling"><slot /></main> : <main class="demo-page"><slot /></main>}
