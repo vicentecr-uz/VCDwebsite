@@ -503,6 +503,11 @@ const initialThemeColor = resolveToken('sys.color.srf');
           const value = document.documentElement.getAttribute(name);
           if (value) event.newDocument.documentElement.setAttribute(name, value);
         }
+        for (const name of ['color-scheme', 'theme-color']) {
+          const value = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
+          const target = event.newDocument.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+          if (value && target) target.content = value;
+        }
       };
       const toggleThemeShortcut = (event: KeyboardEvent) => {
         if (!(event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyT')) return;

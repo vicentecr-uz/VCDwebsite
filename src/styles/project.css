@@ -2398,6 +2398,11 @@ h3.project-section-title {
     max-width: none;
   }
 
+  .site-shell .project-page__main [data-mobile-bleed-eligible='true']:not([data-mobile-inset='true'], [data-image-rounded='true']) :is(.project-crop-clip, .project-image-grid__frame)::before,
+  .site-shell .project-page__main [data-mobile-bleed-eligible='true']:not([data-mobile-inset='true'], [data-image-rounded='true']) :is(.project-crop-clip, .project-image-grid__frame)::after {
+    border-inline-width: 0;
+  }
+
   /* Bleed the bitmap by 1px to cover mobile video rasterization seams. */
   :is(.project-cropped, .project-image-grid__item)[data-mobile-bleed-eligible='true']:not([data-mobile-inset='true']) .project-video-player__controller {
     overflow: hidden;

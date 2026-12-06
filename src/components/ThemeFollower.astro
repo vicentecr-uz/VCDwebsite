@@ -15,6 +15,10 @@
       var theme = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode;
       root.setAttribute('data-theme-mode', mode);
       if (root.getAttribute('data-theme') === theme) return;
+      var scheme = document.querySelector('meta[name="color-scheme"]');
+      var chrome = document.querySelector('meta[name="theme-color"]');
+      if (scheme) scheme.content = theme;
+      if (chrome) chrome.content = theme === 'dark' ? '#1f1f1f' : '#ffffff';
       var switching = root.hasAttribute('data-theme');
       if (switching) root.setAttribute('data-theme-switching', '');
       root.setAttribute('data-theme', theme);
