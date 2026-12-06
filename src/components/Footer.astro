@@ -1,21 +1,33 @@
 ---
 import DevThemeToggle from './DevThemeToggle.astro';
 import RemoteEditorEntry from './RemoteEditorEntry.astro';
+import xIcon from './ui/X.svg?raw';
+import linkedinIcon from './ui/Linkedin.svg?raw';
+import instagramIcon from './ui/Instagram.svg?raw';
+import { sizeIcon } from '../lib/icons';
 const year = new Date().getFullYear();
 const showDevTools = import.meta.env.DEV;
 const showRemoteEditor = import.meta.env.PUBLIC_REMOTE_EDITOR === '1';
+const socials = [
+  { label: 'X', href: 'https://x.com/vicentecr_uz', icon: xIcon },
+  { label: 'LinkedIn', href: 'https://linkedin.com/in/vicentecr-uz', icon: linkedinIcon },
+  { label: 'Instagram', href: 'https://instagram.com/vicentecr.uz', icon: instagramIcon },
+];
 ---
 
 <footer class="mt-auto" style="padding: var(--space-unit) 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-unit);">
   <p class="footer-text" data-remote-editor-trigger={showRemoteEditor ? true : undefined} tabindex={showRemoteEditor ? -1 : undefined} style="font-family: var(--font-sans); font-weight: var(--text-footer-weight); letter-spacing: var(--text-footer-tracking); font-size: var(--text-footer-size); line-height: 1;">
-    © Vicente Cruz {year}
+    © {year}
   </p>
   {showRemoteEditor && <RemoteEditorEntry isDev={showDevTools} />}
-  {showDevTools && (
-    <div style="display: flex; align-items: center; gap: var(--space-unit);">
-      <DevThemeToggle />
-    </div>
-  )}
+  <div style="display: flex; align-items: center; gap: var(--space-unit);">
+    <nav aria-label="Social" style="display: flex; align-items: center; gap: var(--space-unit);">
+      {socials.map(({ label, href, icon }) => (
+        <a class="footer-link" href={href} target="_blank" rel="noopener noreferrer me" aria-label={label} set:html={sizeIcon(icon)} />
+      ))}
+    </nav>
+    {showDevTools && <DevThemeToggle />}
+  </div>
 </footer>
 
 <style>
@@ -31,6 +43,26 @@ const showRemoteEditor = import.meta.env.PUBLIC_REMOTE_EDITOR === '1';
     touch-action: manipulation;
   }
   .footer-text:hover {
+    color: var(--comp-footer-hover);
+  }
+  .footer-link {
+    position: relative;
+    display: flex;
+    font-size: var(--text-footer-size);
+    color: var(--comp-footer-rest);
+    transition: color 0.2s ease;
+  }
+  .footer-link::after {
+    content: '';
+    position: absolute;
+    inset: calc(var(--space-unit) / -2);
+  }
+  .footer-link :global(svg) {
+    width: 1em;
+    height: 1em;
+  }
+  .footer-link:hover,
+  .footer-link:focus-visible {
     color: var(--comp-footer-hover);
   }
 </style>
