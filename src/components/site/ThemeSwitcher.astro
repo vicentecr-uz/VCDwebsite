@@ -37,10 +37,17 @@ const glyph = (icon: string, size: number) =>
     --theme-switcher-ease: cubic-bezier(0.25, 0.6, 0.3, 1);
     --theme-switcher-blur: 6px;
     --theme-switcher-scale: 0.8;
+    --theme-switcher-rest: var(--sys-color-on-srf-faint);
+    --theme-switcher-hover: var(--sys-color-on-srf-subtle);
     position: relative;
     width: calc(var(--slot) * 3);
     margin-inline-end: calc((1rem - var(--slot)) / 2);
     height: calc(var(--text-body-size) * var(--text-body-leading));
+  }
+
+  :global(html[data-theme='dark']) .theme-switcher {
+    --theme-switcher-rest: var(--comp-footer-rest);
+    --theme-switcher-hover: var(--comp-footer-hover);
   }
 
   .theme-switcher__trigger,
@@ -56,7 +63,7 @@ const glyph = (icon: string, size: number) =>
     padding: 0;
     border: 0;
     background: none;
-    color: var(--comp-footer-rest);
+    color: var(--theme-switcher-rest);
     cursor: pointer;
     transition:
       opacity 320ms var(--theme-switcher-ease) var(--delay),
@@ -120,7 +127,7 @@ const glyph = (icon: string, size: number) =>
   @media (hover: hover) and (pointer: fine) {
     .theme-switcher__trigger:hover,
     .theme-switcher__option:not([aria-pressed='true']):hover {
-      color: var(--comp-footer-hover);
+      color: var(--theme-switcher-hover);
     }
   }
 
