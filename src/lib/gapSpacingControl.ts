@@ -18,7 +18,6 @@ export const spacingButtonsHtml = (pageTop: boolean, pageBottom: boolean) =>
         type="button"
         class="dev-spacing-control__btn"
         data-dev-spacing-option="${option.value}"
-        title="${option.title}"
         aria-label="${option.title}"
       >
         <span class="dev-spacing-control__mark dev-spacing-control__mark--${option.value}" aria-hidden="true"></span>
