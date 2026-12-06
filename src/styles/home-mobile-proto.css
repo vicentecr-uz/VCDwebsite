@@ -36,6 +36,11 @@
   .home-shell[data-variant='snap'] .home-footer {
     min-height: calc(100lvh - var(--home-snap-top) - 45px);
     padding-bottom: calc(100lvh - 100svh);
+    scroll-snap-align: end;
+  }
+
+  .home-shell[data-variant='snap'] .home-rail-body > :last-child {
+    margin-top: 0;
   }
 
   .home-shell[data-variant='snap'] .home-list ~ .home-list {
