@@ -75,7 +75,7 @@ for (const demo of CRAFT_DEMOS) {
     const canvasPolicy = canvasNodes.find((node) => node.tagName === 'meta' && attr(node, 'http-equiv') === 'Content-Security-Policy');
     assert.match(attr(canvasPolicy, 'content'), /connect-src 'none'/, 'image canvas: no production fetch/WebSocket access');
     assert.match(attr(canvasPolicy, 'content'), /form-action 'none'/, 'image canvas: no form submission');
-    assert.doesNotMatch(canvasHtml, /\/api\/|localStorage|sessionStorage|vcd:dev-|DevTextEditor|DevModeController|data-dev-overlay|data-dev-panel-draggable/, 'image canvas: no authoring APIs or storage');
+    assert.doesNotMatch(canvasHtml.replace(/<script>[^<]*__vcdApplyTheme[^<]*<\/script>/, ''), /\/api\/|localStorage|sessionStorage|vcd:dev-|DevTextEditor|DevModeController|data-dev-overlay|data-dev-panel-draggable/, 'image canvas: no authoring APIs or storage');
     for (const script of canvasNodes.filter((node) => node.tagName === 'script' && attr(node, 'type') === 'module')) {
       const src = attr(script, 'src');
       const source = src ? `import ${JSON.stringify(src)};` : text(script);

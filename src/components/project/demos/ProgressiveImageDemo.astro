@@ -23,8 +23,8 @@ const showPrototypeControls = false;
           <div class="lens" tabindex="0" role="group" aria-label="Magnifying glass. Drag or use arrow keys to move. Press Enter or Space to change loading state." aria-describedby="progressive-image-lens-tooltip" hidden></div>
         </div>
       </div>
-      <div class="actions dev-surface" role="group" aria-label="Image loading">
-        <Button label="" emphasis="ghost" width="fill" data-load aria-label="Load">
+      <div class="actions" role="group" aria-label="Image loading">
+        <Button label="" emphasis="soft" width="fill" data-load aria-label="Load">
           <span class="load-label" data-load-label="load" aria-hidden="false">Load</span>
           <span class="load-label" data-load-label="unload" aria-hidden="true">Unload</span>
         </Button>
@@ -106,7 +106,7 @@ const showPrototypeControls = false;
   }
   .lens[hidden] { display: none; }
   .lens:focus-visible { outline: 2px solid var(--sys-color-on-srf); }
-  .actions { display: grid; grid-template-columns: 1fr; align-items: center; padding: 6px; border-radius: calc(12px * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); }
+  .actions { display: grid; grid-template-columns: 1fr; align-items: center; }
   /* The hidden Load cell preserves the original button width: Load text + 73px (original padding, Reset button, gaps and divider). */
   .actions::before { content: 'Load'; visibility: hidden; grid-area: 1 / 1; font: var(--dev-text-label); padding-inline: 30.5px; }
   .actions :global([data-load]) { display: grid; grid-area: 1 / 1; width: 100%; }

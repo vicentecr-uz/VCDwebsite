@@ -35,7 +35,7 @@
   }
 
   /* Full bleed drops the side rings, so the top ring is drawn on its own and the ::after ring is
-     clipped to the bottom edge. */
+     only its bottom edge. */
   .project-block.demo-frame::before {
     content: '';
     display: block;
@@ -57,6 +57,7 @@
   }
 
   .project-block.demo-frame::after {
-    clip-path: inset(var(--smooth-ring-width) calc(-1 * var(--smooth-ring-width)) calc(-1 * var(--smooth-ring-width)) calc(-1 * var(--smooth-ring-width)));
+    inset-inline: 0;
+    box-shadow: var(--surface-stroke-shadow-bottom);
   }
 }

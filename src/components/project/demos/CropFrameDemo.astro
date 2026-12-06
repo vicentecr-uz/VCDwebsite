@@ -164,7 +164,8 @@ const catalog = suppliedCatalog ?? (!canvasOnly && import.meta.env.DEV ? await r
     vcd-crop-frame-demo[data-crop-preview-viewport='desktop'] .crop-frame-demo__preview-shell { border-radius: 0; }
     vcd-crop-frame-demo[data-crop-preview-viewport='desktop'] .crop-frame-demo__preview-shell::after {
       border-radius: 0;
-      clip-path: inset(var(--smooth-ring-width) calc(-1 * var(--smooth-ring-width)) calc(-1 * var(--smooth-ring-width)) calc(-1 * var(--smooth-ring-width)));
+      inset-inline: 0;
+      box-shadow: var(--surface-stroke-shadow-bottom);
     }
     .crop-frame-demo__panel :global(.dev-overlay.is-dev-overlay-open) { transform: none; }
   }
