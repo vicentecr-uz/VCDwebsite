@@ -585,6 +585,7 @@ html {
   --page-text-max-width: 37.5em;
   --page-media-max-width: 50em;
   --page-max-width: max(var(--page-text-max-width), var(--page-media-max-width));
+  --media-optical-overshoot: 1.012;
 }
 
 html[data-theme="dark"] {

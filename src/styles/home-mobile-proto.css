@@ -204,7 +204,7 @@
   }
 
   .home-shell:is([data-variant='filmstrip'], [data-variant='reel'], [data-variant='tabs'], [data-variant='gutter']) .home-stage__slide > .home-stage__media {
-    scale: 1.012;
+    scale: var(--media-optical-overshoot);
   }
 
   .home-shell:is([data-variant='filmstrip'], [data-variant='reel'], [data-variant='tabs'], [data-variant='gutter']) :is(.home-stage__inner, .home-stage__video) {
