@@ -446,8 +446,8 @@ html:not(.is-dev-mode) [data-site-row][data-status='draft'] {
 
   .home-footer {
     grid-area: 3 / 1;
-    align-self: end;
-    margin-top: calc(var(--space-unit) * 2);
+    align-self: start;
+    margin-top: var(--space-major);
   }
 
   .home-rail-body:has([data-site-row] :focus-visible) [data-site-row]:not([data-active], :focus-within) .home-list__link {
