@@ -56,7 +56,7 @@ const glyph = (icon: string, size: number) =>
     padding: 0;
     border: 0;
     background: none;
-    color: var(--sys-color-on-srf-subtle);
+    color: var(--comp-footer-rest);
     cursor: pointer;
     transition:
       opacity 320ms var(--theme-switcher-ease) var(--delay),
@@ -114,13 +114,13 @@ const glyph = (icon: string, size: number) =>
   }
 
   .theme-switcher__option[aria-pressed='true'] {
-    color: var(--sys-color-on-srf);
+    color: var(--sys-color-on-srf-variant);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .theme-switcher__trigger:hover,
-    .theme-switcher__option:hover {
-      color: var(--sys-color-on-srf);
+    .theme-switcher__option:not([aria-pressed='true']):hover {
+      color: var(--comp-footer-hover);
     }
   }
 
