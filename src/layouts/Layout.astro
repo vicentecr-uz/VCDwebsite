@@ -10,6 +10,7 @@ import '../styles/dev-chrome.css';
 import loadingSpinnerStyles from '../styles/loading-spinner.css?raw';
 import spinnerMarkup from '../components/ui/LoadingSpinner.svg?raw';
 import DevModeController from '../components/DevModeController.astro';
+import ThemeFollower from '../components/ThemeFollower.astro';
 import DevTextEditor from '../components/DevTextEditor.astro';
 import ToastStack from '../components/ui/ToastStack.astro';
 import CommandMenu from '../components/reports/CommandMenu.astro';
@@ -93,14 +94,10 @@ const resolveToken = (path: string, seen = new Set<string>()): string => {
   return alias ? resolveToken(alias, seen) : value;
 };
 const initialThemeColor = resolveToken('sys.color.srf');
-// known limit: issue #68
 ---
 
 <!doctype html>
-<html
-  lang="en"
-  data-theme={showDevTools ? undefined : 'light'}
->
+<html lang="en">
   <head>
     {showDevTools && (
       <script is:inline data-canvas-resize-observer>
@@ -199,17 +196,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
     </style>
     <noscript set:html={'<style>#transition-overlay { animation: transition-overlay-reveal 0.5s cubic-bezier(0.55, 0.055, 0.675, 0.19) 5s forwards; }</style>'}></noscript>
     <script is:inline>document.documentElement.setAttribute('data-site-masthead-veiled', '');</script>
-    {showDevTools && (
-      <script is:inline>
-        try {
-          var storedMode = localStorage.getItem('vcd:theme');
-          if (storedMode === 'light' || storedMode === 'dark') {
-            document.documentElement.setAttribute('data-theme', storedMode);
-          }
-        } catch (e) {
-        }
-      </script>
-    )}
+    <ThemeFollower />
     {showDevTools && (
       <script is:inline>
         try {
@@ -509,13 +496,23 @@ const initialThemeColor = resolveToken('sys.color.srf');
     <script>
       import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
       import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+      import { setThemeMode } from '../lib/theme';
 
       const keepThemeAcrossSwap = (event: TransitionBeforeSwapEvent) => {
-        const theme = document.documentElement.getAttribute('data-theme');
-        if (theme) event.newDocument.documentElement.setAttribute('data-theme', theme);
-        else event.newDocument.documentElement.removeAttribute('data-theme');
+        for (const name of ['data-theme', 'data-theme-mode']) {
+          const value = document.documentElement.getAttribute(name);
+          if (value) event.newDocument.documentElement.setAttribute(name, value);
+        }
       };
-      if (import.meta.env.DEV) document.addEventListener('astro:before-swap', keepThemeAcrossSwap as EventListener);
+      const toggleThemeShortcut = (event: KeyboardEvent) => {
+        if (!(event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyT')) return;
+        const target = event.target instanceof HTMLElement ? event.target : null;
+        if (target?.isContentEditable || target?.closest('input, textarea, select')) return;
+        event.preventDefault();
+        setThemeMode(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+      };
+      document.addEventListener('astro:before-swap', keepThemeAcrossSwap as EventListener);
+      if (import.meta.env.DEV) document.addEventListener('keydown', toggleThemeShortcut);
 
       const disposeBrowserTheme = onPageLoad(() => {
         const scope = createPageScope();
@@ -544,6 +541,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
       if (import.meta.hot) import.meta.hot.dispose(() => {
         disposeBrowserTheme();
         document.removeEventListener('astro:before-swap', keepThemeAcrossSwap as EventListener);
+        document.removeEventListener('keydown', toggleThemeShortcut);
       });
     </script>
 

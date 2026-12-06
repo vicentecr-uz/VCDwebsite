@@ -1,0 +1,195 @@
+---
+import monitorIcon from 'lucide-static/icons/monitor.svg?raw';
+import sunIcon from 'lucide-static/icons/sun.svg?raw';
+import moonIcon from 'lucide-static/icons/moon.svg?raw';
+import { sizeIcon } from '../../lib/icons';
+
+const modes = [
+  { mode: 'system', label: 'System theme', icon: monitorIcon, size: 15 },
+  { mode: 'light', label: 'Light theme', icon: sunIcon, size: 17 },
+  { mode: 'dark', label: 'Dark theme', icon: moonIcon, size: 17 },
+];
+const glyph = (icon: string, size: number) =>
+  sizeIcon(icon, size).replace('stroke-width="2"', `stroke-width="${+(32 / size).toFixed(3)}"`);
+---
+
+<div class="theme-switcher" role="group" aria-label="Theme" data-theme-switcher>
+  {modes.map(({ mode, label, icon, size }, index) => (
+    <button
+      type="button"
+      class="theme-switcher__option"
+      style={`--i: ${index}`}
+      data-mode={mode}
+      aria-label={label}
+      set:html={glyph(icon, size)}
+    />
+  ))}
+</div>
+
+<style>
+  @property --theme-switcher-reveal {
+    syntax: '<percentage>';
+    inherits: false;
+    initial-value: 0%;
+  }
+
+  .theme-switcher {
+    --slot: calc(var(--text-body-size) * var(--text-body-leading));
+    --theme-switcher-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
+    width: calc(var(--slot) * 3);
+    margin-inline-end: calc((1rem - var(--slot)) / 2);
+    height: calc(var(--text-body-size) * var(--text-body-leading));
+  }
+
+  .theme-switcher__option {
+    position: absolute;
+    top: 0;
+    left: calc(var(--i) * var(--slot));
+    display: grid;
+    place-items: center;
+    width: var(--slot);
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sys-color-on-srf-subtle);
+    cursor: pointer;
+    pointer-events: none;
+    translate: calc((2 - var(--i)) * var(--slot)) 0;
+    transition: translate 300ms var(--theme-switcher-ease);
+  }
+
+  .theme-switcher__option::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--space-unit) * -0.5) 0;
+  }
+
+  .theme-switcher__option :global(svg) {
+    translate: 0 -0.05em;
+    --theme-switcher-reveal: 0%;
+    --theme-switcher-wipe: to right;
+    -webkit-mask-image: linear-gradient(var(--theme-switcher-wipe), #000 calc(var(--theme-switcher-reveal) - 50%), transparent var(--theme-switcher-reveal));
+    mask-image: linear-gradient(var(--theme-switcher-wipe), #000 calc(var(--theme-switcher-reveal) - 50%), transparent var(--theme-switcher-reveal));
+    transition: --theme-switcher-reveal 300ms var(--theme-switcher-ease);
+  }
+
+  :global(html[data-theme-mode='system']) .theme-switcher__option:is([data-mode='light'], [data-mode='dark']) :global(svg),
+  :global(html[data-theme-mode='light']) .theme-switcher__option[data-mode='dark'] :global(svg) {
+    --theme-switcher-wipe: to left;
+  }
+
+  :global(html:not([data-theme-mode='light'], [data-theme-mode='dark'])) .theme-switcher__option[data-mode='system'],
+  :global(html[data-theme-mode='light']) .theme-switcher__option[data-mode='light'],
+  :global(html[data-theme-mode='dark']) .theme-switcher__option[data-mode='dark'],
+  .theme-switcher[data-expanded] .theme-switcher__option {
+    pointer-events: auto;
+  }
+
+  :global(html:not([data-theme-mode='light'], [data-theme-mode='dark'])) .theme-switcher__option[data-mode='system'],
+  :global(html[data-theme-mode='light']) .theme-switcher__option[data-mode='light'],
+  :global(html[data-theme-mode='dark']) .theme-switcher__option[data-mode='dark'] {
+    z-index: 1;
+  }
+
+  :global(html:not([data-theme-mode='light'], [data-theme-mode='dark'])) .theme-switcher__option[data-mode='system'] :global(svg),
+  :global(html[data-theme-mode='light']) .theme-switcher__option[data-mode='light'] :global(svg),
+  :global(html[data-theme-mode='dark']) .theme-switcher__option[data-mode='dark'] :global(svg),
+  .theme-switcher[data-expanded] .theme-switcher__option :global(svg) {
+    --theme-switcher-reveal: 150%;
+  }
+
+  .theme-switcher[data-expanded] .theme-switcher__option {
+    translate: 0 0;
+  }
+
+  .theme-switcher[data-expanded] .theme-switcher__option[aria-pressed='true'] {
+    color: var(--sys-color-on-srf);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .theme-switcher__option:hover {
+      color: var(--sys-color-on-srf);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .theme-switcher {
+      --slot: 2.75rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theme-switcher__option {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { onPageLoad, createPageScope } from '../../lib/pageLifecycle';
+  import { currentThemeMode, setThemeMode, type ThemeMode } from '../../lib/theme';
+
+  const dispose = onPageLoad(() => {
+    const scope = createPageScope();
+    const root = document.querySelector<HTMLElement>('[data-theme-switcher]');
+    if (!root) return scope.destroy;
+    const options = [...root.querySelectorAll<HTMLButtonElement>('[data-mode]')];
+    const expanded = () => root.hasAttribute('data-expanded');
+
+    const sync = () => {
+      const mode = currentThemeMode();
+      options.forEach((option) => {
+        const active = option.dataset.mode === mode;
+        const reachable = active || expanded();
+        option.tabIndex = reachable ? 0 : -1;
+        if (reachable) option.removeAttribute('aria-hidden');
+        else option.setAttribute('aria-hidden', 'true');
+        option.setAttribute('aria-pressed', String(active));
+        if (active) option.setAttribute('aria-expanded', String(expanded()));
+        else option.removeAttribute('aria-expanded');
+      });
+    };
+
+    const setExpanded = (next: boolean) => {
+      root.toggleAttribute('data-expanded', next);
+      sync();
+    };
+
+    options.forEach((option) => {
+      scope.listen(option, 'click', () => {
+        if (!expanded()) {
+          setExpanded(true);
+          return;
+        }
+        const mode = option.dataset.mode as ThemeMode;
+        if (mode !== currentThemeMode()) setThemeMode(mode);
+        setExpanded(false);
+      });
+    });
+
+    scope.listen(document, 'pointerdown', (event) => {
+      if (expanded() && !root.contains(event.target as Node)) setExpanded(false);
+    });
+
+    scope.listen(root, 'keydown', (event) => {
+      if (event.key !== 'Escape' || !expanded()) return;
+      setExpanded(false);
+      options.find((option) => option.dataset.mode === currentThemeMode())?.focus();
+    });
+
+    scope.listen(root, 'focusout', (event) => {
+      if (expanded() && !root.contains(event.relatedTarget as Node | null)) setExpanded(false);
+    });
+
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme-mode'] });
+    scope.add(() => observer.disconnect());
+
+    sync();
+    return scope.destroy;
+  });
+
+  import.meta.hot?.dispose(dispose);
+</script>

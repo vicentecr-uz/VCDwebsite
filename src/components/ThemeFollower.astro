@@ -1,0 +1,24 @@
+<script is:inline>
+  (function () {
+    var root = document.documentElement;
+    var media = matchMedia('(prefers-color-scheme: dark)');
+    var apply = function () {
+      var mode = 'system';
+      try {
+        var stored = localStorage.getItem('vcd:theme');
+        if (stored === 'light' || stored === 'dark') mode = stored;
+      } catch (e) {}
+      var theme = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode;
+      root.setAttribute('data-theme-mode', mode);
+      if (root.getAttribute('data-theme') === theme) return;
+      var switching = root.hasAttribute('data-theme');
+      if (switching) root.setAttribute('data-theme-switching', '');
+      root.setAttribute('data-theme', theme);
+      if (switching) requestAnimationFrame(function () { requestAnimationFrame(function () { root.removeAttribute('data-theme-switching'); }); });
+    };
+    apply();
+    window.__vcdApplyTheme = apply;
+    addEventListener('storage', function (event) { if (event.key === 'vcd:theme') apply(); });
+    media.addEventListener('change', apply);
+  })();
+</script>

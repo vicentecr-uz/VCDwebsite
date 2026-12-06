@@ -1,5 +1,5 @@
 ---
-import DevThemeFollower from '../../components/DevThemeFollower.astro';
+import ThemeFollower from '../../components/ThemeFollower.astro';
 import ViewportSelector from '../../components/ui/ViewportSelector.astro';
 import '../../styles/global.css';
 import '../../styles/dev-chrome.css';
@@ -17,7 +17,7 @@ if (!import.meta.env.DEV) return Astro.redirect('/404');
     <link rel="stylesheet" href="/fonts/hanken-grotesk/hanken.css" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Page</title>
-    <DevThemeFollower />
+    <ThemeFollower />
     <script is:inline>
       if (!/(?:^|; )vcd-canvas=1(?:;|$)/.test(document.cookie) && (navigator.webdriver || Math.min(screen.width, screen.height) <= 640)) {
         document.documentElement.setAttribute('data-canvas-skip', '');

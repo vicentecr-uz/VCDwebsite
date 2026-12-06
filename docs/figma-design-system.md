@@ -404,7 +404,7 @@ set in Atom Variants (`State=Rest/Hover`). The variants use `comp/footer/rest` a
 | `Crop Stage` | Elements | Crop frame, eight resize handles, centre reposition handle. |
 | `Thumb Board` | Elements | Label + tray of `Grid Thumb`. One per breakpoint board. |
 | `Viewport Selector` | Dev Panel Components | Desktop/Tablet/Mobile through `Segmented Control`. |
-| `Theme Selector` | Dev Panel Components | System/Light/Dark, icon-only. Mirrors `DevThemeToggle.astro`. |
+| `Theme Selector` | Dev Panel Components | System/Light/Dark, icon-only. The site uses `site/ThemeSwitcher.astro` instead: the active icon expands into all three. |
 
 ---
 

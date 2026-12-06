@@ -4,6 +4,7 @@ import Footer from '../components/Footer.astro';
 import ProjectSections from '../components/project/ProjectSections.astro';
 import DevImageDrop from '../components/DevImageDrop.astro';
 import SiteMasthead from '../components/site/SiteMasthead.astro';
+import ThemeSwitcher from '../components/site/ThemeSwitcher.astro';
 import HomeStage from '../components/home/HomeStage.astro';
 import StageMediaEditor from '../components/home/StageMediaEditor.astro';
 import { homeStageRatioVars, resolveHomeStageRatio, resolveSlideStageRatio } from '../lib/homeStageRatio.mjs';
@@ -41,6 +42,7 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
         style={homeStageRatioVars(columnRatios).map((entry) => entry.join(':')).join(';')}
       >
         <SiteMasthead as="h1" />
+        <ThemeSwitcher />
         <main
           id="main-content"
           class="site-rail-body home-rail-body"

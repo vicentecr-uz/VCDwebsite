@@ -1071,7 +1071,7 @@
 @media (max-width: 40em) {
   html.is-dev-mode.is-remote-editor :is(
     [data-dev-mode-only], [data-dev-edit-trigger], [data-dev-panel-key],
-    .project-grid__item--new, .dev-theme-toggle,
+    .project-grid__item--new,
     .site-draw-controls
   ) {
     display: none !important;

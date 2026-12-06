@@ -20,7 +20,6 @@ const authoringComponents = new Set([
   'DevShortcutsHelp.astro',
   'DevTextEditor.astro',
   'DevComponentNotes.astro',
-  'DevThemeToggle.astro',
   'DevVariantPicker.astro',
   'StyleColorTokenEditor.astro',
   'archive/ArchivedDevPanels.astro',
