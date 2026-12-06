@@ -4,18 +4,27 @@ import RemoteEditorEntry from './RemoteEditorEntry.astro';
 const year = new Date().getFullYear();
 const showDevTools = import.meta.env.DEV;
 const showRemoteEditor = import.meta.env.PUBLIC_REMOTE_EDITOR === '1';
+const socials = [
+  { label: 'X', href: 'https://x.com/vicentecr_uz' },
+  { label: 'LinkedIn', href: 'https://linkedin.com/in/vicentecr-uz' },
+  { label: 'Instagram', href: 'https://instagram.com/vicentecr.uz' },
+];
+const footerType = 'font-family: var(--font-sans); font-weight: var(--text-footer-weight); letter-spacing: var(--text-footer-tracking); font-size: var(--text-footer-size); line-height: 1;';
 ---
 
 <footer class="mt-auto" style="padding: var(--space-unit) 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-unit);">
-  <p class="footer-text" data-remote-editor-trigger={showRemoteEditor ? true : undefined} tabindex={showRemoteEditor ? -1 : undefined} style="font-family: var(--font-sans); font-weight: var(--text-footer-weight); letter-spacing: var(--text-footer-tracking); font-size: var(--text-footer-size); line-height: 1;">
+  <p class="footer-text" data-remote-editor-trigger={showRemoteEditor ? true : undefined} tabindex={showRemoteEditor ? -1 : undefined} style={footerType}>
     © Vicente Cruz {year}
   </p>
   {showRemoteEditor && <RemoteEditorEntry isDev={showDevTools} />}
-  {showDevTools && (
-    <div style="display: flex; align-items: center; gap: var(--space-unit);">
-      <DevThemeToggle />
-    </div>
-  )}
+  <div style="display: flex; align-items: center; gap: var(--space-unit);">
+    <nav aria-label="Social" style="display: flex; align-items: center; gap: var(--space-unit);">
+      {socials.map(({ label, href }) => (
+        <a class="footer-link" href={href} target="_blank" rel="noopener noreferrer me" style={footerType}>{label}</a>
+      ))}
+    </nav>
+    {showDevTools && <DevThemeToggle />}
+  </div>
 </footer>
 
 <style>
@@ -31,6 +40,15 @@ const showRemoteEditor = import.meta.env.PUBLIC_REMOTE_EDITOR === '1';
     touch-action: manipulation;
   }
   .footer-text:hover {
+    color: var(--comp-footer-hover);
+  }
+  .footer-link {
+    color: var(--comp-footer-rest);
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+  .footer-link:hover,
+  .footer-link:focus-visible {
     color: var(--comp-footer-hover);
   }
 </style>
