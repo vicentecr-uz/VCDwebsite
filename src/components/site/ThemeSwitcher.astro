@@ -147,6 +147,7 @@ const glyph = (icon: string, size: number) =>
       const mode = currentThemeMode();
       options.forEach((option) => {
         const active = option.dataset.mode === mode;
+        option.inert = !active && !expanded();
         option.setAttribute('aria-pressed', String(active));
         if (active) option.setAttribute('aria-expanded', String(expanded()));
         else option.removeAttribute('aria-expanded');

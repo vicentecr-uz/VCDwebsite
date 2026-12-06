@@ -27,6 +27,6 @@
       chosen = null;
       apply();
     });
-    media.addEventListener('change', apply);
+    media.addEventListener('change', function () { apply(); });
   })();
 </script>
