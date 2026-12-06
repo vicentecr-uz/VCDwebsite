@@ -9,14 +9,28 @@ const post = (choice: unknown, headers: Record<string, string> = {}) =>
   });
 
 describe('layout vote', () => {
-  test('tallies one vote per visitor and lets them change it', async () => {
+  test('tallies one vote per device and lets it change its vote', async () => {
     const store = memoryLayoutVoteStore();
-    await handleLayoutVote(post('A', { 'cf-connecting-ip': '1.1.1.1' }), store);
-    await handleLayoutVote(post('B', { 'cf-connecting-ip': '2.2.2.2' }), store);
-    const changed = await handleLayoutVote(post('B', { 'cf-connecting-ip': '1.1.1.1' }), store);
+    const first = await handleLayoutVote(post('A'), store);
+    const cookie = first.headers.get('set-cookie')!.split(';')[0];
+    await handleLayoutVote(post('B'), store);
+    const changed = await handleLayoutVote(post('B', { cookie }), store);
+    expect(changed.headers.get('set-cookie')).toBeNull();
     expect(await changed.json()).toEqual({ A: 0, B: 2, C: 0, D: 0 });
     const read = await handleLayoutVote(new Request('https://vicentecr.uz/api/layout-vote'), store);
     expect(await read.json()).toEqual({ A: 0, B: 2, C: 0, D: 0 });
+  });
+
+  test('counts devices on the same network separately', async () => {
+    const store = memoryLayoutVoteStore();
+    await handleLayoutVote(post('A', { 'cf-connecting-ip': '1.1.1.1' }), store);
+    const second = await handleLayoutVote(post('B', { 'cf-connecting-ip': '1.1.1.1' }), store);
+    expect(await second.json()).toEqual({ A: 1, B: 1, C: 0, D: 0 });
+  });
+
+  test('ignores a malformed voter cookie', async () => {
+    const response = await handleLayoutVote(post('A', { cookie: 'layout_voter=nope' }), memoryLayoutVoteStore());
+    expect(response.headers.get('set-cookie')).toMatch(/^layout_voter=[0-9a-f-]{36};/);
   });
 
   test('records which option the voter was shown first, when it is a known one', async () => {

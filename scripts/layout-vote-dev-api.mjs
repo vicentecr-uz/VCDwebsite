@@ -11,7 +11,6 @@ export function layoutVoteDevApi() {
           const chunks = [];
           for await (const chunk of req) chunks.push(chunk);
           const headers = new Headers(Object.entries(req.headers).filter(([, value]) => typeof value === 'string'));
-          headers.set('x-forwarded-for', req.socket.remoteAddress ?? 'unknown');
           const request = new Request(new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`), {
             method: req.method,
             headers,
