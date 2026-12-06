@@ -38,17 +38,24 @@ export function memoryLayoutVoteStore(): LayoutVoteStore {
   };
 }
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 
-async function voterId(request: Request): Promise<string> {
-  const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`layout-vote:${ip}`));
+const VOTER_COOKIE = 'layout_voter';
+
+function voterToken(request: Request): string | null {
+  const match = request.headers.get('cookie')?.match(/(?:^|;\s*)layout_voter=([0-9a-f-]{36})(?:;|$)/);
+  return match?.[1] ?? null;
+}
+
+async function voterId(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`layout-vote:${token}`));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 export async function handleLayoutVote(request: Request, store: LayoutVoteStore | null): Promise<Response> {
   if (!store) return json(503, { error: 'Voting is not available yet.' });
+  const headers: Record<string, string> = {};
   if (request.method === 'POST') {
     const origin = request.headers.get('origin');
     if (!origin || new URL(origin).host !== new URL(request.url).host) return json(403, { error: 'Not allowed.' });
@@ -56,8 +63,13 @@ export async function handleLayoutVote(request: Request, store: LayoutVoteStore 
     const choice = body?.choice;
     if (typeof choice !== 'string' || !(LAYOUT_CHOICES as readonly string[]).includes(choice)) return json(400, { error: 'Unknown option.' });
     const known = (value: unknown): value is string => typeof value === 'string' && (LAYOUT_CHOICES as readonly string[]).includes(value);
-    await store.cast(await voterId(request), choice, known(body?.first) ? body.first : null);
+    let token = voterToken(request);
+    if (!token) {
+      token = crypto.randomUUID();
+      headers['set-cookie'] = `${VOTER_COOKIE}=${token}; Path=/api/layout-vote; Max-Age=31536000; HttpOnly; Secure; SameSite=Strict`;
+    }
+    await store.cast(await voterId(token), choice, known(body?.first) ? body.first : null);
   } else if (request.method !== 'GET') return json(405, { error: 'Method not allowed.' });
   const counts = await store.tally();
-  return json(200, Object.fromEntries(LAYOUT_CHOICES.map((choice) => [choice, counts[choice] ?? 0])));
+  return json(200, Object.fromEntries(LAYOUT_CHOICES.map((choice) => [choice, counts[choice] ?? 0])), headers);
 }
