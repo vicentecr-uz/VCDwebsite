@@ -115,13 +115,13 @@ export function imageGridConstrainedStyle(
   return VIEWPORTS
     .map((viewport) => {
       const value = constrained[viewport];
-      if (value === 100) {
-        return `--project-image-grid-width-${viewport}:var(--project-full-media-width, 100%)`;
-      }
-      if (value === 'text') {
-        return `--project-image-grid-width-${viewport}:calc(min(100%, var(--page-text-max-width)) * var(--media-optical-overshoot))`;
-      }
-      return `--project-image-grid-width-${viewport}:min(100%, calc(var(--page-media-max-width) * ${value} / 100))`;
+      const width = value === 100
+        ? 'var(--project-full-media-width, 100%)'
+        : value === 'text'
+          ? 'min(100%, var(--page-text-max-width))'
+          : `min(100%, calc(var(--page-media-max-width) * ${value} / 100))`;
+      const overshoot = value === 'text' ? 'var(--media-optical-overshoot)' : '1';
+      return `--project-image-grid-width-${viewport}:${width};--project-image-overshoot-${viewport}:${overshoot}`;
     })
     .join(';');
 }
