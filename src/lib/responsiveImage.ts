@@ -119,7 +119,7 @@ export function imageGridConstrainedStyle(
         return `--project-image-grid-width-${viewport}:var(--project-full-media-width, 100%)`;
       }
       if (value === 'text') {
-        return `--project-image-grid-width-${viewport}:min(100%, var(--page-text-max-width))`;
+        return `--project-image-grid-width-${viewport}:min(100%, calc(var(--page-text-max-width) * var(--media-optical-overshoot)))`;
       }
       return `--project-image-grid-width-${viewport}:min(100%, calc(var(--page-media-max-width) * ${value} / 100))`;
     })
