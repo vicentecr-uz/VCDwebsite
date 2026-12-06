@@ -172,13 +172,13 @@ async function refreshCarouselMediaInk(carousel: Carousel): Promise<void> {
 
   const slide = carousel.slides[carousel.active];
   const frame = slide?.querySelector<HTMLElement>('[data-carousel-frame]');
-  const image = frame?.querySelector<HTMLImageElement>('img.project-image-grid__image');
-  if (!frame || !image || !dots.getBoundingClientRect().width) {
+  const media = frame?.querySelector<HTMLImageElement | HTMLVideoElement>('.project-image-grid__image');
+  if (!frame || !media || !dots.getBoundingClientRect().width) {
     clearCarouselMediaInk(dots);
     return;
   }
 
-  const src = image.currentSrc || image.src;
+  const src = media instanceof HTMLVideoElement ? media.poster : media.currentSrc || media.src;
   if (slide?.classList.contains('project-media--placeholder')) {
     clearCarouselMediaInk(dots);
     return;
