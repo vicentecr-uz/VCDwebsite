@@ -8,7 +8,7 @@ Use `--sys-color-srf` for every surface meant to read as the page: page backgrou
 
 ## Accent
 
-The accent is a strong orange, `#E35F26`. Use it sparingly, only where a moment genuinely needs to stand out; default UI and dev chrome stay in ink. It is not tokenised yet: add it to `global.css` as a palette and `sys` token the first time it ships.
+The accent is a strong orange, `#E35F26`, tokenised as `--sys-color-accent` (from `--ref-palette-brand-accent`). Use it sparingly, only where a moment genuinely needs to stand out; default UI and dev chrome stay in ink. It is deliberately separate from the unfilled `--sys-color-primary`, which dev tools already reference.
 
 ## Ground and ink
 

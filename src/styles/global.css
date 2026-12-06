@@ -44,6 +44,7 @@
   --ref-palette-brand-traffic-hide-ink: #4d0000;
   --ref-palette-brand-traffic-minimize-ink: #995700;
   --ref-palette-brand-traffic-expand-ink: #00520a;
+  --ref-palette-brand-accent: #e35f26;
   --ref-palette-orange-50: #441306;
   --ref-palette-orange-100: #7e2a0c;
   --ref-palette-orange-200: #9f2d00;
@@ -245,6 +246,7 @@
   --sys-color-error-container-hover: var(--ref-palette-red-800);
   --sys-color-error-container-pressed: var(--ref-palette-red-700);
   --sys-color-on-error-container: var(--ref-palette-red-200);
+  --sys-color-accent: var(--ref-palette-brand-accent);
   --sys-color-link: var(--sys-color-on-srf);
   --sys-color-link-soft: var(--sys-color-on-srf-variant);
   --sys-color-link-soft-hover: var(--sys-color-on-srf);
@@ -329,6 +331,7 @@
   --sys-color-error-container-hover: var(--ref-palette-red-200);
   --sys-color-error-container-pressed: var(--ref-palette-red-300);
   --sys-color-on-error-container: var(--ref-palette-red-950);
+  --sys-color-accent: var(--ref-palette-brand-accent);
   --sys-color-link: var(--sys-color-on-srf);
   --sys-color-link-soft: var(--sys-color-on-srf-variant);
   --sys-color-link-soft-hover: var(--sys-color-on-srf);

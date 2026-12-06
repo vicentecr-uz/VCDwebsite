@@ -137,6 +137,10 @@
         "traffic-expand-ink": {
           "$type": "color",
           "$value": "#00520a"
+        },
+        "accent": {
+          "$type": "color",
+          "$value": "#e35f26"
         }
       },
       "orange": {
@@ -1138,6 +1142,17 @@
           }
         },
         "$value": "{ref.palette.red.200}"
+      },
+      "accent": {
+        "$type": "color",
+        "$extensions": {
+          "modes": {
+            "light": "{ref.palette.brand.accent}",
+            "dark": "{ref.palette.brand.accent}"
+          }
+        },
+        "$value": "{ref.palette.brand.accent}",
+        "$description": "The orange accent. Use sparingly, only where a moment needs to stand out."
       },
       "link": {
         "$type": "color",

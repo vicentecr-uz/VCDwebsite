@@ -138,12 +138,12 @@
 
 @keyframes home-bio-nudge {
   0% { transform: none; color: var(--sys-color-on-srf-faint); }
-  12% { transform: translateY(-0.24em) rotate(-10deg); color: var(--sys-color-on-srf-subtle); }
+  12% { transform: translateY(-0.24em) rotate(-10deg); color: var(--sys-color-accent); }
   24% { transform: none; }
   36% { transform: translateY(-0.16em) rotate(8deg); }
   48% { transform: none; }
   60% { transform: translateY(-0.08em) rotate(-5deg); }
-  72% { transform: none; color: var(--sys-color-on-srf-subtle); }
+  72% { transform: none; color: var(--sys-color-accent); }
   100% { transform: none; color: var(--sys-color-on-srf-faint); }
 }
 

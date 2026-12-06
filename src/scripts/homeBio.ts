@@ -3,6 +3,7 @@ import { BIO_REVEAL_DURATION, bioCollapseProgress, bioLineAlpha, bioLineEnvelope
 
 export const HOME_BIO_TOGGLE_EVENT = 'vcd:home-bio-toggle';
 const NUDGE_SEEN_KEY = 'vcd:home-bio-nudge-seen';
+const NUDGE_FIRST_MS = 3000;
 const NUDGE_MIN_MS = 5000;
 const NUDGE_SPREAD_MS = 5000;
 
@@ -222,17 +223,17 @@ export function mountHomeBio(root: HTMLElement): () => void {
     nudgeTimer = 0;
     nudgeTarget?.removeAttribute('data-nudge');
   };
-  const scheduleNudge = () => {
+  const scheduleNudge = (delay = NUDGE_MIN_MS + Math.random() * NUDGE_SPREAD_MS) => {
     nudgeTimer = window.setTimeout(() => {
       const idle = !isExpanded() && !document.hidden && !root.dataset.animating
         && !nudgeTarget?.matches(':hover, :focus-visible');
       if (idle) nudgeTarget?.setAttribute('data-nudge', '');
       scheduleNudge();
-    }, NUDGE_MIN_MS + Math.random() * NUDGE_SPREAD_MS);
+    }, delay);
   };
   if (nudgeTarget && claimNudge()) {
     scope.listen(nudgeTarget, 'animationend', () => nudgeTarget.removeAttribute('data-nudge'));
-    scheduleNudge();
+    scheduleNudge(NUDGE_FIRST_MS);
   }
 
   scope.listen(root, 'click', (event) => {
