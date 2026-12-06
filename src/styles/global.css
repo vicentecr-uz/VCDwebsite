@@ -363,6 +363,9 @@
   --surface-stroke-shadow:
     inset 0 0 0 var(--smooth-ring-width) rgb(255 255 255 / 0.18),
     0 0 0 var(--smooth-ring-width) rgb(0 0 0 / 0.05);
+  --surface-stroke-shadow-bottom:
+    inset 0 calc(-1 * var(--smooth-ring-width)) 0 0 rgb(255 255 255 / 0.18),
+    0 var(--smooth-ring-width) 0 0 rgb(0 0 0 / 0.05);
   --elevated-surface-shadow: var(--smooth-shadow-md), var(--surface-stroke-shadow);
   /* Dev layer: a dashed hairline means "this is editable" — nothing else in
      the dev chrome may use one. Text fields carry it while editable; media
@@ -589,7 +592,7 @@ html[data-theme="dark"] {
 }
 
 html[data-theme-switching],
-html[data-theme-switching] *,
+html[data-theme-switching] :not(.theme-switcher__trigger, .theme-switcher__option),
 html[data-theme-switching] *::before,
 html[data-theme-switching] *::after {
   transition: none !important;

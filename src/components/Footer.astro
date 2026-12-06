@@ -1,5 +1,4 @@
 ---
-import DevThemeToggle from './DevThemeToggle.astro';
 import RemoteEditorEntry from './RemoteEditorEntry.astro';
 import xIcon from './ui/X.svg?raw';
 import linkedinIcon from './ui/Linkedin.svg?raw';
@@ -26,7 +25,6 @@ const socials = [
         <a class="footer-link" href={href} target="_blank" rel="noopener noreferrer me" aria-label={label} set:html={sizeIcon(icon)} />
       ))}
     </nav>
-    {showDevTools && <DevThemeToggle />}
   </div>
 </footer>
 
