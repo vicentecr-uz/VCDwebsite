@@ -14,9 +14,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
 
   const order = [...stack.querySelectorAll<HTMLElement>('[data-stage-slide]')];
 
-  document.documentElement.toggleAttribute('data-proto-bare', new URLSearchParams(location.search).has('bare'));
-  scope.add(() => document.documentElement.removeAttribute('data-proto-bare'));
-
   let frame = 0;
   let driven: HTMLElement | null = null;
   let release = 0;
