@@ -653,6 +653,10 @@
   --dev-segmented-selected-fill: var(--comp-button-page-container-selected);
 }
 
+:root[data-theme='dark'] .dev-segmented:not(.dev-picker-bar .dev-segmented) {
+  --dev-segmented-selected-fill: var(--sys-color-srf-container);
+}
+
 .dev-segmented .dev-btn {
   padding: 6px 8px;
   min-height: 28px;

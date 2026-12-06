@@ -122,11 +122,30 @@ import Button from './ui/Button.astro';
   };
 
   const applyMode = (mode: ThemeMode) => {
-    if (mode === 'system') {
-      document.documentElement.removeAttribute('data-theme');
-    } else {
-      document.documentElement.setAttribute('data-theme', mode);
-    }
+    const parentRoot = (() => {
+      try {
+        return window.parent === window ? undefined : window.parent.document.documentElement;
+      } catch {
+        return undefined;
+      }
+    })();
+    const frameRoots = [...document.querySelectorAll('iframe')].map((frame) => frame.contentDocument?.documentElement);
+    const theme = mode === 'system' ? null : mode;
+    const roots = [document.documentElement, ...[parentRoot, ...frameRoots].filter(
+      (root): root is HTMLElement => Boolean(root?.hasAttribute('data-follow-theme')),
+    )].filter((root) => root.getAttribute('data-theme') !== theme);
+    if (!roots.length) return;
+    roots.forEach((root) => {
+      root.setAttribute('data-theme-switching', '');
+      if (theme) {
+        root.setAttribute('data-theme', theme);
+      } else {
+        root.removeAttribute('data-theme');
+      }
+    });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      roots.forEach((root) => root.removeAttribute('data-theme-switching'));
+    }));
   };
 
   const root = document.querySelector<HTMLElement>('[data-dev-theme-toggle]');

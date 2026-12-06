@@ -1256,8 +1256,8 @@ const globeSvg = sizeIcon(globeIcon, 16);
     z-index: 40;
     display: grid;
     place-items: center;
-    background: rgba(255, 255, 255, 0.55);
-    color: #222;
+    background: color-mix(in srgb, var(--sys-color-srf) 55%, transparent);
+    color: var(--sys-color-on-srf);
     font-size: 1.1rem;
     letter-spacing: -0.02em;
     pointer-events: none;
@@ -1274,12 +1274,13 @@ const globeSvg = sizeIcon(globeIcon, 16);
   }
 
   html.is-dev-mode .project-media--placeholder[data-dev-drop-target='true'] {
-    outline-color: var(--ref-palette-grey-400);
-    background: var(--ref-palette-grey-900);
+    outline-color: var(--sys-color-on-srf-container-low-subtle);
+    background: var(--sys-color-srf-container);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
   }
 
   html.is-dev-mode .project-media--placeholder[data-dev-drop-target='true']::after {
-    border-color: var(--ref-palette-grey-400);
+    border-color: var(--sys-color-on-srf-container-low-subtle);
   }
 
   .dev-carousel-drop-veil {

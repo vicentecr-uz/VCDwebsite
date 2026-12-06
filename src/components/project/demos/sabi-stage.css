@@ -57,7 +57,7 @@
 .sabi-show .ss-keys[data-show='true'] { transform: translate(-50%, 0) scale(1); }
 
 .sabi-show .ss-fit { margin-inline: auto; }
-.sabi-show .sabi-demo-field { color: var(--sys-color-on-srf); }
+.sabi-show .sabi-demo-field, .sabi-show .handle-example { color: var(--sys-color-on-srf); }
 .sabi-show sabi-input > input { flex: none; min-width: 0; margin: 0; padding: 0; border: 0; outline: none; background: transparent; font: inherit; letter-spacing: inherit; color: inherit; }
 .sabi-show .sabi-choices .dev-btn { font: 500 15px/1.3 var(--ss-font); }
 
