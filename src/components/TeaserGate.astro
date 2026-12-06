@@ -101,7 +101,7 @@ const teaserPassword = getTeaserPassword();
   .teaser-gate__form button {
     width: 100%;
     padding: 0.65em 0.75em;
-    border: 1px solid var(--sys-color-outline);
+    border: 1px solid #ccc;
     border-radius: calc(0.35em * var(--continuous-corner-scale, 1));
     corner-shape: var(--squircle-shape);
     font: inherit;
@@ -129,19 +129,15 @@ const teaserPassword = getTeaserPassword();
 
   .teaser-gate__form button {
     cursor: pointer;
-    background: var(--comp-button-filled-container);
-    color: var(--comp-button-filled-label);
-    border-color: var(--comp-button-filled-container);
+    background: #111;
+    color: #fff;
+    border-color: #111;
   }
 
   .teaser-gate__error {
     margin: 0;
     color: #a33;
     font-size: 0.9rem;
-  }
-
-  :global(html[data-theme='dark']) .teaser-gate__error {
-    color: var(--sys-color-error);
   }
 
   .sr-only {
