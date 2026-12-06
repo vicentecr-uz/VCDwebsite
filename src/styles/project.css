@@ -1283,8 +1283,7 @@ media-volume-range:not(:defined) { display: none; }
 
 .project-image-carousel[data-dots-placement='over'] .project-image-carousel__dot-strip--ink {
   position: absolute;
-  top: 0;
-  left: 0;
+  inset: 0;
   pointer-events: none;
   mask-image: var(--project-carousel-dot-dark-mask, linear-gradient(transparent, transparent));
 }
