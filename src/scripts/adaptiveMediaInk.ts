@@ -29,8 +29,8 @@ function composite(top: Rgba, bottom: Rgba): Rgba {
   };
 }
 
-export function elementRegionInCover(el: HTMLElement, coverRect: DOMRect): NormalizedRegion | null {
-  const rect = el.getBoundingClientRect();
+export function elementRegionInCover(el: HTMLElement | DOMRectReadOnly, coverRect: DOMRect): NormalizedRegion | null {
+  const rect = el instanceof Element ? el.getBoundingClientRect() : el;
   if (!rect.width || !rect.height || !coverRect.width || !coverRect.height) return null;
   return {
     x: (rect.left - coverRect.left) / coverRect.width,
@@ -41,7 +41,7 @@ export function elementRegionInCover(el: HTMLElement, coverRect: DOMRect): Norma
 }
 
 export function groundForBox(
-  el: HTMLElement,
+  el: HTMLElement | DOMRectReadOnly,
   cover: HTMLElement,
   decoded: CanvasImageSource,
   frame: { width: number; height: number },
@@ -54,7 +54,7 @@ export function groundForBox(
 }
 
 export function lumaForBox(
-  el: HTMLElement,
+  el: HTMLElement | DOMRectReadOnly,
   cover: HTMLElement,
   decoded: CanvasImageSource,
   frame: { width: number; height: number },
