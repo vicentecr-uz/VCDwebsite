@@ -7,12 +7,12 @@ import {
   type ImageViewport,
 } from './projectImageCarouselSettings';
 import {
-  applyMediaGround,
   cropHostFor,
   groundForBox,
   lumaGridFor,
   opaqueBackground,
   readCropVars,
+  type MediaGround,
 } from '../scripts/adaptiveMediaInk';
 import dragTuningConfig from './carouselDragTuning.json';
 import {
@@ -34,6 +34,9 @@ interface Carousel {
   dotStrip: HTMLElement | null;
   dotWindow: HTMLElement | null;
   dots: HTMLElement[];
+  inkStrip: HTMLElement | null;
+  inkDots: HTMLElement[];
+  grounds: (MediaGround | null)[];
   captions: HTMLElement[];
   axis: Axis;
   heightMode: string;
@@ -110,8 +113,51 @@ export function carouselCaptionOpacity(slideIndex: number, progress: number, fad
   return Math.max(0, 1 - Math.abs(progress - slideIndex) / fadeEnd);
 }
 
+const inkMaskColor = (ground: MediaGround | null, ink: MediaGround) => (
+  ground ? (ground === ink ? '#000' : 'transparent') : `var(--project-carousel-dot-gutter-${ink}-mask)`
+);
+
+function renderDotInk(carousel: Carousel): void {
+  const { dotWindow } = carousel;
+  if (!dotWindow) return;
+  const vertical = carousel.axis === 'vertical';
+  const windowRect = dotWindow.getBoundingClientRect();
+  const start = vertical ? windowRect.top : windowRect.left;
+  const length = vertical ? windowRect.height : windowRect.width;
+  const segments: { from: number; to: number; ground: MediaGround | null }[] = [];
+  if (carousel.block.dataset.dotsPlacement === 'over') {
+    carousel.slides.forEach((slide, index) => {
+      const rect = (slide.querySelector<HTMLElement>('[data-carousel-frame]') ?? slide).getBoundingClientRect();
+      const from = Math.max(0, (vertical ? rect.top : rect.left) - start);
+      const to = Math.min(length, (vertical ? rect.bottom : rect.right) - start);
+      if (to > from) segments.push({ from, to, ground: carousel.grounds[index] ?? null });
+    });
+  }
+  segments.sort((a, b) => a.from - b.from);
+  const gradient = (ink: MediaGround) => {
+    const stops: string[] = [];
+    let cursor = 0;
+    const stop = (ground: MediaGround | null, from: number, to: number) => {
+      if (to > from) stops.push(`${inkMaskColor(ground, ink)} ${from.toFixed(2)}px ${to.toFixed(2)}px`);
+    };
+    segments.forEach(({ from, to, ground }) => {
+      stop(null, cursor, from);
+      stop(ground, Math.max(cursor, from), to);
+      cursor = Math.max(cursor, to);
+    });
+    stop(null, cursor, Math.max(cursor, length));
+    return `linear-gradient(to ${vertical ? 'bottom' : 'right'}, ${stops.join(', ') || 'transparent, transparent'})`;
+  };
+  (['light', 'dark'] as const).forEach((ink) => {
+    const name = `--project-carousel-dot-${ink}-mask`;
+    const next = gradient(ink);
+    if (dotWindow.style.getPropertyValue(name) !== next) dotWindow.style.setProperty(name, next);
+  });
+}
+
 function renderDots(carousel: Carousel): void {
-  const { dots, dotStrip, dotWindow } = carousel;
+  renderDotInk(carousel);
+  const { dots, inkDots, dotStrip, inkStrip, dotWindow } = carousel;
   const count = dots.length;
   const videoProgress = lerpByProgress(carousel, (index) => carousel.slides[index]?.querySelector('video') ? 1 : 0).toFixed(4);
   if (carousel.block.style.getPropertyValue('--project-carousel-video-progress') !== videoProgress) {
@@ -131,12 +177,15 @@ function renderDots(carousel: Carousel): void {
     const { activeness, scale } = carouselDotAppearance(index, carousel.progress, centre);
     const nextActiveness = activeness.toFixed(3);
     const nextScale = scale.toFixed(3);
-    if (dot.style.getPropertyValue('--project-carousel-dot-activeness') !== nextActiveness) {
-      dot.style.setProperty('--project-carousel-dot-activeness', nextActiveness);
-    }
-    if (dot.style.getPropertyValue('--project-carousel-dot-scale') !== nextScale) {
-      dot.style.setProperty('--project-carousel-dot-scale', nextScale);
-    }
+    [dot, inkDots[index]].forEach((mark) => {
+      if (!mark) return;
+      if (mark.style.getPropertyValue('--project-carousel-dot-activeness') !== nextActiveness) {
+        mark.style.setProperty('--project-carousel-dot-activeness', nextActiveness);
+      }
+      if (mark.style.getPropertyValue('--project-carousel-dot-scale') !== nextScale) {
+        mark.style.setProperty('--project-carousel-dot-scale', nextScale);
+      }
+    });
     const ariaCurrent = index === activeIndex ? 'true' : 'false';
     if (dot.getAttribute('aria-current') !== ariaCurrent) dot.setAttribute('aria-current', ariaCurrent);
   });
@@ -146,66 +195,54 @@ function renderDots(carousel: Carousel): void {
   if (dotWindow.style.getPropertyValue('--project-carousel-dot-count') !== nextCount) {
     dotWindow.style.setProperty('--project-carousel-dot-count', nextCount);
   }
-  if (dotStrip.style.getPropertyValue('--project-carousel-dot-offset') !== nextOffset) {
-    dotStrip.style.setProperty('--project-carousel-dot-offset', nextOffset);
-  }
+  [dotStrip, inkStrip].forEach((strip) => {
+    if (strip && strip.style.getPropertyValue('--project-carousel-dot-offset') !== nextOffset) {
+      strip.style.setProperty('--project-carousel-dot-offset', nextOffset);
+    }
+  });
 }
 
 const mediaInkGeneration = new WeakMap<Carousel, number>();
 
-function clearCarouselMediaInk(dots: HTMLElement): void {
-  dots.style.removeProperty('--media-ink');
-  dots.style.removeProperty('--media-ink-subtle');
-  delete dots.dataset.mediaGround;
+async function groundForSlide(carousel: Carousel, slide: HTMLElement): Promise<MediaGround | null> {
+  const frame = slide.querySelector<HTMLElement>('[data-carousel-frame]');
+  const media = frame?.querySelector<HTMLImageElement | HTMLVideoElement>('.project-image-grid__image');
+  if (!frame || !media || slide.classList.contains('project-media--placeholder')) return null;
+  const src = media instanceof HTMLVideoElement ? media.poster : media.currentSrc || media.src;
+  const decoded = src ? await lumaGridFor(src) : null;
+  const dots = carousel.dotWindow;
+  if (!decoded || !dots) return null;
+
+  const restShift = scrollPos(carousel) - slideOffset(carousel, slide);
+  const dotsRect = dots.getBoundingClientRect();
+  if (!dotsRect.width) return null;
+  const restRect = carousel.axis === 'vertical'
+    ? new DOMRect(dotsRect.x, dotsRect.y - restShift, dotsRect.width, dotsRect.height)
+    : new DOMRect(dotsRect.x - restShift, dotsRect.y, dotsRect.width, dotsRect.height);
+  const frameRect = frame.getBoundingClientRect();
+  return groundForBox(
+    restRect,
+    frame,
+    decoded,
+    { width: frameRect.width, height: frameRect.height },
+    {
+      width: Number((decoded as HTMLImageElement).naturalWidth) || 0,
+      height: Number((decoded as HTMLImageElement).naturalHeight) || 0,
+    },
+    readCropVars(cropHostFor(frame) ?? frame, false),
+    opaqueBackground(frame) ?? '#fff',
+  );
 }
 
 async function refreshCarouselMediaInk(carousel: Carousel): Promise<void> {
   const generation = (mediaInkGeneration.get(carousel) || 0) + 1;
   mediaInkGeneration.set(carousel, generation);
-  const dots = carousel.dotWindow;
-  if (!dots) return;
-
-  if (carousel.block.dataset.dotsPlacement !== 'over') {
-    clearCarouselMediaInk(dots);
-    return;
-  }
-
-  const slide = carousel.slides[carousel.active];
-  const frame = slide?.querySelector<HTMLElement>('[data-carousel-frame]');
-  const media = frame?.querySelector<HTMLImageElement | HTMLVideoElement>('.project-image-grid__image');
-  if (!frame || !media || !dots.getBoundingClientRect().width) {
-    clearCarouselMediaInk(dots);
-    return;
-  }
-
-  const src = media instanceof HTMLVideoElement ? media.poster : media.currentSrc || media.src;
-  if (slide?.classList.contains('project-media--placeholder')) {
-    clearCarouselMediaInk(dots);
-    return;
-  }
-  const decoded = src ? await lumaGridFor(src) : null;
+  const grounds = carousel.block.dataset.dotsPlacement === 'over'
+    ? await Promise.all(carousel.slides.map((slide) => groundForSlide(carousel, slide)))
+    : [];
   if (generation !== mediaInkGeneration.get(carousel)) return;
-  if (!decoded) {
-    clearCarouselMediaInk(dots);
-    return;
-  }
-
-  const naturalWidth = Number((decoded as HTMLImageElement).naturalWidth) || 0;
-  const naturalHeight = Number((decoded as HTMLImageElement).naturalHeight) || 0;
-  const frameRect = frame.getBoundingClientRect();
-  const background = opaqueBackground(frame) ?? '#fff';
-  const ground = groundForBox(
-    dots,
-    frame,
-    decoded,
-    { width: frameRect.width, height: frameRect.height },
-    { width: naturalWidth, height: naturalHeight },
-    readCropVars(cropHostFor(frame) ?? frame, false),
-    background,
-  );
-  if (generation === mediaInkGeneration.get(carousel) && ground) {
-    applyMediaGround(dots, ground);
-  }
+  carousel.grounds = grounds;
+  renderDotInk(carousel);
 }
 
 function slideForCaption(carousel: Carousel, caption: HTMLElement): HTMLElement | undefined {
@@ -414,7 +451,6 @@ function sync(carousel: Carousel): void {
   renderDots(carousel);
   syncCaptions(carousel);
   applyHeight(carousel);
-  void refreshCarouselMediaInk(carousel);
 }
 
 function scrollToIndex(carousel: Carousel, index: number, smooth = true): void {
@@ -819,6 +855,19 @@ function collectVisible(carousel: Carousel): void {
     dot.dataset.carouselIndex = String(index);
     dot.setAttribute('aria-label', `Go to image ${index + 1}`);
   });
+  if (carousel.dotStrip && !carousel.inkStrip) {
+    carousel.inkStrip = Object.assign(document.createElement('div'), {
+      className: 'project-image-carousel__dot-strip project-image-carousel__dot-strip--ink',
+    });
+    carousel.inkStrip.setAttribute('aria-hidden', 'true');
+    carousel.dotStrip.after(carousel.inkStrip);
+  }
+  carousel.inkDots = carousel.dots.map(() => {
+    const dot = Object.assign(document.createElement('span'), { className: 'project-image-carousel__dot-echo' });
+    dot.append(Object.assign(document.createElement('span'), { className: 'project-image-carousel__dot-mark' }));
+    return dot;
+  });
+  carousel.inkStrip?.replaceChildren(...carousel.inkDots);
   const slideIndexById = new Map(
     carousel.slides.map((slide, index) => [slide.dataset.gridItemId || '', index]),
   );
@@ -887,6 +936,9 @@ function initCarousel(block: HTMLElement): void {
     dotStrip: block.querySelector<HTMLElement>('[data-carousel-dot-strip]'),
     dotWindow: block.querySelector<HTMLElement>('[data-carousel-dot-window]'),
     dots: [],
+    inkStrip: null,
+    inkDots: [],
+    grounds: [],
     captions: [],
     axis: block.dataset.orientation === 'vertical' ? 'vertical' : 'horizontal',
     heightMode: block.dataset.heightMode || 'dynamic',
