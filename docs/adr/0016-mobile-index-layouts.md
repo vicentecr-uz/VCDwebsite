@@ -14,6 +14,7 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 - **Rows, type names and the type hairline fade out as they cross the stage's bottom edge** (`home-snap-under`, a view timeline inset by `--home-snap-top`), so no text shows past the stage's top where the status bar is. The hairline is a `::before` box for that reason; a border on the section could not fade.
 - **The stage's bottom margin reaches exactly to the page's end when the last project is under it**, and the first list's negative margin takes that room back. A pinned box cannot leave its container, so the stage lets go there and rides up when the page is pulled past its end.
 - **The footer is sized in `lvh`, with `lvh - svh` of bottom padding.** Sizing by the visible height made the page change length as the browser bar hid mid-scroll, and the snap and the overshoot fought over it.
+- **The footer fills the room under the last row, so the page ends where the last row snaps.** Snap drops the rail's trailing gap, which would push the page's end past that snap and let proximity snapping pull the reader back before the footer showed. The footer also snaps by its end, for a last row taller than one line.
 - **Type names stick with the stage's cushion spring** (`kickCushionSpring`, `stepCushionSpring`): they overshoot where they stop and lag where they set off.
 
 ### Strips (`filmstrip`, `reel`, `tabs`, `gutter`)
