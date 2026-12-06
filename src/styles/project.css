@@ -825,6 +825,7 @@ media-volume-range:not(:defined) { display: none; }
 .project-image-grid {
   --project-image-grid-columns: var(--project-image-grid-columns-desktop, 2);
   --project-image-grid-width: var(--project-image-grid-width-desktop, 100%);
+  --project-image-overshoot: var(--project-image-overshoot-desktop, 1);
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--project-image-grid-columns), minmax(0, 1fr));
@@ -846,6 +847,7 @@ media-volume-range:not(:defined) { display: none; }
   .project-image-grid {
     --project-image-grid-columns: var(--project-image-grid-columns-tablet, var(--project-image-grid-columns-desktop, 2));
     --project-image-grid-width: var(--project-image-grid-width-tablet, var(--project-image-grid-width-desktop, 100%));
+    --project-image-overshoot: var(--project-image-overshoot-tablet, var(--project-image-overshoot-desktop, 1));
   }
 }
 
@@ -853,6 +855,7 @@ media-volume-range:not(:defined) { display: none; }
   .project-image-grid {
     --project-image-grid-columns: var(--project-image-grid-columns-mobile, var(--project-image-grid-columns-tablet, var(--project-image-grid-columns-desktop, 2)));
     --project-image-grid-width: var(--project-image-grid-width-mobile, var(--project-image-grid-width-tablet, var(--project-image-grid-width-desktop, 100%)));
+    --project-image-overshoot: var(--project-image-overshoot-mobile, var(--project-image-overshoot-tablet, var(--project-image-overshoot-desktop, 1)));
   }
 }
 
@@ -2003,6 +2006,15 @@ h3.project-section-title {
   width: var(--project-image-grid-width, 80%);
 }
 
+.project-media {
+  --project-image-overshoot: var(--project-image-overshoot-desktop, 1);
+}
+
+.project-media > :is(.project-crop-clip, .project-media__img),
+.project-image-grid__frame {
+  scale: var(--project-image-overshoot);
+}
+
 /* Full-column media reaches the viewport edge on narrow phones. The width
    helper opts in only when that breakpoint is saved as full width. */
 @media (max-width: 40em) {
@@ -2048,12 +2060,14 @@ h3.project-section-title {
 @media (max-width: 991px) {
   .project-media {
     --project-image-grid-width: var(--project-image-grid-width-tablet, var(--project-image-grid-width-desktop, 100%));
+    --project-image-overshoot: var(--project-image-overshoot-tablet, var(--project-image-overshoot-desktop, 1));
   }
 }
 
 @media (max-width: 767px) {
   .project-media {
     --project-image-grid-width: var(--project-image-grid-width-mobile, var(--project-image-grid-width-tablet, var(--project-image-grid-width-desktop, 100%)));
+    --project-image-overshoot: var(--project-image-overshoot-mobile, var(--project-image-overshoot-tablet, var(--project-image-overshoot-desktop, 1)));
   }
 }
 
