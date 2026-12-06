@@ -1,6 +1,6 @@
 export type ThemeMode = 'system' | 'light' | 'dark';
 
-type ThemeWindow = Window & { __vcdApplyTheme?: () => void };
+type ThemeWindow = Window & { __vcdApplyTheme?: (mode: ThemeMode) => void };
 
 export const currentThemeMode = (): ThemeMode => {
   const mode = document.documentElement.dataset.themeMode;
@@ -14,7 +14,7 @@ export const setThemeMode = (mode: ThemeMode) => {
   const frames = [...document.querySelectorAll('iframe')].map((frame) => frame.contentWindow);
   new Set<Window | null>([window, window.parent, ...frames]).forEach((target) => {
     try {
-      (target as ThemeWindow | null)?.__vcdApplyTheme?.();
+      (target as ThemeWindow | null)?.__vcdApplyTheme?.(mode);
     } catch {}
   });
 };

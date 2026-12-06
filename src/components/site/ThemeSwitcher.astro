@@ -13,6 +13,7 @@ const glyph = (icon: string, size: number) =>
   sizeIcon(icon, size).replace('stroke-width="2"', `stroke-width="${+(32 / size).toFixed(3)}"`);
 ---
 
+<noscript><style>[data-theme-switcher] { display: none; }</style></noscript>
 <div class="theme-switcher" role="group" aria-label="Theme" data-theme-switcher>
   {modes.map(({ mode, label, icon, size }, index) => (
     <button
@@ -36,6 +37,7 @@ const glyph = (icon: string, size: number) =>
   .theme-switcher {
     --slot: calc(var(--text-body-size) * var(--text-body-leading));
     --theme-switcher-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --theme-switcher-travel: 300ms;
     position: relative;
     width: calc(var(--slot) * 3);
     margin-inline-end: calc((1rem - var(--slot)) / 2);
@@ -56,8 +58,9 @@ const glyph = (icon: string, size: number) =>
     color: var(--sys-color-on-srf-subtle);
     cursor: pointer;
     pointer-events: none;
+    visibility: hidden;
     translate: calc((2 - var(--i)) * var(--slot)) 0;
-    transition: translate 300ms var(--theme-switcher-ease);
+    transition: translate var(--theme-switcher-travel) var(--theme-switcher-ease), visibility 0s 300ms;
   }
 
   .theme-switcher__option::before {
@@ -85,6 +88,8 @@ const glyph = (icon: string, size: number) =>
   :global(html[data-theme-mode='dark']) .theme-switcher__option[data-mode='dark'],
   .theme-switcher[data-expanded] .theme-switcher__option {
     pointer-events: auto;
+    visibility: visible;
+    transition: translate var(--theme-switcher-travel) var(--theme-switcher-ease), visibility 0s;
   }
 
   :global(html:not([data-theme-mode='light'], [data-theme-mode='dark'])) .theme-switcher__option[data-mode='system'],
@@ -121,8 +126,8 @@ const glyph = (icon: string, size: number) =>
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .theme-switcher__option {
-      transition: none;
+    .theme-switcher {
+      --theme-switcher-travel: 0s;
     }
   }
 </style>
@@ -142,10 +147,6 @@ const glyph = (icon: string, size: number) =>
       const mode = currentThemeMode();
       options.forEach((option) => {
         const active = option.dataset.mode === mode;
-        const reachable = active || expanded();
-        option.tabIndex = reachable ? 0 : -1;
-        if (reachable) option.removeAttribute('aria-hidden');
-        else option.setAttribute('aria-hidden', 'true');
         option.setAttribute('aria-pressed', String(active));
         if (active) option.setAttribute('aria-expanded', String(expanded()));
         else option.removeAttribute('aria-expanded');

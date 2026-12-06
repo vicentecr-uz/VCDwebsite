@@ -2,12 +2,16 @@
   (function () {
     var root = document.documentElement;
     var media = matchMedia('(prefers-color-scheme: dark)');
-    var apply = function () {
-      var mode = 'system';
-      try {
-        var stored = localStorage.getItem('vcd:theme');
-        if (stored === 'light' || stored === 'dark') mode = stored;
-      } catch (e) {}
+    var chosen = null;
+    var apply = function (next) {
+      if (next) chosen = next;
+      var mode = chosen || 'system';
+      if (!chosen) {
+        try {
+          var stored = localStorage.getItem('vcd:theme');
+          if (stored === 'light' || stored === 'dark') mode = stored;
+        } catch (e) {}
+      }
       var theme = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode;
       root.setAttribute('data-theme-mode', mode);
       if (root.getAttribute('data-theme') === theme) return;
@@ -18,7 +22,11 @@
     };
     apply();
     window.__vcdApplyTheme = apply;
-    addEventListener('storage', function (event) { if (event.key === 'vcd:theme') apply(); });
+    addEventListener('storage', function (event) {
+      if (event.key !== 'vcd:theme') return;
+      chosen = null;
+      apply();
+    });
     media.addEventListener('change', apply);
   })();
 </script>
