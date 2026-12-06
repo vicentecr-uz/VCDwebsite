@@ -507,7 +507,15 @@ const initialThemeColor = resolveToken('sys.color.srf');
     {(showDevTools || mediaFeatures.video) && <ProjectVideoControls />}
 
     <script>
+      import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
       import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+
+      const keepThemeAcrossSwap = (event: TransitionBeforeSwapEvent) => {
+        const theme = document.documentElement.getAttribute('data-theme');
+        if (theme) event.newDocument.documentElement.setAttribute('data-theme', theme);
+        else event.newDocument.documentElement.removeAttribute('data-theme');
+      };
+      if (import.meta.env.DEV) document.addEventListener('astro:before-swap', keepThemeAcrossSwap as EventListener);
 
       const disposeBrowserTheme = onPageLoad(() => {
         const scope = createPageScope();
@@ -533,7 +541,10 @@ const initialThemeColor = resolveToken('sys.color.srf');
         return scope.destroy;
       });
 
-      if (import.meta.hot) import.meta.hot.dispose(disposeBrowserTheme);
+      if (import.meta.hot) import.meta.hot.dispose(() => {
+        disposeBrowserTheme();
+        document.removeEventListener('astro:before-swap', keepThemeAcrossSwap as EventListener);
+      });
     </script>
 
     <script>

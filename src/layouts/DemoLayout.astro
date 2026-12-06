@@ -1,8 +1,10 @@
 ---
 import '../styles/global.css';
+import DevThemeFollower from '../components/DevThemeFollower.astro';
 
-interface Props { title: string; captureAssets?: boolean; scrolling?: boolean; authoring?: boolean }
-const { title, captureAssets = false, scrolling = false, authoring = false } = Astro.props;
+interface Props { title: string; captureAssets?: boolean; scrolling?: boolean; authoring?: boolean; followTheme?: boolean }
+const { title, captureAssets = false, scrolling = false, authoring = false, followTheme = true } = Astro.props;
+const themed = import.meta.env.DEV && followTheme;
 const connections = captureAssets ? "'self'" : "'none'";
 const policy = [
   "default-src 'self'",
@@ -18,7 +20,7 @@ const policy = [
 ---
 
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme={themed ? undefined : 'light'}>
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="Content-Security-Policy" content={policy} />
@@ -28,6 +30,7 @@ const policy = [
     <link rel="stylesheet" href="/fonts/hanken-grotesk/hanken.css" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
+    {themed && <DevThemeFollower />}
   </head>
   <body>
     {scrolling ? <main class="demo-page demo-page--scrolling"><slot /></main> : <main class="demo-page"><slot /></main>}

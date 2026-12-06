@@ -474,10 +474,11 @@ const gridCardTemplateSeed: ProjectGridItem = {
     aspect-ratio: 4 / 3;
     margin: 0;
     padding: 1em;
-    border: 1px dashed var(--ref-palette-grey-600);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
+    border: 1px dashed var(--on-surface-faint);
     border-radius: 0;
     background: transparent;
-    color: var(--ref-palette-grey-500);
+    color: var(--sys-color-on-srf-subtle);
     font: inherit;
     font-size: 1rem;
     letter-spacing: -0.02em;
@@ -486,8 +487,8 @@ const gridCardTemplateSeed: ProjectGridItem = {
   }
 
   .project-grid__new-page:hover {
-    border-color: var(--ref-palette-grey-400);
-    color: var(--ref-palette-grey-300);
+    border-color: var(--sys-color-on-srf-container-low-subtle);
+    color: var(--sys-color-on-srf-variant);
   }
 
   .project-grid--home .project-grid__item--new .project-grid__new-page {

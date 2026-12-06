@@ -768,7 +768,8 @@ media-volume-range:not(:defined) { display: none; }
   content: '';
   position: absolute;
   inset: 0.75em;
-  border: 2px dashed var(--ref-palette-grey-600);
+  --on-surface-faint: var(--sys-color-on-srf-container-faint);
+  border: 2px dashed var(--on-surface-faint);
   pointer-events: none;
   z-index: 1;
 }
@@ -794,7 +795,7 @@ media-volume-range:not(:defined) { display: none; }
   max-width: 40%;
   max-height: 60%;
   overflow: hidden;
-  color: var(--ref-palette-grey-500);
+  color: var(--sys-color-on-srf-subtle);
   font-size: 1.25rem;
   font-weight: 500;
   line-height: 1.2;

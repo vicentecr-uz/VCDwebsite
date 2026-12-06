@@ -1063,7 +1063,7 @@
         "$extensions": {
           "modes": {
             "light": "{ref.palette.grey.700}",
-            "dark": "{ref.palette.grey.200}"
+            "dark": "{ref.palette.grey.300}"
           }
         },
         "$value": "{ref.palette.grey.700}"
@@ -1083,7 +1083,7 @@
         "$extensions": {
           "modes": {
             "light": "{ref.palette.grey.900}",
-            "dark": "{ref.palette.grey.200}"
+            "dark": "{ref.palette.grey.150}"
           }
         },
         "$value": "{ref.palette.grey.900}",

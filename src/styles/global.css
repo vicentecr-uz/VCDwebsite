@@ -321,9 +321,9 @@
   --sys-color-on-dark-media-subtle: var(--ref-palette-grey-500);
   --sys-color-inverse-on-srf: var(--ref-palette-grey-100);
   --sys-color-inverse-on-srf-subtle: var(--ref-palette-grey-600);
-  --sys-color-outline: var(--ref-palette-grey-200);
+  --sys-color-outline: var(--ref-palette-grey-300);
   --sys-color-outline-variant: var(--ref-palette-grey-200);
-  --sys-color-outline-subtle: var(--ref-palette-grey-200);
+  --sys-color-outline-subtle: var(--ref-palette-grey-150);
   --sys-color-error: var(--ref-palette-red-500);
   --sys-color-error-container: var(--ref-palette-red-100);
   --sys-color-error-container-hover: var(--ref-palette-red-200);
@@ -588,6 +588,13 @@ html[data-theme="dark"] {
   color-scheme: dark;
 }
 
+html[data-theme-switching],
+html[data-theme-switching] *,
+html[data-theme-switching] *::before,
+html[data-theme-switching] *::after {
+  transition: none !important;
+}
+
 body {
   min-height: 100dvh;
 }
@@ -701,7 +708,7 @@ a {
 #transition-overlay {
   position: fixed;
   inset: 0;
-  background-color: #ffffff;
+  background-color: var(--sys-color-srf);
   z-index: 100;
   pointer-events: none;
   opacity: 1;
