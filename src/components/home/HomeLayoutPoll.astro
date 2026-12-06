@@ -265,6 +265,7 @@ import { layoutPollOptions as options } from '../../lib/layoutPoll';
     }
 
     .home-poll__send {
+      color: var(--sys-color-on-srf-variant);
       flex: none;
       align-self: stretch;
       overflow: hidden;
@@ -323,42 +324,43 @@ import { layoutPollOptions as options } from '../../lib/layoutPoll';
     background: var(--sys-color-srf);
     color: var(--sys-color-on-srf-variant);
     box-shadow: 0 12px 48px var(--sys-color-surface-shadow);
-    opacity: 0;
-    scale: 0.97;
-    filter: blur(6px);
-    transition: opacity 220ms ease-out, scale 220ms ease-out, filter 220ms ease-out, overlay 220ms allow-discrete, display 220ms allow-discrete;
   }
 
   .home-poll__results[open] {
-    opacity: 1;
-    scale: 1;
-    filter: blur(0);
-  }
-
-  @starting-style {
-    .home-poll__results[open] {
-      opacity: 0;
-      scale: 0.97;
-      filter: blur(6px);
-    }
+    animation: home-poll-enter 500ms both;
   }
 
   .home-poll__results::backdrop {
     background: color-mix(in srgb, var(--sys-color-srf) 60%, transparent);
-    transition: opacity 360ms ease;
+  }
+
+  .home-poll__results[open]::backdrop {
+    animation: home-poll-veil 280ms cubic-bezier(0.1, 0.5, 0.5, 1) both;
   }
 
   .home-poll__results.is-leaving {
-    animation: home-poll-leave 360ms both;
+    animation: home-poll-leave 500ms both;
   }
 
   .home-poll__results.is-leaving::backdrop {
+    animation: none;
     opacity: 0;
+    transition: opacity 280ms cubic-bezier(0.5, 0, 0.9, 0.5) 220ms;
+  }
+
+  @keyframes home-poll-enter {
+    0% { translate: 0 8px; opacity: 0; filter: blur(6px); animation-timing-function: cubic-bezier(0.1, 0.5, 0.5, 1); }
+    56% { translate: 0 -10px; opacity: 1; filter: blur(0); animation-timing-function: cubic-bezier(0.7, 0, 0.7, 0.7); }
+    100% { translate: 0 0; opacity: 1; filter: blur(0); }
+  }
+
+  @keyframes home-poll-veil {
+    from { opacity: 0; }
   }
 
   @keyframes home-poll-leave {
-    0% { translate: 0 0; opacity: 1; filter: blur(0); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
-    38% { translate: 0 -10px; opacity: 1; filter: blur(0); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+    0% { translate: 0 0; opacity: 1; filter: blur(0); animation-timing-function: cubic-bezier(0.3, 0.3, 0.3, 1); }
+    44% { translate: 0 -10px; opacity: 1; filter: blur(0); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
     100% { translate: 0 8px; opacity: 0; filter: blur(6px); }
   }
 
