@@ -206,6 +206,10 @@
     border-radius: inherit;
   }
 
+  .home-shell:is([data-variant='filmstrip'], [data-variant='reel'], [data-variant='tabs'], [data-variant='gutter']) .home-list__row {
+    will-change: opacity;
+  }
+
   .home-shell:is([data-variant='filmstrip'], [data-variant='reel'], [data-variant='tabs'], [data-variant='gutter']) [data-site-row]:not([data-active]) .home-list__row {
     opacity: var(--home-dim);
   }

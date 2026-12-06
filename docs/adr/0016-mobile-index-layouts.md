@@ -18,6 +18,7 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 
 ### Strips (`filmstrip`, `reel`, `tabs`, `gutter`)
 - **The strip bleeds to the viewport's edges** (`50vw - 50cqw` of padding, the same as negative margin on the frame), so on a tablet the neighbouring covers are not cut off at the content rail.
+- **List rows keep their own layer** (`will-change: opacity`). Without it a row is promoted only while its dimming fades, and its text shifts by a fraction of a pixel as it joins and leaves that layer.
 - **Covers overshoot the gutter by 1.2%.** A rounded cover set exactly on the gutter reads as inset.
 - **A video cover rests on its first-frame poster** (`.home-proto-poster`, a `div` because crop rules resize any `img` in a cropped cover). `homeStage.ts` fades a paused video out to that poster and rewinds it unseen.
 - **A playing video carries the cover's radius itself.** Safari lets it escape the cover's rounded clip.
@@ -45,7 +46,7 @@ The home page's mobile index was explored as a set of layouts and carousel effec
 - **Nothing is remembered on the device.** Every page load starts the poll afresh.
 - **The server keeps one vote per network address, replaceable**, in D1 (`LAYOUT_VOTES`, table `layout_votes`). The key is a SHA-256 of the address, so the table never holds the address. Posts are same-origin only. Without the binding the endpoint answers 503.
 - **The dev server uses an in-memory store** (`layout-vote-dev-api.mjs`) through the same handler.
-- **Results open in a native `<dialog>` with no close button.** A tap outside it or Escape dismisses it; `is-leaving` plays the exit and `animationend` closes it.
+- **Results open in a native `<dialog>` with no close button.** A tap outside it or Escape dismisses it; `is-leaving` plays the exit and `animationend` closes it. The backdrop holds through the panel's hop and fades only as it drops, on the same delay and curve as the keyframes' second leg.
 
 ## Consequences
 Snap depends on real iOS scrolling; the gating, `lvh` sizing and stage release cannot be verified in a desktop browser. Removing the snapping gate or returning the footer to `dvh` brings back the pull-down and the bottom-of-page fight.
