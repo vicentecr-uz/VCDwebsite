@@ -1,4 +1,5 @@
 ---
+import DevThemeFollower from '../../components/DevThemeFollower.astro';
 import ViewportSelector from '../../components/ui/ViewportSelector.astro';
 import '../../styles/global.css';
 import '../../styles/dev-chrome.css';
@@ -7,7 +8,7 @@ if (!import.meta.env.DEV) return Astro.redirect('/404');
 ---
 
 <!doctype html>
-<html lang="en" data-theme="light" data-canvas-shell>
+<html lang="en" data-canvas-shell>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -16,6 +17,7 @@ if (!import.meta.env.DEV) return Astro.redirect('/404');
     <link rel="stylesheet" href="/fonts/hanken-grotesk/hanken.css" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Page</title>
+    <DevThemeFollower />
     <script is:inline>
       if (!/(?:^|; )vcd-canvas=1(?:;|$)/.test(document.cookie) && (navigator.webdriver || Math.min(screen.width, screen.height) <= 640)) {
         document.documentElement.setAttribute('data-canvas-skip', '');

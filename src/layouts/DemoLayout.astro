@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import DevThemeFollower from '../components/DevThemeFollower.astro';
 
 interface Props { title: string; captureAssets?: boolean; scrolling?: boolean; authoring?: boolean; followTheme?: boolean }
 const { title, captureAssets = false, scrolling = false, authoring = false, followTheme = true } = Astro.props;
@@ -29,21 +30,7 @@ const policy = [
     <link rel="stylesheet" href="/fonts/hanken-grotesk/hanken.css" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
-    {themed && (
-      <script is:inline>
-        (function () {
-          var apply = function () {
-            try {
-              var mode = localStorage.getItem('vcd:theme');
-              if (mode === 'light' || mode === 'dark') document.documentElement.setAttribute('data-theme', mode);
-              else document.documentElement.removeAttribute('data-theme');
-            } catch (e) {}
-          };
-          apply();
-          addEventListener('storage', function (event) { if (event.key === 'vcd:theme') apply(); });
-        })();
-      </script>
-    )}
+    {themed && <DevThemeFollower />}
   </head>
   <body>
     {scrolling ? <main class="demo-page demo-page--scrolling"><slot /></main> : <main class="demo-page"><slot /></main>}

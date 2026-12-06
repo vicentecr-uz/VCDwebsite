@@ -4,6 +4,8 @@ On the dev server every page opens inside the canvas: a full-window shell (`src/
 
 ## When it is on
 
+The shell and demo iframes follow the dev theme (`DevThemeFollower`). The theme toggle switches the page, the shell and same-origin demo frames in one frame, with transitions held off for that frame.
+
 `scripts/dev-canvas-shell.mjs` decides per request.
 
 | This browser | Result |
