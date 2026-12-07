@@ -128,6 +128,9 @@ function renderDotInk(carousel: Carousel): void {
   if (carousel.block.dataset.dotsPlacement === 'over') {
     carousel.slides.forEach((slide, index) => {
       const rect = (slide.querySelector<HTMLElement>('[data-carousel-frame]') ?? slide).getBoundingClientRect();
+      // A slide shorter (or narrower) than its neighbours leaves gutter under the dots' cross-axis line.
+      const line = vertical ? windowRect.left + windowRect.width / 2 : windowRect.top + windowRect.height / 2;
+      if (line < (vertical ? rect.left : rect.top) || line > (vertical ? rect.right : rect.bottom)) return;
       const from = Math.max(0, (vertical ? rect.top : rect.left) - start);
       const to = Math.min(length, (vertical ? rect.bottom : rect.right) - start);
       if (to > from) segments.push({ from, to, ground: carousel.grounds[index] ?? null });
@@ -216,9 +219,14 @@ async function groundForSlide(carousel: Carousel, slide: HTMLElement): Promise<M
   const restShift = scrollPos(carousel) - slideOffset(carousel, slide);
   const dotsRect = dots.getBoundingClientRect();
   if (!dotsRect.width) return null;
+  // Dynamic-height carousels move the dots with the track's height, so at rest they sit at this slide's height.
+  const restRise = carousel.axis === 'horizontal' && carousel.heightMode === 'dynamic'
+    ? (carousel.frameHeights[carousel.slides.indexOf(slide)] ?? 0)
+      - lerpByProgress(carousel, (index) => carousel.frameHeights[index] ?? 0)
+    : 0;
   const restRect = carousel.axis === 'vertical'
     ? new DOMRect(dotsRect.x, dotsRect.y - restShift, dotsRect.width, dotsRect.height)
-    : new DOMRect(dotsRect.x - restShift, dotsRect.y, dotsRect.width, dotsRect.height);
+    : new DOMRect(dotsRect.x - restShift, dotsRect.y + restRise, dotsRect.width, dotsRect.height);
   const frameRect = frame.getBoundingClientRect();
   return groundForBox(
     restRect,
