@@ -3,7 +3,7 @@ import { currentHomeStage } from './homeStage';
 import { carouselDotAppearance, carouselDotGeometry } from '../lib/projectImageCarousel';
 import { kickCushionSpring, smoothScrollVelocity, stepCushionSpring } from '../lib/homeMotion';
 
-const STRIP_VARIANTS = new Set(['filmstrip', 'reel', 'tabs', 'gutter']);
+const STRIP_VARIANTS = new Set(['filmstrip', 'reel', 'tabs', 'split', 'gutter']);
 
 export function mountHomeMobileProto(root: HTMLElement) {
   const scope = createPageScope();
@@ -19,13 +19,11 @@ export function mountHomeMobileProto(root: HTMLElement) {
   let release = 0;
   const feed = () => compact.matches && root.dataset.variant === 'feed';
   const reel = () => compact.matches && root.dataset.variant === 'reel';
+  const split = () => compact.matches && root.dataset.variant === 'split';
   const strip = () => compact.matches && STRIP_VARIANTS.has(root.dataset.variant ?? '');
   const rowFor = (slug: string | undefined) =>
     [...root.querySelectorAll<HTMLElement>('[data-site-row]')].find((row) => row.dataset.siteRow === slug && getComputedStyle(row).display !== 'none');
   const slides = () => order;
-  const shown = () => slides().filter((slide) => !slide.hasAttribute('data-proto-hidden'));
-  const centreOffset = (slide: HTMLElement) =>
-    shown().indexOf(slide) * (slide.offsetWidth + Number.parseFloat(getComputedStyle(stack).columnGap)) - stack.scrollLeft;
 
   slides().forEach((slide) => {
     const row = rowFor(slide.dataset.stageSlide);
@@ -46,115 +44,148 @@ export function mountHomeMobileProto(root: HTMLElement) {
   });
 
   const flow = () => strip() && ['flow', 'shift'].includes(root.dataset.effect ?? '');
-  const pitch = () => (shown()[0]?.offsetWidth ?? 0) + Number.parseFloat(getComputedStyle(stack).columnGap) || 1;
-  let at = 0;
-  let speed = 0;
-  let spring = 0;
   let handled = false;
-  let grip: { id: number; x: number; at: number; trail: [number, number][]; moved: boolean } | null = null;
-  let home = 0;
-  const place = (left: number) => {
-    at = left;
-    stage.toggleAttribute('data-proto-back', left < home);
-    stage.style.setProperty('--home-flow-at', String(left / pitch()));
-    stack.scrollLeft = left;
-  };
-  const glide = (goal: number) => {
-    if (!flow()) return stack.scrollTo({ left: goal, behavior: 'smooth' });
-    cancelAnimationFrame(spring);
-    let last = performance.now();
-    const step = (now: number) => {
-      for (let left = Math.min(now - last, 64) / 1000; left > 0; left -= 1 / 240) {
-        const slice = Math.min(left, 1 / 240);
-        speed += (-196 * (at - goal) - 28 * speed) * slice;
-        at += speed * slice;
-      }
-      last = now;
-      const done = Math.abs(at - goal) < 0.25 && Math.abs(speed) < 4;
-      if (done) speed = 0;
-      if (done) home = goal;
-      place(done ? goal : at);
-      spring = done ? 0 : requestAnimationFrame(step);
+  const rig = (track: HTMLElement) => {
+    const shown = () => [...track.querySelectorAll<HTMLElement>(':scope > [data-stage-slide]:not([data-proto-hidden])')];
+    const pitch = () => (shown()[0]?.offsetWidth ?? 0) + Number.parseFloat(getComputedStyle(track).columnGap) || 1;
+    const centreOffset = (slide: HTMLElement) =>
+      shown().indexOf(slide) * (slide.offsetWidth + Number.parseFloat(getComputedStyle(track).columnGap)) - track.scrollLeft;
+    let at = 0;
+    let speed = 0;
+    let spring = 0;
+    let grip: { id: number; x: number; at: number; trail: [number, number][]; moved: boolean } | null = null;
+    let home = 0;
+    const place = (left: number) => {
+      at = left;
+      track.toggleAttribute('data-proto-back', left < home);
+      track.style.setProperty('--home-flow-at', String(left / pitch()));
+      track.scrollLeft = left;
     };
-    spring = requestAnimationFrame(step);
-  };
-  scope.add(() => cancelAnimationFrame(spring));
-  scope.add(() => stack.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove()));
-  scope.listen(stack, 'pointerdown', (event: PointerEvent) => {
-    if (!flow()) return;
-    handled = Boolean(spring);
-    cancelAnimationFrame(spring);
-    spring = 0;
-    grip = { id: event.pointerId, x: event.clientX, at, trail: [[event.timeStamp, event.clientX]], moved: false };
-  });
-  scope.listen(stack, 'pointermove', (event: PointerEvent) => {
-    if (event.pointerId !== grip?.id) return;
-    const pull = grip.at - (event.clientX - grip.x);
-    if (!grip.moved && Math.abs(pull - grip.at) < 6) return;
-    if (!grip.moved) stack.setPointerCapture(event.pointerId);
-    grip.moved = true;
-    handled = true;
-    grip.trail = [...grip.trail.filter(([time]) => event.timeStamp - time < 100), [event.timeStamp, event.clientX]];
-    const end = (shown().length - 1) * pitch();
-    place(pull < 0 ? pull * 0.3 : pull > end ? end + (pull - end) * 0.3 : pull);
-  });
-  const drop = (event: PointerEvent) => {
-    if (event.pointerId !== grip?.id) return;
-    const [[since, from], [until, to]] = [grip.trail[0], grip.trail[grip.trail.length - 1]];
-    grip = null;
-    speed = event.type === 'pointerup' && until > since ? (from - to) / (until - since) * 1000 : 0;
-    let index = Math.round((at + speed * 0.2) / pitch());
-    if (speed > 300) index = Math.max(index, Math.ceil(at / pitch()));
-    if (speed < -300) index = Math.min(index, Math.floor(at / pitch()));
-    glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
-  };
-  scope.listen(stack, 'pointerup', drop);
-  let roll: { from: number; trail: [number, number][]; last: number; falling: number; coasting: boolean } | null = null;
-  let rollEnd = 0;
-  const settle = () => {
-    if (!roll || roll.coasting) return;
-    roll.coasting = true;
-    const [first, final] = [roll.trail[0], roll.trail[roll.trail.length - 1]];
-    speed = final[0] > first[0] ? roll.trail.reduce((sum, [, delta]) => sum + delta, 0) / (final[0] - first[0]) * 1000 : 0;
-    let index = Math.round((at + speed * 0.2) / pitch());
-    if (at - roll.from > pitch() * 0.15) index = Math.max(index, Math.floor(roll.from / pitch()) + 1);
-    if (roll.from - at > pitch() * 0.15) index = Math.min(index, Math.ceil(roll.from / pitch()) - 1);
-    glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
-  };
-  scope.listen(stack, 'wheel', (event: WheelEvent) => {
-    if (!flow() || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
-    event.preventDefault();
-    const size = Math.abs(event.deltaX);
-    window.clearTimeout(rollEnd);
-    rollEnd = window.setTimeout(() => {
-      settle();
-      roll = null;
-    }, 100);
-    if (roll?.coasting && size <= roll.last + 4) return void (roll.last = size);
-    if (!roll || roll.coasting) {
+    const glide = (goal: number) => {
+      if (!flow()) return track.scrollTo({ left: goal, behavior: 'smooth' });
+      cancelAnimationFrame(spring);
+      let last = performance.now();
+      const step = (now: number) => {
+        for (let left = Math.min(now - last, 64) / 1000; left > 0; left -= 1 / 240) {
+          const slice = Math.min(left, 1 / 240);
+          speed += (-196 * (at - goal) - 28 * speed) * slice;
+          at += speed * slice;
+        }
+        last = now;
+        const done = Math.abs(at - goal) < 0.25 && Math.abs(speed) < 4;
+        if (done) speed = 0;
+        if (done) home = goal;
+        place(done ? goal : at);
+        spring = done ? 0 : requestAnimationFrame(step);
+      };
+      spring = requestAnimationFrame(step);
+    };
+    scope.add(() => cancelAnimationFrame(spring));
+    scope.listen(track, 'pointerdown', (event: PointerEvent) => {
+      if (!flow()) return;
+      handled = Boolean(spring);
       cancelAnimationFrame(spring);
       spring = 0;
-      roll = { from: at, trail: [], last: 0, falling: 0, coasting: false };
-    }
-    roll.falling = size < roll.last ? roll.falling + 1 : 0;
-    roll.last = size;
-    roll.trail = [...roll.trail.filter(([time]) => event.timeStamp - time < 100), [event.timeStamp, event.deltaX]];
-    const end = (shown().length - 1) * pitch();
-    place(at + event.deltaX * (at < 0 || at > end ? 0.3 : 1));
-    if (roll.falling >= 4) settle();
-  }, { passive: false });
-  scope.add(() => window.clearTimeout(rollEnd));
-  scope.listen(stack, 'dragstart', (event: DragEvent) => { if (flow()) event.preventDefault(); });
-  scope.listen(stack, 'pointercancel', drop);
+      grip = { id: event.pointerId, x: event.clientX, at, trail: [[event.timeStamp, event.clientX]], moved: false };
+    });
+    scope.listen(track, 'pointermove', (event: PointerEvent) => {
+      if (event.pointerId !== grip?.id) return;
+      const pull = grip.at - (event.clientX - grip.x);
+      if (!grip.moved && Math.abs(pull - grip.at) < 6) return;
+      if (!grip.moved) track.setPointerCapture(event.pointerId);
+      grip.moved = true;
+      handled = true;
+      grip.trail = [...grip.trail.filter(([time]) => event.timeStamp - time < 100), [event.timeStamp, event.clientX]];
+      const end = (shown().length - 1) * pitch();
+      place(pull < 0 ? pull * 0.3 : pull > end ? end + (pull - end) * 0.3 : pull);
+    });
+    const drop = (event: PointerEvent) => {
+      if (event.pointerId !== grip?.id) return;
+      const [[since, from], [until, to]] = [grip.trail[0], grip.trail[grip.trail.length - 1]];
+      grip = null;
+      speed = event.type === 'pointerup' && until > since ? (from - to) / (until - since) * 1000 : 0;
+      let index = Math.round((at + speed * 0.2) / pitch());
+      if (speed > 300) index = Math.max(index, Math.ceil(at / pitch()));
+      if (speed < -300) index = Math.min(index, Math.floor(at / pitch()));
+      glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
+    };
+    scope.listen(track, 'pointerup', drop);
+    let roll: { from: number; trail: [number, number][]; last: number; falling: number; coasting: boolean } | null = null;
+    let rollEnd = 0;
+    const settle = () => {
+      if (!roll || roll.coasting) return;
+      roll.coasting = true;
+      const [first, final] = [roll.trail[0], roll.trail[roll.trail.length - 1]];
+      speed = final[0] > first[0] ? roll.trail.reduce((sum, [, delta]) => sum + delta, 0) / (final[0] - first[0]) * 1000 : 0;
+      let index = Math.round((at + speed * 0.2) / pitch());
+      if (at - roll.from > pitch() * 0.15) index = Math.max(index, Math.floor(roll.from / pitch()) + 1);
+      if (roll.from - at > pitch() * 0.15) index = Math.min(index, Math.ceil(roll.from / pitch()) - 1);
+      glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
+    };
+    scope.listen(track, 'wheel', (event: WheelEvent) => {
+      if (!flow() || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      const size = Math.abs(event.deltaX);
+      window.clearTimeout(rollEnd);
+      rollEnd = window.setTimeout(() => {
+        settle();
+        roll = null;
+      }, 100);
+      if (roll?.coasting && size <= roll.last + 4) return void (roll.last = size);
+      if (!roll || roll.coasting) {
+        cancelAnimationFrame(spring);
+        spring = 0;
+        roll = { from: at, trail: [], last: 0, falling: 0, coasting: false };
+      }
+      roll.falling = size < roll.last ? roll.falling + 1 : 0;
+      roll.last = size;
+      roll.trail = [...roll.trail.filter(([time]) => event.timeStamp - time < 100), [event.timeStamp, event.deltaX]];
+      const end = (shown().length - 1) * pitch();
+      place(at + event.deltaX * (at < 0 || at > end ? 0.3 : 1));
+      if (roll.falling >= 4) settle();
+    }, { passive: false });
+    scope.add(() => window.clearTimeout(rollEnd));
+    scope.listen(track, 'dragstart', (event: DragEvent) => { if (flow()) event.preventDefault(); });
+    scope.listen(track, 'pointercancel', drop);
+    const rest = () => {
+      home = track.scrollLeft;
+      place(home);
+    };
+    const rigged = { track, shown, pitch, centreOffset, glide, rest };
+    scope.listen(track, 'scroll', () => {
+      if (flow() && !grip && !spring && Math.abs(track.scrollLeft - at) > 1) rest();
+      if (track === stack) tie(stack);
+      lead = rigged;
+      if (!frame) frame = scope.frame(follow);
+    }, { passive: true });
+    scope.add(() => track.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove()));
+    return rigged;
+  };
+  const main = rig(stack);
+  let lead = main;
+  const { shown, pitch, centreOffset, glide } = main;
+
+  const groups = [...root.querySelectorAll<HTMLElement>('[data-home-list]')]
+    .filter((list) => !list.hidden && list.querySelector('.site-heading')?.textContent?.trim() !== 'Writing')
+    .map((list) => {
+      const group = Object.assign(document.createElement('section'), { className: 'home-proto-group' });
+      const label = Object.assign(document.createElement('h2'), { className: 'site-heading home-proto-label', textContent: list.querySelector('.site-heading')?.textContent?.trim() ?? '' });
+      const track = Object.assign(document.createElement('div'), { className: 'home-stage__stack home-proto-strip' });
+      group.append(label, track);
+      stack.after(group);
+      scope.add(() => group.remove());
+      return { list, ...rig(track) };
+    });
+  const tracks = () => [main, ...groups];
 
   const follow = () => {
     frame = 0;
     if (!strip()) return;
     drawDots();
-    slides().forEach((slide) => slide.toggleAttribute('data-proto-near', Math.abs(centreOffset(slide)) < slide.offsetWidth * 0.12));
-    if (driven === stack) return;
-    if (!shown().length) return;
-    const slug = shown().reduce((best, slide) => (Math.abs(centreOffset(slide)) < Math.abs(centreOffset(best)) ? slide : best)).dataset.stageSlide;
+    tracks().forEach((track) => track.shown().forEach((slide) => slide.toggleAttribute('data-proto-near', Math.abs(track.centreOffset(slide)) < slide.offsetWidth * 0.12)));
+    if (driven === lead.track) return;
+    if (!lead.shown().length) return;
+    const slug = lead.shown().reduce((best, slide) => (Math.abs(lead.centreOffset(slide)) < Math.abs(lead.centreOffset(best)) ? slide : best)).dataset.stageSlide;
     const controller = currentHomeStage();
     if (!slug || !controller) return;
     if (slug !== controller.activeSlug) controller.activate(slug, { instant: true });
@@ -281,13 +312,13 @@ export function mountHomeMobileProto(root: HTMLElement) {
     slides().forEach((slide) => {
       const row = rowFor(slide.dataset.stageSlide);
       slide.toggleAttribute('data-proto-hidden', !row);
-      const home = feed() && row && slide.dataset.stageKind === 'cover' ? row : stack;
-      if (home === stack ? order.some((other) => other.parentElement !== stack) : slide.parentElement !== home) {
-        if (home === stack) order.forEach((other) => stack.append(other));
-        else home.prepend(slide);
-      }
+      const group = split() ? groups.find(({ list }) => list.contains(row ?? null)) : undefined;
+      const target = feed() && row && slide.dataset.stageKind === 'cover' ? row : group?.track ?? stack;
+      if (slide.parentElement !== target) target === row ? row.prepend(slide) : target.append(slide);
     });
-    shown().forEach((slide, index) => slide.style.setProperty('--home-flow-index', String(index)));
+    if (!feed()) order.forEach((slide) => slide.parentElement?.append(slide));
+    groups.forEach(({ list }) => list.toggleAttribute('data-proto-split', split()));
+    tracks().forEach((track) => track.shown().forEach((slide, index) => slide.style.setProperty('--home-flow-index', String(index))));
     dotRow.replaceChildren(...shown().map((slide) => {
       const dot = Object.assign(document.createElement('button'), { type: 'button', className: 'project-image-carousel__dot' });
       dot.setAttribute('aria-label', rowFor(slide.dataset.stageSlide)?.querySelector('.home-list__title')?.textContent?.trim() ?? '');
@@ -295,28 +326,22 @@ export function mountHomeMobileProto(root: HTMLElement) {
       return dot;
     }));
     drawDots();
-    stack.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove());
-    stack.append(...shown().map(() => Object.assign(document.createElement('div'), { className: 'home-proto-stop' })));
+    tracks().forEach(({ track, shown: members }) => {
+      track.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove());
+      track.append(...members().map(() => Object.assign(document.createElement('div'), { className: 'home-proto-stop' })));
+    });
     window.dispatchEvent(new Event('resize'));
     if (!strip()) return;
     const slug = currentHomeStage()?.activeSlug;
     const active = slides().find((slide) => slide.dataset.stageSlide === slug && !slide.hasAttribute('data-proto-hidden'));
-    if (active) stack.scrollLeft += centreOffset(active);
-    home = stack.scrollLeft;
-    place(home);
+    tracks().forEach((track) => {
+      if (active && track.shown().includes(active)) track.track.scrollLeft += track.centreOffset(active);
+      track.rest();
+    });
     follow();
     mark();
     tie(stack);
   };
-
-  scope.listen(stack, 'scroll', () => {
-    if (flow() && !grip && !spring && Math.abs(stack.scrollLeft - at) > 1) {
-      home = stack.scrollLeft;
-      place(home);
-    }
-    tie(stack);
-    if (!frame) frame = scope.frame(follow);
-  }, { passive: true });
 
   scope.listen(root, 'click', (event) => {
     if (!(strip() || feed()) || (flow() && handled) || !(event.target instanceof Element)) return;
