@@ -1,6 +1,6 @@
 # 0016. Mobile index: Snap layout, the strip prototypes and the layout poll
 
-Status: Accepted (2026-12-05)
+Status: Superseded by [0017](0017-mobile-home-split-layout.md) (2026-12-07)
 
 ## Context
 The home page's mobile index was explored as a set of layouts and carousel effects, switched by `data-variant` and `data-effect` on `.home-shell`. Snap ships as the mobile default. A public poll on the home page lets visitors switch between four of them and vote. The dev-only pickers for the rest were removed; the other layouts and effects remain in code, reachable only by setting `data-variant` and `data-effect`. Several rules below exist only because of how iOS Safari scrolls, and look arbitrary in the code.
