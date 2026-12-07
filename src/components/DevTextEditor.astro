@@ -4985,7 +4985,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       const section = state.element.closest<HTMLElement>('[data-dev-section-deletable]');
       if (!section) return null;
       const deletable = section.dataset.devSectionDeletable;
-      if (state.kind === 'paragraphs' && deletable === 'bodyText') {
+      if (state.kind === 'paragraphs' && (deletable === 'bodyText' || deletable === 'homeBio')) {
         return { state, section };
       }
       const isHeadingTag = state.element.matches('h2.project-section-title, h3.project-section-title');
@@ -5055,7 +5055,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 
     const syncBlockStyleSelect = (state: EditableTextState) => {
       const field = blockStyleSelect.closest<HTMLElement>('.dev-text-format__block-style');
-      if (field) field.hidden = Boolean(state.element.closest('[data-dev-project-details], [data-project-rail-details]'));
+      if (field) field.hidden = Boolean(state.element.closest('[data-dev-project-details], [data-project-rail-details], [data-dev-section-deletable="homeBio"]'));
       const next = blockStyleValue(state);
       syncingBlockStyle = true;
       if (blockStyleSelect.value !== next) {
@@ -7501,7 +7501,8 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     gap: 4px;
   }
 
-  .dev-text-format__buttons:has(.dev-text-format__inline[hidden]) > .dev-hairline {
+  .dev-text-format__buttons:has(.dev-text-format__inline[hidden]) > .dev-hairline,
+  .dev-text-format__block-style[hidden] + .dev-hairline {
     display: none;
   }
 

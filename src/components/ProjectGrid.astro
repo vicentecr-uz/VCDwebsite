@@ -1079,6 +1079,7 @@ const gridCardTemplateSeed: ProjectGridItem = {
   html.is-dev-mode
     :is([data-dev-project-title], [data-dev-project-subtitle], [data-dev-project-teaser-label])[contenteditable] {
     outline: var(--dev-edit-dash);
+    outline-color: transparent;
     outline-offset: 0.12em;
     border-radius: calc(0.15em * var(--continuous-corner-scale, 1));
     corner-shape: var(--squircle-shape);
@@ -1091,6 +1092,11 @@ const gridCardTemplateSeed: ProjectGridItem = {
     /* Shrink-wrap when filled; empty fields get their hit-area floor below. */
     display: inline-block;
     vertical-align: baseline;
+  }
+
+  html.is-dev-mode
+    :is([data-dev-project-title], [data-dev-project-subtitle], [data-dev-project-teaser-label])[contenteditable]:is(:hover, :focus) {
+    outline-color: var(--dev-edit-dash-color);
   }
 
   /* Empty fields: ::before placeholder sizes the hit target. A fixed min-width

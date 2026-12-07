@@ -398,6 +398,7 @@ const sectionSpacing = (
         title={String(section.title ?? '')}
         grid={section.grid === 'play' ? 'play' : 'home'}
         projects={Array.isArray(section.projects) ? section.projects as string[] : undefined}
+        display={section.display === 'list' ? 'list' : 'carousel'}
         documentKey={documentKey}
         sectionPath={path}
         spacing={spacing}

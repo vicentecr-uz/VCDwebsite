@@ -74,7 +74,6 @@ import { awardBlockSizeWriter } from './scripts/award-block-size-writer.mjs';
 import { carouselDragTuningWriter } from './scripts/carousel-drag-tuning-writer.mjs';
 import { devPanelStateWriter } from './scripts/dev-panel-state-writer.mjs';
 import { signupDevApi } from './scripts/signup-dev-api.mjs';
-import { layoutVoteDevApi } from './scripts/layout-vote-dev-api.mjs';
 import { localCheckoutDevApi } from './scripts/local-checkout-dev-api.mjs';
 import { annotationDevWriter } from './scripts/dev-annotations.mjs';
 import { componentNotesDevApi } from './scripts/dev-component-notes.mjs';
@@ -1467,6 +1466,7 @@ function contentBatchDevWriter() {
               && Number.isInteger(value)
               && value >= 0
               && value <= 1000;
+            const validDisplay = field === 'display' && (value === 'carousel' || value === 'list');
             const validStageRatio = field === 'stageRatio'
               && !homeStageRatioChangeError(value)
               && (documentKey === 'home-index'
@@ -1478,7 +1478,7 @@ function contentBatchDevWriter() {
               !resolved ||
               !Array.isArray(resolved.path) ||
               resolved.path.length > 8 ||
-              (!validSpacing && !validIntroHeight && !validMaxLines && !validStageRatio) ||
+              (!validSpacing && !validIntroHeight && !validMaxLines && !validDisplay && !validStageRatio) ||
               !isSafeContentPath(resolved.path)
             ) {
               send(400, { error: 'One or more layout fields are not editable.' });
@@ -1634,7 +1634,12 @@ function contentBatchDevWriter() {
                   send(400, { error: 'A line limit is only editable on code blocks.' });
                   return;
                 }
+                if (field === 'display' && target.type !== 'projectList') {
+                  send(400, { error: 'Display is only editable on project lists.' });
+                  return;
+                }
                 if (field === 'maxLines' && change.value === 0) delete target.maxLines;
+                else if (field === 'display' && change.value === 'carousel') delete target.display;
                 else target[field] = change.value;
                 if (field === 'spacing' && Object.prototype.hasOwnProperty.call(target, 'tightTop')) {
                   delete target.tightTop;
@@ -2888,7 +2893,6 @@ export default defineConfig({
       contentNavDevWriter(),
       awardBlockSizeWriter(),
       signupDevApi(),
-      layoutVoteDevApi(),
       localCheckoutDevApi(),
       ...(process.env.NODE_ENV === 'production' ? [] : [carouselDragTuningWriter(), devPanelStateWriter()]),
     ],
