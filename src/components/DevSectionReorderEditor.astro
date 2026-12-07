@@ -985,7 +985,10 @@ import '../styles/sectionReorderChrome.css';
   const wireSectionControlHover = (root: HTMLElement) => {
     if (root.dataset.devSectionControlsWired === 'true') return;
     root.dataset.devSectionControlsWired = 'true';
-    pageScope.listen(root, 'mouseenter', () => pinSectionControls(root));
+    pageScope.listen(root, 'mouseenter', () => {
+      syncDragHandleAnchor(root);
+      pinSectionControls(root);
+    });
     pageScope.listen(root, 'mouseleave', () => unpinSectionControls(root));
   };
 
