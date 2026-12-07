@@ -1076,6 +1076,10 @@ const gridCardTemplateSeed: ProjectGridItem = {
     }
   }
 
+  :is([data-dev-project-title], [data-dev-project-subtitle], [data-dev-project-teaser-label]) {
+    outline-color: transparent;
+  }
+
   html.is-dev-mode
     :is([data-dev-project-title], [data-dev-project-subtitle], [data-dev-project-teaser-label])[contenteditable] {
     outline: var(--dev-edit-dash);
