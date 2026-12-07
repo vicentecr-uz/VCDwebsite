@@ -124,19 +124,28 @@ function renderDotInk(carousel: Carousel): void {
   if (!dotWindow) return;
   const vertical = carousel.axis === 'vertical';
   const windowRect = dotWindow.getBoundingClientRect();
-  const start = vertical ? windowRect.top : windowRect.left;
+  // Paint snaps boxes and image edges to device pixels; measure in snapped space so no hairline shows.
+  const dpr = window.devicePixelRatio || 1;
+  const snap = (value: number) => Math.round(value * dpr) / dpr;
+  const start = snap(vertical ? windowRect.top : windowRect.left);
   const length = vertical ? windowRect.height : windowRect.width;
-  const crossStart = vertical ? windowRect.left : windowRect.top;
+  const crossStart = snap(vertical ? windowRect.left : windowRect.top);
   const crossLength = vertical ? windowRect.width : windowRect.height;
   type Column = { from: number; to: number; ground: MediaGround | null; crossFrom: number; crossTo: number };
   const slides: Column[] = [];
+  // Dynamic height cuts the taller slides at the clip's edge, short of their frames.
+  const clipRect = carousel.clip.getBoundingClientRect();
   if (carousel.block.dataset.dotsPlacement === 'over') {
     carousel.slides.forEach((slide, index) => {
-      const rect = (slide.querySelector<HTMLElement>('[data-carousel-frame]') ?? slide).getBoundingClientRect();
-      const from = Math.max(0, (vertical ? rect.top : rect.left) - start);
-      const to = Math.min(length, (vertical ? rect.bottom : rect.right) - start);
-      const crossFrom = Math.min(crossLength, Math.max(0, (vertical ? rect.left : rect.top) - crossStart));
-      const crossTo = Math.max(crossFrom, Math.min(crossLength, (vertical ? rect.right : rect.bottom) - crossStart));
+      const frameRect = (slide.querySelector<HTMLElement>('[data-carousel-frame]') ?? slide).getBoundingClientRect();
+      const top = snap(Math.max(frameRect.top, clipRect.top));
+      const bottom = snap(Math.min(frameRect.bottom, clipRect.bottom));
+      const left = snap(Math.max(frameRect.left, clipRect.left));
+      const right = snap(Math.min(frameRect.right, clipRect.right));
+      const from = Math.max(0, (vertical ? top : left) - start);
+      const to = Math.min(length, (vertical ? bottom : right) - start);
+      const crossFrom = Math.min(crossLength, Math.max(0, (vertical ? left : top) - crossStart));
+      const crossTo = Math.max(crossFrom, Math.min(crossLength, (vertical ? right : bottom) - crossStart));
       if (to > from) slides.push({ from, to, ground: carousel.grounds[index] ?? null, crossFrom, crossTo });
     });
   }
@@ -154,7 +163,7 @@ function renderDotInk(carousel: Carousel): void {
   });
   gutter(cursor, Math.max(cursor, length));
 
-  const px = (value: number) => `${value.toFixed(2)}px`;
+  const px = (value: number) => `${value.toFixed(3)}px`;
   const offset = 'var(--project-carousel-dot-offset, 0) * var(--project-carousel-dot-slot)';
   const along = (value: number) => `calc(${px(value)} + ${offset})`;
   // Half a pixel of overlap keeps antialiased seams between columns from dropping both inks.
@@ -473,9 +482,10 @@ function sync(carousel: Carousel): void {
     carousel.active = next;
     carousel.block.dataset.activeIndex = String(next);
   }
+  // Height first: the dot ink masks measure the clip edge this frame, not last frame's.
+  applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
-  applyHeight(carousel);
 }
 
 function scrollToIndex(carousel: Carousel, index: number, smooth = true): void {
@@ -497,9 +507,9 @@ export function restoreCarouselActiveItem(block: HTMLElement, itemId: string): b
   carousel.progress = index;
   block.dataset.activeIndex = String(index);
   scrollToIndex(carousel, index, false);
+  applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
-  applyHeight(carousel);
   return true;
 }
 
@@ -926,9 +936,9 @@ function refreshSettings(carousel: Carousel): void {
   applyHeight(carousel);
   scrollToIndex(carousel, carousel.active, false);
   carousel.progress = progressFor(carousel);
+  applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
-  applyHeight(carousel);
   void refreshCarouselMediaInk(carousel);
 }
 
@@ -986,9 +996,9 @@ function initCarousel(block: HTMLElement): void {
   registry.set(block, carousel);
   block.dataset.activeIndex = '0';
   carousel.progress = progressFor(carousel);
+  applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
-  applyHeight(carousel);
   carousel.scope.frame(() => block.classList.add('is-carousel-ready'));
   if (document.fonts?.ready) {
     document.fonts.ready.then(() => {
