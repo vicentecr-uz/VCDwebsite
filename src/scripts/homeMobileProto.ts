@@ -331,6 +331,25 @@ export function mountHomeMobileProto(root: HTMLElement) {
       rushing = true;
       rush(performance.now());
     }, { capture: true });
+    let pointed: EventTarget | null = null;
+    let inert: Element | null = null;
+    let aiming = 0;
+    const aim = () => {
+      aiming = 0;
+      const control = playing && pointed instanceof Element ? pointed.closest(CONTROLS) : null;
+      const next = control && !visible(control) ? control : null;
+      if (next !== inert) {
+        inert?.removeAttribute('data-home-enter-inert');
+        next?.setAttribute('data-home-enter-inert', '');
+        inert = next;
+      }
+      if (inert) aiming = scope.frame(aim);
+    };
+    scope.listen(document, 'pointerover', (event: PointerEvent) => {
+      pointed = event.target;
+      if (!aiming) aim();
+    }, { passive: true });
+    scope.add(() => inert?.removeAttribute('data-home-enter-inert'));
     entering.forEach((element) => {
       const carousel = element.matches('.home-proto-strip');
       const start = carousel ? next + 520 : next;
