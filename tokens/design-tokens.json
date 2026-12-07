@@ -1608,6 +1608,13 @@
         "$value": "{sys.color.srf}"
       }
     },
+    "demo-indicator": {
+      "fill": {
+        "$type": "color",
+        "$value": "{ref.palette.grey.950}",
+        "$description": "Demo finger and tap-ripple fill. Stays light in both themes; a dark fill reads as a hole rather than a fingertip."
+      }
+    },
     "field": {
       "container": {
         "$type": "color",
