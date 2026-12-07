@@ -172,10 +172,10 @@ export function mountHomeMobileProto(root: HTMLElement) {
       const label = Object.assign(document.createElement('h2'), { className: 'site-heading home-proto-label', textContent: list.querySelector('.site-heading')?.textContent?.trim() ?? '' });
       const track = Object.assign(document.createElement('div'), { className: 'home-stage__stack home-proto-strip' });
       group.append(label, track);
-      stack.after(group);
       scope.add(() => group.remove());
-      return { list, ...rig(track) };
+      return { list, group, ...rig(track) };
     });
+  stack.after(...groups.map(({ group }) => group));
   const tracks = () => [main, ...groups];
 
   const follow = () => {
