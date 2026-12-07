@@ -253,7 +253,7 @@ html[data-theme='dark'] .home-proto-dots {
 @keyframes home-enter-soft {
   from {
     opacity: 0;
-    filter: blur(5px);
+    filter: blur(4px);
   }
 }
 
