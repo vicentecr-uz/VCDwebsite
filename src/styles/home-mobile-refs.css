@@ -282,12 +282,12 @@ html[data-theme='dark'] .home-proto-dots {
   .home-shell[data-variant='split'][data-entrance='words'] [data-home-enter],
   .home-shell[data-variant='split'][data-entrance='words'] .home-enter-word {
     animation:
-      home-enter-scale 950ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-at) both,
-      home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-at) + 120ms) both;
+      home-enter-scale 950ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-at) backwards,
+      home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-at) + 120ms) backwards;
   }
 
   .home-shell[data-variant='split'][data-entrance='words'] [data-home-enter='text'] {
-    animation: site-fade-in 900ms cubic-bezier(0.4, 0, 0.2, 1) var(--home-enter-at) both;
+    animation: site-fade-in 900ms cubic-bezier(0.4, 0, 0.2, 1) var(--home-enter-at) backwards;
   }
 
   .home-shell[data-variant='split'] .home-stage__video {

@@ -226,17 +226,27 @@ export function mountHomeMobileProto(root: HTMLElement) {
     slide: [160, 2000],
   };
   let words: (HTMLElement | SVGElement)[] = [];
-  let settled = 0;
+  const finales = new Map<Element, (HTMLElement | SVGElement)[]>();
+  const unwrap = (list: (HTMLElement | SVGElement)[]) => list.forEach((word) => {
+    const parent = word.parentElement;
+    if (word instanceof SVGElement) {
+      word.classList.remove('home-enter-word');
+      word.style.removeProperty('--home-enter-at');
+    } else word.replaceWith(word.textContent ?? '');
+    parent?.normalize();
+  });
   const unsplit = () => {
-    words.forEach((word) => {
-      if (word instanceof SVGElement) {
-        word.classList.remove('home-enter-word');
-        word.style.removeProperty('--home-enter-at');
-      } else word.replaceWith(word.textContent ?? '');
-    });
+    unwrap(words);
     words = [];
-    entering.forEach((element) => element.normalize());
+    finales.clear();
   };
+  scope.listen(root, 'animationend', (event: AnimationEvent) => {
+    const list = event.animationName === 'home-enter-soft' ? finales.get(event.target as Element) : undefined;
+    if (!list) return;
+    finales.delete(event.target as Element);
+    unwrap(list);
+    words = words.filter((word) => !list.includes(word));
+  });
   const splitWords = (element: HTMLElement) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
       acceptNode: (node) => {
@@ -260,10 +270,8 @@ export function mountHomeMobileProto(root: HTMLElement) {
   };
   const enter = () => {
     unsplit();
-    window.clearTimeout(settled);
     const mode = root.dataset.entrance ?? 'words';
     const [step, duration] = ENTRANCES[mode] ?? ENTRANCES.words;
-    let end = 0;
     let base = 200;
     let slot = 0;
     entering.forEach((element) => {
@@ -273,7 +281,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       element.setAttribute('data-home-enter', mine.length ? 'text' : '');
       mine.forEach((word, order) => word.style.setProperty('--home-enter-at', `${start + order * 55}ms`));
       words.push(...mine);
-      end = Math.max(end, start + Math.max(0, mine.length - 1) * 55 + duration);
+      if (mine.length) finales.set(mine.reduce((last, word) => (Number.parseFloat(word.style.getPropertyValue('--home-enter-at')) >= Number.parseFloat(last.style.getPropertyValue('--home-enter-at')) ? word : last)), mine);
       if (!element.matches('[data-home-bio]')) return;
       base = start + Math.max(0, mine.length - 1) * 55 + duration * 0.45;
       slot = 0;
@@ -282,11 +290,9 @@ export function mountHomeMobileProto(root: HTMLElement) {
       group.style.setProperty('--home-enter-reveal-at', `${Number.parseFloat(track.style.getPropertyValue('--home-enter-at')) + 600}ms`);
       group.toggleAttribute('data-home-enter-group', true);
     });
-    settled = window.setTimeout(unsplit, end + 2600);
   };
   if (document.documentElement.hasAttribute('data-site-masthead-veiled')) enter();
   scope.add(() => {
-    window.clearTimeout(settled);
     unsplit();
     entering.forEach((element) => element.removeAttribute('data-home-enter'));
     groups.forEach(({ group }) => group.removeAttribute('data-home-enter-group'));
