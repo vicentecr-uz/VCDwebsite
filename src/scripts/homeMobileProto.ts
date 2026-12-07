@@ -247,6 +247,10 @@ export function mountHomeMobileProto(root: HTMLElement) {
       const mine = element.matches('.home-proto-strip') ? [] : splitWords(element);
       element.setAttribute('data-home-enter', mine.length ? 'text' : '');
       mine.forEach((word, order) => word.style.setProperty('--home-enter-at', `${start + order * 55}ms`));
+      if (mine.length && Number.parseFloat(getComputedStyle(element).borderBottomWidth) > 0) {
+        element.style.setProperty('--home-enter-rule-at', `${start + mine.length * 55}ms`);
+        element.toggleAttribute('data-home-enter-rule', true);
+      }
       words.push(...mine);
       if (mine.length) finales.set(mine[mine.length - 1], mine);
       settled = Math.max(settled, start + Math.max(0, mine.length - 1) * 55 + 950);
@@ -266,7 +270,10 @@ export function mountHomeMobileProto(root: HTMLElement) {
   }
   scope.add(() => {
     unsplit();
-    [...entering, root.querySelector('[data-site-stage]')].forEach((element) => element?.removeAttribute('data-home-enter'));
+    [...entering, root.querySelector('[data-site-stage]')].forEach((element) => {
+      element?.removeAttribute('data-home-enter');
+      element?.removeAttribute('data-home-enter-rule');
+    });
     groups.forEach(({ group }) => group.removeAttribute('data-home-enter-group'));
   });
 

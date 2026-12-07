@@ -102,6 +102,27 @@
     home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-at) + 120ms) backwards;
 }
 
+.home-shell[data-variant='split'] [data-home-enter-rule] {
+  position: relative;
+  border-bottom-color: transparent;
+}
+
+.home-shell[data-variant='split'] [data-home-enter-rule]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--site-hairline);
+  animation:
+    home-enter-scale 950ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-rule-at) backwards,
+    home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-rule-at) + 120ms) backwards;
+}
+
+html[data-site-masthead-veiled] .home-shell[data-variant='split'] [data-home-enter-rule]::after {
+  animation-play-state: paused;
+}
+
 span.home-enter-word {
   display: inline-block;
   text-decoration: inherit;
