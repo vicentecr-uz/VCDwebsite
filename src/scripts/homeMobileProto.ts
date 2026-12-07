@@ -217,14 +217,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
       .flatMap((list) => [list.querySelector('.site-heading'), ...list.querySelectorAll('[data-site-row]')]),
     root.querySelector('.home-footer'),
   ].filter((element): element is HTMLElement => element instanceof HTMLElement);
-  const ENTRANCES: Record<string, [step: number, duration: number]> = {
-    words: [180, 1720],
-    rise: [160, 1700],
-    fade: [200, 1600],
-    focus: [150, 2000],
-    unveil: [180, 1800],
-    slide: [160, 2000],
-  };
   let words: (HTMLElement | SVGElement)[] = [];
   const finales = new Map<Element, (HTMLElement | SVGElement)[]>();
   const unwrap = (list: (HTMLElement | SVGElement)[]) => list.forEach((word) => {
@@ -268,46 +260,31 @@ export function mountHomeMobileProto(root: HTMLElement) {
       return parts.filter((part): part is HTMLSpanElement => part instanceof HTMLSpanElement);
     });
   };
-  const enter = () => {
-    unsplit();
-    const mode = root.dataset.entrance ?? 'words';
-    const [step, duration] = ENTRANCES[mode] ?? ENTRANCES.words;
+  if (document.documentElement.hasAttribute('data-site-masthead-veiled')) {
     let base = 200;
     let slot = 0;
     entering.forEach((element) => {
-      const start = base + slot++ * step + (element.matches('.home-proto-strip') ? 700 : 0);
+      const start = base + slot++ * 180 + (element.matches('.home-proto-strip') ? 700 : 0);
       element.style.setProperty('--home-enter-at', `${start}ms`);
-      const mine = mode === 'words' && !element.matches('.home-proto-strip') ? splitWords(element) : [];
+      const mine = element.matches('.home-proto-strip') ? [] : splitWords(element);
       element.setAttribute('data-home-enter', mine.length ? 'text' : '');
       mine.forEach((word, order) => word.style.setProperty('--home-enter-at', `${start + order * 55}ms`));
       words.push(...mine);
-      if (mine.length) finales.set(mine.reduce((last, word) => (Number.parseFloat(word.style.getPropertyValue('--home-enter-at')) >= Number.parseFloat(last.style.getPropertyValue('--home-enter-at')) ? word : last)), mine);
+      if (mine.length) finales.set(mine[mine.length - 1], mine);
       if (!element.matches('[data-home-bio]')) return;
-      base = start + Math.max(0, mine.length - 1) * 55 + duration * 0.45;
+      base = start + Math.max(0, mine.length - 1) * 55 + 774;
       slot = 0;
     });
     groups.forEach(({ group, track }) => {
       group.style.setProperty('--home-enter-reveal-at', `${Number.parseFloat(track.style.getPropertyValue('--home-enter-at')) + 600}ms`);
       group.toggleAttribute('data-home-enter-group', true);
     });
-  };
-  if (document.documentElement.hasAttribute('data-site-masthead-veiled')) enter();
+  }
   scope.add(() => {
     unsplit();
     entering.forEach((element) => element.removeAttribute('data-home-enter'));
     groups.forEach(({ group }) => group.removeAttribute('data-home-enter-group'));
   });
-  const replay = new MutationObserver(() => {
-    if (document.documentElement.hasAttribute('data-site-masthead-veiled')) return;
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    enter();
-    [...entering, ...groups.map(({ group }) => group)].flatMap((element) => element.getAnimations()).forEach((animation) => {
-      animation.cancel();
-      animation.play();
-    });
-  });
-  replay.observe(root, { attributes: true, attributeFilter: ['data-entrance'] });
-  scope.add(() => replay.disconnect());
 
   const follow = () => {
     frame = 0;

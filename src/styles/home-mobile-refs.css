@@ -225,14 +225,6 @@ html[data-theme='dark'] .home-proto-dots {
   }
 }
 
-@keyframes home-enter-rise {
-  from {
-    opacity: 0;
-    translate: 0 16px;
-    filter: blur(6px);
-  }
-}
-
 @property --home-flow-reveal {
   syntax: '<number>';
   inherits: true;
@@ -257,36 +249,15 @@ html[data-theme='dark'] .home-proto-dots {
   }
 }
 
-@keyframes home-enter-focus {
-  from {
-    opacity: 0;
-    filter: blur(10px);
-  }
-}
-
-@keyframes home-enter-unveil {
-  from {
-    clip-path: inset(0 0 100% 0);
-    translate: 0 12px;
-  }
-}
-
-@keyframes home-enter-slide {
-  from {
-    opacity: 0;
-    translate: 64px 0;
-  }
-}
-
 @media (max-width: 55.999em) {
-  .home-shell[data-variant='split'][data-entrance='words'] [data-home-enter],
-  .home-shell[data-variant='split'][data-entrance='words'] .home-enter-word {
+  .home-shell[data-variant='split'] [data-home-enter],
+  .home-shell[data-variant='split'] .home-enter-word {
     animation:
       home-enter-scale 950ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-at) backwards,
       home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-at) + 120ms) backwards;
   }
 
-  .home-shell[data-variant='split'][data-entrance='words'] [data-home-enter='text'] {
+  .home-shell[data-variant='split'] [data-home-enter='text'] {
     animation: site-fade-in 900ms cubic-bezier(0.4, 0, 0.2, 1) var(--home-enter-at) backwards;
   }
 
@@ -301,30 +272,6 @@ html[data-theme='dark'] .home-proto-dots {
   span.home-enter-word {
     display: inline-block;
     text-decoration: inherit;
-  }
-
-  .home-shell[data-variant='split'][data-entrance='rise'] [data-home-enter] {
-    animation: home-enter-rise 1700ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-at) both;
-  }
-
-  .home-shell[data-variant='split'][data-entrance='fade'] [data-home-enter] {
-    animation: site-fade-in 1600ms cubic-bezier(0.33, 0, 0.2, 1) var(--home-enter-at) both;
-  }
-
-  .home-shell[data-variant='split'][data-entrance='focus'] [data-home-enter] {
-    animation: home-enter-focus 2000ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-at) both;
-  }
-
-  .home-shell[data-variant='split'][data-entrance='unveil'] [data-home-enter] {
-    animation: home-enter-unveil 1800ms cubic-bezier(0.76, 0, 0.24, 1) var(--home-enter-at) both;
-  }
-
-  .home-shell[data-variant='split'][data-entrance='slide'] [data-home-enter] {
-    animation: site-fade-in 1400ms cubic-bezier(0.33, 0, 0.2, 1) var(--home-enter-at) both;
-  }
-
-  .home-shell[data-variant='split'][data-entrance='slide'] .home-proto-strip[data-home-enter] {
-    animation: home-enter-slide 2000ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-at) both;
   }
 
   .home-shell[data-variant='split'] .home-proto-group[data-home-enter-group] {
