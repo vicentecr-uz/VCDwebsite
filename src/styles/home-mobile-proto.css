@@ -118,6 +118,7 @@
     }
 
     .home-shell[data-variant='split'][data-effect='flow'] .home-stage__stack {
+      isolation: isolate;
       overflow-x: hidden;
       scroll-snap-type: none;
       touch-action: pan-y;
