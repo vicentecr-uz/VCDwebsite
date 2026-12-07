@@ -7883,7 +7883,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
   }
 
   /* Text hover dash + section chips paint at z 60–65 and show through panels
-     that sit at the DevOverlay base (60). Hide transient chrome, retaining dirty fills. */
+     that sit at the DevPanel base (60). Hide transient chrome, retaining dirty fills. */
   html.is-dev-tuner-open :is([data-dev-text-document], [data-dev-outline-label])::before,
   html.is-dev-tuner-open :is([data-dev-text-document], [data-dev-outline-label]):not(.is-dev-text-dirty)::after,
   html[data-site-draw-mode='drawing'] :is([data-dev-text-document], [data-dev-outline-label])::before,

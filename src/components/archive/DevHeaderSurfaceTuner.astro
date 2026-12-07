@@ -1,5 +1,5 @@
 ---
-import DevOverlay from '../DevOverlay.astro';
+import DevPanel from '../DevPanel.astro';
 import Field from '../ui/Field.astro';
 import Button from '../ui/Button.astro';
 import SegmentedControl from '../ui/SegmentedControl.astro';
@@ -9,7 +9,7 @@ import {
 } from '../../lib/headerSurfaceSettings';
 ---
 
-<DevOverlay
+<DevPanel
   panelKey="header-surface"
   storageKey="header-surface"
   defaultHidden={true}
@@ -64,7 +64,7 @@ import {
       <span class="dev-header-surface-tuner__status" data-header-surface-status aria-live="polite"></span>
     </div>
   </form>
-</DevOverlay>
+</DevPanel>
 
 <style>
   .dev-header-surface-tuner {

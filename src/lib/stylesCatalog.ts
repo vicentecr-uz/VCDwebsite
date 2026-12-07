@@ -299,11 +299,11 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
   },
   {
     id: 'component-ui-dev-panel',
-    name: 'DevPanel',
+    name: 'DevCard',
     category: 'ui-primitives',
     purpose: 'Live overlay chrome (header, body, traffic lights, resize). Catalog specimens are the same component in embedded mode — dummy title and body only.',
     classRef: '.dev-overlay / .dev-overlay--portrait / .dev-overlay--landscape / .dev-overlay--embedded',
-    source: 'src/components/DevOverlay.astro',
+    source: 'src/components/DevPanel.astro',
     props: 'title? (override only), titleSuffix?, layout? (portrait | landscape, default portrait), embedded?, storageKey?, panelKey?, defaultHidden?, defaultMinimized?, showMinimize?, ...rest (body via default slot; header from panelKey via DevPanelTitle)',
     usedOn: ['Pages', 'Asset manager', 'Log issue', 'Crop / grid / caption tuners', 'Project settings'],
     preview: 'ui-dev-panel',
@@ -316,7 +316,7 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     classRef: '.dev-overlay__title',
     source: 'src/components/ui/DevPanelTitle.astro, src/lib/devPanelTitles.ts',
     props: 'panelKey?, suffix?, title? (override only)',
-    usedOn: ['DevOverlay header on every live dev panel'],
+    usedOn: ['DevPanel header on every live dev panel'],
     preview: 'ui-dev-panel-title',
   },
   {

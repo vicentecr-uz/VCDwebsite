@@ -25,7 +25,7 @@ Read this before any site or dev-layer UI work. It holds the rules every UI task
 
 | Doing | Read |
 | --- | --- |
-| Building or changing a dev panel (`DevOverlay`, `DevPanel`) | [panels](interface/panels.md), or the `design-system-first` skill |
+| Building or changing a dev panel (`DevPanel`, `DevCard`) | [panels](interface/panels.md), or the `design-system-first` skill |
 | Menus, dropdowns, listboxes, popovers, tooltips | [menus](interface/menus.md) |
 | Fields, selects, sliders, toggles, segmented controls | [fields](interface/fields.md) |
 | Any animation or transition, page transitions | [motion](interface/motion.md) |

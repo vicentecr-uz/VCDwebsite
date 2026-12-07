@@ -1,5 +1,5 @@
 ---
-import DevOverlay from '../DevOverlay.astro';
+import DevPanel from '../DevPanel.astro';
 import Button from '../ui/Button.astro';
 import ColorField from '../ui/ColorField.astro';
 import Field from '../ui/Field.astro';
@@ -11,7 +11,7 @@ import SegmentedControl from '../ui/SegmentedControl.astro';
 import { STAGE_DELAY } from '../../lib/listingStage.mjs';
 ---
 
-<DevOverlay storageKey="stage-media" panelKey="stage-media" defaultHidden>
+<DevPanel storageKey="stage-media" panelKey="stage-media" defaultHidden>
   <div class="stage-media" data-stage-media>
     <SegmentedControl label="Stage media" data-stage-media-modes>
       <Button emphasis="ghost" width="fill" label="Image" data-stage-media-mode="image" aria-pressed="true" />
@@ -72,7 +72,7 @@ import { STAGE_DELAY } from '../../lib/listingStage.mjs';
       <Button emphasis="filled" label="Save" data-stage-media-save disabled />
     </PanelActions>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   import { onPageLoad } from '../../lib/pageLifecycle';

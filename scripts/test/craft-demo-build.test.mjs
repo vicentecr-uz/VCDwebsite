@@ -48,9 +48,9 @@ for (const demo of CRAFT_DEMOS) {
   const panels = nodes.filter((node) => attr(node, 'class')?.split(/\s+/).includes(panelClass) && attr(node, 'data-demo-asset-picker') === undefined);
   let panelNodes = [];
   if (isCanvas && demo.id !== 'image-framing') {
-    assert.equal(panels.length, 0, `${demo.id}: no DevPanel`);
+    assert.equal(panels.length, 0, `${demo.id}: no DevCard`);
   } else {
-    assert.equal(panels.length, 1, `${demo.id}: one shared DevPanel`);
+    assert.equal(panels.length, 1, `${demo.id}: one shared DevCard`);
     assert.ok(attr(panels[0], 'class').split(/\s+/).includes('dev-surface'), `${demo.id}: the shared base surface`);
     panelNodes = allNodes(panels[0]);
     const header = panelNodes.find((node) => demo.id === 'image-framing' ? attr(node, 'class')?.split(/\s+/).includes('dev-overlay__head') : node.tagName === 'header');

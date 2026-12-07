@@ -1,5 +1,5 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import Button from './ui/Button.astro';
 import PanelActions from './ui/PanelActions.astro';
 import SelectField from './ui/EditorSelectField.astro';
@@ -11,7 +11,7 @@ const intentOptions = [
 ];
 ---
 
-<DevOverlay title="Image descriptions" storageKey="image-descriptions" panelKey="image-descriptions" layout="landscape" defaultHidden>
+<DevPanel title="Image descriptions" storageKey="image-descriptions" panelKey="image-descriptions" layout="landscape" defaultHidden>
   <div class="dev-image-descriptions" data-dev-image-descriptions>
     <div class="dev-image-descriptions__toolbar">
       <SelectField
@@ -26,7 +26,7 @@ const intentOptions = [
     <p class="dev-image-descriptions__status" data-image-descriptions-status aria-live="polite">Loading…</p>
     <div class="dev-image-descriptions__rows" data-image-descriptions-rows></div>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <template data-image-descriptions-row-template>
   <article class="dev-image-descriptions__row" data-image-description-row>

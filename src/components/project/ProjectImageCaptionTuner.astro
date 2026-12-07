@@ -1,5 +1,5 @@
 ---
-import DevOverlay from '../DevOverlay.astro';
+import DevPanel from '../DevPanel.astro';
 import ViewportSelector from '../ui/ViewportSelector.astro';
 import TextArea from '../ui/TextArea.astro';
 import SelectField from '../ui/EditorSelectField.astro';
@@ -13,7 +13,7 @@ import {
 } from '../../lib/imageCaptions';
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="project-image-caption"
   panelKey="caption"
   defaultHidden
@@ -54,7 +54,7 @@ import {
 
     <p class="project-caption-tuner__status" data-caption-status aria-live="polite"></p>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   import { devEditPendingId } from '../../scripts/devEditTarget';

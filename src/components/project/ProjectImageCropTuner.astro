@@ -1,5 +1,5 @@
 ---
-import DevOverlay from '../DevOverlay.astro';
+import DevPanel from '../DevPanel.astro';
 import ViewportSelector from '../ui/ViewportSelector.astro';
 import SelectField from '../ui/EditorSelectField.astro';
 import SegmentedControl from '../ui/SegmentedControl.astro';
@@ -14,7 +14,7 @@ import ToggleRow from '../ui/ToggleRow.astro';
 const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="project-image-crop"
   panelKey="image"
   defaultHidden
@@ -155,7 +155,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
          clip it so aria-live can still announce upload/replace errors. -->
     <p class="tapico-crop-tuner__status" data-crop-status aria-live="polite"></p>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   import { bindImageReplaceControls } from '../../lib/imageReplaceControls';

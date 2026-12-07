@@ -1,5 +1,5 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import Button from './ui/Button.astro';
 import PanelActions from './ui/PanelActions.astro';
 import monitorIcon from 'lucide-static/icons/monitor.svg?raw';
@@ -42,7 +42,7 @@ const globeSvg = sizeIcon(globeIcon, 16);
   />
 </div>
 
-<DevOverlay
+<DevPanel
   storageKey="add-image"
   panelKey="add-image"
   data-dev-image-picker
@@ -79,7 +79,7 @@ const globeSvg = sizeIcon(globeIcon, 16);
       <Button type="button" emphasis="ghost" label="Cancel" data-dev-image-cancel />
     </PanelActions>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   import { onPageLoad, createPageScope } from '../lib/pageLifecycle';

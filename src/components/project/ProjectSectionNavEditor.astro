@@ -7,13 +7,13 @@
  * - Section = Overview / Public Reception / … (scroll target + range)
  * A section owns page blocks from its start until the next section or group.
  */
-import DevOverlay from '../DevOverlay.astro';
+import DevPanel from '../DevPanel.astro';
 import TextField from '../ui/TextField.astro';
 import SelectField from '../ui/EditorSelectField.astro';
 ---
 
 <div class="section-nav-editor" data-section-nav-editor hidden>
-  <DevOverlay storageKey="section-nav-marker" panelKey="section-nav" title="Sections" defaultHidden>
+  <DevPanel storageKey="section-nav-marker" panelKey="section-nav" title="Sections" defaultHidden>
     <div class="section-nav-editor__popover" data-nav-popover>
       <SelectField label="Block" options={[]} data-nav-block />
 
@@ -66,7 +66,7 @@ import SelectField from '../ui/EditorSelectField.astro';
       </div>
 
     </div>
-  </DevOverlay>
+  </DevPanel>
 </div>
 
 <script>

@@ -3,13 +3,13 @@ import alignCenterIcon from 'lucide-static/icons/align-center.svg?raw';
 import alignLeftIcon from 'lucide-static/icons/align-left.svg?raw';
 import alignRightIcon from 'lucide-static/icons/align-right.svg?raw';
 import Button from '../../ui/Button.astro';
-import DevPanel from '../../ui/DevPanel.astro';
+import DevCard from '../../ui/DevCard.astro';
 import EditorSelectField from '../../ui/EditorSelectField.astro';
 ---
 
 <vcd-select-demo data-alignment="center">
   <form class="select-demo" novalidate>
-    <DevPanel title="Select field" titleTag="h1">
+    <DevCard title="Select field" titleTag="h1">
 
       <EditorSelectField
         id="select-demo-alignment"
@@ -28,7 +28,7 @@ import EditorSelectField from '../../ui/EditorSelectField.astro';
         <span></span>
         <span></span>
       </div>
-    </DevPanel>
+    </DevCard>
   </form>
   <div class="demo-controls"><Button label="Reset" type="button" data-select-demo-reset /></div>
 </vcd-select-demo>

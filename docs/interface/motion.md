@@ -2,7 +2,7 @@
 
 Read when adding or changing any animation or transition.
 
-Dev chrome should not pop into existence. Standalone panels such as `DevOverlay` fade with a slight rise and mirror it on exit. Veils covering an existing surface fade only. Menus are the exception: they open and close instantly (see [menus](menus.md)).
+Dev chrome should not pop into existence. Standalone panels such as `DevPanel` fade with a slight rise and mirror it on exit. Veils covering an existing surface fade only. Menus are the exception: they open and close instantly (see [menus](menus.md)).
 
 `prefers-reduced-motion` suppresses **movement**, not fades. Opacity keeps its transition and easing. A translate/rise keeps its duration but uses zero offset; scale, width/height, and layout motion are suppressed or crossfaded. Never use `transition: none` for a fade or zero a shared duration that opacity also reads.
 

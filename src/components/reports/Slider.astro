@@ -1,12 +1,12 @@
 ---
-import DevPanel from '../ui/DevPanel.astro';
+import DevCard from '../ui/DevCard.astro';
 import '../../styles/reportPrototypes.css';
 
 const stops = ['0', 'unit', '4em', '8em', '12em'];
 ---
 
 <div class="proto-panel slider-demo" data-slider-demo>
-  <DevPanel title="Slider" titleTag="h1">
+  <DevCard title="Slider" titleTag="h1">
     <div class="proto-group">
       <div class="slider-demo__field">
         <span class="dev-field__label" id="slider-height">Max view height</span>
@@ -36,7 +36,7 @@ const stops = ['0', 'unit', '4em', '8em', '12em'];
         ))}
       </div>
     </div>
-  </DevPanel>
+  </DevCard>
 </div>
 
 <script>

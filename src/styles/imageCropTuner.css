@@ -83,7 +83,7 @@
   }
 
   /*
-    Resize handles sit half outside the preview. DevOverlay's body scrolls with
+    Resize handles sit half outside the preview. DevPanel's body scrolls with
     overflow-x:hidden, which clips anything that escapes the stage box — pad
     every side enough for the 0.7em chip plus its ::before hit slop.
   */
