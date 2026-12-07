@@ -15,7 +15,7 @@ import ProjectSectionTitle from '../ProjectSectionTitle.astro';
     <div class="reorder-demo__list" data-reorder-demo-list>
       <article class="reorder-demo__block reorder-demo__block--intro" data-reorder-demo-block data-dev-section-reorderable data-title="Inside the object">
         <div class="dev-section-lift-backdrop" aria-hidden="true"></div>
-        <Fragment set:html={sectionReorderHandleMarkup({ label: 'Drag to reorder Inside the object', title: 'Drag to reorder', tabIndex: 0, demo: true, pressed: false })} />
+        <Fragment set:html={sectionReorderHandleMarkup({ label: 'Drag to reorder Inside the object', tabIndex: 0, demo: true, pressed: false })} />
         <div class="reorder-demo__intro-copy">
           <ProjectSectionTitle title="Inside the object" spacing="none" />
           <ProjectBodyText paragraphs={['Every part has a purpose.']} spacing="none" />
@@ -24,13 +24,13 @@ import ProjectSectionTitle from '../ProjectSectionTitle.astro';
 
       <article class="reorder-demo__block reorder-demo__block--wide-image" data-reorder-demo-block data-dev-section-reorderable data-title="The whole picture">
         <div class="dev-section-lift-backdrop" aria-hidden="true"></div>
-        <Fragment set:html={sectionReorderHandleMarkup({ label: 'Drag to reorder The whole picture', title: 'Drag to reorder', tabIndex: 0, demo: true, pressed: false })} />
+        <Fragment set:html={sectionReorderHandleMarkup({ label: 'Drag to reorder The whole picture', tabIndex: 0, demo: true, pressed: false })} />
         <ProjectImage src="IMG_2480.jpeg" srcWidth={4032} srcHeight={3024} alt="Disassembled utility knife arranged on a gridded cutting mat" variants={{ desktop: { aspect: "3:1", cx: 0.5, cy: 0.58, w: 1 } }} mobileInset spacing="none" />
       </article>
 
       <article class="reorder-demo__block reorder-demo__block--grid" data-reorder-demo-block data-dev-section-reorderable data-title="Small details">
         <div class="dev-section-lift-backdrop" aria-hidden="true"></div>
-        <Fragment set:html={sectionReorderHandleMarkup({ label: 'Drag to reorder Small details', title: 'Drag to reorder', tabIndex: 0, demo: true, pressed: false })} />
+        <Fragment set:html={sectionReorderHandleMarkup({ label: 'Drag to reorder Small details', tabIndex: 0, demo: true, pressed: false })} />
         <ProjectImageGrid
           columns={2}
           defaultAspectRatio="2:1"

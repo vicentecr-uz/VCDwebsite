@@ -33,6 +33,7 @@ import '../styles/sectionReorderChrome.css';
   const pageScope = createPageScope();
   const DRAG_HANDLE_ATTR = SECTION_DRAG_HANDLE_ATTR;
   const DRAG_BRIDGE_CLASS = 'dev-section-drag-bridge';
+  const SECTION_CHROME_SELECTOR = '[data-dev-mode-only], [data-dev-spacing-control], [aria-hidden="true"], .dev-section-drag-handle, .dev-section-drag-bridge, .dev-section-delete, [hidden]';
   const DROP_INDICATOR_CLASS = 'dev-section-drop-indicator';
   const DROP_INDICATOR_BODY_CLASS = 'dev-section-drop-indicator__body';
   const LIFT_BACKDROP_CLASS = 'dev-section-lift-backdrop';
@@ -984,7 +985,10 @@ import '../styles/sectionReorderChrome.css';
   const wireSectionControlHover = (root: HTMLElement) => {
     if (root.dataset.devSectionControlsWired === 'true') return;
     root.dataset.devSectionControlsWired = 'true';
-    pageScope.listen(root, 'mouseenter', () => pinSectionControls(root));
+    pageScope.listen(root, 'mouseenter', () => {
+      syncDragHandleAnchor(root);
+      pinSectionControls(root);
+    });
     pageScope.listen(root, 'mouseleave', () => unpinSectionControls(root));
   };
 
@@ -1025,6 +1029,28 @@ import '../styles/sectionReorderChrome.css';
   /** Media element → its section root, so frame resizes can re-anchor the section. */
   const anchorFrameOwners = new WeakMap<HTMLElement, HTMLElement>();
 
+  const firstContentCenter = (root: HTMLElement, frame: HTMLElement): number | null => {
+    const style = getComputedStyle(root);
+    const halfLine = (parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2) / 2;
+    const rootRect = root.getBoundingClientRect();
+    const tops: number[] = [];
+    const visible = (el: Element) => !el.closest(SECTION_CHROME_SELECTOR) && el.getBoundingClientRect().height > 0;
+    if (frame !== root) tops.push(frame.getBoundingClientRect().top + halfLine);
+    const media = [...root.querySelectorAll('img, video, canvas, iframe')].find(visible);
+    if (media) tops.push(Math.max(rootRect.top, media.getBoundingClientRect().top) + halfLine);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim() || node.parentElement?.closest(SECTION_CHROME_SELECTOR)) continue;
+      range.selectNodeContents(node);
+      const rect = [...range.getClientRects()].find((r) => r.width && r.height && r.top >= rootRect.top && r.bottom <= rootRect.bottom);
+      if (!rect) continue;
+      tops.push(rect.top + rect.height / 2);
+      break;
+    }
+    return tops.length ? Math.min(...tops) : null;
+  };
+
   /**
    * Publish the media box on the section root as custom properties.
    *
@@ -1037,6 +1063,10 @@ import '../styles/sectionReorderChrome.css';
   const syncDragHandleAnchor = (root: HTMLElement) => {
     const handle = root.querySelector<HTMLButtonElement>(`:scope > [${DRAG_HANDLE_ATTR}]`);
     const frame = cropFrameForHandle(root);
+    const rootRect = root.getBoundingClientRect();
+    const contentCenter = firstContentCenter(root, frame);
+    if (contentCenter === null) root.style.removeProperty('--dev-section-handle-y');
+    else root.style.setProperty('--dev-section-handle-y', `${Math.round(contentCenter - rootRect.top)}px`);
 
     if (frame === root) {
       handle?.style.removeProperty('top');
@@ -1046,7 +1076,6 @@ import '../styles/sectionReorderChrome.css';
       return;
     }
 
-    const rootRect = root.getBoundingClientRect();
     const frameRect = frame.getBoundingClientRect();
 
     // Vertical centre of the media, not of the section — a below-caption adds
