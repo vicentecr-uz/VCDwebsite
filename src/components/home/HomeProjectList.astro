@@ -7,6 +7,8 @@ import SiteAnnotationLayer from '../project/SiteAnnotationLayer.astro';
 import HomeRowDevControls from './HomeRowDevControls.astro';
 import Button from '../ui/Button.astro';
 import SegmentedControl from '../ui/SegmentedControl.astro';
+import plusIcon from 'lucide-static/icons/plus.svg?raw';
+import { sizeIcon } from '../../lib/icons';
 import '../../styles/project.css';
 import '../../styles/site.css';
 import '../../styles/home.css';
@@ -91,20 +93,22 @@ const rows = dev
   {dev && (
     <div class="home-list__dev-tools" data-dev-mode-only hidden>
       {editable && (
-        <SegmentedControl
-          class="home-list__display"
-          label="Mobile display"
-          data-dev-list-display
-          data-document={documentKey}
-          data-path={JSON.stringify([...sectionPath, 'display'])}
-          data-saved-display={display}
-        >
-          {(['carousel', 'list'] as const).map((option) => (
-            <button type="button" class="dev-btn dev-btn--ghost dev-btn--align-center" aria-pressed={String(option === display)} data-display={option}>{option === 'carousel' ? 'Carousel' : 'List'}</button>
-          ))}
-        </SegmentedControl>
+        <div class="home-list__display">
+          <span class="home-list__display-label" aria-hidden="true">Mobile</span>
+          <SegmentedControl
+            label="Mobile display"
+            data-dev-list-display
+            data-document={documentKey}
+            data-path={JSON.stringify([...sectionPath, 'display'])}
+            data-saved-display={display}
+          >
+            {(['carousel', 'list'] as const).map((option) => (
+              <button type="button" class="dev-btn dev-btn--ghost dev-btn--align-center" aria-pressed={String(option === display)} data-display={option}>{option === 'carousel' ? 'Carousel' : 'List'}</button>
+            ))}
+          </SegmentedControl>
+        </div>
       )}
-      <Button emphasis="ghost" label="New page" data-dev-project-new />
+      <Button emphasis="ghost" label="" aria-label="New page" title="New page" data-dev-project-new><span slot="icon" aria-hidden="true" set:html={sizeIcon(plusIcon, 16)} /></Button>
     </div>
   )}
   {contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}

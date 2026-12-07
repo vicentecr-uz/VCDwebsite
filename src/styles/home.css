@@ -83,6 +83,14 @@
   color: inherit;
 }
 
+html.is-dev-mode .home-bio:not([data-animating]) .home-bio__pane {
+  position: relative;
+}
+
+html.is-dev-mode .home-bio .home-bio__pane .home-bio__text {
+  position: static;
+}
+
 .home-bio .home-bio__pane .home-bio__text > :is(p, div) {
   display: block;
   margin: 0 0 var(--space-unit);

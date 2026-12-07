@@ -66,8 +66,9 @@ const statusLabel = statusLabels[status] ?? '';
 
   :global(.home-list__dev-tools:not([hidden])) {
     position: absolute;
-    inset-block-start: 0;
+    inset-block-start: 0.5lh;
     inset-inline-end: 0;
+    translate: 0 -50%;
     display: flex;
     align-items: center;
     gap: calc(var(--dev-hit-inset) * 2);
@@ -75,6 +76,9 @@ const statusLabel = statusLabels[status] ?? '';
   }
 
   :global(.home-list__display) {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--dev-hit-inset) * 2);
     opacity: 0;
     visibility: hidden;
     transition: opacity 150ms ease, visibility 0s 150ms;
@@ -99,6 +103,10 @@ const statusLabel = statusLabels[status] ?? '';
       opacity: 1;
       visibility: visible;
     }
+  }
+
+  :global(.home-list__display-label) {
+    color: var(--sys-color-on-srf-faint);
   }
 
   @keyframes home-dev-control-in {
