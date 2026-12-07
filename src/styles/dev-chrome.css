@@ -975,10 +975,10 @@
   min-width: 0;
   min-height: 90px;
   padding-block: 12px;
-  /* Figma binds this exact solid colour (color/outline-container =
-     sys.color.outline), not the site-wide --dev-edit-dash mix — the master
-     wins over the general convention here. */
-  border: 1px dashed var(--sys-color-outline);
+  /* Figma binds a solid outline (color/outline-container), not the site-wide
+     --dev-edit-dash mix. outline-strong keeps it one step past the pressed
+     fill in dark, where sys.color.outline equals srf-container-high. */
+  border: 1px dashed var(--sys-color-outline-strong);
   border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
   corner-shape: var(--squircle-shape);
   color: var(--sys-color-on-srf-variant);
