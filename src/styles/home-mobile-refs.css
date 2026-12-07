@@ -278,17 +278,7 @@ html[data-theme='dark'] .home-proto-dots {
   }
 }
 
-.home-columns > .dev-picker-bar {
-  display: none;
-}
-
 @media (max-width: 55.999em) {
-  .home-shell[data-variant='split'] .home-columns > .dev-picker-bar {
-    display: flex;
-    order: 4;
-    margin-top: var(--space-group);
-  }
-
   .home-shell[data-variant='split'][data-entrance='words'] [data-home-enter],
   .home-shell[data-variant='split'][data-entrance='words'] .home-enter-word {
     animation:
