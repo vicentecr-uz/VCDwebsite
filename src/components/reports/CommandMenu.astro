@@ -232,6 +232,7 @@ const commands = contextual ? [
     position: fixed;
     inset: auto;
     width: min(calc(100vw - 16px), 16rem);
+    border-radius: calc(calc(var(--dev-radius-control) + 4px) * var(--continuous-corner-scale, 1));
     max-height: calc(100dvh - 16px);
     margin: 0;
     padding: 0;
