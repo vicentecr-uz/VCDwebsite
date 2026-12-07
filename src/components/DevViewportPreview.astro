@@ -1,5 +1,5 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import RangeField from './ui/RangeField.astro';
 import monitorIcon from 'lucide-static/icons/monitor.svg?raw';
 import tabletIcon from 'lucide-static/icons/tablet.svg?raw';
@@ -8,7 +8,7 @@ import { sizeIcon } from '../lib/icons';
 ---
 
 <!-- Dev tool, canvas only: sets the page width by hand; opened from the ⌥M panels list. -->
-<DevOverlay title="Viewport Width" storageKey="viewport-width" panelKey="viewport-width" defaultHidden data-viewport-width-panel>
+<DevPanel title="Viewport Width" storageKey="viewport-width" panelKey="viewport-width" defaultHidden data-viewport-width-panel>
   <div class="viewport-width">
     <RangeField variant="compact" label="Width" id="viewport-width-range" unit="px" min="320" max="2560" step="1" value="1280" />
     <div class="viewport-width__marks" aria-hidden="true">
@@ -21,7 +21,7 @@ import { sizeIcon } from '../lib/icons';
       <span data-viewport-width-device="mobile" aria-hidden="true">Mobile<Fragment set:html={sizeIcon(smartphoneIcon)} /></span>
     </div>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   import { onPageLoad, createPageScope } from '../lib/pageLifecycle';

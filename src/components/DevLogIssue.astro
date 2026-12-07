@@ -1,10 +1,10 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import SelectField from './ui/EditorSelectField.astro';
 import TextField from './ui/TextField.astro';
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="log-issue"
   panelKey="log-issue"
   defaultHidden
@@ -92,7 +92,7 @@ import TextField from './ui/TextField.astro';
         </div>
       </div>
     </div>
-  </DevOverlay>
+  </DevPanel>
 
 <div class="dev-log-issue-pick-outline" data-log-pick-outline hidden></div>
 
@@ -259,7 +259,7 @@ import TextField from './ui/TextField.astro';
     };
 
     /**
-     * Covering veils fade only (no rise). Standalone panels use DevOverlay's
+     * Covering veils fade only (no rise). Standalone panels use DevPanel's
      * fade+rise. Keep both paths animated — nothing in this chrome should pop.
      */
     const showVeil = () => {

@@ -211,7 +211,14 @@ async function main() {
     } catch {
       console.log(`No baseline on ${ref}; checking this branch only.`);
     }
-    for (const file of Object.keys({ ...baseline, ...counts })) if (target && (counts[file] ?? 0) > (target[file] ?? 0)) grownFromTarget.push(file);
+    const renamedFrom = new Map(
+      execFileSync('git', ['diff', '--name-status', '-M', ref], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+        .split('\n')
+        .filter((line) => line.startsWith('R'))
+        .map((line) => line.split('\t'))
+        .map(([, from, to]) => [to, from]),
+    );
+    for (const file of Object.keys({ ...baseline, ...counts })) if (target && (counts[file] ?? 0) > (target[renamedFrom.get(file) ?? file] ?? 0)) grownFromTarget.push(file);
   }
   const grown = Object.entries(counts).filter(([file, n]) => n > (baseline[file] ?? 0) || grownFromTarget.includes(file));
   const shrunk = Object.entries(baseline).filter(([file, n]) => (counts[file] ?? 0) !== n);

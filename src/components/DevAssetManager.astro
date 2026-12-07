@@ -1,5 +1,5 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import AssetManagerContent from './ui/AssetManagerContent.astro';
 
 interface Props {
@@ -9,7 +9,7 @@ interface Props {
 const { documentKey = '' } = Astro.props;
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="asset-manager"
   panelKey="asset-manager"
   layout="landscape"
@@ -18,7 +18,7 @@ const { documentKey = '' } = Astro.props;
   defaultHidden
 >
   <AssetManagerContent />
-</DevOverlay>
+</DevPanel>
 
 <script>
   import { onPageLoad, createPageScope } from '../lib/pageLifecycle';
@@ -412,7 +412,7 @@ const { documentKey = '' } = Astro.props;
 
   scope.listen(cancelButton, 'click', () => closePanel(true));
 
-  // DevOverlay's own traffic-light Hide bypasses closePanel() entirely — it
+  // DevPanel's own traffic-light Hide bypasses closePanel() entirely — it
   // sets `overlay.hidden = true` internally and announces itself here, which
   // is the one place a pending pick still needs to be rejected.
   scope.listen(window, 'vcd:dev-edit-close', ((event) => {

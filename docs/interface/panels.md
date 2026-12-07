@@ -4,11 +4,15 @@ Read when building or changing a dev panel. The `design-system-first` skill walk
 
 ## Structure
 
-A floating panel is `DevOverlay` (`src/components/DevOverlay.astro`, rendering `ui/DevOverlayFrame.astro`); an in-flow card is `DevPanel`. Give a `DevOverlay` a `panelKey` whose title comes from `src/lib/devPanelTitles`, put header buttons in `slot="head-actions"`, and put one content root in the default slot, assembled from `Field`, `RangeField`, `TextField`, `TextArea`, `EditorSelectField`, `ToggleRow`, `SegmentedControl`/`ViewportSelector`, `Button`, `Hairline` and `PanelActions`.
+A floating panel is `DevPanel` (`src/components/DevPanel.astro`, rendering `ui/DevPanelFrame.astro`); an in-flow card is `DevCard`. Give a `DevPanel` a `panelKey` whose title comes from `src/lib/devPanelTitles`, put header buttons in `slot="head-actions"`, and put one content root in the default slot, assembled from `Field`, `RangeField`, `TextField`, `TextArea`, `EditorSelectField`, `ToggleRow`, `SegmentedControl`/`ViewportSelector`, `Button`, `Hairline` and `PanelActions`.
+
+A temporary or diagnostic panel (toggles for isolating a bug, a tuning prototype) floats, so it is a `DevPanel` too: its traffic lights work (minimize morphs it to its header and the yellow light turns into the green expand light; the red light hides it). `DevCard` has no header controls and never floats.
+
+When a panel's controls are short (toggles, small fields) and two fit across with room to breathe, lay them in two columns rather than one long stack.
 
 ## The panel owns its inset
 
-- `DevOverlay` pads all four sides with `--dev-panel-pad` (12px), separates head and body with `--dev-panel-gap` plus the head's `--dev-panel-spacing`, and spaces body children with `--dev-panel-content-gap` (16px). `DevPanel` uses the same tokens.
+- `DevPanel` pads all four sides with `--dev-panel-pad` (12px), separates head and body with `--dev-panel-gap` plus the head's `--dev-panel-spacing`, and spaces body children with `--dev-panel-content-gap` (16px). `DevCard` uses the same tokens.
 - Content never sets padding or margin on its root, and never adds bottom padding or margin to its last child. Room an animation needs goes inside the animated element or into the panel component, so the bottom inset always equals the side inset. `scripts/test/dev-chrome-ownership.test.ts` fails otherwise.
 - The bottom row of actions is `PanelActions`, which owns its gap and top spacing.
 - Never re-set `.dev-overlay`, `.dev-overlay__head` or `.dev-overlay__body` padding, gap or radius at a call site; change `devOverlayFrame.css`.

@@ -14,7 +14,8 @@ import ProjectGrid from './ProjectGrid.astro';
 import Button from './ui/Button.astro';
 import SegmentedControl from './ui/SegmentedControl.astro';
 import ViewportSelector from './ui/ViewportSelector.astro';
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
+import DevCard from './ui/DevCard.astro';
 import DevPanelTitle from './ui/DevPanelTitle.astro';
 import Field from './ui/Field.astro';
 import RangeField from './ui/RangeField.astro';
@@ -334,20 +335,28 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                       )}
                       {component.preview === 'ui-dev-panel' && (
                         <div class="component-preview__overlays" style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; align-items: flex-start; gap: 1.5em;">
-                          <DevOverlay title="Panel title" layout="portrait" embedded storageKey="styles-preview-portrait" panelKey="styles-preview-portrait">
+                          <DevPanel title="Panel title" layout="portrait" embedded storageKey="styles-preview-portrait" panelKey="styles-preview-portrait">
                             <p class="preview-note">Body content</p>
                             <p class="preview-note">Body content</p>
                             <p class="preview-note">Body content</p>
                             <p class="preview-note">Body content</p>
                             <p class="preview-note">Body content</p>
-                          </DevOverlay>
-                          <DevOverlay title="Panel title" layout="landscape" embedded storageKey="styles-preview-landscape" panelKey="styles-preview-landscape">
+                          </DevPanel>
+                          <DevPanel title="Panel title" layout="landscape" embedded storageKey="styles-preview-landscape" panelKey="styles-preview-landscape">
                             <p class="preview-note">Body content</p>
                             <p class="preview-note">Body content</p>
                             <p class="preview-note">Body content</p>
                             <p class="preview-note">Body content</p>
                             <p class="preview-note">Body content</p>
-                          </DevOverlay>
+                          </DevPanel>
+                        </div>
+                      )}
+                      {component.preview === 'ui-dev-card' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em;">
+                          <DevCard title="Card title">
+                            <p class="preview-note">Body content</p>
+                            <p class="preview-note">Body content</p>
+                          </DevCard>
                         </div>
                       )}
                       {component.preview === 'ui-dev-panel-title' && (

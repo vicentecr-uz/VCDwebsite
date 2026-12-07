@@ -21,7 +21,7 @@ async function fixture(files) {
 
 test('accepts safe public HTML, JS, CSS, and style primitive examples', async () => {
   const root = await fixture({
-    'index.html': '<main data-dev-example="public">SelectField TextField DevOverlay</main>',
+    'index.html': '<main data-dev-example="public">SelectField TextField DevPanel</main>',
     'styles/page.css': '.field { color: oklch(70% 0.1 220); }',
     'scripts/page.js': 'const label = "data-dev-image-drop is documented text";',
   });

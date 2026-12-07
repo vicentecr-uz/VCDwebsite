@@ -1,10 +1,10 @@
 ---
-import DevOverlay from '../../DevOverlay.astro';
+import DevPanel from '../../DevPanel.astro';
 import Field from '../../ui/Field.astro';
 import Button from '../../ui/Button.astro';
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="caption-shadow"
   panelKey="caption-shadow"
   defaultHidden
@@ -18,7 +18,7 @@ import Button from '../../ui/Button.astro';
     </Field>
     <Button label="Reset" emphasis="ghost" data-shadow-extension-reset />
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   const STORAGE_KEY = 'vcd-caption-shadow-extension-v1';

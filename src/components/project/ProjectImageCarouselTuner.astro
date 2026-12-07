@@ -1,5 +1,5 @@
 ---
-import DevOverlay from '../DevOverlay.astro';
+import DevPanel from '../DevPanel.astro';
 import SegmentedControl from '../ui/SegmentedControl.astro';
 import PanelActions from '../ui/PanelActions.astro';
 import Button from '../ui/Button.astro';
@@ -8,7 +8,7 @@ import SelectField from '../ui/EditorSelectField.astro';
 import ToggleRow from '../ui/ToggleRow.astro';
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="project-image-carousel"
   panelKey="carousel"
   defaultHidden
@@ -119,7 +119,7 @@ import ToggleRow from '../ui/ToggleRow.astro';
 
     <p class="project-carousel-tuner__status" data-carousel-status aria-live="polite"></p>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   import { canConvertCarouselToImage, devEditPendingId } from '../../scripts/devEditTarget';

@@ -1,9 +1,9 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import ColorField from './ui/ColorField.astro';
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="style-color-token"
   panelKey="style-color-token"
   defaultHidden
@@ -22,7 +22,7 @@ import ColorField from './ui/ColorField.astro';
       <button type="button" class="dev-btn dev-btn--filled" data-token-done>Done</button>
     </div>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   type ColorPickerElement = HTMLElement & {
