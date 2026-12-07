@@ -3,7 +3,30 @@ import { currentHomeStage } from './homeStage';
 
 const ENTRANCE_SEEN_KEY = 'vcd:home-entrance-seen';
 
+const CONTROLS = 'a[href], button, input, select, textarea, label, summary, [role="button"], [data-stage-slide], [tabindex]:not([tabindex="-1"])';
+
+const isEntrance = (animation: Animation) => {
+  const { animationName } = animation as CSSAnimation;
+  const target = (animation.effect as KeyframeEffect | null)?.target;
+  return /^home-enter-/.test(animationName ?? '') || (animationName === 'site-fade-in' && Boolean(target?.hasAttribute('data-home-enter')));
+};
+
+const halfway = (animation: Animation) => {
+  if (animation.playState === 'finished') return true;
+  const { localTime, delay = 0, activeDuration } = animation.effect?.getComputedTiming() ?? {};
+  return Number(localTime) >= delay + Number(activeDuration) / 2;
+};
+
+const visible = (control: Element) => {
+  const chain: Element[] = [];
+  for (let element: Element | null = control; element; element = element.parentElement) chain.push(element);
+  const word = control.querySelector('.home-enter-word');
+  if (word) chain.push(word);
+  return chain.every((element) => element.getAnimations().filter(isEntrance).every(halfway));
+};
+
 const claimEntrance = () => {
+  if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload') return true;
   try {
     if (window.sessionStorage.getItem(ENTRANCE_SEEN_KEY) === 'true') return false;
     window.sessionStorage.setItem(ENTRANCE_SEEN_KEY, 'true');
@@ -246,7 +269,9 @@ export function mountHomeMobileProto(root: HTMLElement) {
       return parts.filter((part): part is HTMLSpanElement => part instanceof HTMLSpanElement);
     });
   };
+  let playing = false;
   const settle = () => {
+    playing = false;
     unsplit();
     [...entering, root.querySelector('[data-site-stage]')].forEach((element) => {
       element?.removeAttribute('data-home-enter');
@@ -266,8 +291,9 @@ export function mountHomeMobileProto(root: HTMLElement) {
       if (!fading && document.documentElement.hasAttribute('data-site-masthead-veiled')) return;
       release.disconnect();
       root.removeAttribute('data-home-entrance-hold');
+      playing = true;
       scope.timeout(() => {
-        const running = root.getAnimations({ subtree: true }).filter((animation) => /^home-enter-/.test((animation as CSSAnimation).animationName ?? ''));
+        const running = root.getAnimations({ subtree: true }).filter(isEntrance);
         void Promise.allSettled(running.map((animation) => animation.finished)).then(() => {
           if (root.isConnected) settle();
         });
@@ -280,6 +306,25 @@ export function mountHomeMobileProto(root: HTMLElement) {
       release.disconnect();
       root.removeAttribute('data-home-entrance-hold');
     });
+    let rushing = false;
+    const rush = (from: number) => scope.frame((now) => {
+      if (!playing) return;
+      const running = root.getAnimations({ subtree: true }).filter((animation) => isEntrance(animation) && animation.playState !== 'finished');
+      if (!running.length) return settle();
+      const rate = 1 + 5 * Math.min(1, (now - from) / 600) ** 2;
+      running.forEach((animation) => { animation.playbackRate = rate; });
+      rush(from);
+    });
+    scope.listen(document, 'click', (event: MouseEvent) => {
+      if (!playing) return;
+      const control = event.target instanceof Element ? event.target.closest(CONTROLS) : null;
+      if (control && visible(control)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (rushing) return;
+      rushing = true;
+      rush(performance.now());
+    }, { capture: true });
     entering.forEach((element) => {
       const carousel = element.matches('.home-proto-strip');
       const start = carousel ? next + 520 : next;
