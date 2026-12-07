@@ -225,10 +225,12 @@ export function mountHomeMobileProto(root: HTMLElement) {
   scope.add(() => entering.forEach((element) => element.removeAttribute('data-home-enter')));
   const replay = new MutationObserver(() => {
     if (document.documentElement.hasAttribute('data-site-masthead-veiled')) return;
-    entering.forEach((element) => element.removeAttribute('data-home-enter'));
     window.scrollTo({ top: 0, behavior: 'instant' });
-    void root.offsetHeight;
     enter();
+    entering.flatMap((element) => element.getAnimations()).forEach((animation) => {
+      animation.cancel();
+      animation.play();
+    });
   });
   replay.observe(root, { attributes: true, attributeFilter: ['data-entrance'] });
   scope.add(() => replay.disconnect());
