@@ -221,6 +221,7 @@ html[data-theme='dark'] .home-proto-dots {
   .home-proto-slash {
     position: relative;
     bottom: 0.106em;
+    left: 0.04em;
   }
 
   .home-proto-count[data-shown] {
