@@ -1068,6 +1068,17 @@
         },
         "$value": "{ref.palette.grey.700}"
       },
+      "outline-strong": {
+        "$type": "color",
+        "$extensions": {
+          "modes": {
+            "light": "{ref.palette.grey.700}",
+            "dark": "{ref.palette.grey.400}"
+          }
+        },
+        "$value": "{ref.palette.grey.700}",
+        "$description": "Outline that must stay visible on srf-container-high: one step past it in both modes. Drop Area dashed well."
+      },
       "outline-variant": {
         "$type": "color",
         "$extensions": {
