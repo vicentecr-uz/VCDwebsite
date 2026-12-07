@@ -5,13 +5,17 @@ import { siteIdentity } from '../../lib/siteIdentity';
 interface Props {
   href?: string;
   as?: 'h1' | 'p';
+  editable?: boolean;
 }
 
-const { href, as: NameTag = 'p' } = Astro.props;
+const { href, as: NameTag = 'p', editable = false } = Astro.props;
 const { name, role } = siteIdentity();
+const editAttrs = (field: 'siteTitle' | 'siteRole') => import.meta.env.DEV && editable
+  ? { 'data-dev-text-document': 'header-settings', 'data-dev-text-path': JSON.stringify([field]), 'data-dev-text-kind': 'text' }
+  : {};
 ---
 
 <div class="site-masthead" data-site-masthead>
-  <NameTag class="site-masthead__name">{href ? <a href={href}>{name}</a> : name}</NameTag>
-  {role && <p class="site-masthead__role">{role}</p>}
+  <NameTag class="site-masthead__name" {...(href ? {} : editAttrs('siteTitle'))}>{href ? <a href={href}>{name}</a> : name}</NameTag>
+  {role && <p class="site-masthead__role" {...editAttrs('siteRole')}>{role}</p>}
 </div>
