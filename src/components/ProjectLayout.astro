@@ -80,7 +80,6 @@ const railContext = {
     <div class="site-frame case-study">
       <header class="case-study__bar">
         <WriteupBacklink href="/" label="Index" />
-        <a class="case-study__wordmark" href="/">{siteName}</a>
       </header>
 
       <div class="site-columns case-study__columns">
@@ -126,35 +125,7 @@ const railContext = {
   }
 
   .case-study__bar {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: calc(var(--space-unit) * 2);
     margin-bottom: var(--page-masthead-gap);
-  }
-
-  .case-study__wordmark {
-    position: relative;
-    font-weight: var(--text-body-emphasis-weight);
-    color: var(--sys-color-on-srf-variant);
-    text-decoration: none;
-    transition: color 150ms ease;
-  }
-
-  .case-study__wordmark::before {
-    content: '';
-    position: absolute;
-    inset: -0.625rem -0.5rem;
-  }
-
-  .case-study__wordmark:focus-visible {
-    color: var(--sys-color-on-srf);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .case-study__wordmark:hover {
-      color: var(--sys-color-on-srf);
-    }
   }
 
   .case-study__columns {
