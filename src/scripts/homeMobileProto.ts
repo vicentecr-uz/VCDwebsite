@@ -236,9 +236,18 @@ export function mountHomeMobileProto(root: HTMLElement) {
       return parts.filter((part): part is HTMLSpanElement => part instanceof HTMLSpanElement);
     });
   };
+  const settle = () => {
+    unsplit();
+    [...entering, root.querySelector('[data-site-stage]')].forEach((element) => {
+      element?.removeAttribute('data-home-enter');
+      element?.removeAttribute('data-home-enter-rule');
+    });
+    groups.forEach(({ group }) => group.removeAttribute('data-home-enter-group'));
+  };
   if (document.documentElement.hasAttribute('data-site-masthead-veiled')) {
     let next = 0;
     let settled = 0;
+    let ends = 0;
     root.toggleAttribute('data-home-entrance', true);
     root.toggleAttribute('data-home-entrance-hold', true);
     const overlay = document.getElementById('transition-overlay');
@@ -247,6 +256,12 @@ export function mountHomeMobileProto(root: HTMLElement) {
       if (!fading && document.documentElement.hasAttribute('data-site-masthead-veiled')) return;
       release.disconnect();
       root.removeAttribute('data-home-entrance-hold');
+      scope.timeout(() => {
+        const running = root.getAnimations({ subtree: true }).filter((animation) => /^home-enter-/.test((animation as CSSAnimation).animationName ?? ''));
+        void Promise.allSettled(running.map((animation) => animation.finished)).then(() => {
+          if (root.isConnected) settle();
+        });
+      }, ends);
       if (fading) overlay.getAnimations().forEach((animation) => animation.finish());
     });
     release.observe(document.documentElement, { attributeFilter: ['data-site-masthead-veiled'] });
@@ -270,27 +285,24 @@ export function mountHomeMobileProto(root: HTMLElement) {
       words.push(...mine);
       if (mine.length) finales.set(mine[mine.length - 1], mine);
       settled = Math.max(settled, start + Math.max(0, mine.length - 1) * 55 + 950);
+      ends = Math.max(ends, start + mine.length * 55 + 1720);
       if (!element.matches('[data-home-bio]')) return;
       next = start + Math.max(0, mine.length - 1) * 55 + 774;
     });
     const stage = strip() ? null : root.querySelector<HTMLElement>('[data-site-stage]');
     stage?.style.setProperty('--home-enter-at', `${settled}ms`);
     stage?.setAttribute('data-home-enter', 'stage');
+    if (stage) ends = Math.max(ends, settled + 1720);
     const controller = currentHomeStage();
     if (stage && controller) controller.refresh(controller.activeSlug);
     groups.forEach(({ group, track }) => {
       group.style.setProperty('--home-enter-reveal-at', `${Number.parseFloat(track.style.getPropertyValue('--home-enter-at')) + 600}ms`);
       group.toggleAttribute('data-home-enter-group', true);
+      const reveal = Number.parseFloat(group.style.getPropertyValue('--home-enter-reveal-at'));
+      if (Number.isFinite(reveal)) ends = Math.max(ends, reveal + 1400);
     });
   }
-  scope.add(() => {
-    unsplit();
-    [...entering, root.querySelector('[data-site-stage]')].forEach((element) => {
-      element?.removeAttribute('data-home-enter');
-      element?.removeAttribute('data-home-enter-rule');
-    });
-    groups.forEach(({ group }) => group.removeAttribute('data-home-enter-group'));
-  });
+  scope.add(settle);
 
   const follow = () => {
     frame = 0;
