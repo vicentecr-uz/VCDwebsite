@@ -240,6 +240,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
     let base = 200;
     let slot = 0;
     let settled = 0;
+    root.toggleAttribute('data-home-entrance', true);
     entering.forEach((element) => {
       const start = base + slot++ * 180 + (element.matches('.home-proto-strip') ? 700 : 0);
       element.style.setProperty('--home-enter-at', `${start}ms`);

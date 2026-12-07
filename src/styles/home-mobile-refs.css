@@ -107,6 +107,10 @@ span.home-enter-word {
   text-decoration: inherit;
 }
 
+html[data-site-masthead-veiled] .home-shell[data-variant='split']:not([data-home-entrance]) .home-columns {
+  opacity: 0;
+}
+
 html[data-site-masthead-veiled] .home-shell[data-variant='split'] :is([data-home-enter-group], [data-home-enter], .home-enter-word) {
   animation-play-state: paused;
 }
