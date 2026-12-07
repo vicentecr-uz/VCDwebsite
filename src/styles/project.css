@@ -1472,6 +1472,22 @@ html:not(.is-dev-mode) .dev-crop-stage:not([data-crop-demo] *) {
   pointer-events: none;
 }
 
+:is(.is-dev-mode, [data-crop-demo]) .dev-crop-stage__ghost-hit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(100% / var(--project-content-w, 1));
+  transform: translate(
+    calc(var(--project-content-cx, 0.5) * -100%),
+    calc(var(--project-content-cy, 0.5) * -100%)
+  );
+}
+
+.is-dev-mode:has(.dev-crop-stage.is-visible) main {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 :is(.is-dev-mode, [data-crop-demo]) [data-image-rounded='true'] .dev-crop-stage {
   border-radius: var(--radius-card-smooth);
 }
