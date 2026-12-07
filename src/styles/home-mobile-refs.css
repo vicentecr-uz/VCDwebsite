@@ -218,6 +218,11 @@ html[data-theme='dark'] .home-proto-dots {
     transition: opacity 400ms ease;
   }
 
+  .home-proto-slash {
+    position: relative;
+    bottom: 0.106em;
+  }
+
   .home-proto-count[data-shown] {
     opacity: 1;
     transition-duration: 150ms;

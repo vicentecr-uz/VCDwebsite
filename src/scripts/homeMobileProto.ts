@@ -75,9 +75,11 @@ export function mountHomeMobileProto(root: HTMLElement) {
         : slide.style.removeProperty('--home-flow-raw'));
       track.scrollLeft = loop() ? wrap(left, members.length * pitch()) : left;
       const label = members.length ? `${wrap(Math.round(left / pitch()), members.length) + 1}/${members.length}` : '';
-      if (count && count.textContent !== label) {
-        if (count.textContent) count.toggleAttribute('data-shown', true);
-        count.textContent = label;
+      if (count && count.dataset.count !== label) {
+        if (count.dataset.count) count.toggleAttribute('data-shown', true);
+        count.dataset.count = label;
+        const [current, total] = label.split('/');
+        count.replaceChildren(current ?? '', Object.assign(document.createElement('span'), { className: 'home-proto-slash', textContent: '/' }), total ?? '');
         window.clearTimeout(fade);
         fade = window.setTimeout(() => count.removeAttribute('data-shown'), 1200);
       }
