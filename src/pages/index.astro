@@ -7,7 +7,6 @@ import SiteMasthead from '../components/site/SiteMasthead.astro';
 import ThemeSwitcher from '../components/site/ThemeSwitcher.astro';
 import HomeStage from '../components/home/HomeStage.astro';
 import StageMediaEditor from '../components/home/StageMediaEditor.astro';
-import DevCornerToggles from '../components/home/DevCornerToggles.astro';
 import { homeStageRatioVars, resolveHomeStageRatio, resolveSlideStageRatio } from '../lib/homeStageRatio.mjs';
 import { isPlaceholderCoverSrc } from '../lib/placeholderCover.mjs';
 import { loadPageDocument } from '../lib/projects';
@@ -56,7 +55,6 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
   </div>
   <DevImageDrop documentKey={documentKey} />
   {import.meta.env.DEV && <StageMediaEditor />}
-  {import.meta.env.DEV && <DevCornerToggles />}
 </Layout>
 
 <script>
