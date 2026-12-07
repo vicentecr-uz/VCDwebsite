@@ -123,6 +123,10 @@
   animation-play-state: paused;
 }
 
+:is([data-home-enter-inert], [data-home-enter-inert] *) {
+  cursor: default !important;
+}
+
 span.home-enter-word {
   display: inline-block;
   text-decoration: inherit;
