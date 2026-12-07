@@ -51,7 +51,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   const desktop = window.matchMedia('(min-width: 56em)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const animations = new WeakMap<HTMLElement, Animation[]>();
-  const protoVariant = () => (desktop.matches || root.dataset.variant === 'snap' ? 'pinned' : root.dataset.variant ?? 'pinned');
+  const pinnedStage = () => desktop.matches || root.dataset.variant !== 'split';
 
   const rows = () => [...root.querySelectorAll<HTMLElement>('[data-site-row]')].filter((row) => row.getClientRects().length > 0);
   const slides = () => [...(frame?.querySelectorAll<HTMLElement>('[data-stage-slide]') ?? [])];
@@ -419,7 +419,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   const autoAdvancePaused = () =>
     (!desktop.matches && focusEngaged) || reducedMotion.matches || document.hidden || pinned !== null
-    || pointerInRail || pointerInStage || focusInRail || ['filmstrip', 'reel', 'tabs', 'split', 'gutter', 'feed', 'index'].includes(protoVariant());
+    || pointerInRail || pointerInStage || focusInRail || !pinnedStage();
 
   const restartAutoAdvance = () => {
     window.clearInterval(autoTimer);
@@ -459,7 +459,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   };
 
   const stickyTop = () => sticky?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY;
-  const cushionEnabled = () => Boolean(sticky) && protoVariant() === 'pinned' && !desktop.matches && !reducedMotion.matches;
+  const cushionEnabled = () => Boolean(sticky) && pinnedStage() && !desktop.matches && !reducedMotion.matches;
 
   const cushion = (now: number) => {
     const y = window.scrollY;
@@ -486,8 +486,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   };
 
   const syncEngaged = () => {
-    const variant = protoVariant();
-    const engaged = !desktop.matches && (variant === 'dock' ? window.scrollY > 8 : variant === 'pinned' && stickyTop() <= FOCUS_ENGAGE_PX);
+    const engaged = !desktop.matches && pinnedStage() && stickyTop() <= FOCUS_ENGAGE_PX;
     if (engaged === focusEngaged) return engaged;
     focusEngaged = engaged;
     root.toggleAttribute('data-stage-focus', engaged);
@@ -499,10 +498,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     if (!syncEngaged() || !frame) return;
     const list = rows();
     if (!list.length) return;
-    const first = list[0].getBoundingClientRect();
-    const handoffY = protoVariant() === 'dock'
-      ? Math.min(first.top + first.height / 2 + window.scrollY - 1, frame.getBoundingClientRect().top * 0.5)
-      : frame.getBoundingClientRect().bottom - spring.y + (root.dataset.variant === 'snap' ? 4 : FOCUS_HANDOFF_PX);
+    const handoffY = frame.getBoundingClientRect().bottom - spring.y + FOCUS_HANDOFF_PX;
     const current = list.findIndex((row) => row.dataset.siteRow === activeSlug);
     const focal = list[focalRowIndex(list.map((row) => {
       const rect = row.getBoundingClientRect();
