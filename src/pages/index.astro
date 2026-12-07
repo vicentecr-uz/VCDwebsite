@@ -32,7 +32,7 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
         class="site-columns home-columns listing-main"
         style={homeStageRatioVars(columnRatios).map((entry) => entry.join(':')).join(';')}
       >
-        <SiteMasthead as="h1" />
+        <SiteMasthead as="h1" editable />
         <ThemeSwitcher />
         <main
           id="main-content"
