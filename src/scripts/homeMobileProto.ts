@@ -253,14 +253,19 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const mode = root.dataset.entrance ?? 'words';
     const [step, duration] = ENTRANCES[mode] ?? ENTRANCES.words;
     let end = 0;
-    entering.forEach((element, index) => {
-      const start = 200 + index * step + (element.matches('.home-proto-strip') ? 700 : 0);
+    let base = 200;
+    let slot = 0;
+    entering.forEach((element) => {
+      const start = base + slot++ * step + (element.matches('.home-proto-strip') ? 700 : 0);
       element.style.setProperty('--home-enter-at', `${start}ms`);
       const mine = mode === 'words' && !element.matches('.home-proto-strip') ? splitWords(element) : [];
       element.setAttribute('data-home-enter', mine.length ? 'text' : '');
       mine.forEach((word, order) => word.style.setProperty('--home-enter-at', `${start + order * 55}ms`));
       words.push(...mine);
       end = Math.max(end, start + Math.max(0, mine.length - 1) * 55 + duration);
+      if (!element.matches('[data-home-bio]')) return;
+      base = start + Math.max(0, mine.length - 1) * 55 + duration * 0.75;
+      slot = 0;
     });
     groups.forEach(({ group, track }) => {
       group.style.setProperty('--home-enter-reveal-at', `${Number.parseFloat(track.style.getPropertyValue('--home-enter-at')) + duration}ms`);
