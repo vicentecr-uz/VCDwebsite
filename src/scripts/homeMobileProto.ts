@@ -217,17 +217,24 @@ export function mountHomeMobileProto(root: HTMLElement) {
       .flatMap((list) => [list.querySelector('.site-heading'), ...list.querySelectorAll('[data-site-row]')]),
     root.querySelector('.home-footer'),
   ].filter((element): element is HTMLElement => element instanceof HTMLElement);
-  const enter = () => entering.forEach((element, index) => {
-    element.style.setProperty('--home-enter', String(index));
-    element.toggleAttribute('data-home-enter', true);
-  });
+  const enter = () => {
+    entering.forEach((element, index) => {
+      element.style.setProperty('--home-enter', String(index));
+      element.toggleAttribute('data-home-enter', true);
+    });
+    groups.forEach(({ group, track }) => {
+      group.style.setProperty('--home-enter', track.style.getPropertyValue('--home-enter'));
+      group.toggleAttribute('data-home-enter-group', true);
+    });
+  };
   if (document.documentElement.hasAttribute('data-site-masthead-veiled')) enter();
   scope.add(() => entering.forEach((element) => element.removeAttribute('data-home-enter')));
+  scope.add(() => groups.forEach(({ group }) => group.removeAttribute('data-home-enter-group')));
   const replay = new MutationObserver(() => {
     if (document.documentElement.hasAttribute('data-site-masthead-veiled')) return;
     window.scrollTo({ top: 0, behavior: 'instant' });
     enter();
-    entering.flatMap((element) => element.getAnimations()).forEach((animation) => {
+    [...entering, ...groups.map(({ group }) => group)].flatMap((element) => element.getAnimations()).forEach((animation) => {
       animation.cancel();
       animation.play();
     });
