@@ -298,7 +298,6 @@
     handle.className = 'dev-grid-drag-handle';
     handle.setAttribute(HANDLE_ATTR, '');
     handle.setAttribute('aria-label', `Reorder ${itemLabel(item)}`);
-    handle.title = 'Drag to reorder · Save to persist';
     handle.innerHTML = sizeIcon(moveIcon, 16);
     handle.tabIndex = devModeActive ? 0 : -1;
     item.append(handle);
