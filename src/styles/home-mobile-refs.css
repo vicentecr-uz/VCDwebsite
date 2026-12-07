@@ -191,3 +191,15 @@ html[data-theme='dark'] .home-proto-dots {
     display: none;
   }
 }
+
+.home-columns > .dev-picker-bar {
+  display: none;
+}
+
+@media (max-width: 55.999em) {
+  .home-shell[data-variant='split'] .home-columns > .dev-picker-bar {
+    display: flex;
+    order: 4;
+    margin-top: var(--space-group);
+  }
+}
