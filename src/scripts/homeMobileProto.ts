@@ -26,7 +26,13 @@ const visible = (control: Element) => {
 };
 
 const claimEntrance = () => {
-  if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload') return true;
+  try {
+    const top = window.top as (Window & { vcdHomeReloadClaimed?: boolean }) | null;
+    if (top && !top.vcdHomeReloadClaimed && (top.performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload') {
+      top.vcdHomeReloadClaimed = true;
+      return true;
+    }
+  } catch {}
   try {
     if (window.sessionStorage.getItem(ENTRANCE_SEEN_KEY) === 'true') return false;
     window.sessionStorage.setItem(ENTRANCE_SEEN_KEY, 'true');
