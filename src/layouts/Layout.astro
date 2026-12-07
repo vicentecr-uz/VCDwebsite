@@ -197,6 +197,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
     </style>
     <noscript set:html={'<style>#transition-overlay { animation: transition-overlay-reveal 0.5s cubic-bezier(0.55, 0.055, 0.675, 0.19) 5s forwards; }</style>'}></noscript>
     <script is:inline>document.documentElement.setAttribute('data-site-masthead-veiled', '');</script>
+    <script is:inline>try { const top = window.top; if (!top.vcdTabEntry) { let fresh = true; try { fresh = sessionStorage.getItem('vcd:tab-seen') !== 'true'; sessionStorage.setItem('vcd:tab-seen', 'true'); } catch {} top.vcdTabEntry = { document, path: location.pathname, fresh }; } } catch {}</script>
     <ThemeFollower />
     {showDevTools && (
       <script is:inline>
