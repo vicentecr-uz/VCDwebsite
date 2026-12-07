@@ -73,7 +73,7 @@ const commands = contextual ? [
     const visible = () => items.filter((item) => !item.hidden);
     const highlight = (index: number, scroll = true) => {
       const shown = visible();
-      active = shown.length ? (index + shown.length) % shown.length : 0;
+      active = index < 0 || !shown.length ? -1 : index % shown.length;
       items.forEach((item) => item.setAttribute('aria-selected', String(item === shown[active])));
       if (shown[active]) {
         input.setAttribute('aria-activedescendant', shown[active].id);
@@ -91,7 +91,7 @@ const commands = contextual ? [
         if (!item.hidden) group = item.dataset.group!;
       }
       empty.hidden = visible().length > 0;
-      highlight(0, false);
+      highlight(contextual && !input.value ? -1 : 0, false);
     };
     const run = (item?: HTMLElement) => {
       if (!item) return;
@@ -109,7 +109,7 @@ const commands = contextual ? [
     scope.listen(input, 'input', filter);
     scope.listen(input, 'keydown', (event) => {
       if (event.key === 'ArrowDown') { event.preventDefault(); highlight(active + 1); }
-      if (event.key === 'ArrowUp') { event.preventDefault(); highlight(active - 1); }
+      if (event.key === 'ArrowUp') { event.preventDefault(); highlight((active < 1 ? visible().length : active) - 1); }
       if (event.key === 'Enter') { event.preventDefault(); run(visible()[active]); }
       if (event.key === 'Escape') {
         if (contextual) {
@@ -127,6 +127,7 @@ const commands = contextual ? [
       const item = (event.target as Element).closest<HTMLElement>('[role="option"]');
       if (item && item.getAttribute('aria-selected') !== 'true') highlight(visible().indexOf(item), false);
     });
+    scope.listen(list, 'pointerleave', () => { if (contextual) highlight(-1, false); });
     scope.listen(list, 'click', (event) => {
       run((event.target as Element).closest<HTMLElement>('[role="option"]') ?? undefined);
       if (!contextual) input.focus();
