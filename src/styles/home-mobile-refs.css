@@ -330,12 +330,11 @@ html[data-theme='dark'] .home-proto-dots {
   }
 
   .home-shell[data-variant='split'] .home-proto-group[data-home-enter-group] {
-    animation: home-enter-reveal 2200ms cubic-bezier(0.45, 0, 0.25, 1) var(--home-enter-reveal-at) both;
+    animation: home-enter-reveal 1400ms cubic-bezier(0.4, 0, 0.2, 1) var(--home-enter-reveal-at) both;
   }
 
   .home-shell[data-variant='split'][data-effect='flow'] .home-proto-group[data-home-enter-group] .home-stage__slide > .home-stage__media {
-    --home-flow-wipe: calc((1 - (1 - var(--home-flow-reveal)) * min(1, abs(var(--home-flow-raw)))) * 160%);
-    mask-image: linear-gradient(to bottom, #000 calc(var(--home-flow-wipe) - 60%), transparent var(--home-flow-wipe));
+    opacity: calc((1 - var(--home-flow-gone)) * (1 - (1 - var(--home-flow-reveal)) * min(1, abs(var(--home-flow-raw)))));
   }
 
   html[data-site-masthead-veiled] .home-shell[data-variant='split'] :is([data-home-enter-group], [data-home-enter], .home-enter-word) {
