@@ -225,25 +225,36 @@ export function mountHomeMobileProto(root: HTMLElement) {
     unveil: [180, 1800],
     slide: [160, 2000],
   };
-  let words: HTMLElement[] = [];
+  let words: (HTMLElement | SVGElement)[] = [];
   let settled = 0;
   const unsplit = () => {
-    words.forEach((word) => word.replaceWith(word.textContent ?? ''));
+    words.forEach((word) => {
+      if (word instanceof SVGElement) {
+        word.classList.remove('home-enter-word');
+        word.style.removeProperty('--home-enter-at');
+      } else word.replaceWith(word.textContent ?? '');
+    });
     words = [];
     entering.forEach((element) => element.normalize());
   };
   const splitWords = (element: HTMLElement) => {
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
-      acceptNode: (node) => node.textContent?.trim() && node.parentElement?.checkVisibility() && !node.parentElement.closest('.home-proto-count')
-        ? NodeFilter.FILTER_ACCEPT
-        : NodeFilter.FILTER_REJECT,
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+      acceptNode: (node) => {
+        if (node instanceof SVGSVGElement) return node.checkVisibility() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        if (node instanceof Element) return node.closest('.home-proto-count') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+        return node.textContent?.trim() && node.parentElement?.checkVisibility() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      },
     });
-    const nodes: Text[] = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
-    return nodes.flatMap((node) => {
+    const nodes: Node[] = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    return nodes.flatMap((node): (HTMLElement | SVGElement)[] => {
+      if (node instanceof SVGSVGElement) {
+        node.classList.add('home-enter-word');
+        return [node];
+      }
       const parts = (node.textContent ?? '').split(/(\s+)/).filter(Boolean)
         .map((part) => (/^\s+$/.test(part) ? document.createTextNode(part) : Object.assign(document.createElement('span'), { className: 'home-enter-word', textContent: part })));
-      node.replaceWith(...parts);
+      (node as Text).replaceWith(...parts);
       return parts.filter((part): part is HTMLSpanElement => part instanceof HTMLSpanElement);
     });
   };
