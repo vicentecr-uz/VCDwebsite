@@ -44,7 +44,8 @@ test('production visible diagnostic is limited to loopback hosts and the veil', 
 
 test('cold loads cover with an inline veil before bundled CSS', () => {
   const critical = criticalStyle;
-  assert.match(critical, /#transition-overlay\s*\{[^}]*position:\s*fixed/);
+  assert.match(critical, /html\s*\{\s*position:\s*relative/);
+  assert.match(critical, /#transition-overlay\s*\{[^}]*position:\s*absolute;\s*inset:\s*0/);
   assert.match(critical, /#transition-overlay\s*\{[^}]*opacity:\s*1/);
   assert.match(layout, /<a href="#main-content"[\s\S]*?<div id="transition-overlay" data-loading="true">/);
 });
