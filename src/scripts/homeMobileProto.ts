@@ -1,6 +1,16 @@
 import { createPageScope } from '../lib/pageLifecycle';
 import { currentHomeStage } from './homeStage';
 
+const ENTRANCE_SEEN_KEY = 'vcd:home-entrance-seen';
+
+const claimEntrance = () => {
+  try {
+    if (window.sessionStorage.getItem(ENTRANCE_SEEN_KEY) === 'true') return false;
+    window.sessionStorage.setItem(ENTRANCE_SEEN_KEY, 'true');
+  } catch {}
+  return true;
+};
+
 export function mountHomeMobileProto(root: HTMLElement) {
   const scope = createPageScope();
   const stack = root.querySelector<HTMLElement>('.home-stage__stack');
@@ -244,7 +254,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
     });
     groups.forEach(({ group }) => group.removeAttribute('data-home-enter-group'));
   };
-  if (document.documentElement.hasAttribute('data-site-masthead-veiled')) {
+  if (document.documentElement.hasAttribute('data-site-masthead-veiled') && claimEntrance()) {
     let next = 0;
     let settled = 0;
     let ends = 0;

@@ -128,7 +128,7 @@ span.home-enter-word {
   text-decoration: inherit;
 }
 
-html[data-site-masthead-veiled] .home-shell[data-variant='split']:not([data-home-entrance]) .home-columns {
+html[data-site-masthead-veiled] .home-shell[data-variant='split'][data-page-reveal-ready='false']:not([data-home-entrance]) .home-columns {
   opacity: 0;
 }
 
