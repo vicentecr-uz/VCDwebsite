@@ -578,6 +578,7 @@
    unlayered copy here would outrank every cascade layer, such as Sabi's. */
 
 html {
+  position: relative;
   font-family: var(--font-sans);
   background-color: var(--sys-color-srf);
   color: var(--sys-color-on-srf);
@@ -713,7 +714,7 @@ a {
 /* The JavaScript controller owns the normal reveal. A no-JavaScript safety
    animation is emitted next to the critical inline stylesheet in Layout.astro. */
 #transition-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
   background-color: var(--sys-color-srf);
   z-index: 100;
