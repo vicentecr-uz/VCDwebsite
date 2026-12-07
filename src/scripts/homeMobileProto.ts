@@ -254,7 +254,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
     const [step, duration] = ENTRANCES[mode] ?? ENTRANCES.words;
     let end = 0;
     entering.forEach((element, index) => {
-      const start = 200 + index * step;
+      const start = 200 + index * step + (element.matches('.home-proto-strip') ? 700 : 0);
       element.style.setProperty('--home-enter-at', `${start}ms`);
       const mine = mode === 'words' && !element.matches('.home-proto-strip') ? splitWords(element) : [];
       element.setAttribute('data-home-enter', mine.length ? 'text' : '');
@@ -262,8 +262,10 @@ export function mountHomeMobileProto(root: HTMLElement) {
       words.push(...mine);
       end = Math.max(end, start + Math.max(0, mine.length - 1) * 55 + duration);
     });
-    root.style.setProperty('--home-enter-end', `${end}ms`);
-    groups.forEach(({ group }) => group.toggleAttribute('data-home-enter-group', true));
+    groups.forEach(({ group, track }) => {
+      group.style.setProperty('--home-enter-reveal-at', `${Number.parseFloat(track.style.getPropertyValue('--home-enter-at')) + duration}ms`);
+      group.toggleAttribute('data-home-enter-group', true);
+    });
     settled = window.setTimeout(unsplit, end + 2600);
   };
   if (document.documentElement.hasAttribute('data-site-masthead-veiled')) enter();
