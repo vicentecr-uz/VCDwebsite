@@ -82,8 +82,7 @@
 
   .dev-section-drag-handle {
     position: absolute;
-    /* Track the media box, not the full-width section — see syncDragHandleAnchor. */
-    top: var(--dev-section-anchor-y, 50%);
+    top: var(--dev-section-handle-y, var(--dev-section-anchor-y, 50%));
     left: var(--dev-section-inset, 0px);
     z-index: 80;
     display: flex;
