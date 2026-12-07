@@ -1,6 +1,6 @@
 ---
 import Button from '../ui/Button.astro';
-import DevPanel from '../ui/DevPanel.astro';
+import DevCard from '../ui/DevCard.astro';
 import SegmentedControl from '../ui/SegmentedControl.astro';
 import undoIcon from 'lucide-static/icons/undo-2.svg?raw';
 import { sizeIcon } from '../../lib/icons';
@@ -11,7 +11,7 @@ const ratios = ['Original', '3:2', '1:1', '16:9'];
 ---
 
 <div class="proto-panel inherited" data-inherited>
-  <DevPanel title="Image" titleTag="h1" showLights={false}>
+  <DevCard title="Image" titleTag="h1">
     <SegmentedControl label="Viewport" data-viewports>
       {viewports.map(([value, label], index) => (
         <Button emphasis="ghost" width="fill" label={label} data-value={value} selected={index === 0}>{label}<span class="inherited__dot" data-dot aria-hidden="true"></span></Button>
@@ -41,7 +41,7 @@ const ratios = ['Original', '3:2', '1:1', '16:9'];
         <input class="proto-slider" type="range" min="40" max="100" step="5" aria-labelledby="inherited-height-label" data-height />
       </div>
     </div>
-  </DevPanel>
+  </DevCard>
   <div class="demo-controls"><Button label="Reset" data-reset-all /></div>
 </div>
 

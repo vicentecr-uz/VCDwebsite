@@ -1,5 +1,5 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import eyeIcon from 'lucide-static/icons/eye.svg?raw';
 import eyeOffIcon from 'lucide-static/icons/eye-off.svg?raw';
 import ellipsisIcon from 'lucide-static/icons/ellipsis.svg?raw';
@@ -12,7 +12,7 @@ const eyeOffIconSvg = sizeIcon(eyeOffIcon, 16);
 const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="gallery-pages"
   panelKey="gallery-pages"
   layout="landscape"
@@ -40,7 +40,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
     <div class="dev-gallery-pages__grid" data-gallery-grid></div>
     <ul class="dev-gallery-pages__list" data-gallery-list aria-label="Pages" hidden></ul>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   import { onPageLoad, createPageScope } from '../lib/pageLifecycle';

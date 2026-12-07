@@ -234,8 +234,8 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
      sets the progress values from how much is hidden above and below, so each edge fades in only
      when there is more to scroll. Replace with Sabi once it supports multi-line text. */
   .code-block :global(.astro-code[data-code-scroll]) {
-    /* Each fade reaches 0 one DevPanel inset (--dev-panel-pad) inside its edge, the same margin a
-       DevPanel keeps between its edge and its clipped contents; the grabber centres in the bottom band. */
+    /* Each fade reaches 0 one DevCard inset (--dev-panel-pad) inside its edge, the same margin a
+       DevCard keeps between its edge and its clipped contents; the grabber centres in the bottom band. */
     --code-fade-solid: var(--dev-panel-pad);
     --_t0: calc(var(--code-fade-solid) * var(--code-fade-top, 0));
     --_ts: calc((var(--code-fade-size, 2.5em) - var(--code-fade-solid)) * var(--code-fade-top, 0));

@@ -1,5 +1,5 @@
 ---
-import DevOverlay from '../DevOverlay.astro';
+import DevPanel from '../DevPanel.astro';
 import ViewportSelector from '../ui/ViewportSelector.astro';
 import SelectField from '../ui/EditorSelectField.astro';
 import ToggleRow from '../ui/ToggleRow.astro';
@@ -7,7 +7,7 @@ import PanelActions from '../ui/PanelActions.astro';
 import Button from '../ui/Button.astro';
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="project-image-grid"
   panelKey="grid"
   defaultHidden
@@ -111,7 +111,7 @@ import Button from '../ui/Button.astro';
 
     <p class="project-grid-tuner__status" data-grid-status aria-live="polite"></p>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   import { devEditPendingId } from '../../scripts/devEditTarget';

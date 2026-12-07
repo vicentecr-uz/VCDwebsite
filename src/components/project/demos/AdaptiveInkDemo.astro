@@ -1,11 +1,11 @@
 ---
 import Field from '../../ui/Field.astro';
 import Button from '../../ui/Button.astro';
-import DevPanel from '../../ui/DevPanel.astro';
+import DevCard from '../../ui/DevCard.astro';
 ---
 
 <vcd-adaptive-ink-demo>
-  <DevPanel title="Adaptive ink" titleTag="h1" showLights={false} class="adaptive-ink-demo">
+  <DevCard title="Adaptive ink" titleTag="h1" class="adaptive-ink-demo">
     <div class="adaptive-ink-demo__cover" data-adaptive-cover>
       <img src="/demo-fixtures/studio.svg" width="1200" height="800" alt="" data-adaptive-image />
       <Button label="Aa" aria-label="Move label" data-adaptive-label />
@@ -14,7 +14,7 @@ import DevPanel from '../../ui/DevPanel.astro';
       <input type="range" min="0" max="100" step="1" value="25" aria-label="Position" data-adaptive-position />
     </Field>
     <div class="adaptive-ink-demo__status" aria-live="polite" data-adaptive-status>Light</div>
-  </DevPanel>
+  </DevCard>
   <div class="demo-controls"><Button label="Reset" type="button" data-adaptive-reset /></div>
 </vcd-adaptive-ink-demo>
 

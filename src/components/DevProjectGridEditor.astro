@@ -1,6 +1,6 @@
 ---
 /** Singleton dev dialogs + handlers for Home / Play project grids. */
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import Button from './ui/Button.astro';
 import PanelActions from './ui/PanelActions.astro';
 import SelectField from './ui/EditorSelectField.astro';
@@ -44,7 +44,7 @@ const pageTypeOptions = [
 const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: key, label }));
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="project-settings"
   panelKey="project-settings"
   defaultHidden
@@ -105,7 +105,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
 
     <p class="dev-project-settings__status" data-ps-status-line aria-live="polite"></p>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   // Measurement lives in coverLuminance.ts so authoring and runtime sampling

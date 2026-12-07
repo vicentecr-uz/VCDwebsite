@@ -1,5 +1,5 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import Field from './ui/Field.astro';
 import ViewportSelector from './ui/ViewportSelector.astro';
 import Button from './ui/Button.astro';
@@ -7,7 +7,7 @@ import PanelActions from './ui/PanelActions.astro';
 import awardBlockSize from '../lib/awardBlockSize.json';
 ---
 
-<DevOverlay storageKey="award-block-size" panelKey="award-block-size" defaultHidden>
+<DevPanel storageKey="award-block-size" panelKey="award-block-size" defaultHidden>
   <div data-award-block-size-panel data-defaults={JSON.stringify(awardBlockSize)}>
     <ViewportSelector dataAttr="data-award-block-viewport" />
     <Field label="Height" labelFor="award-block-height">
@@ -20,7 +20,7 @@ import awardBlockSize from '../lib/awardBlockSize.json';
     </PanelActions>
     <p class="award-block-size__status" data-award-block-size-status aria-live="polite"></p>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <style>
   [data-award-block-size-panel] { display: grid; gap: var(--space-unit); }

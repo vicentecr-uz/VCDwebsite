@@ -8,7 +8,7 @@ Details live in `docs/interface/`; this records the decisions the guard tests en
 
 **Components own their spacing.** Components in `src/components/ui/` own their padding, gap and radius, as Menu does; a call site composes them and never re-sets those values or re-points their spacing tokens. Change the component so every instance moves together. Overrides that predate the rule sit in the test's `BASELINE`, which may only shrink.
 
-**A panel owns its inset.** A DevOverlay panel applies `--dev-panel-pad` on all four sides; content it wraps must not add its own padding or margin, or the bottom inset drifts from the sides. Room an animation needs belongs inside the animated element or the panel component.
+**A panel owns its inset.** A DevPanel applies `--dev-panel-pad` on all four sides; content it wraps must not add its own padding or margin, or the bottom inset drifts from the sides. Room an animation needs belongs inside the animated element or the panel component.
 
 **Floating layers use the top layer.** Every `.project-block` is a stacking context (`isolation: isolate`) and the containing block for `position: fixed` (`container-type: inline-size`), so a menu, listbox or tooltip inside one paints under the next block whatever its z-index. Floating layers open as native popovers. Menus and listboxes are built from the Menu component, which owns their padding, gap, radius and separators.
 

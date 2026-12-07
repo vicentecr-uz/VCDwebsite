@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 
-const component = readFileSync(new URL('../../src/components/DevOverlay.astro', import.meta.url), 'utf8');
+const component = readFileSync(new URL('../../src/components/DevPanel.astro', import.meta.url), 'utf8');
 const start = component.indexOf('    const clamp =');
 const end = component.indexOf('    const GAP = 8;', start);
 const positionSource = component.slice(start, end);

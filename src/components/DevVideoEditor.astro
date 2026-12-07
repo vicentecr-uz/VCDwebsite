@@ -1,5 +1,5 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import ViewportSelector from './ui/ViewportSelector.astro';
 import SelectField from './ui/EditorSelectField.astro';
 import SegmentedControl from './ui/SegmentedControl.astro';
@@ -11,7 +11,7 @@ import volume2Icon from 'lucide-static/icons/volume-2.svg?raw';
 import volumeXIcon from 'lucide-static/icons/volume-x.svg?raw';
 ---
 
-<DevOverlay storageKey="video" panelKey="video" defaultHidden>
+<DevPanel storageKey="video" panelKey="video" defaultHidden>
   <div class="dev-video-editor" data-dev-video-editor>
     <ViewportSelector dataAttr="data-video-viewport" />
     <div class="dev-video-editor__settings">
@@ -55,7 +55,7 @@ import volumeXIcon from 'lucide-static/icons/volume-x.svg?raw';
     </PanelActions>
     <p class="dev-video-editor__status" data-video-status aria-live="polite"></p>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <style>
   .dev-video-editor { display: grid; gap: var(--space-unit); }

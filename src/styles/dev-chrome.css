@@ -927,30 +927,6 @@
   color: var(--sys-color-on-srf-variant);
 }
 
-.dev-panel__lights {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-
-.dev-panel__light {
-  width: 15px;
-  height: 15px;
-  border-radius: 8px;
-  background: var(--comp-traffic-light-rest);
-}
-
-/* Decorative here (this is the /styles specimen, not the live draggable
-   DevOverlay), but should still preview the same hover colours. */
-.dev-panel__lights:hover .dev-panel__light:first-child {
-  background: var(--comp-traffic-light-minimize-hover);
-}
-
-.dev-panel__lights:hover .dev-panel__light:last-child {
-  background: var(--comp-traffic-light-hide-hover);
-}
-
 .dev-panel__body {
   display: flex;
   flex-direction: column;
@@ -1045,7 +1021,6 @@
 .dev-drop__well[hidden],
 .dev-panel[hidden],
 .dev-panel__header[hidden],
-.dev-panel__lights[hidden],
 .dev-panel__body[hidden] {
   display: none;
 }

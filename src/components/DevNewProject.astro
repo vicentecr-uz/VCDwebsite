@@ -1,12 +1,12 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import TextField from './ui/TextField.astro';
 import SegmentedControl from './ui/SegmentedControl.astro';
 import PanelActions from './ui/PanelActions.astro';
 import Button from './ui/Button.astro';
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="new-project"
   panelKey="new-project"
   defaultHidden
@@ -41,7 +41,7 @@ import Button from './ui/Button.astro';
       <Button type="button" emphasis="filled" label="Create" data-np-create disabled />
     </PanelActions>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   import { onPageLoad, createPageScope } from '../lib/pageLifecycle';
