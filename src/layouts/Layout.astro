@@ -411,7 +411,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
         });
         const imageReady = introLayoutReady.then(() => {
           if (overlay.dataset.vcdInitialReveal !== 'running') return;
-          const images = Array.from(document.querySelectorAll('img')).filter(visible);
+          const images = Array.from(document.querySelectorAll('img')).filter((image) => !image.closest('[data-page-reveal-defer]') && visible(image));
           const readinessRoots = Array.from(document.querySelectorAll('[data-page-reveal-ready]')).filter(visible);
           images.forEach((image) => { image.loading = 'eager'; });
           return Promise.all([

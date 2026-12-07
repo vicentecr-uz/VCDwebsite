@@ -119,7 +119,7 @@
     home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-rule-at) + 120ms) backwards;
 }
 
-html[data-site-masthead-veiled] .home-shell[data-variant='split'] [data-home-enter-rule]::after {
+.home-shell[data-variant='split'][data-home-entrance-hold] [data-home-enter-rule]::after {
   animation-play-state: paused;
 }
 
@@ -132,7 +132,7 @@ html[data-site-masthead-veiled] .home-shell[data-variant='split']:not([data-home
   opacity: 0;
 }
 
-html[data-site-masthead-veiled] .home-shell[data-variant='split'] :is([data-home-enter-group], [data-home-enter], .home-enter-word) {
+.home-shell[data-variant='split'][data-home-entrance-hold] :is([data-home-enter-group], [data-home-enter], .home-enter-word) {
   animation-play-state: paused;
 }
 

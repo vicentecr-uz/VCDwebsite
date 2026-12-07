@@ -63,7 +63,7 @@ const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
 const initial = slides.find((slide) => slide.cover) ?? slides[0];
 ---
 
-<div class="home-stage" data-home-stage>
+<div class="home-stage" data-home-stage data-page-reveal-defer>
   <div class:list={['home-stage__frame', import.meta.env.DEV && 'dev-block-edit-target']} data-site-stage>
     <div class="home-stage__stack" aria-hidden="true">
       {slides.map((slide) => (

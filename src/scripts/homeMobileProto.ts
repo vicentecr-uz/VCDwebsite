@@ -237,10 +237,24 @@ export function mountHomeMobileProto(root: HTMLElement) {
     });
   };
   if (document.documentElement.hasAttribute('data-site-masthead-veiled')) {
-    let base = 200;
+    let base = 0;
     let slot = 0;
     let settled = 0;
     root.toggleAttribute('data-home-entrance', true);
+    root.toggleAttribute('data-home-entrance-hold', true);
+    const overlay = document.getElementById('transition-overlay');
+    const release = new MutationObserver(() => {
+      const fading = overlay?.dataset.vcdInitialReveal === 'running' && !overlay.hasAttribute('data-loading');
+      if (!fading && document.documentElement.hasAttribute('data-site-masthead-veiled')) return;
+      release.disconnect();
+      root.removeAttribute('data-home-entrance-hold');
+    });
+    release.observe(document.documentElement, { attributeFilter: ['data-site-masthead-veiled'] });
+    if (overlay) release.observe(overlay, { attributeFilter: ['data-loading'] });
+    scope.add(() => {
+      release.disconnect();
+      root.removeAttribute('data-home-entrance-hold');
+    });
     entering.forEach((element) => {
       const start = base + slot++ * 180 + (element.matches('.home-proto-strip') ? 700 : 0);
       element.style.setProperty('--home-enter-at', `${start}ms`);
