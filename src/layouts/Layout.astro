@@ -163,8 +163,9 @@ const initialThemeColor = resolveToken('sys.color.srf');
     <meta name="description" content={description} />
     <style is:inline>
       html, body { background: #ffffff; }
+      html { position: relative; }
       #transition-overlay {
-        position: fixed;
+        position: absolute;
         inset: 0;
         background: #ffffff;
         z-index: 100;
@@ -172,10 +173,10 @@ const initialThemeColor = resolveToken('sys.color.srf');
         opacity: 1;
       }
       #transition-overlay > [role='status'] {
-        position: absolute;
-        inset: 0;
-        display: grid;
-        place-items: center;
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        translate: -50% -50%;
         opacity: 1;
         visibility: hidden;
         transition: opacity 150ms ease;
