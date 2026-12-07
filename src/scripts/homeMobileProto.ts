@@ -279,7 +279,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       slot = 0;
     });
     groups.forEach(({ group, track }) => {
-      group.style.setProperty('--home-enter-reveal-at', `${Number.parseFloat(track.style.getPropertyValue('--home-enter-at')) + duration * 0.5}ms`);
+      group.style.setProperty('--home-enter-reveal-at', `${Number.parseFloat(track.style.getPropertyValue('--home-enter-at')) + 600}ms`);
       group.toggleAttribute('data-home-enter-group', true);
     });
     settled = window.setTimeout(unsplit, end + 2600);
