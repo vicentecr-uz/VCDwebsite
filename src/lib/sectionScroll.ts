@@ -69,12 +69,28 @@ export function sectionScrollTop({ top, height }: { top: number; height: number 
 
 export const sectionScrollDuration = (distance: number) => Math.min(900, Math.max(480, Math.abs(distance) * 0.55));
 
-export function scrollToEditorBlock(block: HTMLElement, signal: AbortSignal) {
-  const reveal = new CustomEvent('vcd:section-history-reveal', { cancelable: true, detail: { block } });
+export function revealScrollTop(block: HTMLElement) {
+  const root = document.documentElement;
+  const token = getComputedStyle(root).getPropertyValue('--space-group').trim();
+  const margin = (parseFloat(token) * (token.endsWith('rem') ? parseFloat(getComputedStyle(root).fontSize) : 1)) || 64;
+  const edge = Math.max(0, document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0);
+  const rect = block.getBoundingClientRect();
+  const viewport = window.innerHeight;
+  if (rect.top >= edge && rect.bottom <= viewport) return window.scrollY;
+  const delta = rect.top < edge || rect.height > viewport - edge - margin * 2
+    ? rect.top - edge - margin
+    : rect.bottom - viewport + margin;
+  return Math.min(Math.max(window.scrollY + delta, 0), Math.max(root.scrollHeight - viewport, 0));
+}
+
+export function scrollToEditorBlock(block: HTMLElement, signal: AbortSignal, mode: 'section' | 'reveal' = 'section') {
+  const reveal = new CustomEvent('vcd:section-history-reveal', { cancelable: true, detail: { block, reveal: mode === 'reveal' } });
   if (!window.dispatchEvent(reveal)) return;
 
   const start = window.scrollY;
-  const top = sectionScrollTop(block.getBoundingClientRect(), start, window.innerHeight, document.documentElement.scrollHeight);
+  const top = mode === 'reveal'
+    ? revealScrollTop(block)
+    : sectionScrollTop(block.getBoundingClientRect(), start, window.innerHeight, document.documentElement.scrollHeight);
   const distance = top - start;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(distance) < 2) {
     window.scrollTo(0, top);
