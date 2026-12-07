@@ -415,13 +415,9 @@ const blockStyle = [
       <div
         class="project-image-carousel__dot-window"
         data-carousel-dot-window
-        style={`--project-carousel-dot-count:${dotGeometry.span}`}
+        style={`--project-carousel-dot-count:${dotGeometry.span};--project-carousel-dot-offset:${dotGeometry.first}`}
       >
-        <div
-          class="project-image-carousel__dot-strip"
-          data-carousel-dot-strip
-          style={`--project-carousel-dot-offset:${dotGeometry.first}`}
-        >
+        <div class="project-image-carousel__dot-strip" data-carousel-dot-strip>
           {orderedEntries.map((entry) => {
             const parked = !visibleIds.includes(entry.id);
             const displayIndex = visibleIds.indexOf(entry.id);
