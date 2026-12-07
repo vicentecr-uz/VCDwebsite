@@ -275,7 +275,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       words.push(...mine);
       end = Math.max(end, start + Math.max(0, mine.length - 1) * 55 + duration);
       if (!element.matches('[data-home-bio]')) return;
-      base = start + Math.max(0, mine.length - 1) * 55 + duration * 0.75;
+      base = start + Math.max(0, mine.length - 1) * 55 + duration * 0.45;
       slot = 0;
     });
     groups.forEach(({ group, track }) => {
