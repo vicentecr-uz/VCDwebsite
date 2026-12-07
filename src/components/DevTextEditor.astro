@@ -2075,6 +2075,8 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
           type: entry.type,
           spacing: entry.spacing,
         };
+        const afterId = entry.index > 0 ? findSectionRootByIndex(entry.index - 1, entry.documentKey)?.dataset.devContentId : undefined;
+        if (afterId) body.after = { sectionId: afterId };
         if (entry.restoreToken) {
           body.action = 'restore';
           body.restoreToken = entry.restoreToken;

@@ -1841,6 +1841,14 @@ export function contentSectionDevWriter() {
             send(400, { error: 'Stable targets cannot be used for section placement.' });
             return;
           }
+          if (body.after !== undefined && (action === 'insert' || action === 'restore' || action === 'duplicate')) {
+            try {
+              index = resolveContentTarget(data, ['sections', 0], body.after)[1] + 1;
+            } catch (error) {
+              send(400, { error: error instanceof Error ? error.message : 'The block before this one no longer exists.' });
+              return;
+            }
+          }
           if (body.target !== undefined && stableSectionActions.has(action)) {
             try {
               index = resolveContentTarget(data, ['sections', index], body.target)[1];
