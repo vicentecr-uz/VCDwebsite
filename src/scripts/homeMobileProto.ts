@@ -237,8 +237,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
     });
   };
   if (document.documentElement.hasAttribute('data-site-masthead-veiled')) {
-    let base = 0;
-    let slot = 0;
+    let next = 0;
     let settled = 0;
     root.toggleAttribute('data-home-entrance', true);
     root.toggleAttribute('data-home-entrance-hold', true);
@@ -257,9 +256,11 @@ export function mountHomeMobileProto(root: HTMLElement) {
       root.removeAttribute('data-home-entrance-hold');
     });
     entering.forEach((element) => {
-      const start = base + slot++ * 180 + (element.matches('.home-proto-strip') ? 700 : 0);
+      const carousel = element.matches('.home-proto-strip');
+      const start = carousel ? next + 520 : next;
+      next = start + (carousel ? 780 : 180);
       element.style.setProperty('--home-enter-at', `${start}ms`);
-      const mine = element.matches('.home-proto-strip') ? [] : splitWords(element);
+      const mine = carousel ? [] : splitWords(element);
       element.setAttribute('data-home-enter', mine.length ? 'text' : '');
       mine.forEach((word, order) => word.style.setProperty('--home-enter-at', `${start + order * 55}ms`));
       if (mine.length && Number.parseFloat(getComputedStyle(element).borderBottomWidth) > 0) {
@@ -270,8 +271,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       if (mine.length) finales.set(mine[mine.length - 1], mine);
       settled = Math.max(settled, start + Math.max(0, mine.length - 1) * 55 + 950);
       if (!element.matches('[data-home-bio]')) return;
-      base = start + Math.max(0, mine.length - 1) * 55 + 774;
-      slot = 0;
+      next = start + Math.max(0, mine.length - 1) * 55 + 774;
     });
     const stage = strip() ? null : root.querySelector<HTMLElement>('[data-site-stage]');
     stage?.style.setProperty('--home-enter-at', `${settled}ms`);
