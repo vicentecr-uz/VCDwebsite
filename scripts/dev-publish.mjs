@@ -49,6 +49,7 @@ const RENDERING_PATHS = [
   'src/components/site/',
   'src/scripts/homeBio.ts',
   'src/scripts/homeStage.ts',
+  'src/scripts/homeMobileProto.ts',
   'src/lib/siteIndex.ts',
   'src/lib/homeMotion.ts',
   'src/lib/listingStage.mjs',

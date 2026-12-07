@@ -64,11 +64,49 @@ const statusLabel = statusLabels[status] ?? '';
     }
   }
 
-  :global([data-home-list] > [data-dev-project-new]) {
+  :global(.home-list__dev-tools:not([hidden])) {
     position: absolute;
-    inset-block-start: 0;
+    inset-block-start: 0.5lh;
     inset-inline-end: 0;
+    translate: 0 -50%;
+    display: flex;
+    align-items: center;
+    gap: calc(var(--dev-hit-inset) * 2);
     animation: home-dev-control-in 200ms ease both;
+  }
+
+  :global(.home-list__display) {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--dev-hit-inset) * 2);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 150ms ease, visibility 0s 150ms;
+  }
+
+  :global([data-home-list]:focus-within .home-list__display) {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 150ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :global([data-home-list]:hover .home-list__display) {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 150ms ease;
+    }
+  }
+
+  @media (hover: none) {
+    :global(.home-list__display) {
+      opacity: 1;
+      visibility: visible;
+    }
+  }
+
+  :global(.home-list__display-label) {
+    color: var(--sys-color-on-srf-faint);
   }
 
   @keyframes home-dev-control-in {

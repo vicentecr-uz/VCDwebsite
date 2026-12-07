@@ -83,6 +83,14 @@
   color: inherit;
 }
 
+html.is-dev-mode .home-bio:not([data-animating]) .home-bio__pane {
+  position: relative;
+}
+
+html.is-dev-mode .home-bio .home-bio__pane .home-bio__text {
+  position: static;
+}
+
 .home-bio .home-bio__pane .home-bio__text > :is(p, div) {
   display: block;
   margin: 0 0 var(--space-unit);
@@ -165,6 +173,24 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+html.is-dev-mode .home-list > .site-heading {
+  width: fit-content;
+  border-bottom-color: transparent;
+}
+
+html.is-dev-mode .home-list > .home-list__rows {
+  position: relative;
+}
+
+html.is-dev-mode .home-list > .home-list__rows::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--space-unit) * -0.5 - 1px);
+  height: 1px;
+  background: var(--site-hairline);
 }
 
 .home-list__empty {
