@@ -117,14 +117,11 @@ const inkMaskColor = (ground: MediaGround | null, ink: MediaGround) => (
   ground ? (ground === ink ? '#000' : 'transparent') : `var(--project-carousel-dot-gutter-${ink}-mask)`
 );
 
-// One mask layer per column (slide or gutter) along the scroll axis; each column wipes across the
-// cross axis too, so a dot straddling a shorter image's edge splits between the two inks.
 function renderDotInk(carousel: Carousel): void {
   const { dotWindow } = carousel;
   if (!dotWindow) return;
   const vertical = carousel.axis === 'vertical';
   const windowRect = dotWindow.getBoundingClientRect();
-  // Paint snaps boxes and image edges to device pixels; measure in snapped space so no hairline shows.
   const dpr = window.devicePixelRatio || 1;
   const snap = (value: number) => Math.round(value * dpr) / dpr;
   const start = snap(vertical ? windowRect.top : windowRect.left);
@@ -133,7 +130,6 @@ function renderDotInk(carousel: Carousel): void {
   const crossLength = vertical ? windowRect.width : windowRect.height;
   type Column = { from: number; to: number; ground: MediaGround | null; crossFrom: number; crossTo: number };
   const slides: Column[] = [];
-  // Dynamic height cuts the taller slides at the clip's edge, short of their frames.
   const clipRect = carousel.clip.getBoundingClientRect();
   if (carousel.block.dataset.dotsPlacement === 'over') {
     carousel.slides.forEach((slide, index) => {
@@ -166,7 +162,6 @@ function renderDotInk(carousel: Carousel): void {
   const px = (value: number) => `${value.toFixed(3)}px`;
   const offset = 'var(--project-carousel-dot-offset, 0) * var(--project-carousel-dot-slot)';
   const along = (value: number) => `calc(${px(value)} + ${offset})`;
-  // Half a pixel of overlap keeps antialiased seams between columns from dropping both inks.
   const positions = columns.map(({ from }) => (vertical ? `0 ${along(from)}` : `${along(from)} 0`)).join(', ');
   const sizes = columns.map(({ from, to }) => (vertical ? `100% ${px(to - from + 0.5)}` : `${px(to - from + 0.5)} 100%`)).join(', ');
   const layers = (ink: MediaGround) => columns.map(({ ground, crossFrom, crossTo }) => {
@@ -225,7 +220,6 @@ function renderDots(carousel: Carousel): void {
   if (dotWindow.style.getPropertyValue('--project-carousel-dot-count') !== nextCount) {
     dotWindow.style.setProperty('--project-carousel-dot-count', nextCount);
   }
-  // On the window, not the strips: the ink masks' positions resolve the offset there too.
   if (dotWindow.style.getPropertyValue('--project-carousel-dot-offset') !== nextOffset) {
     dotWindow.style.setProperty('--project-carousel-dot-offset', nextOffset);
   }
@@ -245,7 +239,6 @@ async function groundForSlide(carousel: Carousel, slide: HTMLElement): Promise<M
   const restShift = scrollPos(carousel) - slideOffset(carousel, slide);
   const dotsRect = dots.getBoundingClientRect();
   if (!dotsRect.width) return null;
-  // Dynamic-height carousels move the dots with the track's height, so at rest they sit at this slide's height.
   const restRise = carousel.axis === 'horizontal' && carousel.heightMode === 'dynamic'
     ? (carousel.frameHeights[carousel.slides.indexOf(slide)] ?? 0)
       - lerpByProgress(carousel, (index) => carousel.frameHeights[index] ?? 0)
@@ -482,7 +475,6 @@ function sync(carousel: Carousel): void {
     carousel.active = next;
     carousel.block.dataset.activeIndex = String(next);
   }
-  // Height first: the dot ink masks measure the clip edge this frame, not last frame's.
   applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
