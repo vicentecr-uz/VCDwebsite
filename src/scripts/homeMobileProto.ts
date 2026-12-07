@@ -317,7 +317,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       if (!playing) return;
       const running = root.getAnimations({ subtree: true }).filter((animation) => isEntrance(animation) && animation.playState !== 'finished');
       if (!running.length) return settle();
-      const rate = 1 + 5 * Math.min(1, (now - from) / 600) ** 2;
+      const rate = 1 + 5 * Math.min(1, (now - from) / 1500) ** 2;
       running.forEach((animation) => { animation.playbackRate = rate; });
       rush(from);
     });
