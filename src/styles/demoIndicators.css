@@ -22,8 +22,8 @@
   width: var(--demo-indicator-size, 44px);
   height: var(--demo-indicator-size, 44px);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--sys-color-srf-container-low) 70%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sys-color-srf-container-low) 70%, transparent), 0 6px 18px rgb(0 0 0 / 0.16);
+  background: color-mix(in srgb, var(--comp-demo-indicator-fill) 70%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--comp-demo-indicator-fill) 70%, transparent), 0 6px 18px rgb(0 0 0 / 0.16);
 }
 
 .ss-ripple { border: 0; margin: calc(var(--demo-indicator-size) / -2) 0 0 calc(var(--demo-indicator-size) / -2); }

@@ -3,6 +3,7 @@ import RemoteEditorEntry from './RemoteEditorEntry.astro';
 import xIcon from './ui/X.svg?raw';
 import linkedinIcon from './ui/Linkedin.svg?raw';
 import instagramIcon from './ui/Instagram.svg?raw';
+import githubIcon from './ui/Github.svg?raw';
 import { sizeIcon } from '../lib/icons';
 const year = new Date().getFullYear();
 const showDevTools = import.meta.env.DEV;
@@ -11,6 +12,7 @@ const socials = [
   { label: 'X', href: 'https://x.com/vicentecr_uz', icon: xIcon },
   { label: 'LinkedIn', href: 'https://linkedin.com/in/vicentecr-uz', icon: linkedinIcon },
   { label: 'Instagram', href: 'https://instagram.com/vicentecr.uz', icon: instagramIcon },
+  { label: 'GitHub', href: 'https://github.com/vicentecr-uz', icon: githubIcon.replace('viewBox="0 0 24 24"', 'viewBox="2.9 2.9 18.2 18.2" overflow="visible"') },
 ];
 ---
 
