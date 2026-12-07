@@ -44,12 +44,19 @@ export function mountHomeMobileProto(root: HTMLElement) {
   });
 
   const flow = () => strip() && ['flow', 'shift'].includes(root.dataset.effect ?? '');
+  const loop = () => strip() && root.dataset.effect === 'flow';
+  const wrap = (value: number, size: number) => ((value % size) + size) % size;
   let handled = false;
-  const rig = (track: HTMLElement) => {
+  const rig = (track: HTMLElement, count?: HTMLElement) => {
     const shown = () => [...track.querySelectorAll<HTMLElement>(':scope > [data-stage-slide]:not([data-proto-hidden])')];
     const pitch = () => (shown()[0]?.offsetWidth ?? 0) + Number.parseFloat(getComputedStyle(track).columnGap) || 1;
-    const centreOffset = (slide: HTMLElement) =>
-      shown().indexOf(slide) * (slide.offsetWidth + Number.parseFloat(getComputedStyle(track).columnGap)) - track.scrollLeft;
+    const lap = (index: number) => {
+      const size = shown().length || 1;
+      return wrap(at / pitch() - index + size / 2, size) - size / 2;
+    };
+    const centreOffset = (slide: HTMLElement) => loop()
+      ? -lap(shown().indexOf(slide)) * pitch()
+      : shown().indexOf(slide) * pitch() - track.scrollLeft;
     let at = 0;
     let speed = 0;
     let spring = 0;
@@ -57,9 +64,18 @@ export function mountHomeMobileProto(root: HTMLElement) {
     let home = 0;
     const place = (left: number) => {
       at = left;
+      const members = shown();
       track.toggleAttribute('data-proto-back', left < home);
+      track.toggleAttribute('data-proto-loop', loop());
       track.style.setProperty('--home-flow-at', String(left / pitch()));
-      track.scrollLeft = left;
+      members.forEach((slide, index) => loop()
+        ? slide.style.setProperty('--home-flow-raw', String(lap(index)))
+        : slide.style.removeProperty('--home-flow-raw'));
+      track.scrollLeft = loop() ? wrap(left, members.length * pitch()) : left;
+      if (count) count.textContent = members.length ? `${wrap(Math.round(left / pitch()), members.length) + 1}/${members.length}` : '';
+      if (!loop()) return;
+      lead = rigged;
+      if (!frame) frame = scope.frame(follow);
     };
     const glide = (goal: number) => {
       if (!flow()) return track.scrollTo({ left: goal, behavior: 'smooth' });
@@ -74,6 +90,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
         last = now;
         const done = Math.abs(at - goal) < 0.25 && Math.abs(speed) < 4;
         if (done) speed = 0;
+        if (done && loop()) goal = wrap(goal, shown().length * pitch());
         if (done) home = goal;
         place(done ? goal : at);
         spring = done ? 0 : requestAnimationFrame(step);
@@ -97,7 +114,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       handled = true;
       grip.trail = [...grip.trail.filter(([time]) => event.timeStamp - time < 100), [event.timeStamp, event.clientX]];
       const end = (shown().length - 1) * pitch();
-      place(pull < 0 ? pull * 0.3 : pull > end ? end + (pull - end) * 0.3 : pull);
+      place(loop() ? pull : pull < 0 ? pull * 0.3 : pull > end ? end + (pull - end) * 0.3 : pull);
     });
     const drop = (event: PointerEvent) => {
       if (event.pointerId !== grip?.id) return;
@@ -107,7 +124,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       let index = Math.round((at + speed * 0.2) / pitch());
       if (speed > 300) index = Math.max(index, Math.ceil(at / pitch()));
       if (speed < -300) index = Math.min(index, Math.floor(at / pitch()));
-      glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
+      glide((loop() ? index : Math.min(Math.max(index, 0), shown().length - 1)) * pitch());
     };
     scope.listen(track, 'pointerup', drop);
     let roll: { from: number; trail: [number, number][]; last: number; falling: number; coasting: boolean } | null = null;
@@ -120,7 +137,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       let index = Math.round((at + speed * 0.2) / pitch());
       if (at - roll.from > pitch() * 0.15) index = Math.max(index, Math.floor(roll.from / pitch()) + 1);
       if (roll.from - at > pitch() * 0.15) index = Math.min(index, Math.ceil(roll.from / pitch()) - 1);
-      glide(Math.min(Math.max(index, 0), shown().length - 1) * pitch());
+      glide((loop() ? index : Math.min(Math.max(index, 0), shown().length - 1)) * pitch());
     };
     scope.listen(track, 'wheel', (event: WheelEvent) => {
       if (!flow() || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
@@ -141,19 +158,19 @@ export function mountHomeMobileProto(root: HTMLElement) {
       roll.last = size;
       roll.trail = [...roll.trail.filter(([time]) => event.timeStamp - time < 100), [event.timeStamp, event.deltaX]];
       const end = (shown().length - 1) * pitch();
-      place(at + event.deltaX * (at < 0 || at > end ? 0.3 : 1));
+      place(at + event.deltaX * (!loop() && (at < 0 || at > end) ? 0.3 : 1));
       if (roll.falling >= 4) settle();
     }, { passive: false });
     scope.add(() => window.clearTimeout(rollEnd));
     scope.listen(track, 'dragstart', (event: DragEvent) => { if (flow()) event.preventDefault(); });
     scope.listen(track, 'pointercancel', drop);
     const rest = () => {
-      home = track.scrollLeft;
+      home = loop() ? wrap(Math.round(at / pitch()), shown().length || 1) * pitch() : track.scrollLeft;
       place(home);
     };
     const rigged = { track, shown, pitch, centreOffset, glide, rest };
     scope.listen(track, 'scroll', () => {
-      if (flow() && !grip && !spring && Math.abs(track.scrollLeft - at) > 1) rest();
+      if (flow() && !loop() && !grip && !spring && Math.abs(track.scrollLeft - at) > 1) rest();
       if (track === stack) tie(stack);
       lead = rigged;
       if (!frame) frame = scope.frame(follow);
@@ -169,11 +186,14 @@ export function mountHomeMobileProto(root: HTMLElement) {
     .filter((list) => !list.hidden && list.querySelector('.site-heading')?.textContent?.trim() !== 'Writing')
     .map((list) => {
       const group = Object.assign(document.createElement('section'), { className: 'home-proto-group' });
+      const head = Object.assign(document.createElement('div'), { className: 'home-proto-head' });
       const label = Object.assign(document.createElement('h2'), { className: 'site-heading home-proto-label', textContent: list.querySelector('.site-heading')?.textContent?.trim() ?? '' });
+      const count = Object.assign(document.createElement('span'), { className: 'site-heading home-proto-count' });
       const track = Object.assign(document.createElement('div'), { className: 'home-stage__stack home-proto-strip' });
-      group.append(label, track);
+      head.append(label, count);
+      group.append(head, track);
       scope.add(() => group.remove());
-      return { list, group, ...rig(track) };
+      return { list, group, ...rig(track, count) };
     });
   stack.after(...groups.map(({ group }) => group));
   const tracks = () => [main, ...groups];
