@@ -1802,6 +1802,8 @@ export function contentSectionDevWriter() {
           const relativeFile = resolveEditableDocument(documentKey);
           const action = body.action === 'restore'
             ? 'restore'
+            : body.action === 'duplicate'
+            ? 'duplicate'
             : body.action === 'delete'
             ? 'delete'
             : body.action === 'fillPlaceholder'
@@ -1835,7 +1837,7 @@ export function contentSectionDevWriter() {
           }
 
           const stableSectionActions = new Set(['delete', 'convert', 'fillPlaceholder', 'updateProjectDetailsRows']);
-          if (body.target !== undefined && (action === 'insert' || action === 'restore')) {
+          if (body.target !== undefined && (action === 'insert' || action === 'restore' || action === 'duplicate')) {
             send(400, { error: 'Stable targets cannot be used for section placement.' });
             return;
           }
@@ -1868,6 +1870,34 @@ export function contentSectionDevWriter() {
             section.rows = rows.map((row) => ({ label: row.label, value: row.value }));
             await writeDevDocument(relativeFile, data);
             send(200, { ok: true, action, index, previousRows, rows: section.rows, section });
+            return;
+          }
+
+          if (action === 'duplicate') {
+            let source;
+            try {
+              const sourceIndex = resolveContentTarget(data, ['sections', Number(body.sourceIndex)], body.source)[1];
+              source = data.sections[sourceIndex];
+            } catch (error) {
+              send(400, { error: error instanceof Error ? error.message : 'The block to duplicate no longer exists.' });
+              return;
+            }
+            if (!source || typeof source !== 'object' || Array.isArray(source)
+              || !Number.isInteger(index) || index < 0 || index > data.sections.length) {
+              send(400, { error: 'That block cannot be duplicated.' });
+              return;
+            }
+            const { annotations: _annotations, ...copy } = structuredClone(source);
+            const ids = new Set(data.sections.map((entry) => entry?.id).filter(Boolean));
+            const prefix = String(source.id || source.type || 'block').replace(/-[a-z0-9]+$/, '') || 'block';
+            let id = `${prefix}-${Date.now().toString(36)}`;
+            for (let n = 2; ids.has(id); n += 1) id = `${prefix}-${Date.now().toString(36)}${n}`;
+            copy.id = id;
+            if (copy.sectionId !== undefined) copy.sectionId = id;
+            data.sections.splice(index, 0, copy);
+            syncOutlineForSectionMutation(data, { action: 'insert', section: copy, index });
+            await writeDevDocument(relativeFile, data);
+            send(200, { ok: true, action, index, id: copy.id, type: copy.type, section: copy });
             return;
           }
 

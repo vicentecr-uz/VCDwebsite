@@ -14,6 +14,7 @@ const commands = contextual ? [
   ['Image', 'Edit image', '', 'image'],
   ['Image', 'Caption', '', 'caption'],
   ['Image', 'Make carousel', '', 'carousel'],
+  ['Block', 'Duplicate', '', 'duplicate'],
   ['Block', 'Delete', '', 'delete'],
 ] : [
   ['Insert', 'Image', ''], ['Insert', 'Text section', ''], ['Insert', 'Section header', ''], ['Insert', 'Carousel', ''], ['Insert', 'Interactive demo', ''],
@@ -49,6 +50,7 @@ const commands = contextual ? [
   import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
   import { clampToViewport } from '../../lib/floatingLayer';
   import { canConvertCarouselToImage, canConvertImageToCarousel } from '../../scripts/devEditTarget';
+  import { canDuplicateSection } from '../../scripts/devSectionPaths';
 
   const dispose = onPageLoad(() => {
     const root = document.querySelector<HTMLElement>('[data-command]');
@@ -148,6 +150,10 @@ const commands = contextual ? [
           const key = item.dataset.commandAction!;
           if (key === 'delete') {
             if (block) actions.set(key, () => window.dispatchEvent(new CustomEvent('vcd:dev-section-delete-request', { detail: block })));
+            continue;
+          }
+          if (key === 'duplicate') {
+            if (block && canDuplicateSection(block)) actions.set(key, () => window.dispatchEvent(new CustomEvent('vcd:dev-section-duplicate-request', { detail: block })));
             continue;
           }
           if (!image) continue;

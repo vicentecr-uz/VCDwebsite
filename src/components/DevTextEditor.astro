@@ -198,6 +198,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     DEV_PATH_ATTRS,
     getDropZone,
     getSectionRoots,
+    canDuplicateSection,
     getSectionRootsInDomOrder,
     remapSectionPaths,
     resetSectionOrderIds,
@@ -475,6 +476,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       spacingState: EditableSpacingState | null;
       level?: 2 | 3;
       intro?: boolean;
+      duplicateOf?: HTMLElement;
     };
 
     type PersistedMediaInsert = {
@@ -2060,6 +2062,9 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         serverId: string;
         documentKey: string;
       }>;
+      pendingSectionInserts.forEach((entry) => {
+        if (entry.root.isConnected) entry.index = sectionIndexFromRoot(entry.root) ?? entry.index;
+      });
       const pending = [...pendingSectionInserts].sort((a, b) => a.index - b.index);
       const remapped: Array<{ clientId: string; serverId: string; documentKey: string }> = [];
       for (const entry of pending) {
@@ -2073,6 +2078,15 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         if (entry.restoreToken) {
           body.action = 'restore';
           body.restoreToken = entry.restoreToken;
+        } else if (entry.duplicateOf) {
+          const sourceIndex = sectionIndexFromRoot(entry.duplicateOf);
+          const source = sectionEditTarget(entry.duplicateOf);
+          if (!source && (sourceIndex === null || !entry.duplicateOf.isConnected)) {
+            throw new Error('Save the original block before saving its copy.');
+          }
+          body.action = 'duplicate';
+          body.sourceIndex = sourceIndex ?? 0;
+          if (source) body.source = source;
         }
         if (entry.type === 'sectionTitle' && entry.level === 3) body.level = 3;
         if (entry.intro) body.intro = true;
@@ -3313,10 +3327,38 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     ];
 
     let deleteSectionAt: (element: HTMLElement, options?: { ledgerReset?: boolean }) => Promise<PendingSectionDelete | undefined> = async () => undefined;
+    let duplicateSectionAt: (element: HTMLElement) => void = () => {};
 
     window.addEventListener('vcd:dev-section-delete-request', ((event: CustomEvent<HTMLElement>) => {
       if (event.detail instanceof HTMLElement) void deleteSectionAt(event.detail);
     }) as EventListener, { signal: editorSignal });
+
+    window.addEventListener('vcd:dev-section-duplicate-request', ((event: CustomEvent<HTMLElement>) => {
+      if (event.detail instanceof HTMLElement) duplicateSectionAt(event.detail);
+    }) as EventListener, { signal: editorSignal });
+
+    const recordInsertHistory = (root: HTMLElement, label: string) => {
+      const wasSuppressed = suppressHistory;
+      suppressHistory = true;
+      captureFieldHistory();
+      let removal: PendingSectionDelete | undefined;
+      const command = {
+        label,
+        undo: async () => {
+          removal = await deleteSectionAt(root);
+          if (!removal) throw new Error('This block can no longer be removed.');
+        },
+        redo: () => {
+          if (!removal) throw new Error('This block can no longer be restored.');
+          undoSectionDelete(removal);
+        },
+      };
+      pageScope.timeout(() => {
+        captureFieldHistory();
+        suppressHistory = wasSuppressed;
+        if (root.isConnected) pageHistory.push(command);
+      }, 100);
+    };
 
     const clearBusyStatus = () => {
       actions.hidden = true;
@@ -3685,7 +3727,8 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
           if (type !== 'bodyText' && type !== 'sectionTitle' && type !== 'quote' && type !== 'sidenotes' && type !== 'projectDetails' && type !== 'award' && type !== 'projectList' && type !== 'divider' && !isRailSectionType(type)) return;
           dismissGapToolbarAfterAddChoice();
           const intro = button.dataset.devSectionIntro === 'true';
-          insertSectionAt(state, type, intro ? { intro: true, spacing: 'related' } : undefined);
+          const built = insertSectionAt(state, type, intro ? { intro: true, spacing: 'related' } : undefined);
+          if (built) recordInsertHistory(built.root, 'Add block');
         }, { signal: editorSignal });
       });
     };
@@ -4240,6 +4283,87 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         }));
       }
       return entry;
+    };
+
+    duplicateSectionAt = (element: HTMLElement) => {
+      if (!element.isConnected || actionsBusy) return;
+      const index = sectionIndexFromRoot(element);
+      const documentKey = element.dataset.devSpacingDocument;
+      const type = element.dataset.devSectionDeletable || '';
+      if (index === null || !documentKey || !canDuplicateSection(element)) return;
+      captureFieldHistory();
+      pageHistory.breakGroup();
+      closeSectionMenus();
+
+      const clone = element.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll(':scope > :is([data-dev-spacing-control], .dev-section-drag-handle, .dev-section-drag-bridge, .site-annotations, .site-draw-controls, .dev-inline-sidenotes, .dev-component-note-button)')
+        .forEach((node) => node.remove());
+      [clone, ...clone.querySelectorAll<HTMLElement>('*')].forEach((node) => {
+        node.getAttributeNames()
+          .filter((name) => /-(wired|bound|initialized)$/.test(name))
+          .forEach((name) => node.removeAttribute(name));
+        node.classList.remove('is-dev-text-dirty');
+      });
+      clone.classList.remove('is-dev-section-controls-visible', 'is-section-lifted-session', 'is-dev-spacing-dirty');
+      ['data-dev-content-id', 'data-image-content-id', 'data-dev-section-reorderable', 'data-dev-section-order-id']
+        .forEach((name) => clone.removeAttribute(name));
+      const sectionId = `${(element.dataset.devContentId || type || 'block').replace(/-[a-z0-9]+$/, '')}-${Date.now().toString(36)}`;
+      if (clone.id) clone.id = sectionId;
+      if (clone.hasAttribute('data-site-annotation-section-id')) clone.dataset.siteAnnotationSectionId = sectionId;
+      if (clone.hasAttribute('data-home-list-id')) clone.dataset.homeListId = sectionId;
+
+      reindexDevPaths(index + 1, 1, documentKey);
+      bumpPathAttrsOnElement(clone, index, 1);
+      element.after(clone);
+
+      const spacingState = mountSpacingControl(clone);
+      if (spacingState) {
+        spacingStates.push(spacingState);
+        wireSectionAddMenu(spacingState);
+      }
+      registerTextStates(clone);
+      const cloneTexts = textStates.filter((state) => clone.contains(state.element));
+      const sourceTexts = textStates.filter((state) => element.contains(state.element));
+      cloneTexts.forEach((state) => {
+        const tail = JSON.stringify(state.path.slice(2));
+        const source = sourceTexts.find((candidate) => JSON.stringify(candidate.path.slice(2)) === tail);
+        if (!source) return;
+        state.savedValue = source.savedValue;
+      });
+      deletableSections.push(clone);
+      initMountedSectionCovers(clone);
+      syncDevModeOnSection(clone, document.documentElement.classList.contains('is-dev-mode'));
+
+      const sourceInsert = pendingSectionInserts.find((entry) => entry.root === element);
+      pendingSectionInserts.push({
+        documentKey,
+        index: index + 1,
+        type: sourceInsert?.type ?? type,
+        spacing: (element.dataset.devSpacingValue as SpacingValue) || 'group',
+        sectionId,
+        root: clone,
+        textStates: cloneTexts,
+        spacingState: spacingState ?? null,
+        ...(sourceInsert ? {} : { duplicateOf: element }),
+        ...(sourceInsert?.level ? { level: sourceInsert.level } : {}),
+        ...(sourceInsert?.intro ? { intro: true } : {}),
+      });
+      recordInsertHistory(clone, 'Duplicate block');
+
+      const title = clone.querySelector<HTMLElement>('[data-dev-text-document]')?.textContent?.trim() || 'Section title';
+      window.dispatchEvent(new CustomEvent('vcd:dev-section-structure-changed', {
+        detail: {
+          document: documentKey,
+          action: 'insert',
+          index: index + 1,
+          type,
+          sectionId,
+          section: { type, id: sectionId, sectionId, title },
+          ...(type === 'sectionTitle' ? { outlineEntries: [] } : {}),
+        },
+      }));
+      syncPageTopSpacingControls();
+      updateActions();
     };
 
     const blockParagraphs = (element: HTMLElement) =>
