@@ -117,6 +117,8 @@ const inkMaskColor = (ground: MediaGround | null, ink: MediaGround) => (
   ground ? (ground === ink ? '#000' : 'transparent') : `var(--project-carousel-dot-gutter-${ink}-mask)`
 );
 
+// One mask layer per column (slide or gutter) along the scroll axis; each column wipes across the
+// cross axis too, so a dot straddling a shorter image's edge splits between the two inks.
 function renderDotInk(carousel: Carousel): void {
   const { dotWindow } = carousel;
   if (!dotWindow) return;
@@ -124,43 +126,59 @@ function renderDotInk(carousel: Carousel): void {
   const windowRect = dotWindow.getBoundingClientRect();
   const start = vertical ? windowRect.top : windowRect.left;
   const length = vertical ? windowRect.height : windowRect.width;
-  const segments: { from: number; to: number; ground: MediaGround | null }[] = [];
+  const crossStart = vertical ? windowRect.left : windowRect.top;
+  const crossLength = vertical ? windowRect.width : windowRect.height;
+  type Column = { from: number; to: number; ground: MediaGround | null; crossFrom: number; crossTo: number };
+  const slides: Column[] = [];
   if (carousel.block.dataset.dotsPlacement === 'over') {
     carousel.slides.forEach((slide, index) => {
       const rect = (slide.querySelector<HTMLElement>('[data-carousel-frame]') ?? slide).getBoundingClientRect();
-      // A slide shorter (or narrower) than its neighbours leaves gutter under the dots' cross-axis line.
-      const line = vertical ? windowRect.left + windowRect.width / 2 : windowRect.top + windowRect.height / 2;
-      if (line < (vertical ? rect.left : rect.top) || line > (vertical ? rect.right : rect.bottom)) return;
       const from = Math.max(0, (vertical ? rect.top : rect.left) - start);
       const to = Math.min(length, (vertical ? rect.bottom : rect.right) - start);
-      if (to > from) segments.push({ from, to, ground: carousel.grounds[index] ?? null });
+      const crossFrom = Math.min(crossLength, Math.max(0, (vertical ? rect.left : rect.top) - crossStart));
+      const crossTo = Math.max(crossFrom, Math.min(crossLength, (vertical ? rect.right : rect.bottom) - crossStart));
+      if (to > from) slides.push({ from, to, ground: carousel.grounds[index] ?? null, crossFrom, crossTo });
     });
   }
-  segments.sort((a, b) => a.from - b.from);
-  const gradient = (ink: MediaGround) => {
-    const stops: string[] = [];
-    let cursor = 0;
-    const stop = (ground: MediaGround | null, from: number, to: number) => {
-      if (to > from) stops.push(`${inkMaskColor(ground, ink)} ${from.toFixed(2)}px ${to.toFixed(2)}px`);
-    };
-    segments.forEach(({ from, to, ground }) => {
-      stop(null, cursor, from);
-      stop(ground, Math.max(cursor, from), to);
-      cursor = Math.max(cursor, to);
-    });
-    stop(null, cursor, Math.max(cursor, length));
-    return `linear-gradient(to ${vertical ? 'bottom' : 'right'}, ${stops.join(', ') || 'transparent, transparent'})`;
+  slides.sort((a, b) => a.from - b.from);
+  const columns: Column[] = [];
+  let cursor = 0;
+  const gutter = (from: number, to: number) => {
+    if (to > from) columns.push({ from, to, ground: null, crossFrom: 0, crossTo: 0 });
   };
-  (['light', 'dark'] as const).forEach((ink) => {
-    const name = `--project-carousel-dot-${ink}-mask`;
-    const next = gradient(ink);
-    if (dotWindow.style.getPropertyValue(name) !== next) dotWindow.style.setProperty(name, next);
+  slides.forEach((column) => {
+    gutter(cursor, column.from);
+    const from = Math.max(cursor, column.from);
+    if (column.to > from) columns.push({ ...column, from });
+    cursor = Math.max(cursor, column.to);
+  });
+  gutter(cursor, Math.max(cursor, length));
+
+  const px = (value: number) => `${value.toFixed(2)}px`;
+  const offset = 'var(--project-carousel-dot-offset, 0) * var(--project-carousel-dot-slot)';
+  const along = (value: number) => `calc(${px(value)} + ${offset})`;
+  // Half a pixel of overlap keeps antialiased seams between columns from dropping both inks.
+  const positions = columns.map(({ from }) => (vertical ? `0 ${along(from)}` : `${along(from)} 0`)).join(', ');
+  const sizes = columns.map(({ from, to }) => (vertical ? `100% ${px(to - from + 0.5)}` : `${px(to - from + 0.5)} 100%`)).join(', ');
+  const layers = (ink: MediaGround) => columns.map(({ ground, crossFrom, crossTo }) => {
+    const outside = inkMaskColor(null, ink);
+    const inside = inkMaskColor(ground, ink);
+    return `linear-gradient(to ${vertical ? 'right' : 'bottom'}, ${outside} ${px(crossFrom)}, ${inside} ${px(crossFrom)} ${px(crossTo)}, ${outside} ${px(crossTo)})`;
+  }).join(', ') || 'linear-gradient(transparent, transparent)';
+  const next: Record<string, string> = {
+    '--project-carousel-dot-light-mask': layers('light'),
+    '--project-carousel-dot-dark-mask': layers('dark'),
+    '--project-carousel-dot-mask-position': positions || '0 0',
+    '--project-carousel-dot-mask-size': sizes || '100% 100%',
+  };
+  Object.entries(next).forEach(([name, value]) => {
+    if (dotWindow.style.getPropertyValue(name) !== value) dotWindow.style.setProperty(name, value);
   });
 }
 
 function renderDots(carousel: Carousel): void {
   renderDotInk(carousel);
-  const { dots, inkDots, dotStrip, inkStrip, dotWindow } = carousel;
+  const { dots, inkDots, dotStrip, dotWindow } = carousel;
   const count = dots.length;
   const videoProgress = lerpByProgress(carousel, (index) => carousel.slides[index]?.querySelector('video') ? 1 : 0).toFixed(4);
   if (carousel.block.style.getPropertyValue('--project-carousel-video-progress') !== videoProgress) {
@@ -198,11 +216,10 @@ function renderDots(carousel: Carousel): void {
   if (dotWindow.style.getPropertyValue('--project-carousel-dot-count') !== nextCount) {
     dotWindow.style.setProperty('--project-carousel-dot-count', nextCount);
   }
-  [dotStrip, inkStrip].forEach((strip) => {
-    if (strip && strip.style.getPropertyValue('--project-carousel-dot-offset') !== nextOffset) {
-      strip.style.setProperty('--project-carousel-dot-offset', nextOffset);
-    }
-  });
+  // On the window, not the strips: the ink masks' positions resolve the offset there too.
+  if (dotWindow.style.getPropertyValue('--project-carousel-dot-offset') !== nextOffset) {
+    dotWindow.style.setProperty('--project-carousel-dot-offset', nextOffset);
+  }
 }
 
 const mediaInkGeneration = new WeakMap<Carousel, number>();
