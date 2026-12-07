@@ -27,7 +27,7 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
 ---
 
 <Layout persistentNavigation title="Vicente Cruz">
-  <div data-page-shell data-site-page="home" data-variant="split" data-effect="flow" data-entrance="rise" class="site-shell home-shell">
+  <div data-page-shell data-site-page="home" data-variant="split" data-effect="flow" data-entrance="words" class="site-shell home-shell">
     <div class="site-frame home-frame">
       <div
         class="site-columns home-columns listing-main"
@@ -58,6 +58,7 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
             param="entrance"
             position="inline"
             variants={[
+              { id: 'words', label: 'Words' },
               { id: 'rise', label: 'Rise' },
               { id: 'fade', label: 'Fade' },
               { id: 'focus', label: 'Focus' },

@@ -403,7 +403,7 @@
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel'], [data-variant='tabs'], [data-variant='split'], [data-variant='gutter'])[data-effect='flow'] .home-stage__slide > .home-stage__media {
-      opacity: calc((1 - var(--home-flow-gone)) * (1 - (1 - var(--home-flow-reveal)) * min(1, abs(var(--home-flow-raw)))));
+      opacity: calc(1 - var(--home-flow-gone));
     }
 
     .home-shell:is([data-variant='filmstrip'], [data-variant='reel'], [data-variant='tabs'], [data-variant='split'], [data-variant='gutter'])[data-effect='flow'] .home-proto-caption {

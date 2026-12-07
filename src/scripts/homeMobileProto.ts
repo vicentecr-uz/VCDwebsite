@@ -217,19 +217,62 @@ export function mountHomeMobileProto(root: HTMLElement) {
       .flatMap((list) => [list.querySelector('.site-heading'), ...list.querySelectorAll('[data-site-row]')]),
     root.querySelector('.home-footer'),
   ].filter((element): element is HTMLElement => element instanceof HTMLElement);
-  const enter = () => {
-    entering.forEach((element, index) => {
-      element.style.setProperty('--home-enter', String(index));
-      element.toggleAttribute('data-home-enter', true);
+  const ENTRANCES: Record<string, [step: number, duration: number]> = {
+    words: [180, 1720],
+    rise: [160, 1700],
+    fade: [200, 1600],
+    focus: [150, 2000],
+    unveil: [180, 1800],
+    slide: [160, 2000],
+  };
+  let words: HTMLElement[] = [];
+  let settled = 0;
+  const unsplit = () => {
+    words.forEach((word) => word.replaceWith(word.textContent ?? ''));
+    words = [];
+    entering.forEach((element) => element.normalize());
+  };
+  const splitWords = (element: HTMLElement) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => node.textContent?.trim() && node.parentElement?.checkVisibility() && !node.parentElement.closest('.home-proto-count')
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_REJECT,
     });
-    groups.forEach(({ group, track }) => {
-      group.style.setProperty('--home-enter', track.style.getPropertyValue('--home-enter'));
-      group.toggleAttribute('data-home-enter-group', true);
+    const nodes: Text[] = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    return nodes.flatMap((node) => {
+      const parts = (node.textContent ?? '').split(/(\s+)/).filter(Boolean)
+        .map((part) => (/^\s+$/.test(part) ? document.createTextNode(part) : Object.assign(document.createElement('span'), { className: 'home-enter-word', textContent: part })));
+      node.replaceWith(...parts);
+      return parts.filter((part): part is HTMLSpanElement => part instanceof HTMLSpanElement);
     });
   };
+  const enter = () => {
+    unsplit();
+    window.clearTimeout(settled);
+    const mode = root.dataset.entrance ?? 'words';
+    const [step, duration] = ENTRANCES[mode] ?? ENTRANCES.words;
+    let end = 0;
+    entering.forEach((element, index) => {
+      const start = 200 + index * step;
+      element.style.setProperty('--home-enter-at', `${start}ms`);
+      const mine = mode === 'words' && !element.matches('.home-proto-strip') ? splitWords(element) : [];
+      element.setAttribute('data-home-enter', mine.length ? 'text' : '');
+      mine.forEach((word, order) => word.style.setProperty('--home-enter-at', `${start + order * 55}ms`));
+      words.push(...mine);
+      end = Math.max(end, start + Math.max(0, mine.length - 1) * 55 + duration);
+    });
+    root.style.setProperty('--home-enter-end', `${end}ms`);
+    groups.forEach(({ group }) => group.toggleAttribute('data-home-enter-group', true));
+    settled = window.setTimeout(unsplit, end + 2600);
+  };
   if (document.documentElement.hasAttribute('data-site-masthead-veiled')) enter();
-  scope.add(() => entering.forEach((element) => element.removeAttribute('data-home-enter')));
-  scope.add(() => groups.forEach(({ group }) => group.removeAttribute('data-home-enter-group')));
+  scope.add(() => {
+    window.clearTimeout(settled);
+    unsplit();
+    entering.forEach((element) => element.removeAttribute('data-home-enter'));
+    groups.forEach(({ group }) => group.removeAttribute('data-home-enter-group'));
+  });
   const replay = new MutationObserver(() => {
     if (document.documentElement.hasAttribute('data-site-masthead-veiled')) return;
     window.scrollTo({ top: 0, behavior: 'instant' });
