@@ -301,7 +301,11 @@ html[data-theme='dark'] .home-proto-dots {
   }
 
   .home-shell[data-variant='split'] .home-stage__video {
-    transition: opacity 1000ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity 700ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .home-shell[data-variant='split'] .home-stage__video[data-visible] {
+    transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   span.home-enter-word {
