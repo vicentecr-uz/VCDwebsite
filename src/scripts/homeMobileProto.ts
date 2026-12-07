@@ -1,8 +1,6 @@
 import { createPageScope } from '../lib/pageLifecycle';
 import { currentHomeStage } from './homeStage';
 
-const ENTRANCE_SEEN_KEY = 'vcd:home-entrance-seen';
-
 const CONTROLS = 'a[href], button, input, select, textarea, label, summary, [role="button"], [data-stage-slide], [tabindex]:not([tabindex="-1"])';
 
 const isEntrance = (animation: Animation) => {
@@ -27,17 +25,14 @@ const visible = (control: Element) => {
 
 const claimEntrance = () => {
   try {
-    const top = window.top as (Window & { vcdHomeReloadClaimed?: boolean }) | null;
-    if (top && !top.vcdHomeReloadClaimed && (top.performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload') {
-      top.vcdHomeReloadClaimed = true;
-      return true;
-    }
-  } catch {}
-  try {
-    if (window.sessionStorage.getItem(ENTRANCE_SEEN_KEY) === 'true') return false;
-    window.sessionStorage.setItem(ENTRANCE_SEEN_KEY, 'true');
-  } catch {}
-  return true;
+    const top = window.top as Window & { vcdTabEntry?: { document: Document; path: string; fresh: boolean; claimed?: boolean } };
+    const entry = top.vcdTabEntry;
+    if (!entry || entry.document !== document || entry.path !== location.pathname || entry.claimed) return false;
+    entry.claimed = true;
+    return entry.fresh || (top.performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
+  } catch {
+    return false;
+  }
 };
 
 export function mountHomeMobileProto(root: HTMLElement) {
