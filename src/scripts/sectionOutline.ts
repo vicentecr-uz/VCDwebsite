@@ -1,6 +1,6 @@
 import { activeSectionId } from '../lib/activeSection';
 import { createPageScope } from '../lib/pageLifecycle';
-import { createBezierEaser, sectionScrollCurve, sectionScrollDuration, sectionScrollTop } from '../lib/sectionScroll';
+import { createBezierEaser, revealScrollTop, sectionScrollCurve, sectionScrollDuration, sectionScrollTop } from '../lib/sectionScroll';
 
 const CLICK_LOCK_MS = 700;
 const SETTLE_LOCK_MS = 120;
@@ -66,11 +66,13 @@ export function mountSectionOutline(nav: HTMLElement) {
     autoScrolling = false;
   };
 
-  const scrollToBlock = (block: HTMLElement, href?: string) => {
+  const scrollToBlock = (block: HTMLElement, href?: string, reveal = false) => {
     stopAutoScroll();
     const start = window.scrollY;
     const offset = shell ? parseFloat(getComputedStyle(shell).paddingTop) || 0 : 0;
-    const top = sectionScrollTop(block.getBoundingClientRect(), start, window.innerHeight, document.documentElement.scrollHeight, offset);
+    const top = reveal
+      ? revealScrollTop(block)
+      : sectionScrollTop(block.getBoundingClientRect(), start, window.innerHeight, document.documentElement.scrollHeight, offset);
     const distance = top - start;
     const listed = setActive(block.id);
     if (href) window.history.replaceState(window.history.state, '', href);
@@ -120,10 +122,10 @@ export function mountSectionOutline(nav: HTMLElement) {
   });
 
   scope.listen(window, 'vcd:section-history-reveal', (event) => {
-    const block = (event as CustomEvent<{ block?: HTMLElement }>).detail?.block;
+    const { block, reveal } = (event as CustomEvent<{ block?: HTMLElement; reveal?: boolean }>).detail ?? {};
     if (event.defaultPrevented || !nav.isConnected || !(block instanceof HTMLElement) || !block.isConnected) return;
     event.preventDefault();
-    scrollToBlock(block);
+    scrollToBlock(block, undefined, reveal);
   });
 
   scope.listen(window, 'vcd:section-nav-editor-change', (event) => {

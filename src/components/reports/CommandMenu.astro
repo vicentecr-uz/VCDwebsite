@@ -14,6 +14,8 @@ const commands = contextual ? [
   ['Image', 'Edit image', '', 'image'],
   ['Image', 'Caption', '', 'caption'],
   ['Image', 'Make carousel', '', 'carousel'],
+  ['Block', 'Duplicate', '', 'duplicate'],
+  ['Block', 'Delete', '', 'delete'],
 ] : [
   ['Insert', 'Image', ''], ['Insert', 'Text section', ''], ['Insert', 'Section header', ''], ['Insert', 'Carousel', ''], ['Insert', 'Interactive demo', ''],
   ['Page', 'Page settings', ''], ['Page', 'Save', '⌘ S'], ['Page', 'Save & Publish', '⌘ ⇧ S'], ['Page', 'Preview on Mobile', '⌥ 3'],
@@ -40,14 +42,15 @@ const commands = contextual ? [
     ))}
     <li class="command__empty proto-status" data-empty hidden>No matches</li>
   </ul>
-  <Hairline />
-  <p class="command__status proto-status" role="status" data-status>↑ ↓ ↵</p>
+  {!contextual && <Hairline />}
+  {!contextual && <p class="command__status proto-status" role="status" data-status>↑ ↓ ↵</p>}
 </div>
 
 <script>
   import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
   import { clampToViewport } from '../../lib/floatingLayer';
   import { canConvertCarouselToImage, canConvertImageToCarousel } from '../../scripts/devEditTarget';
+  import { canDuplicateSection } from '../../scripts/devSectionPaths';
 
   const dispose = onPageLoad(() => {
     const root = document.querySelector<HTMLElement>('[data-command]');
@@ -64,7 +67,7 @@ const commands = contextual ? [
     };
     const input = root.querySelector<HTMLInputElement>('[data-input]')!;
     const list = root.querySelector<HTMLElement>('[data-list]')!;
-    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]');
     const empty = root.querySelector<HTMLElement>('[data-empty]')!;
     const items = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
     let active = 0;
@@ -72,7 +75,7 @@ const commands = contextual ? [
     const visible = () => items.filter((item) => !item.hidden);
     const highlight = (index: number, scroll = true) => {
       const shown = visible();
-      active = shown.length ? (index + shown.length) % shown.length : 0;
+      active = index < 0 || !shown.length ? -1 : index % shown.length;
       items.forEach((item) => item.setAttribute('aria-selected', String(item === shown[active])));
       if (shown[active]) {
         input.setAttribute('aria-activedescendant', shown[active].id);
@@ -90,7 +93,7 @@ const commands = contextual ? [
         if (!item.hidden) group = item.dataset.group!;
       }
       empty.hidden = visible().length > 0;
-      highlight(0, false);
+      highlight(contextual && !input.value ? -1 : 0, false);
     };
     const run = (item?: HTMLElement) => {
       if (!item) return;
@@ -100,7 +103,7 @@ const commands = contextual ? [
         action?.();
         return;
       }
-      status.textContent = `${item.dataset.group} · ${item.dataset.label}`;
+      if (status) status.textContent = `${item.dataset.group} · ${item.dataset.label}`;
       input.value = '';
       filter();
     };
@@ -108,7 +111,7 @@ const commands = contextual ? [
     scope.listen(input, 'input', filter);
     scope.listen(input, 'keydown', (event) => {
       if (event.key === 'ArrowDown') { event.preventDefault(); highlight(active + 1); }
-      if (event.key === 'ArrowUp') { event.preventDefault(); highlight(active - 1); }
+      if (event.key === 'ArrowUp') { event.preventDefault(); highlight((active < 1 ? visible().length : active) - 1); }
       if (event.key === 'Enter') { event.preventDefault(); run(visible()[active]); }
       if (event.key === 'Escape') {
         if (contextual) {
@@ -118,7 +121,7 @@ const commands = contextual ? [
         } else {
           input.value = '';
           filter();
-          status.textContent = '↑ ↓ ↵';
+          if (status) status.textContent = '↑ ↓ ↵';
         }
       }
     });
@@ -126,22 +129,35 @@ const commands = contextual ? [
       const item = (event.target as Element).closest<HTMLElement>('[role="option"]');
       if (item && item.getAttribute('aria-selected') !== 'true') highlight(visible().indexOf(item), false);
     });
+    scope.listen(list, 'pointerleave', () => { if (contextual) highlight(-1, false); });
     scope.listen(list, 'click', (event) => {
       run((event.target as Element).closest<HTMLElement>('[role="option"]') ?? undefined);
       if (!contextual) input.focus();
     });
     if (contextual) {
-      const open = (event: MouseEvent) => {
+      const BLOCK_SELECTOR = ':is([data-dev-section-deletable], [data-dev-section-reorderable])[data-dev-spacing-document][data-dev-spacing-path]';
+      let focusBeforePress: Element | null = null;
+      const allowed = () => {
         const html = document.documentElement;
-        if (!html.classList.contains('is-dev-mode') || html.classList.contains('is-section-nav-editing')) return;
-        if (html.classList.contains('is-remote-editor') && matchMedia('(max-width: 40em)').matches) return;
-        const target = event.target instanceof Element ? event.target : null;
-        if (!target || target.closest('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"], video, media-controller')) return;
-        const image = target.closest<HTMLElement>('[data-dev-image-target]');
-        if (!image) return;
+        if (!html.classList.contains('is-dev-mode') || html.classList.contains('is-section-nav-editing')) return false;
+        return !(html.classList.contains('is-remote-editor') && matchMedia('(max-width: 40em)').matches);
+      };
+      const populate = (target: Element) => {
+        const block = target.closest<HTMLElement>(BLOCK_SELECTOR);
+        const blockImages = block?.querySelectorAll<HTMLElement>('[data-dev-image-target]');
+        const image = target.closest<HTMLElement>('[data-dev-image-target]') ?? (blockImages?.length === 1 ? blockImages[0] : null);
         actions.clear();
         for (const item of items) {
           const key = item.dataset.commandAction!;
+          if (key === 'delete') {
+            if (block) actions.set(key, () => window.dispatchEvent(new CustomEvent('vcd:dev-section-delete-request', { detail: block })));
+            continue;
+          }
+          if (key === 'duplicate') {
+            if (block && canDuplicateSection(block)) actions.set(key, () => window.dispatchEvent(new CustomEvent('vcd:dev-section-duplicate-request', { detail: block })));
+            continue;
+          }
+          if (!image) continue;
           if (key === 'carousel') {
             const carousel = image.closest<HTMLElement>('[data-dev-carousel-target]');
             if (carousel && canConvertCarouselToImage(carousel)) {
@@ -166,18 +182,39 @@ const commands = contextual ? [
           item.dataset.label = label;
           actions.set(key, () => { if (trigger.isConnected) trigger.click(); });
         }
-        if (!actions.size) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
+        return actions.size > 0;
+      };
+      const show = (place: () => void) => {
         previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         input.value = '';
         root.showPopover();
         input.setAttribute('aria-expanded', 'true');
         filter();
-        const rect = image.getBoundingClientRect();
-        clampToViewport(root, event.clientX || rect.left, event.clientY || rect.top);
+        place();
         input.focus({ preventScroll: true });
       };
+      const open = (event: MouseEvent) => {
+        if (!allowed()) return;
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target || target.closest('input, textarea, select, video, media-controller')) return;
+        const field = target.closest('[contenteditable="true"], [contenteditable="plaintext-only"]');
+        if (field && focusBeforePress && field.contains(focusBeforePress)) return;
+        if (!populate(target)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const rect = target.getBoundingClientRect();
+        show(() => clampToViewport(root, event.clientX || rect.left, event.clientY || rect.top));
+      };
+      scope.listen(window, 'vcd:dev-block-menu-open', ((event: CustomEvent<{ block: HTMLElement; anchor: HTMLElement }>) => {
+        const { block, anchor } = event.detail;
+        if (!allowed() || !populate(block)) return;
+        show(() => {
+          const rect = anchor.getBoundingClientRect();
+          const left = rect.left - 6 - root.offsetWidth;
+          clampToViewport(root, left >= 8 ? left : rect.right + 6, rect.top + rect.height / 2 - root.offsetHeight / 2);
+        });
+      }) as EventListener);
+      scope.listen(document, 'pointerdown', () => { focusBeforePress = document.activeElement; }, true);
       scope.listen(document, 'contextmenu', open, true);
       scope.listen(document, 'click', (event) => { if (event.altKey && !event.shiftKey) open(event); }, true);
       scope.listen(document, 'pointerdown', (event) => {
@@ -209,7 +246,8 @@ const commands = contextual ? [
   .command[data-contextual] {
     position: fixed;
     inset: auto;
-    width: min(calc(100vw - 16px), 24rem);
+    width: min(calc(100vw - 16px), 16rem);
+    border-radius: calc(calc(var(--dev-radius-control) + 4px) * var(--continuous-corner-scale, 1));
     max-height: calc(100dvh - 16px);
     margin: 0;
     padding: 0;
@@ -218,6 +256,8 @@ const commands = contextual ? [
 
   .command[data-contextual]:not(:popover-open) { display: none; }
   .command[data-contextual] .command__list { height: auto; max-height: min(17rem, 55dvh); }
+  .command[data-contextual] .command__search { gap: 8px; padding: 8px 10px 6px 14px; }
+  .command[data-contextual] .command__search input { font: var(--dev-text-menu-item); }
 
   .command__search {
     display: flex;

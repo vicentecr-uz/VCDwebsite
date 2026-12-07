@@ -52,7 +52,8 @@ function setup() {
     shiftSectionOrderIds() {}, syncPageTopSpacingControls() {}, syncDevModeOnSection() {}, mountDeleteButton() {},
     hideFormatBar() {}, syncSpacingCaretSuppression() {}, closeSectionMenus() {}, captureFieldHistory() {}, updateActions() {},
     getDevSectionOutline: () => [], outlineAnchorId: (entry: any) => entry.anchor,
-    remapDevSectionOutlineId() {},
+    remapDevSectionOutlineId() {}, scrollToEditorBlock() {}, findSectionRootByIndex: () => null, editorSignal: new AbortController().signal,
+    sectionIndexFromRoot: (root: any) => JSON.parse(root?.dataset.devSpacingPath || '[]')[1] ?? null,
     findInsertAnchor: (index: number, key: string) => [...env.getDropZone(key).children].find((root: any) => JSON.parse(root.dataset.devSpacingPath)[1] >= index),
     fetch: async (_url: string, options: any) => {
       const body = JSON.parse(options.body); requests.push(body);

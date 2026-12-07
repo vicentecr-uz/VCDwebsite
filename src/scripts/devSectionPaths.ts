@@ -12,6 +12,11 @@ export const DEV_PATH_ATTRS = [
 
 export const SECTION_ORDER_ID_ATTR = 'data-dev-section-order-id';
 
+const SINGLETON_SECTION_TYPES = new Set(['projectTitle', 'projectDescription', 'projectContributions', 'projectOutline', 'homeBio']);
+
+export const canDuplicateSection = (root: HTMLElement) =>
+  !SINGLETON_SECTION_TYPES.has(root.dataset.devSectionDeletable ?? '') && root.dataset.devIntro !== 'true';
+
 export function sectionIndexFromPath(raw: string | undefined | null): number | null {
   if (!raw) return null;
   try {
