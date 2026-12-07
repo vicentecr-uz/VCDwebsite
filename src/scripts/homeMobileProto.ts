@@ -208,6 +208,23 @@ export function mountHomeMobileProto(root: HTMLElement) {
   stack.after(...groups.map(({ group }) => group));
   const tracks = () => [main, ...groups];
 
+  if (document.documentElement.hasAttribute('data-site-masthead-veiled')) {
+    const entering = [
+      root.querySelector('[data-site-masthead]'),
+      root.querySelector('.theme-switcher'),
+      root.querySelector('[data-home-bio]'),
+      ...groups.flatMap(({ group }) => [...group.children]),
+      ...[...root.querySelectorAll<HTMLElement>('[data-home-list]')].filter((list) => !list.hidden && !groups.some((group) => group.list === list))
+        .flatMap((list) => [list.querySelector('.site-heading'), ...list.querySelectorAll('[data-site-row]')]),
+      root.querySelector('.home-footer'),
+    ].filter((element): element is HTMLElement => element instanceof HTMLElement);
+    entering.forEach((element, index) => {
+      element.style.setProperty('--home-enter', String(index));
+      element.toggleAttribute('data-home-enter', true);
+    });
+    scope.add(() => entering.forEach((element) => element.removeAttribute('data-home-enter')));
+  }
+
   const follow = () => {
     frame = 0;
     if (!strip()) return;

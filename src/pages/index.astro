@@ -7,7 +7,6 @@ import SiteMasthead from '../components/site/SiteMasthead.astro';
 import ThemeSwitcher from '../components/site/ThemeSwitcher.astro';
 import HomeStage from '../components/home/HomeStage.astro';
 import StageMediaEditor from '../components/home/StageMediaEditor.astro';
-import DevVariantPicker from '../components/DevVariantPicker.astro';
 import { homeStageRatioVars, resolveHomeStageRatio, resolveSlideStageRatio } from '../lib/homeStageRatio.mjs';
 import { isPlaceholderCoverSrc } from '../lib/placeholderCover.mjs';
 import { loadPageDocument } from '../lib/projects';
@@ -50,23 +49,6 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
         </main>
         <HomeStage entries={stageEntries} ratios={stageRatios} />
         <div class="home-stage-rest" aria-hidden="true"><div></div></div>
-        {import.meta.env.DEV && (
-          <DevVariantPicker
-            label="Carousel effect"
-            target="[data-site-page='home']"
-            attribute="effect"
-            param="effect"
-            position="inline"
-            variants={[
-              { id: 'flow', label: 'Flow' },
-              { id: 'shift', label: 'Shift' },
-              { id: 'fade', label: 'Fade' },
-              { id: 'focus', label: 'Focus' },
-              { id: 'scale', label: 'Scale' },
-              { id: 'none', label: 'None' },
-            ]}
-          />
-        )}
         <div class="home-footer"><Footer /></div>
       </div>
     </div>
