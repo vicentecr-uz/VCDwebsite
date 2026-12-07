@@ -203,7 +203,6 @@ html[data-theme='dark'] .home-proto-dots {
   .home-proto-head {
     display: flex;
     align-items: baseline;
-    justify-content: space-between;
     gap: var(--space-unit);
     padding-inline: calc(50vw - 50cqw);
   }
@@ -215,6 +214,13 @@ html[data-theme='dark'] .home-proto-dots {
 
   .home-proto-count {
     font-variant-numeric: tabular-nums;
+    opacity: 0;
+    transition: opacity 400ms ease;
+  }
+
+  .home-proto-count[data-shown] {
+    opacity: 1;
+    transition-duration: 150ms;
   }
 
   @supports (animation-timeline: view()) {

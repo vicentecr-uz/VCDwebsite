@@ -62,6 +62,8 @@ export function mountHomeMobileProto(root: HTMLElement) {
     let spring = 0;
     let grip: { id: number; x: number; at: number; trail: [number, number][]; moved: boolean } | null = null;
     let home = 0;
+    let fade = 0;
+    scope.add(() => window.clearTimeout(fade));
     const place = (left: number) => {
       at = left;
       const members = shown();
@@ -72,7 +74,13 @@ export function mountHomeMobileProto(root: HTMLElement) {
         ? slide.style.setProperty('--home-flow-raw', String(lap(index)))
         : slide.style.removeProperty('--home-flow-raw'));
       track.scrollLeft = loop() ? wrap(left, members.length * pitch()) : left;
-      if (count) count.textContent = members.length ? `${wrap(Math.round(left / pitch()), members.length) + 1}/${members.length}` : '';
+      const label = members.length ? `${wrap(Math.round(left / pitch()), members.length) + 1}/${members.length}` : '';
+      if (count && count.textContent !== label) {
+        if (count.textContent) count.toggleAttribute('data-shown', true);
+        count.textContent = label;
+        window.clearTimeout(fade);
+        fade = window.setTimeout(() => count.removeAttribute('data-shown'), 1200);
+      }
       if (!loop()) return;
       lead = rigged;
       if (!frame) frame = scope.frame(follow);
