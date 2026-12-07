@@ -163,7 +163,9 @@
     background: transparent;
     cursor: grab;
     touch-action: none;
+    -webkit-user-select: none;
     user-select: none;
+    -webkit-touch-callout: none;
     --tuner-content-w: 1;
     --tuner-content-cx: 0.5;
     --tuner-content-cy: 0.5;
