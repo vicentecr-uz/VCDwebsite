@@ -47,7 +47,7 @@ const commands = contextual ? [
 
 <script>
   import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
-  import { clampToViewport, placeBeside } from '../../lib/floatingLayer';
+  import { clampToViewport } from '../../lib/floatingLayer';
   import { canConvertCarouselToImage, canConvertImageToCarousel } from '../../scripts/devEditTarget';
 
   const dispose = onPageLoad(() => {
@@ -199,7 +199,11 @@ const commands = contextual ? [
       scope.listen(window, 'vcd:dev-block-menu-open', ((event: CustomEvent<{ block: HTMLElement; anchor: HTMLElement }>) => {
         const { block, anchor } = event.detail;
         if (!allowed() || !populate(block)) return;
-        show(() => placeBeside(root, anchor));
+        show(() => {
+          const rect = anchor.getBoundingClientRect();
+          const left = rect.left - 6 - root.offsetWidth;
+          clampToViewport(root, left >= 8 ? left : rect.right + 6, rect.top + rect.height / 2 - root.offsetHeight / 2);
+        });
       }) as EventListener);
       scope.listen(document, 'contextmenu', open, true);
       scope.listen(document, 'click', (event) => { if (event.altKey && !event.shiftKey) open(event); }, true);
