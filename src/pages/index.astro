@@ -63,7 +63,17 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
 
   const dispose = onPageLoad(() => {
     const root = document.querySelector<HTMLElement>('[data-site-page="home"]');
-    return root ? mountHomeMobileProto(root) : undefined;
+    if (!root) return undefined;
+    let unmount = mountHomeMobileProto(root);
+    const observer = new MutationObserver(() => {
+      unmount();
+      unmount = mountHomeMobileProto(root);
+    });
+    observer.observe(root, { subtree: true, attributeFilter: ['data-home-list-display'] });
+    return () => {
+      observer.disconnect();
+      unmount();
+    };
   });
   import.meta.hot?.dispose(dispose);
 </script>

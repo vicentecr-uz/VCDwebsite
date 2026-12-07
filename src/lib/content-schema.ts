@@ -75,6 +75,7 @@ const modern: Record<string, z.ZodRawShape> = {
     title: text,
     grid: z.enum(['home', 'play']),
     projects: strings.refine((slugs) => !projectListError(slugs), 'A project can appear in a list only once.').optional(),
+    display: z.enum(['carousel', 'list']).optional(),
   },
 };
 const legacy: Record<string, z.ZodRawShape> = {

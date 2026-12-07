@@ -193,7 +193,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
   const { shown, pitch, centreOffset, glide } = main;
 
   const groups = [...root.querySelectorAll<HTMLElement>('[data-home-list]')]
-    .filter((list) => !list.hidden && list.querySelector('.site-heading')?.textContent?.trim() !== 'Writing')
+    .filter((list) => !list.hidden && list.dataset.homeListDisplay !== 'list')
     .map((list) => {
       const group = Object.assign(document.createElement('section'), { className: 'home-proto-group' });
       const head = Object.assign(document.createElement('div'), { className: 'home-proto-head' });
@@ -202,7 +202,10 @@ export function mountHomeMobileProto(root: HTMLElement) {
       const track = Object.assign(document.createElement('div'), { className: 'home-stage__stack home-proto-strip' });
       head.append(label, count);
       group.append(head, track);
-      scope.add(() => group.remove());
+      scope.add(() => {
+        group.remove();
+        list.removeAttribute('data-proto-split');
+      });
       return { list, group, ...rig(track, count) };
     });
   stack.after(...groups.map(({ group }) => group));

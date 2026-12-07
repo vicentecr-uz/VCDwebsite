@@ -292,6 +292,38 @@ test('a listing stage ratio saves only on that listing of its project', async ()
   }
 });
 
+test('a project list display saves only on project lists, and Carousel clears the field', async () => {
+  const previous = process.cwd();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-list-display-'));
+  const directory = path.join(root, 'src/content/pages');
+  await mkdir(directory, { recursive: true });
+  const homeFile = path.join(directory, 'home-index.json');
+  await writeFile(homeFile, JSON.stringify({ sections: [
+    { type: 'projectList', id: 'writing', title: 'Writing', grid: 'play' },
+    { type: 'homeBio', id: 'bio', summary: [], paragraphs: [] },
+  ] }));
+  process.chdir(root);
+  try {
+    const save = async (path_, value) => {
+      const result = response();
+      await writer('content-batch-dev-writer')(request({ spacing: [{ document: 'home-index', path: path_, value }] }), result, () => {});
+      return (await result.done).status;
+    };
+    const read = async () => JSON.parse(await readFile(homeFile, 'utf8')).sections;
+    assert.equal(await save(['sections', 0, 'display'], 'list'), 200);
+    assert.equal((await read())[0].display, 'list');
+    assert.equal(await save(['sections', 0, 'display'], 'carousel'), 200);
+    assert.equal(Object.hasOwn((await read())[0], 'display'), false);
+    assert.equal(await save(['sections', 0, 'display'], 'grid'), 400);
+    assert.equal(await save(['sections', 0, 'display'], true), 400);
+    assert.equal(await save(['sections', 1, 'display'], 'list'), 400);
+    assert.equal(Object.hasOwn((await read())[1], 'display'), false);
+  } finally {
+    process.chdir(previous);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('project list membership saves in the batch: hide keeps the listing, add seeds one, bad lists are rejected', async () => {
   const previous = process.cwd();
   const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-project-list-'));
