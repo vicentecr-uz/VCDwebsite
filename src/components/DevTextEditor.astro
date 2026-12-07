@@ -4155,7 +4155,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       }
       if (entry.persistedInsert && !entry.restoreToken) persistedMediaInserts.push(entry.persistedInsert);
       pendingBlockConverts.push(...entry.converts);
-      window.dispatchEvent(new CustomEvent('vcd:section-history-reveal', { detail: { block: entry.root } }));
+      scrollToEditorBlock(entry.root, editorSignal, 'reveal');
       updateActions();
     };
 
