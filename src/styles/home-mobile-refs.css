@@ -81,18 +81,37 @@
   }
 }
 
+@keyframes home-enter-grow {
+  from { scale: 0.97; }
+}
+
+.home-shell[data-variant='split'] [data-home-enter],
+.home-shell[data-variant='split'] .home-enter-word {
+  animation:
+    home-enter-scale 950ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-at) backwards,
+    home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-at) + 120ms) backwards;
+}
+
+.home-shell[data-variant='split'] [data-home-enter='text'] {
+  animation: site-fade-in 900ms cubic-bezier(0.4, 0, 0.2, 1) var(--home-enter-at) backwards;
+}
+
+.home-shell[data-variant='split'] [data-home-enter='stage'] {
+  animation:
+    home-enter-grow 950ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-at) backwards,
+    home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-at) + 120ms) backwards;
+}
+
+span.home-enter-word {
+  display: inline-block;
+  text-decoration: inherit;
+}
+
+html[data-site-masthead-veiled] .home-shell[data-variant='split'] :is([data-home-enter-group], [data-home-enter], .home-enter-word) {
+  animation-play-state: paused;
+}
+
 @media (max-width: 55.999em) {
-  .home-shell[data-variant='split'] [data-home-enter],
-  .home-shell[data-variant='split'] .home-enter-word {
-    animation:
-      home-enter-scale 950ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-at) backwards,
-      home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-at) + 120ms) backwards;
-  }
-
-  .home-shell[data-variant='split'] [data-home-enter='text'] {
-    animation: site-fade-in 900ms cubic-bezier(0.4, 0, 0.2, 1) var(--home-enter-at) backwards;
-  }
-
   .home-shell[data-variant='split'] .home-stage__video {
     transition: opacity 700ms cubic-bezier(0.4, 0, 0.2, 1);
   }
@@ -101,20 +120,11 @@
     transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  span.home-enter-word {
-    display: inline-block;
-    text-decoration: inherit;
-  }
-
   .home-shell[data-variant='split'] .home-proto-group[data-home-enter-group] {
     animation: home-enter-reveal 1400ms cubic-bezier(0.4, 0, 0.2, 1) var(--home-enter-reveal-at) both;
   }
 
   .home-shell[data-variant='split'][data-effect='flow'] .home-proto-group[data-home-enter-group] .home-stage__slide > .home-stage__media {
     opacity: calc((1 - var(--home-flow-gone)) * (1 - (1 - var(--home-flow-reveal)) * min(1, abs(var(--home-flow-raw)))));
-  }
-
-  html[data-site-masthead-veiled] .home-shell[data-variant='split'] :is([data-home-enter-group], [data-home-enter], .home-enter-word) {
-    animation-play-state: paused;
   }
 }

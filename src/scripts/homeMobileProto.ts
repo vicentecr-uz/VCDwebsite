@@ -188,8 +188,8 @@ export function mountHomeMobileProto(root: HTMLElement) {
     root.querySelector('[data-site-masthead]'),
     root.querySelector('.theme-switcher'),
     root.querySelector('[data-home-bio]'),
-    ...groups.flatMap(({ group }) => [...group.children]),
-    ...[...root.querySelectorAll<HTMLElement>('[data-home-list]')].filter((list) => !list.hidden && !groups.some((group) => group.list === list))
+    ...(strip() ? groups.flatMap(({ group }) => [...group.children]) : []),
+    ...[...root.querySelectorAll<HTMLElement>('[data-home-list]')].filter((list) => !list.hidden && !(strip() && groups.some((group) => group.list === list)))
       .flatMap((list) => [list.querySelector('.site-heading'), ...list.querySelectorAll('[data-site-row]')]),
     root.querySelector('.home-footer'),
   ].filter((element): element is HTMLElement => element instanceof HTMLElement);
@@ -239,6 +239,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
   if (document.documentElement.hasAttribute('data-site-masthead-veiled')) {
     let base = 200;
     let slot = 0;
+    let settled = 0;
     entering.forEach((element) => {
       const start = base + slot++ * 180 + (element.matches('.home-proto-strip') ? 700 : 0);
       element.style.setProperty('--home-enter-at', `${start}ms`);
@@ -247,10 +248,16 @@ export function mountHomeMobileProto(root: HTMLElement) {
       mine.forEach((word, order) => word.style.setProperty('--home-enter-at', `${start + order * 55}ms`));
       words.push(...mine);
       if (mine.length) finales.set(mine[mine.length - 1], mine);
+      settled = Math.max(settled, start + Math.max(0, mine.length - 1) * 55 + 950);
       if (!element.matches('[data-home-bio]')) return;
       base = start + Math.max(0, mine.length - 1) * 55 + 774;
       slot = 0;
     });
+    const stage = strip() ? null : root.querySelector<HTMLElement>('[data-site-stage]');
+    stage?.style.setProperty('--home-enter-at', `${settled}ms`);
+    stage?.setAttribute('data-home-enter', 'stage');
+    const controller = currentHomeStage();
+    if (stage && controller) controller.refresh(controller.activeSlug);
     groups.forEach(({ group, track }) => {
       group.style.setProperty('--home-enter-reveal-at', `${Number.parseFloat(track.style.getPropertyValue('--home-enter-at')) + 600}ms`);
       group.toggleAttribute('data-home-enter-group', true);
@@ -258,7 +265,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
   }
   scope.add(() => {
     unsplit();
-    entering.forEach((element) => element.removeAttribute('data-home-enter'));
+    [...entering, root.querySelector('[data-site-stage]')].forEach((element) => element?.removeAttribute('data-home-enter'));
     groups.forEach(({ group }) => group.removeAttribute('data-home-enter-group'));
   });
 

@@ -66,6 +66,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   let request = 0;
   let layer = 1;
   let videoTimer = 0;
+  let mediaTicket = 0;
   let autoTimer = 0;
   let hoverTimer = 0;
   let hoveredRow: HTMLElement | null = null;
@@ -289,7 +290,11 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     };
   };
 
+  const entered = (element: Element) =>
+    Promise.allSettled(element.closest('[data-home-enter]')?.getAnimations().map((animation) => animation.finished) ?? []);
+
   const stopVideos = () => {
+    mediaTicket += 1;
     window.clearTimeout(videoTimer);
     videoTimer = 0;
     frame?.querySelectorAll<HTMLVideoElement>('video').forEach((video) => {
@@ -346,8 +351,11 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       if (player.readyState > 0) player.currentTime = 0;
       void player.play().catch(() => {});
     };
-    if (media.mode === 'video') play();
-    else videoTimer = window.setTimeout(play, media.delay * 1000);
+    if (media.mode === 'video') return play();
+    const ticket = ++mediaTicket;
+    void entered(slide).then(() => {
+      if (ticket === mediaTicket && shownSlug === slug) videoTimer = window.setTimeout(play, media.delay * 1000);
+    });
   };
 
   const decoded = (slide: HTMLElement) => {
@@ -423,7 +431,12 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   const restartAutoAdvance = () => {
     window.clearInterval(autoTimer);
+    if (frame?.closest('[data-home-enter]')?.getAnimations().length) {
+      void entered(frame).then(restartAutoAdvance);
+      return;
+    }
     autoTimer = window.setInterval(() => {
+      if (frame?.closest('[data-home-enter]')?.getAnimations().length) return restartAutoAdvance();
       if (autoAdvancePaused()) return;
       const covers = slides()
         .filter((slide) => slide.dataset.stageKind === 'cover')
