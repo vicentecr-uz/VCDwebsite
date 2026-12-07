@@ -122,42 +122,67 @@ function renderDotInk(carousel: Carousel): void {
   if (!dotWindow) return;
   const vertical = carousel.axis === 'vertical';
   const windowRect = dotWindow.getBoundingClientRect();
-  const start = vertical ? windowRect.top : windowRect.left;
+  const dpr = window.devicePixelRatio || 1;
+  const snap = (value: number) => Math.round(value * dpr) / dpr;
+  const start = snap(vertical ? windowRect.top : windowRect.left);
   const length = vertical ? windowRect.height : windowRect.width;
-  const segments: { from: number; to: number; ground: MediaGround | null }[] = [];
+  const crossStart = snap(vertical ? windowRect.left : windowRect.top);
+  const crossLength = vertical ? windowRect.width : windowRect.height;
+  type Column = { from: number; to: number; ground: MediaGround | null; crossFrom: number; crossTo: number };
+  const slides: Column[] = [];
+  const clipRect = carousel.clip.getBoundingClientRect();
   if (carousel.block.dataset.dotsPlacement === 'over') {
     carousel.slides.forEach((slide, index) => {
-      const rect = (slide.querySelector<HTMLElement>('[data-carousel-frame]') ?? slide).getBoundingClientRect();
-      const from = Math.max(0, (vertical ? rect.top : rect.left) - start);
-      const to = Math.min(length, (vertical ? rect.bottom : rect.right) - start);
-      if (to > from) segments.push({ from, to, ground: carousel.grounds[index] ?? null });
+      const frameRect = (slide.querySelector<HTMLElement>('[data-carousel-frame]') ?? slide).getBoundingClientRect();
+      const top = snap(Math.max(frameRect.top, clipRect.top));
+      const bottom = snap(Math.min(frameRect.bottom, clipRect.bottom));
+      const left = snap(Math.max(frameRect.left, clipRect.left));
+      const right = snap(Math.min(frameRect.right, clipRect.right));
+      const from = Math.max(0, (vertical ? top : left) - start);
+      const to = Math.min(length, (vertical ? bottom : right) - start);
+      const crossFrom = Math.min(crossLength, Math.max(0, (vertical ? left : top) - crossStart));
+      const crossTo = Math.max(crossFrom, Math.min(crossLength, (vertical ? right : bottom) - crossStart));
+      if (to > from) slides.push({ from, to, ground: carousel.grounds[index] ?? null, crossFrom, crossTo });
     });
   }
-  segments.sort((a, b) => a.from - b.from);
-  const gradient = (ink: MediaGround) => {
-    const stops: string[] = [];
-    let cursor = 0;
-    const stop = (ground: MediaGround | null, from: number, to: number) => {
-      if (to > from) stops.push(`${inkMaskColor(ground, ink)} ${from.toFixed(2)}px ${to.toFixed(2)}px`);
-    };
-    segments.forEach(({ from, to, ground }) => {
-      stop(null, cursor, from);
-      stop(ground, Math.max(cursor, from), to);
-      cursor = Math.max(cursor, to);
-    });
-    stop(null, cursor, Math.max(cursor, length));
-    return `linear-gradient(to ${vertical ? 'bottom' : 'right'}, ${stops.join(', ') || 'transparent, transparent'})`;
+  slides.sort((a, b) => a.from - b.from);
+  const columns: Column[] = [];
+  let cursor = 0;
+  const gutter = (from: number, to: number) => {
+    if (to > from) columns.push({ from, to, ground: null, crossFrom: 0, crossTo: 0 });
   };
-  (['light', 'dark'] as const).forEach((ink) => {
-    const name = `--project-carousel-dot-${ink}-mask`;
-    const next = gradient(ink);
-    if (dotWindow.style.getPropertyValue(name) !== next) dotWindow.style.setProperty(name, next);
+  slides.forEach((column) => {
+    gutter(cursor, column.from);
+    const from = Math.max(cursor, column.from);
+    if (column.to > from) columns.push({ ...column, from });
+    cursor = Math.max(cursor, column.to);
+  });
+  gutter(cursor, Math.max(cursor, length));
+
+  const px = (value: number) => `${value.toFixed(3)}px`;
+  const offset = 'var(--project-carousel-dot-offset, 0) * var(--project-carousel-dot-slot)';
+  const along = (value: number) => `calc(${px(value)} + ${offset})`;
+  const positions = columns.map(({ from }) => (vertical ? `0 ${along(from)}` : `${along(from)} 0`)).join(', ');
+  const sizes = columns.map(({ from, to }) => (vertical ? `100% ${px(to - from + 0.5)}` : `${px(to - from + 0.5)} 100%`)).join(', ');
+  const layers = (ink: MediaGround) => columns.map(({ ground, crossFrom, crossTo }) => {
+    const outside = inkMaskColor(null, ink);
+    const inside = inkMaskColor(ground, ink);
+    return `linear-gradient(to ${vertical ? 'right' : 'bottom'}, ${outside} ${px(crossFrom)}, ${inside} ${px(crossFrom)} ${px(crossTo)}, ${outside} ${px(crossTo)})`;
+  }).join(', ') || 'linear-gradient(transparent, transparent)';
+  const next: Record<string, string> = {
+    '--project-carousel-dot-light-mask': layers('light'),
+    '--project-carousel-dot-dark-mask': layers('dark'),
+    '--project-carousel-dot-mask-position': positions || '0 0',
+    '--project-carousel-dot-mask-size': sizes || '100% 100%',
+  };
+  Object.entries(next).forEach(([name, value]) => {
+    if (dotWindow.style.getPropertyValue(name) !== value) dotWindow.style.setProperty(name, value);
   });
 }
 
 function renderDots(carousel: Carousel): void {
   renderDotInk(carousel);
-  const { dots, inkDots, dotStrip, inkStrip, dotWindow } = carousel;
+  const { dots, inkDots, dotStrip, dotWindow } = carousel;
   const count = dots.length;
   const videoProgress = lerpByProgress(carousel, (index) => carousel.slides[index]?.querySelector('video') ? 1 : 0).toFixed(4);
   if (carousel.block.style.getPropertyValue('--project-carousel-video-progress') !== videoProgress) {
@@ -195,11 +220,9 @@ function renderDots(carousel: Carousel): void {
   if (dotWindow.style.getPropertyValue('--project-carousel-dot-count') !== nextCount) {
     dotWindow.style.setProperty('--project-carousel-dot-count', nextCount);
   }
-  [dotStrip, inkStrip].forEach((strip) => {
-    if (strip && strip.style.getPropertyValue('--project-carousel-dot-offset') !== nextOffset) {
-      strip.style.setProperty('--project-carousel-dot-offset', nextOffset);
-    }
-  });
+  if (dotWindow.style.getPropertyValue('--project-carousel-dot-offset') !== nextOffset) {
+    dotWindow.style.setProperty('--project-carousel-dot-offset', nextOffset);
+  }
 }
 
 const mediaInkGeneration = new WeakMap<Carousel, number>();
@@ -216,9 +239,13 @@ async function groundForSlide(carousel: Carousel, slide: HTMLElement): Promise<M
   const restShift = scrollPos(carousel) - slideOffset(carousel, slide);
   const dotsRect = dots.getBoundingClientRect();
   if (!dotsRect.width) return null;
+  const restRise = carousel.axis === 'horizontal' && carousel.heightMode === 'dynamic'
+    ? (carousel.frameHeights[carousel.slides.indexOf(slide)] ?? 0)
+      - lerpByProgress(carousel, (index) => carousel.frameHeights[index] ?? 0)
+    : 0;
   const restRect = carousel.axis === 'vertical'
     ? new DOMRect(dotsRect.x, dotsRect.y - restShift, dotsRect.width, dotsRect.height)
-    : new DOMRect(dotsRect.x - restShift, dotsRect.y, dotsRect.width, dotsRect.height);
+    : new DOMRect(dotsRect.x - restShift, dotsRect.y + restRise, dotsRect.width, dotsRect.height);
   const frameRect = frame.getBoundingClientRect();
   return groundForBox(
     restRect,
@@ -448,9 +475,9 @@ function sync(carousel: Carousel): void {
     carousel.active = next;
     carousel.block.dataset.activeIndex = String(next);
   }
+  applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
-  applyHeight(carousel);
 }
 
 function scrollToIndex(carousel: Carousel, index: number, smooth = true): void {
@@ -472,9 +499,9 @@ export function restoreCarouselActiveItem(block: HTMLElement, itemId: string): b
   carousel.progress = index;
   block.dataset.activeIndex = String(index);
   scrollToIndex(carousel, index, false);
+  applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
-  applyHeight(carousel);
   return true;
 }
 
@@ -901,9 +928,9 @@ function refreshSettings(carousel: Carousel): void {
   applyHeight(carousel);
   scrollToIndex(carousel, carousel.active, false);
   carousel.progress = progressFor(carousel);
+  applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
-  applyHeight(carousel);
   void refreshCarouselMediaInk(carousel);
 }
 
@@ -961,9 +988,9 @@ function initCarousel(block: HTMLElement): void {
   registry.set(block, carousel);
   block.dataset.activeIndex = '0';
   carousel.progress = progressFor(carousel);
+  applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
-  applyHeight(carousel);
   carousel.scope.frame(() => block.classList.add('is-carousel-ready'));
   if (document.fonts?.ready) {
     document.fonts.ready.then(() => {
