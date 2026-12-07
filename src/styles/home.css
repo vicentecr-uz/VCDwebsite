@@ -175,6 +175,24 @@ html.is-dev-mode .home-bio .home-bio__pane .home-bio__text {
   list-style: none;
 }
 
+html.is-dev-mode .home-list > .site-heading {
+  width: fit-content;
+  border-bottom-color: transparent;
+}
+
+html.is-dev-mode .home-list > .home-list__rows {
+  position: relative;
+}
+
+html.is-dev-mode .home-list > .home-list__rows::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--space-unit) * -0.5 - 1px);
+  height: 1px;
+  background: var(--site-hairline);
+}
+
 .home-list__empty {
   margin: 0;
   min-height: 44px;
