@@ -248,6 +248,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       if (!fading && document.documentElement.hasAttribute('data-site-masthead-veiled')) return;
       release.disconnect();
       root.removeAttribute('data-home-entrance-hold');
+      if (fading) overlay.getAnimations().forEach((animation) => animation.finish());
     });
     release.observe(document.documentElement, { attributeFilter: ['data-site-masthead-veiled'] });
     if (overlay) release.observe(overlay, { attributeFilter: ['data-loading'] });
