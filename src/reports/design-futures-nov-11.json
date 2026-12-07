@@ -97,7 +97,7 @@
       "type": "bodyText",
       "spacing": "related",
       "paragraphs": [
-        "Each proposal says what exists, what I would change and why, then shows it. The prototypes are real DOM built from <code>Button</code>, <code>SegmentedControl</code>, <code>DevCard</code>, <code>Menu</code>, <code>ToggleRow</code>, <code>TextField</code>, <code>Badge</code> and <code>Hairline</code>, plus the tokens. Where I needed something the system lacks, that gap is itself a proposal in the Components report.",
+        "Each proposal says what exists, what I would change and why, then shows it. The prototypes are real DOM built from <code>Button</code>, <code>SegmentedControl</code>, <code>DevPanel</code>, <code>Menu</code>, <code>ToggleRow</code>, <code>TextField</code>, <code>Badge</code> and <code>Hairline</code>, plus the tokens. Where I needed something the system lacks, that gap is itself a proposal in the Components report.",
         "They are prototypes. None of them writes content, and none is wired into Edit. The layout you are reading is the one real change: a write-up with the docs’ On this page rail borrowed into its gutter."
       ]
     },

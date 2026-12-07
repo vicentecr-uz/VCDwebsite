@@ -24,6 +24,7 @@ type PreviewKey =
   | 'ui-segmented-control'
   | 'ui-dev-panel'
   | 'ui-dev-panel-title'
+  | 'ui-dev-card'
   | 'ui-field'
   | 'ui-range-field'
   | 'ui-filmstrip'
@@ -299,14 +300,25 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
   },
   {
     id: 'component-ui-dev-panel',
-    name: 'DevCard',
+    name: 'DevPanel',
     category: 'ui-primitives',
-    purpose: 'Live overlay chrome (header, body, traffic lights, resize). Catalog specimens are the same component in embedded mode — dummy title and body only.',
+    purpose: 'Floating dev panel chrome (header, body, working traffic lights, resize). Catalog specimens are the same component in embedded mode — dummy title and body only.',
     classRef: '.dev-overlay / .dev-overlay--portrait / .dev-overlay--landscape / .dev-overlay--embedded',
     source: 'src/components/DevPanel.astro',
     props: 'title? (override only), titleSuffix?, layout? (portrait | landscape, default portrait), embedded?, storageKey?, panelKey?, defaultHidden?, defaultMinimized?, showMinimize?, ...rest (body via default slot; header from panelKey via DevPanelTitle)',
     usedOn: ['Pages', 'Asset manager', 'Log issue', 'Crop / grid / caption tuners', 'Project settings'],
     preview: 'ui-dev-panel',
+  },
+  {
+    id: 'component-ui-dev-card',
+    name: 'DevCard',
+    category: 'ui-primitives',
+    purpose: 'In-flow card with the panel surface, title and body spacing. No window controls; never floats.',
+    classRef: '.dev-panel / .dev-panel--portrait / .dev-panel--landscape',
+    source: 'src/components/ui/DevCard.astro',
+    props: 'title (required), layout? (portrait | landscape, default portrait), titleTag? (p | h1, default p), class, ...rest (body via default slot)',
+    usedOn: ['Project demos (proximity, adaptive ink, select field)', 'Reports'],
+    preview: 'ui-dev-card',
   },
   {
     id: 'component-ui-dev-panel-title',

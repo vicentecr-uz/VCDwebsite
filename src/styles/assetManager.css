@@ -1,5 +1,5 @@
 /* Grid area needs a bounded height so it scrolls internally rather than the
-   whole panel growing to fit every image — resize:both (from DevCard
+   whole panel growing to fit every image — resize:both (from DevPanel
    Layout=Landscape) still lets the user grow past this. */
 .dev-overlay[data-dev-panel-key='asset-manager'] {
   height: min(36em, calc(100vh - 2em));
