@@ -208,22 +208,30 @@ export function mountHomeMobileProto(root: HTMLElement) {
   stack.after(...groups.map(({ group }) => group));
   const tracks = () => [main, ...groups];
 
-  if (document.documentElement.hasAttribute('data-site-masthead-veiled')) {
-    const entering = [
-      root.querySelector('[data-site-masthead]'),
-      root.querySelector('.theme-switcher'),
-      root.querySelector('[data-home-bio]'),
-      ...groups.flatMap(({ group }) => [...group.children]),
-      ...[...root.querySelectorAll<HTMLElement>('[data-home-list]')].filter((list) => !list.hidden && !groups.some((group) => group.list === list))
-        .flatMap((list) => [list.querySelector('.site-heading'), ...list.querySelectorAll('[data-site-row]')]),
-      root.querySelector('.home-footer'),
-    ].filter((element): element is HTMLElement => element instanceof HTMLElement);
-    entering.forEach((element, index) => {
-      element.style.setProperty('--home-enter', String(index));
-      element.toggleAttribute('data-home-enter', true);
-    });
-    scope.add(() => entering.forEach((element) => element.removeAttribute('data-home-enter')));
-  }
+  const entering = [
+    root.querySelector('[data-site-masthead]'),
+    root.querySelector('.theme-switcher'),
+    root.querySelector('[data-home-bio]'),
+    ...groups.flatMap(({ group }) => [...group.children]),
+    ...[...root.querySelectorAll<HTMLElement>('[data-home-list]')].filter((list) => !list.hidden && !groups.some((group) => group.list === list))
+      .flatMap((list) => [list.querySelector('.site-heading'), ...list.querySelectorAll('[data-site-row]')]),
+    root.querySelector('.home-footer'),
+  ].filter((element): element is HTMLElement => element instanceof HTMLElement);
+  const enter = () => entering.forEach((element, index) => {
+    element.style.setProperty('--home-enter', String(index));
+    element.toggleAttribute('data-home-enter', true);
+  });
+  if (document.documentElement.hasAttribute('data-site-masthead-veiled')) enter();
+  scope.add(() => entering.forEach((element) => element.removeAttribute('data-home-enter')));
+  const replay = new MutationObserver(() => {
+    if (document.documentElement.hasAttribute('data-site-masthead-veiled')) return;
+    entering.forEach((element) => element.removeAttribute('data-home-enter'));
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    void root.offsetHeight;
+    enter();
+  });
+  replay.observe(root, { attributes: true, attributeFilter: ['data-entrance'] });
+  scope.add(() => replay.disconnect());
 
   const follow = () => {
     frame = 0;

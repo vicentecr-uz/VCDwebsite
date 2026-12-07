@@ -702,6 +702,10 @@
   top: max(12px, env(safe-area-inset-top));
 }
 
+.dev-picker-bar[data-position='inline'] {
+  position: static;
+}
+
 .dev-picker-bar .dev-segmented {
   width: auto;
   padding: 0;

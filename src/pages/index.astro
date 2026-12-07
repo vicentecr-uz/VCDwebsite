@@ -7,6 +7,7 @@ import SiteMasthead from '../components/site/SiteMasthead.astro';
 import ThemeSwitcher from '../components/site/ThemeSwitcher.astro';
 import HomeStage from '../components/home/HomeStage.astro';
 import StageMediaEditor from '../components/home/StageMediaEditor.astro';
+import DevVariantPicker from '../components/DevVariantPicker.astro';
 import { homeStageRatioVars, resolveHomeStageRatio, resolveSlideStageRatio } from '../lib/homeStageRatio.mjs';
 import { isPlaceholderCoverSrc } from '../lib/placeholderCover.mjs';
 import { loadPageDocument } from '../lib/projects';
@@ -26,7 +27,7 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
 ---
 
 <Layout persistentNavigation title="Vicente Cruz">
-  <div data-page-shell data-site-page="home" data-variant="split" data-effect="flow" class="site-shell home-shell">
+  <div data-page-shell data-site-page="home" data-variant="split" data-effect="flow" data-entrance="rise" class="site-shell home-shell">
     <div class="site-frame home-frame">
       <div
         class="site-columns home-columns listing-main"
@@ -49,6 +50,22 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
         </main>
         <HomeStage entries={stageEntries} ratios={stageRatios} />
         <div class="home-stage-rest" aria-hidden="true"><div></div></div>
+        {import.meta.env.DEV && (
+          <DevVariantPicker
+            label="Entrance"
+            target="[data-site-page='home']"
+            attribute="entrance"
+            param="entrance"
+            position="inline"
+            variants={[
+              { id: 'rise', label: 'Rise' },
+              { id: 'fade', label: 'Fade' },
+              { id: 'focus', label: 'Focus' },
+              { id: 'unveil', label: 'Unveil' },
+              { id: 'slide', label: 'Slide' },
+            ]}
+          />
+        )}
         <div class="home-footer"><Footer /></div>
       </div>
     </div>
