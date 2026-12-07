@@ -26,7 +26,7 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
 ---
 
 <Layout persistentNavigation title="Vicente Cruz">
-  <div data-page-shell data-site-page="home" data-variant="split" data-effect="flow" class="site-shell home-shell">
+  <div data-page-shell data-site-page="home" data-variant="split" data-effect="flow" data-page-reveal-ready="false" class="site-shell home-shell">
     <div class="site-frame home-frame">
       <div
         class="site-columns home-columns listing-main"
@@ -64,7 +64,13 @@ const columnRatios = resolveSlideStageRatio(initialEntry?.listing.stageRatio, st
   const dispose = onPageLoad(() => {
     const root = document.querySelector<HTMLElement>('[data-site-page="home"]');
     if (!root) return undefined;
-    let unmount = mountHomeMobileProto(root);
+    let unmount = () => {};
+    try {
+      unmount = mountHomeMobileProto(root);
+    } finally {
+      root.dataset.pageRevealReady = 'true';
+      root.dispatchEvent(new Event('vcd:page-reveal-ready'));
+    }
     const observer = new MutationObserver(() => {
       unmount();
       unmount = mountHomeMobileProto(root);
