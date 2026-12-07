@@ -33,7 +33,9 @@ import '../styles/sectionReorderChrome.css';
   const pageScope = createPageScope();
   const DRAG_HANDLE_ATTR = SECTION_DRAG_HANDLE_ATTR;
   const DRAG_BRIDGE_CLASS = 'dev-section-drag-bridge';
-  const SECTION_CHROME_SELECTOR = '[data-dev-mode-only], [data-dev-spacing-control], [aria-hidden="true"], .dev-section-drag-handle, .dev-section-drag-bridge, .dev-section-delete, [hidden]';
+  const PRESS_LIFT_DELAY_MS = 250;
+  const PRESS_LIFT_DISTANCE = 4;
+  const SECTION_CHROME_SELECTOR = '[data-dev-mode-only], [data-dev-spacing-control], [aria-hidden="true"], .dev-section-drag-handle, .dev-section-drag-bridge, [hidden]';
   const DROP_INDICATOR_CLASS = 'dev-section-drop-indicator';
   const DROP_INDICATOR_BODY_CLASS = 'dev-section-drop-indicator__body';
   const LIFT_BACKDROP_CLASS = 'dev-section-lift-backdrop';
@@ -996,16 +998,64 @@ import '../styles/sectionReorderChrome.css';
     if (handle.dataset.devSectionDragWired === 'true') return;
     handle.dataset.devSectionDragWired = 'true';
 
-    pageScope.listen(handle, 'click', (event) => event.preventDefault());
+    let press: { pointerId: number; x: number; y: number; timer: number } | null = null;
+
+    const openMenu = () => {
+      window.dispatchEvent(new CustomEvent('vcd:dev-block-menu-open', { detail: { block: root, anchor: handle } }));
+    };
+
+    const endPress = () => {
+      if (!press) return;
+      window.clearTimeout(press.timer);
+      press = null;
+      document.removeEventListener('pointermove', onPressMove, true);
+      document.removeEventListener('pointerup', onPressUp, true);
+      document.removeEventListener('pointercancel', endPress, true);
+    };
+
+    const liftPress = () => {
+      if (!press) return;
+      const { pointerId, x, y } = press;
+      endPress();
+      if (activateZoneFor(root)) enterLift(root, handle, pointerId, x, y);
+    };
+
+    const onPressMove = (event: PointerEvent) => {
+      if (!press || event.pointerId !== press.pointerId) return;
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) >= PRESS_LIFT_DISTANCE) liftPress();
+    };
+
+    const onPressUp = (event: PointerEvent) => {
+      if (!press || event.pointerId !== press.pointerId) return;
+      endPress();
+      openMenu();
+    };
+
+    pageScope.listen(handle, 'click', (event) => {
+      event.preventDefault();
+      if (event.detail === 0) openMenu();
+    });
 
     pageScope.listen(handle, 'pointerdown', (event) => {
       if (!reorderActive) return;
       if (event.button !== 0) return;
-      if (!activateZoneFor(root)) return;
-
-      enterLift(root, handle, event.pointerId, event.clientX, event.clientY);
       event.preventDefault();
+      if (controller.isActive()) {
+        if (activateZoneFor(root)) enterLift(root, handle, event.pointerId, event.clientX, event.clientY);
+        return;
+      }
+      endPress();
+      press = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        timer: window.setTimeout(liftPress, PRESS_LIFT_DELAY_MS),
+      };
+      document.addEventListener('pointermove', onPressMove, true);
+      document.addEventListener('pointerup', onPressUp, true);
+      document.addEventListener('pointercancel', endPress, true);
     });
+    pageScope.add(endPress);
   };
 
   /** Prefer the crop/media frame so the handle tracks the visible box, not captions. */

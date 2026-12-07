@@ -203,7 +203,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     resetSectionOrderIds,
     shiftSectionOrderIds,
   } from '../scripts/devSectionPaths';
-  import trashIcon from 'lucide-static/icons/trash-2.svg?raw';
   import plusIcon from 'lucide-static/icons/plus.svg?raw';
   import rotateIcon from 'lucide-static/icons/rotate-ccw.svg?raw';
   import { sizeIcon } from '../lib/icons';
@@ -1763,7 +1762,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         pendingMedia.set(change.id, change);
       });
       deletableSections.push(pending.root);
-      mountDeleteButton(pending.root);
       syncDevModeOnSection(pending.root, document.documentElement.classList.contains('is-dev-mode'));
 
       window.dispatchEvent(new CustomEvent('vcd:dev-section-structure-changed', {
@@ -1803,7 +1801,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
             }
             if (insert) insert.spacingState = spacing ?? null;
           }
-          mountDeleteButton(entry.previousRoot);
         }
 
         if (insert) {
@@ -3308,8 +3305,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       });
     };
 
-    const TRASH_ICON = sizeIcon(trashIcon);
-
     const deletableSections: HTMLElement[] = [
       ...document.querySelectorAll<HTMLElement>(
         '[data-dev-section-deletable][data-dev-spacing-document][data-dev-spacing-path]',
@@ -3318,31 +3313,9 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 
     let deleteSectionAt: (element: HTMLElement, options?: { ledgerReset?: boolean }) => Promise<PendingSectionDelete | undefined> = async () => undefined;
 
-    const mountDeleteButton = (element: HTMLElement) => {
-      if (element.querySelector(':scope > [data-dev-section-delete]')) return;
-
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'dev-section-delete';
-      button.setAttribute('data-dev-section-delete', '');
-      button.setAttribute('data-dev-mode-only', '');
-      button.title = 'Delete section';
-      button.setAttribute('aria-label', 'Delete section');
-      button.innerHTML = TRASH_ICON;
-      button.hidden = !isDevContentEditing();
-
-      const computed = getComputedStyle(element);
-      if (computed.position === 'static') {
-        element.style.position = 'relative';
-      }
-      element.prepend(button);
-
-      button.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        void deleteSectionAt(element);
-      }, { signal: editorSignal });
-    };
+    window.addEventListener('vcd:dev-section-delete-request', ((event: CustomEvent<HTMLElement>) => {
+      if (event.detail instanceof HTMLElement) void deleteSectionAt(event.detail);
+    }) as EventListener, { signal: editorSignal });
 
     const clearBusyStatus = () => {
       actions.hidden = true;
@@ -3459,7 +3432,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         built.textElement.setAttribute('spellcheck', 'true');
       }
 
-      mountDeleteButton(built.root);
       deletableSections.push(built.root);
 
       if (type === 'projectDetails') {
@@ -4577,9 +4549,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       return true;
     };
 
-    deletableSections.forEach((element) => {
-      mountDeleteButton(element);
-    });
 
     const findInsertAnchor = (index: number, documentKey: string) => {
       const zone = getDropZone(documentKey);
@@ -4619,7 +4588,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         wireSectionAddMenu(spacingState);
       }
       registerTextStates(root);
-      mountDeleteButton(root);
       deletableSections.push(root);
       initMountedSectionCovers(root);
       syncDevModeOnSection(root, document.documentElement.classList.contains('is-dev-mode'));
@@ -4696,7 +4664,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         wireSectionAddMenu(spacingState);
       }
       registerTextStates(root);
-      mountDeleteButton(root);
       deletableSections.push(root);
       initMountedSectionCovers(root);
       syncDevModeOnSection(root, document.documentElement.classList.contains('is-dev-mode'));
@@ -4888,13 +4855,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       });
       updateActions();
     }) as EventListener, { signal: editorSignal });
-
-    const syncDeleteButtons = (enabled: boolean) => {
-      deletableSections.forEach((element) => {
-        const button = element.querySelector<HTMLButtonElement>(':scope > [data-dev-section-delete]');
-        if (button) button.hidden = !enabled;
-      });
-    };
 
     window.addEventListener('vcd:dev-pending-upsert', ((event: CustomEvent<PendingMediaChange>) => {
       const detail = event.detail;
@@ -5263,7 +5223,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 
       const previousSpacingState = spacingStates.find((entry) => entry.element === previousRoot) ?? null;
       const spacingState = retargetSpacingState(previousRoot, built.root);
-      mountDeleteButton(built.root);
 
       const insert = pendingSectionInserts.find((entry) => entry.root === previousRoot);
       if (insert) {
@@ -6403,7 +6362,6 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         }
       });
       if (!enabled) closeSectionMenus();
-      syncDeleteButtons(enabled);
       syncSpacingControlVisibility();
       if (!enabled) {
         cancelGapRevealIntent();
@@ -7891,12 +7849,8 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     opacity: 0 !important;
   }
 
-  html.is-dev-tuner-open [data-dev-section-deletable] > .dev-section-delete,
-  html.is-dev-tuner-open [data-dev-section-deletable]::after,
   html.is-dev-tuner-open [data-dev-section-reorderable] > .dev-section-drag-handle,
   html.is-dev-tuner-open [data-dev-section-reorderable] > .dev-section-drag-bridge,
-  html[data-site-draw-mode='drawing'] [data-dev-section-deletable] > .dev-section-delete,
-  html[data-site-draw-mode='drawing'] [data-dev-section-deletable]::after,
   html[data-site-draw-mode='drawing'] [data-dev-section-reorderable] > .dev-section-drag-handle,
   html[data-site-draw-mode='drawing'] [data-dev-section-reorderable] > .dev-section-drag-bridge {
     opacity: 0 !important;
@@ -8104,147 +8058,10 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     }
   }
 
-  /* ── Section delete (DEV) ───────────────────────────────── */
-  /*
-    Delete uses a right gutter bridge (::after). Drag uses a real bridge element
-    in DevSectionReorderEditor so it can sit below the handle in the stack.
-  */
-  .is-dev-mode [data-dev-section-deletable]::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    right: -4.5em;
-    width: 4.5em;
-    z-index: 1;
-    pointer-events: none;
-  }
-
-  .is-dev-mode
-    [data-dev-section-deletable].is-dev-section-controls-visible::after,
-  .is-dev-mode [data-dev-section-deletable]:hover::after {
-    pointer-events: auto;
-  }
-
-  .dev-section-delete {
-    position: absolute;
-    /* Track the media box, not the full-width section. Vars are published by
-       syncDragHandleAnchor in DevSectionReorderEditor. */
-    top: var(--dev-section-anchor-y, 50%);
-    right: var(--dev-section-inset-end, 0px);
-    left: auto;
-    z-index: 70;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 0;
-    /* Same chip scale as .dev-block-edit-trigger — --radius-control is em-based. */
-    border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1));
-    corner-shape: var(--squircle-shape);
-    /* Icon-only at rest; fill + scale on hover; shadow only on press.
-       Mirrors .dev-section-drag-handle in DevSectionReorderEditor. */
-    background: transparent;
-    padding: 0.45em 0.55em;
-    color: var(--sys-color-on-srf);
-    font: inherit;
-    font-size: 0.75rem;
-    line-height: 1;
-    cursor: pointer;
-    opacity: 0;
-    pointer-events: none;
-    transform: translate(calc(100% + 0.55em), -50%);
-    transition:
-      opacity 0.15s ease,
-      background-color 0.15s ease,
-      box-shadow 0.15s ease,
-      transform 0.15s ease;
-  }
-
-  .dev-section-delete[hidden] {
-    display: none;
-  }
-
   @media (max-width: 40em) {
     .dev-gap-toolbar,
     .is-dev-mode [data-dev-spacing-document].is-dev-spacing-dirty::before {
       width: min(var(--page-max-width), calc(100vw - 4rem));
     }
-  }
-
-  /* At tablet widths the media column can leave less room than a gutter chip. */
-  @media (max-width: 52em) {
-    .dev-section-delete {
-      transform: translate(-0.55em, -50%);
-    }
-
-    .is-dev-mode [data-dev-section-deletable]::after {
-      content: none;
-    }
-  }
-
-  /*
-    Delete is a sibling of the gap toolbar under the same section. Hovering
-    + / spacing / the add menu still matches section:hover (descendants count
-    even when painted in the margin gap) — exclude those so trash stays put.
-  */
-  .is-dev-mode
-    [data-dev-section-deletable].is-dev-section-controls-visible:not(
-      :has(> .dev-gap-toolbar :hover, > .dev-gap-toolbar:focus-within)
-    )
-    > .dev-section-delete,
-  .is-dev-mode
-    [data-dev-section-deletable]:hover:not(
-      :has(> .dev-gap-toolbar :hover, > .dev-gap-toolbar:focus-within)
-    )
-    > .dev-section-delete,
-  .is-dev-mode
-    [data-dev-section-deletable]:focus-within:not(:has(> .dev-gap-toolbar:focus-within))
-    > .dev-section-delete,
-  .is-dev-mode .dev-section-delete:hover,
-  .is-dev-mode .dev-section-delete:focus-visible {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .dev-section-delete:hover,
-  .dev-section-delete:focus-visible,
-  .dev-section-delete:active {
-    background: color-mix(in srgb, var(--sys-color-srf-container) 92%, transparent);
-    backdrop-filter: blur(8px);
-    transform: translate(calc(100% + 0.55em), -50%) scale(1.08);
-  }
-
-  .dev-section-delete:active {
-    box-shadow: 0 0.35em 1.1em rgb(0 0 0 / 0.16);
-  }
-
-  @media (max-width: 52em) {
-    .dev-section-delete:hover,
-    .dev-section-delete:focus-visible,
-    .dev-section-delete:active {
-      transform: translate(-0.55em, -50%) scale(1.08);
-    }
-  }
-
-  /*
-    Keep delete out of the way while editing text (same as gap toolbar).
-
-    !important because this is a global state that has to beat every local
-    reveal, and it loses the specificity race otherwise: clicking into a text
-    field puts the section in :focus-within, and the reveal above carries a
-    :not(:has(…)) worth two classes, so it outweighs this selector. Editing
-    text also means hovering the section, so the :hover reveal lands too.
-    Same reason html.is-dev-mode-exiting force-hides this chip set in
-    DevModeController — see the note there.
-
-    Only the value is forced; the 0.15s opacity transition still applies, so
-    the chips fade rather than snap on caret and on click-away.
-  */
-  .is-dev-mode.is-dev-text-caret [data-dev-section-deletable] > .dev-section-delete,
-  .is-dev-mode.is-dev-text-caret [data-dev-section-deletable]::after,
-  .is-dev-mode.is-dev-text-caret [data-dev-section-deletable].is-dev-section-controls-visible
-    > .dev-section-delete {
-    opacity: 0 !important;
-    pointer-events: none !important;
   }
 </style>

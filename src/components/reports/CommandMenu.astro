@@ -14,6 +14,7 @@ const commands = contextual ? [
   ['Image', 'Edit image', '', 'image'],
   ['Image', 'Caption', '', 'caption'],
   ['Image', 'Make carousel', '', 'carousel'],
+  ['Block', 'Delete', '', 'delete'],
 ] : [
   ['Insert', 'Image', ''], ['Insert', 'Text section', ''], ['Insert', 'Section header', ''], ['Insert', 'Carousel', ''], ['Insert', 'Interactive demo', ''],
   ['Page', 'Page settings', ''], ['Page', 'Save', '⌘ S'], ['Page', 'Save & Publish', '⌘ ⇧ S'], ['Page', 'Preview on Mobile', '⌥ 3'],
@@ -40,13 +41,13 @@ const commands = contextual ? [
     ))}
     <li class="command__empty proto-status" data-empty hidden>No matches</li>
   </ul>
-  <Hairline />
-  <p class="command__status proto-status" role="status" data-status>↑ ↓ ↵</p>
+  {!contextual && <Hairline />}
+  {!contextual && <p class="command__status proto-status" role="status" data-status>↑ ↓ ↵</p>}
 </div>
 
 <script>
   import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
-  import { clampToViewport } from '../../lib/floatingLayer';
+  import { clampToViewport, placeBeside } from '../../lib/floatingLayer';
   import { canConvertCarouselToImage, canConvertImageToCarousel } from '../../scripts/devEditTarget';
 
   const dispose = onPageLoad(() => {
@@ -64,7 +65,7 @@ const commands = contextual ? [
     };
     const input = root.querySelector<HTMLInputElement>('[data-input]')!;
     const list = root.querySelector<HTMLElement>('[data-list]')!;
-    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]');
     const empty = root.querySelector<HTMLElement>('[data-empty]')!;
     const items = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
     let active = 0;
@@ -100,7 +101,7 @@ const commands = contextual ? [
         action?.();
         return;
       }
-      status.textContent = `${item.dataset.group} · ${item.dataset.label}`;
+      if (status) status.textContent = `${item.dataset.group} · ${item.dataset.label}`;
       input.value = '';
       filter();
     };
@@ -118,7 +119,7 @@ const commands = contextual ? [
         } else {
           input.value = '';
           filter();
-          status.textContent = '↑ ↓ ↵';
+          if (status) status.textContent = '↑ ↓ ↵';
         }
       }
     });
@@ -131,17 +132,24 @@ const commands = contextual ? [
       if (!contextual) input.focus();
     });
     if (contextual) {
-      const open = (event: MouseEvent) => {
+      const BLOCK_SELECTOR = '[data-dev-section-deletable][data-dev-spacing-document][data-dev-spacing-path]';
+      const allowed = () => {
         const html = document.documentElement;
-        if (!html.classList.contains('is-dev-mode') || html.classList.contains('is-section-nav-editing')) return;
-        if (html.classList.contains('is-remote-editor') && matchMedia('(max-width: 40em)').matches) return;
-        const target = event.target instanceof Element ? event.target : null;
-        if (!target || target.closest('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"], video, media-controller')) return;
-        const image = target.closest<HTMLElement>('[data-dev-image-target]');
-        if (!image) return;
+        if (!html.classList.contains('is-dev-mode') || html.classList.contains('is-section-nav-editing')) return false;
+        return !(html.classList.contains('is-remote-editor') && matchMedia('(max-width: 40em)').matches);
+      };
+      const populate = (target: Element) => {
+        const block = target.closest<HTMLElement>(BLOCK_SELECTOR);
+        const blockImages = block?.querySelectorAll<HTMLElement>('[data-dev-image-target]');
+        const image = target.closest<HTMLElement>('[data-dev-image-target]') ?? (blockImages?.length === 1 ? blockImages[0] : null);
         actions.clear();
         for (const item of items) {
           const key = item.dataset.commandAction!;
+          if (key === 'delete') {
+            if (block) actions.set(key, () => window.dispatchEvent(new CustomEvent('vcd:dev-section-delete-request', { detail: block })));
+            continue;
+          }
+          if (!image) continue;
           if (key === 'carousel') {
             const carousel = image.closest<HTMLElement>('[data-dev-carousel-target]');
             if (carousel && canConvertCarouselToImage(carousel)) {
@@ -166,18 +174,32 @@ const commands = contextual ? [
           item.dataset.label = label;
           actions.set(key, () => { if (trigger.isConnected) trigger.click(); });
         }
-        if (!actions.size) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
+        return actions.size > 0;
+      };
+      const show = (place: () => void) => {
         previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         input.value = '';
         root.showPopover();
         input.setAttribute('aria-expanded', 'true');
         filter();
-        const rect = image.getBoundingClientRect();
-        clampToViewport(root, event.clientX || rect.left, event.clientY || rect.top);
+        place();
         input.focus({ preventScroll: true });
       };
+      const open = (event: MouseEvent) => {
+        if (!allowed()) return;
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target || target.closest('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"], video, media-controller')) return;
+        if (!populate(target)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const rect = target.getBoundingClientRect();
+        show(() => clampToViewport(root, event.clientX || rect.left, event.clientY || rect.top));
+      };
+      scope.listen(window, 'vcd:dev-block-menu-open', ((event: CustomEvent<{ block: HTMLElement; anchor: HTMLElement }>) => {
+        const { block, anchor } = event.detail;
+        if (!allowed() || !populate(block)) return;
+        show(() => placeBeside(root, anchor));
+      }) as EventListener);
       scope.listen(document, 'contextmenu', open, true);
       scope.listen(document, 'click', (event) => { if (event.altKey && !event.shiftKey) open(event); }, true);
       scope.listen(document, 'pointerdown', (event) => {
@@ -209,7 +231,7 @@ const commands = contextual ? [
   .command[data-contextual] {
     position: fixed;
     inset: auto;
-    width: min(calc(100vw - 16px), 24rem);
+    width: min(calc(100vw - 16px), 16rem);
     max-height: calc(100dvh - 16px);
     margin: 0;
     padding: 0;
@@ -218,6 +240,8 @@ const commands = contextual ? [
 
   .command[data-contextual]:not(:popover-open) { display: none; }
   .command[data-contextual] .command__list { height: auto; max-height: min(17rem, 55dvh); }
+  .command[data-contextual] .command__search { gap: 8px; padding: 8px 10px 6px 14px; }
+  .command[data-contextual] .command__search input { font: var(--dev-text-menu-item); }
 
   .command__search {
     display: flex;
