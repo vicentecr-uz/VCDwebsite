@@ -11,7 +11,7 @@ const ratios = ['Original', '3:2', '1:1', '16:9'];
 ---
 
 <div class="proto-panel inherited" data-inherited>
-  <DevPanel title="Image" titleTag="h1" showLights={false}>
+  <DevPanel title="Image" titleTag="h1">
     <SegmentedControl label="Viewport" data-viewports>
       {viewports.map(([value, label], index) => (
         <Button emphasis="ghost" width="fill" label={label} data-value={value} selected={index === 0}>{label}<span class="inherited__dot" data-dot aria-hidden="true"></span></Button>

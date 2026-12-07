@@ -4,7 +4,7 @@ import DevPanel from '../../ui/DevPanel.astro';
 ---
 
 <vcd-proximity-demo>
-  <DevPanel title="Proximity reveal" titleTag="h1" showLights={false} class="proximity-demo">
+  <DevPanel title="Proximity reveal" titleTag="h1" class="proximity-demo">
     <div class="proximity-demo__tiles" data-proximity-tiles>
       {['One', 'Two', 'Three'].map((label) => <div class="proximity-demo__tile" data-proximity-tile><Button label={label} type="button" aria-pressed="false" data-proximity-button /></div>)}
     </div>
