@@ -87,7 +87,7 @@
   "scripts/test/grid-carousel.test.ts": 11,
   "scripts/test/header-kerning.test.ts": 1,
   "scripts/test/header-menu-demo.test.ts": 45,
-  "scripts/test/header-menu-editor.test.ts": 30,
+  "scripts/test/header-menu-editor.test.ts": 29,
   "scripts/test/header-navigation.test.ts": 88,
   "scripts/test/header-title-transition.test.ts": 29,
   "scripts/test/home-content.test.ts": 2,
