@@ -224,7 +224,7 @@ await withFixture('image metadata and generation survive the Vite config runner 
     await server.close();
   }
   await writeTestJpeg(media, 'hero.jpg');
-  await writeMedia(media, 'placeholder.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"/>');
+  await writeMedia(path.join(root, 'public/demo-fixtures'), 'placeholder.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"/>');
 
   const previousCwd = process.cwd();
   process.chdir(root);
