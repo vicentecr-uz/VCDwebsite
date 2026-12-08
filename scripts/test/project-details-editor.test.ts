@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { pageHistory } from '../../src/lib/devHistory';
 import { createPageScope } from '../../src/lib/pageLifecycle';
 import { initProjectDetailsEditor } from '../../src/scripts/projectDetailsEditor';
+import { stampInsertedBlock } from '../../src/scripts/devSectionMount';
 
 const source = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
 
@@ -270,7 +271,7 @@ test('client Divider insertion registers no text state, emits divider metadata a
     mountSpacingControl: (element: HTMLElement) => ({ element }), wireSectionAddMenu() {},
     registerTextStates() { throw new Error('Divider must not register editable text'); },
     bindTextState() { throw new Error('Divider must not bind editable text'); },
-    isDevContentEditing: () => true, mountDeleteButton() {}, syncPageTopSpacingControls() {}, updateActions() {},
+    isDevContentEditing: () => true, stampInsertedBlock, mountDeleteButton() {}, syncPageTopSpacingControls() {}, updateActions() {},
     pageScope: { frame(callback: () => void) { callback(); } },
     isRailSectionType: (type: string) => type.startsWith('project') && type !== 'projectDetails',
   };
@@ -315,7 +316,7 @@ test('client rail block insertion clones its template into the rail document and
     buildInsertedSection() { throw new Error('Rail blocks come from their template'); },
     mountSpacingControl: (element: HTMLElement) => ({ element }), wireSectionAddMenu() {},
     registerTextStates(root: HTMLElement) { registered.push(root); textStates.push({ element: root.querySelector('p') }); },
-    bindTextState() {}, isDevContentEditing: () => true, mountDeleteButton() {}, syncPageTopSpacingControls() {}, updateActions() {},
+    bindTextState() {}, isDevContentEditing: () => true, stampInsertedBlock, mountDeleteButton() {}, syncPageTopSpacingControls() {}, updateActions() {},
     pageScope: { frame(callback: () => void) { callback(); } },
     isRailSectionType: (type: string) => type === 'projectDescription',
   };
