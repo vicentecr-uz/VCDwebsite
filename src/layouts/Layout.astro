@@ -4,6 +4,7 @@ import '../styles/site-transitions.css';
 import 'sabi-input/styles.css';
 import { devTabState } from '../../scripts/dev-tab-state.mjs';
 import designTokens from '../../tokens/design-tokens.json';
+import { resolveToken } from '../lib/theme';
 import { ClientRouter } from 'astro:transitions';
 import Analytics from '../components/Analytics.astro';
 import '../styles/dev-chrome.css';
@@ -77,23 +78,7 @@ const ogImageUrl = new URL(ogImage, Astro.site);
 const showDevTools = import.meta.env.DEV;
 const pageHtml = await Astro.slots.render('default') ?? '';
 const mediaFeatures = getPageMediaFeatures(pageHtml);
-type TokenNode = { $value?: unknown; [key: string]: unknown };
-const resolveToken = (path: string, seen = new Set<string>()): string => {
-  if (seen.has(path)) throw new Error(`Token alias cycle at ${path}`);
-  seen.add(path);
-  const node = path.split('.').reduce<unknown>((value, key) =>
-    value && typeof value === 'object' ? (value as TokenNode)[key] : undefined,
-    designTokens as unknown,
-  );
-  const token = node && typeof node === 'object' ? node as TokenNode : undefined;
-  const value = token?.$extensions && typeof token.$extensions === 'object'
-    ? ((token.$extensions as TokenNode).modes as TokenNode | undefined)?.light ?? token.$value
-    : token?.$value;
-  if (typeof value !== 'string') throw new Error(`Token value is missing at ${path}`);
-  const alias = value.match(/^\{([^}]+)\}$/)?.[1];
-  return alias ? resolveToken(alias, seen) : value;
-};
-const initialThemeColor = resolveToken('sys.color.srf');
+const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
 ---
 
 <!doctype html>
@@ -497,8 +482,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
 
     <script>
       import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
-      import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
-      import { setThemeMode } from '../lib/theme';
+      import { bindBrowserThemeColor, setThemeMode } from '../lib/theme';
 
       const keepThemeAcrossSwap = (event: TransitionBeforeSwapEvent) => {
         for (const name of ['data-theme', 'data-theme-mode']) {
@@ -521,29 +505,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
       document.addEventListener('astro:before-swap', keepThemeAcrossSwap as EventListener);
       if (import.meta.env.DEV) document.addEventListener('keydown', toggleThemeShortcut);
 
-      const disposeBrowserTheme = onPageLoad(() => {
-        const scope = createPageScope();
-        const root = document.documentElement;
-        const themeMeta = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-        const schemeMeta = document.head.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-        if (!themeMeta || !schemeMeta) return scope.destroy;
-
-        const sync = () => {
-          const styles = getComputedStyle(root);
-          const background = styles.backgroundColor.trim();
-          const colorScheme = (styles.colorScheme || styles.getPropertyValue('color-scheme')).trim();
-          if (background) themeMeta.content = background;
-          if (colorScheme) schemeMeta.content = colorScheme;
-        };
-
-        sync();
-        const observer = new MutationObserver(sync);
-        observer.observe(root, { attributes: true, attributeFilter: ['data-theme', 'style'] });
-        scope.add(() => observer.disconnect());
-        const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-        if (media) scope.listen(media, 'change', sync);
-        return scope.destroy;
-      });
+      const disposeBrowserTheme = bindBrowserThemeColor();
 
       if (import.meta.hot) import.meta.hot.dispose(() => {
         disposeBrowserTheme();

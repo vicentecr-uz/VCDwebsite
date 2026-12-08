@@ -1,11 +1,17 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { parse } from '@astrojs/compiler';
+import type { ElementNode } from '@astrojs/compiler/types';
 import { Window } from 'happy-dom';
 import { deselectScripts } from '../../node_modules/astro/dist/transitions/swap-functions.js';
-import { devPanels, frontmostOpenPanel } from '../../src/lib/devPanelStack';
-import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
+import { createPageScope } from '../../src/lib/pageLifecycle';
 
 const componentSource = (name: string) => readFileSync(new URL(`../../src/components/${name}.astro`, import.meta.url), 'utf8');
+const componentScript = async (name: string, attribute: string) => {
+  const { ast } = await parse(componentSource(name));
+  return ast.children.find((node): node is ElementNode => node.type === 'element' && node.name === 'script'
+    && node.attributes.some((candidate) => candidate.name === attribute));
+};
 const transpile = (source: string) => new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
 
 function browserGlobals(window: Window, extra: Record<string, unknown> = {}) {
@@ -26,8 +32,7 @@ function browserGlobals(window: Window, extra: Record<string, unknown> = {}) {
   });
 }
 
-// known limit: issue #375
-test.failing('real Edit controller survives repeated page swaps with one heartbeat and no old handlers', async () => {
+test('real Edit controller survives repeated page swaps with one heartbeat and no old handlers', async () => {
   const window = new Window({ url: 'http://localhost:4322/' });
   const posts: boolean[] = [];
   const heartbeats = new Map<number, () => void>();
@@ -55,13 +60,11 @@ test.failing('real Edit controller survives repeated page swaps with one heartbe
   let dispose: (() => void) | undefined;
   try {
     const oldButtons = [renderPage()];
-    const source = componentSource('DevModeController');
-    const script = source.slice(source.indexOf('<script>') + 8, source.indexOf('</script>'))
-      .replace(/^\s*import .*;$/gm, '')
-      .replace('import.meta.hot?.dispose(disposePage);', 'return disposePage;');
-    dispose = new Function('createPageScope', 'onPageLoad', 'devPanels', 'frontmostOpenPanel', 'bindEditorChipMediaInk', transpile(script))(
-      createPageScope, onPageLoad, devPanels, frontmostOpenPanel, () => { chipMounts++; return () => { chipUnmounts++; }; },
-    );
+    mock.module('../../src/scripts/bindEditorChipMediaInk', () => ({
+      bindEditorChipMediaInk: () => { chipMounts++; return () => { chipUnmounts++; }; },
+    }));
+    const { mountDevModeController } = await import('../../src/scripts/devModeController');
+    dispose = mountDevModeController();
     requestMode(true);
     expect(heartbeats.size).toBe(1);
     for (let i = 0; i < 3; i++) {
@@ -112,8 +115,8 @@ test.failing('real Edit controller survives repeated page swaps with one heartbe
   }
 });
 
-// known limit: issue #375
-test.failing('real gallery editor reruns after Astro deduplicates an identical page script', async () => {
+test('real gallery editor reruns after Astro deduplicates an identical page script', async () => {
+  const pageScript = await componentScript('DevProjectGridEditor', 'define:vars');
   const window = new Window({ url: 'http://localhost:4322/' });
   const restoreGlobals = browserGlobals(window, {
     HTMLAnchorElement: window.HTMLAnchorElement,
@@ -128,9 +131,8 @@ test.failing('real gallery editor reruns after Astro deduplicates an identical p
     AbortController: window.AbortController,
     fetch: async () => ({ ok: true, json: async () => ({}) }),
   });
-  const source = componentSource('DevProjectGridEditor');
-  const inline = source.match(/<script define:vars[\s\S]*?>([\s\S]*?)<\/script>/)?.[1];
-  const rerunAttribute = /<script define:vars[^>]*data-astro-rerun/.test(source)
+  const inline = pageScript?.children.map((child) => ('value' in child ? child.value : '')).join('');
+  const rerunAttribute = pageScript?.attributes.some((attribute) => attribute.name === 'data-astro-rerun')
     ? ' data-astro-rerun'
     : '';
   expect(inline).toBeTruthy();
