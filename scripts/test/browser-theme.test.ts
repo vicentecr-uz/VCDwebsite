@@ -1,34 +1,19 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
-
-const source = readFileSync(new URL('../../src/layouts/Layout.astro', import.meta.url), 'utf8');
-const scriptStart = source.lastIndexOf('<script>', source.indexOf('const disposeBrowserTheme'));
-const scriptEnd = source.indexOf('</script>', scriptStart);
-const script = source.slice(scriptStart + '<script>'.length, scriptEnd)
-  .replace(/^\s*import .*;$/gm, '')
-  .replace('if (import.meta.hot) import.meta.hot.dispose(disposeBrowserTheme);', 'return disposeBrowserTheme;');
-const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(script);
-const resolverSource = source.slice(
-  source.indexOf('type TokenNode'),
-  source.indexOf('const initialThemeColor'),
-);
-const resolverCompiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(`${resolverSource}; return resolveToken;`);
+import { bindBrowserThemeColor, resolveToken } from '../../src/lib/theme';
 
 test('SSR browser theme color resolves the light token mode before aliases', () => {
-  const resolveToken = new Function('designTokens', resolverCompiled)({
+  const tokens = {
     ref: { palette: { custom: { $value: '#112233' } } },
     sys: { color: { srf: {
       $value: '#aabbcc',
       $extensions: { modes: { light: '{ref.palette.custom}' } },
     } } },
-  }) as (path: string) => string;
-  expect(resolveToken('sys.color.srf')).toBe('#112233');
+  };
+  expect(resolveToken(tokens, 'sys.color.srf')).toBe('#112233');
 });
 
-// known limit: issue #375
-test.failing('browser chrome follows the rendered surface and theme through page swaps', async () => {
+test('browser chrome follows the rendered surface and theme through page swaps', async () => {
   const window = new Window({ url: 'http://localhost:4322/' });
   const values = { background: 'rgb(12, 34, 56)', scheme: 'light' };
   window.document.head.innerHTML = '<meta name="color-scheme" content="light"><meta name="theme-color" content="#000000">';
@@ -52,7 +37,7 @@ test.failing('browser chrome follows the rendered surface and theme through page
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   });
   try {
-    const dispose = new Function('createPageScope', 'onPageLoad', compiled)(createPageScope, onPageLoad) as () => void;
+    const dispose = bindBrowserThemeColor();
     expect(window.document.querySelector('meta[name="theme-color"]')!.getAttribute('content')).toBe(values.background);
     expect(window.document.querySelector('meta[name="color-scheme"]')!.getAttribute('content')).toBe('light');
 

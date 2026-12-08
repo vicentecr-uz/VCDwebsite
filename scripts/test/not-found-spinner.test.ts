@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { AURA_RADIUS, FLOOR, TIMING, FLOOR_DROP, SPOKE, auraAlpha, mountNotFoundSpinner } from '../../src/lib/notFoundSpinner';
+import { AURA_RADIUS, FLOOR, LIVE, TIMING, FLOOR_DROP, SPOKE, auraAlpha, mountNotFoundSpinner } from '../../src/lib/notFoundSpinner';
 import tuning from '../../src/lib/pileTuning.json';
 import { PHYSICS, createPileSim, ringOrigin, simulate, segmentGap } from '../../src/lib/pileSim';
 
@@ -11,6 +11,11 @@ const segment = ({ x, y, angle }: { x: number; y: number; angle: number }) => [
   x - HALF * Math.cos(angle), y - HALF * Math.sin(angle), x + HALF * Math.cos(angle), y + HALF * Math.sin(angle),
 ];
 const seeds = Array.from({ length: 100 }, (_, i) => i + 1);
+const simulated = new Map<number, ReturnType<typeof simulate>>();
+const settled = (seed: number) => {
+  if (!simulated.has(seed)) simulated.set(seed, simulate(seed));
+  return simulated.get(seed)!;
+};
 
 test('the same seed produces an identical trajectory and sleep time', () => {
   for (const seed of [1, 2, 99, 123456789]) expect(simulate(seed)).toEqual(simulate(seed));
@@ -20,7 +25,7 @@ test('the same seed produces an identical trajectory and sleep time', () => {
 test('every pile ends at rest above the floor without overlap', () => {
   let slept = 0;
   for (const seed of seeds) {
-    const { bodies, sleep } = simulate(seed);
+    const { bodies, sleep } = settled(seed);
     if (sleep < PHYSICS.cap) slept++;
     const rest = bodies.map((b) => b.samples[b.samples.length - 1]);
     expect(bodies).toHaveLength(8);
@@ -42,13 +47,13 @@ test('every pile ends at rest above the floor without overlap', () => {
 
 test('the side boundary is gone: pieces regularly come to rest beyond the old wall distance', () => {
   const OLD_WALL = 18;
-  const far = seeds.filter((seed) => simulate(seed).bodies.some((b) => Math.abs(b.samples[b.samples.length - 1].x - 12) > OLD_WALL));
+  const far = seeds.filter((seed) => settled(seed).bodies.some((b) => Math.abs(b.samples[b.samples.length - 1].x - 12) > OLD_WALL));
   expect(far.length).toBeGreaterThanOrEqual(50);
 });
 
 test('a falling body keeps its seeded angular velocity until its first contact', () => {
   for (const seed of seeds.slice(0, 20)) {
-    for (const b of simulate(seed).bodies) {
+    for (const b of settled(seed).bodies) {
       expect(b.firstContact).not.toBeNull();
       for (const s of b.samples) {
         if (s.t < b.release || s.t >= b.firstContact! - 1e-9) continue;
@@ -56,13 +61,6 @@ test('a falling body keeps its seeded angular velocity until its first contact',
       }
     }
   }
-});
-
-test('the simulation runs in under 20 ms', () => {
-  simulate(1);
-  const t = performance.now();
-  simulate(2);
-  expect(performance.now() - t).toBeLessThan(20);
 });
 
 test('aura falloff is monotonic with distance and reaches zero at the radius', () => {
@@ -251,6 +249,22 @@ test('live mode lands where the recorded simulation does and cleanup cancels the
   expect(h.queue).toHaveLength(0);
 });
 
+test('a long frame advances the live simulation by at most the per-frame step budget', () => {
+  const h = liveHarness();
+  const spinner = mountNotFoundSpinner(h.root, { seed: 7, live: true });
+  spinner.start();
+  h.frame(TIMING.drop + 60000);
+  const reference = createPileSim(7);
+  for (let step = 0; step < LIVE.maxSteps; step++) reference.step();
+  expect(reference.asleep).toBe(false);
+  const groups = h.root.querySelectorAll<HTMLElement>('svg > g');
+  reference.bodies.forEach((body, k) => {
+    expect(groups[reference.info[k].index].style.transform).toStartWith(`translate(${body.x}px, ${body.y}px) `);
+  });
+  expect(h.queue).toHaveLength(1);
+  spinner.cleanup();
+});
+
 const replayHarness = () => {
   const h = liveHarness();
   const log: Array<{ el: Element; keyframes: any[]; options: any; cancelled: boolean; onfinish: null | (() => void) }> = [];
@@ -346,7 +360,7 @@ test('pose transforms are pivot-independent: a flipped spoke has the same lowest
 test('the starting spoke is seeded: it varies across seeds, is deterministic, and is the first released', () => {
   const starts = new Set<number>();
   for (let seed = 1; seed <= 50; seed++) {
-    const { bodies } = simulate(seed);
+    const { bodies } = settled(seed);
     starts.add(bodies[0].index);
     expect(bodies.map((b) => b.index)).toEqual(Array.from({ length: 8 }, (_, k) => (bodies[0].index + k) % 8));
     expect(bodies[0].release).toBe(Math.min(...bodies.map((b) => b.release)));

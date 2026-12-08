@@ -9,21 +9,15 @@ const QUARANTINED = [
 
   'dev-block-delete-history',
 
-  'header-current-page',
   'header-resize',
-  'header-settings-ssr',
-  'section-nav-lifecycle',
 
 
   'surface-faint-ink',
 ];
 const GIT_INTEGRATION = ['branch-sync', 'branch-sync-content', 'dev-branch-update', 'publish-content-repo', 'publish-cross-branch', 'publish-styles'];
 const BUILD_OUTPUT = ['craft-demo-build', 'production-media-output'];
-// known limit: issue #375
 const LOCAL_ONLY = {
   'inspector-hoist-contract': 'reads @aiforui/lapse, an optional dependency from a credentialed registry that CI installs without',
-
-  'not-found-spinner': 'issue #375',
 };
 
 const skipped = new Set([...QUARANTINED, ...GIT_INTEGRATION, ...(process.argv.includes('--unit') ? BUILD_OUTPUT : []), ...(process.env.CI ? Object.keys(LOCAL_ONLY) : [])]);

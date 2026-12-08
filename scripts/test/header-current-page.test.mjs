@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-
-const source = fs.readFileSync(new URL('../../src/components/Header.astro', import.meta.url), 'utf8');
-const start = source.indexOf('  let currentPageLinks = [');
-const end = source.indexOf('  // DEV-only: Section Editor', start);
-const controllerSource = source.slice(start, end).replace('</script>', '');
+import path from 'node:path';
+import { cssRules, hasClass, root, subjects } from './lib/devChromeSource.ts';
+import { mountHeaderCurrentPage } from '../../src/scripts/headerCurrentPage.ts';
 
 class FakeElement {
   constructor(kind, parent = null) {
@@ -138,16 +135,7 @@ function createHarness({
   globalThis.performance = { now: () => now };
   globalThis.CSSTransition = class {};
   globalThis.clearTimeout = window.clearTimeout;
-  globalThis.syncMenuSurfaceInlineSize = () => {};
-  globalThis.isDevEditing = () => false;
-  const transformed = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-    `const syncMenuSurfaceInlineSize = globalThis.syncMenuSurfaceInlineSize;\n${controllerSource}\nglobalThis.controller = { messageForClick, removeCurrentPage };`,
-  );
-  const executeController = () => {
-    // eslint-disable-next-line no-new-func
-    new Function(transformed)();
-  };
-  // eslint-disable-next-line no-new-func
+  const executeController = () => mountHeaderCurrentPage(() => {}, () => false);
   executeController();
   const advance = (milliseconds) => {
     const target = now + milliseconds;
@@ -372,12 +360,16 @@ for (const options of [{ analyticsThrows: true }, { analyticsRejects: true }]) {
 }
 
 {
-  createHarness();
-  const { messageForClick } = globalThis.controller;
-  assert.equal(messageForClick(1), 'You are on this page');
-  assert.equal(messageForClick(4), 'chill out');
-  assert.equal(messageForClick(6), 'are you dumb?');
-  assert.equal(messageForClick(13), 'go on, click it again, see what happens');
+  const h = createHarness();
+  const messages = [];
+  for (let index = 0; index < 13; index += 1) {
+    readClick(h, h.links[0]);
+    messages.push(h.notes[0].textContent);
+  }
+  assert.equal(messages[0], 'You are on this page');
+  assert.equal(messages[3], 'chill out');
+  assert.equal(messages[5], 'are you dumb?');
+  assert.equal(messages[12], 'go on, click it again, see what happens');
 }
 
 {
@@ -532,7 +524,12 @@ for (const options of [{ analyticsThrows: true }, { analyticsRejects: true }]) {
   assert.equal(h.items[1].classList.contains('is-removed'), false);
 }
 
-assert.match(source, /\.header-menu__item\.is-removed/);
-assert.match(source, /\.header-menu__item\.is-removing/);
+const headerRules = cssRules(path.join(root, 'src/components/Header.astro'));
+for (const state of ['is-removed', 'is-removing']) {
+  const rule = headerRules.find(({ selectors }) => subjects(selectors)
+    .some(({ subject }) => hasClass(subject, 'header-menu__item') && hasClass(subject, state)));
+  assert.ok(rule, state);
+  assert.ok(rule.declarations.some(([property, value]) => property === 'pointer-events' && value === 'none'), state);
+}
 
 console.log('header-current-page: ok');
