@@ -107,7 +107,7 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     purpose: 'Case-study left rail: masthead, project summary, details rows and the scroll-spy On this page outline.',
     classRef: '.project-rail / .site-outline__link',
     source: 'src/components/project/ProjectRail.astro',
-    props: 'title, titleAttrs?, dateLabel?, description?, details?, outline?, editableOutline?',
+    props: 'title, titleAttrs?, dateLabel?, description?, details?, outline?',
     usedOn: [examples.referenceProject.href],
     preview: 'sidebar-nav',
   },

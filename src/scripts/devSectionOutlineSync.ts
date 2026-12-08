@@ -124,9 +124,9 @@ export function syncDevSectionOutlineSidebar() {
   outline.push(...sorted);
   const nav = deriveNavFromOutline(outline) as NavItem[];
   const outlineNav = list.closest<HTMLElement>('[data-site-outline]');
-  if (outlineNav?.querySelector('[data-section-nav-edit]')) {
-    outlineNav.toggleAttribute('data-outline-empty', nav.length === 0);
-    outlineNav.removeAttribute('hidden');
+  const railBlock = outlineNav?.closest<HTMLElement>('[data-rail-block]');
+  if (railBlock) {
+    railBlock.toggleAttribute('data-rail-empty', nav.length === 0);
     list.toggleAttribute('hidden', nav.length === 0);
   } else {
     outlineNav?.toggleAttribute('hidden', nav.length === 0);
