@@ -147,7 +147,8 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
     <meta name="theme-color" content={initialThemeColor} />
     <meta name="description" content={description} />
     <style is:inline>
-      html { background: #ffffff linear-gradient(#ffffff, #ffffff); }
+      html { background: #ffffff; }
+      html::before { content: ''; position: fixed; inset: -50vh 0; z-index: -1; pointer-events: none; will-change: transform; background: #ffffff linear-gradient(#ffffff, #ffffff); }
       html { position: relative; }
       #transition-overlay {
         position: absolute;
@@ -173,8 +174,8 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
         animation: none;
         opacity: 0;
       }
-      html[data-theme='dark'] { background: #1f1f1f linear-gradient(#1f1f1f, #1f1f1f); }
-      html[data-theme='dark'] #transition-overlay { background: #1f1f1f; }
+      html[data-theme='dark'], html[data-theme='dark'] #transition-overlay { background: #1f1f1f; }
+      html[data-theme='dark']::before { background: #1f1f1f linear-gradient(#1f1f1f, #1f1f1f); }
       :root { view-transition-name: none; }
       html[data-header-navigation] .site-header-slot { z-index: 110; }
       @keyframes transition-overlay-reveal {
