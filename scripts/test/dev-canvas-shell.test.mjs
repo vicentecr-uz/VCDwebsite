@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { devCanvasShell, shouldServeCanvasShell } from '../dev-canvas-shell.mjs';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
+import { mountCanvasShell } from '../../src/scripts/canvasShell.ts';
+import { installGlobals } from './lib/globals.ts';
 
 const request = { method: 'GET', url: '/work?edit=1', headers: { 'sec-fetch-dest': 'document', accept: 'text/html', cookie: 'other=1; vcd-canvas=1' } };
 for (const [name, overrides, expected] of [
@@ -51,37 +52,28 @@ test('dev middleware toggles the cookie and rewrites only eligible requests', ()
 });
 
 function shellFixture(reduced = false) {
-  const source = readFileSync(new URL('../../src/pages/dev/canvas-shell.astro', import.meta.url), 'utf8');
-  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.split('<script>')[1].split('</script>')[0]
-    .replace(/^\s*import .*;$/gm, '').replace('import.meta.hot?.dispose(() => scope.destroy());', ''));
   const window = new Window({ url: 'http://localhost:4360/', settings: { disableIframePageLoading: true } });
   const document = window.document;
   document.body.innerHTML = '<div data-canvas-surface><iframe data-canvas-frame></iframe></div><div data-canvas-shadow></div><div data-canvas-backdrop></div><div data-canvas-controls></div>';
   const frame = document.querySelector('iframe');
   const child = { focus() {}, postMessage(data) { posts.push(data); } };
-  Object.defineProperty(frame, 'contentWindow', { value: child });
+  Object.defineProperty(frame, 'contentWindow', { configurable: true, value: child });
   const posts = [];
   const frames = new Map();
-  const cleanups = [];
   let id = 0;
   let now = 0;
   window.requestAnimationFrame = (callback) => { frames.set(++id, callback); return id; };
   window.cancelAnimationFrame = (id) => frames.delete(id);
-  const scope = {
-    signal: { aborted: false },
-    listen(target, type, callback) {
-      target.addEventListener(type, callback);
-      cleanups.push(() => target.removeEventListener(type, callback));
-    },
-    add(callback) { cleanups.push(callback); },
-  };
-  new Function('window', 'document', 'location', 'history', 'matchMedia', 'performance', 'createPageScope', script)(
-    window, document, window.location, window.history, () => ({ matches: reduced }), { now: () => now }, () => scope,
-  );
+  const restore = installGlobals({
+    window, document, location: window.location, history: window.history, HTMLElement: window.HTMLElement, Element: window.Element,
+    matchMedia: () => ({ matches: reduced }), performance: { now: () => now },
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+  });
+  const dispose = mountCanvasShell();
   const message = (data) => window.dispatchEvent(new window.MessageEvent('message', { origin: window.location.origin, source: child, data }));
   message({ type: 'vcd-canvas-dev-mode', active: true });
   return {
-    window, frame, posts,
+    window, document, frame, posts,
     request: (preset) => message({ type: 'vcd-canvas-request-preset', preset }),
     step(ms) {
       now += ms;
@@ -89,7 +81,7 @@ function shellFixture(reduced = false) {
       frames.clear();
       callbacks.forEach((callback) => callback(now));
     },
-    async dispose() { cleanups.reverse().forEach((callback) => callback()); await window.happyDOM.abort(); },
+    async dispose() { dispose(); restore(); await window.happyDOM.abort(); },
   };
 }
 
@@ -142,4 +134,21 @@ test('flag toggles accept an explicit return page', async () => {
   assert.equal(canvasFlagReturnPath({ host: 'localhost:4360' }, '/dev/canvas/chrome-on?to=/tapico'), '/tapico');
   assert.equal(canvasFlagReturnPath({ host: 'localhost:4360' }, '/dev/canvas/on?to=//evil.test'), '/');
   assert.equal(canvasFlagReturnPath({ host: 'localhost:4360' }, '/dev/canvas/on?to=/dev/canvas/off'), '/');
+});
+
+test('the shell key forwarder leaves hoisted chrome to its own routing and forwards page keys once', async () => {
+  const f = shellFixture();
+  try {
+    const page = new Window();
+    Object.defineProperty(f.frame, 'contentDocument', { configurable: true, value: page.document });
+    Object.defineProperty(f.frame, 'contentWindow', { configurable: true, value: page });
+    const received = [];
+    page.document.addEventListener('keydown', (event) => received.push(event.key));
+    f.document.body.insertAdjacentHTML('beforeend', '<div data-canvas-chrome><button>Hoisted</button></div>');
+    f.document.querySelector('[data-canvas-chrome] button').dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.deepEqual(received, []);
+    f.document.body.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.deepEqual(received, ['Escape']);
+    await page.happyDOM.abort();
+  } finally { await f.dispose(); }
 });

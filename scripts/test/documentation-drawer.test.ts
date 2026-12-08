@@ -1,11 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
-
-const source = readFileSync(new URL('../../src/layouts/DocumentationLayout.astro', import.meta.url), 'utf8');
-const script = source.match(/<script>\s*([\s\S]*?)<\/script>/)![1];
-const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(script.replace(/^\s*import .*?;\s*$/gm, ''));
+import { mountDocumentationDrawer } from '../../src/scripts/documentationDrawer';
 const globals = ['window', 'document', 'AbortController', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'];
 let restore: (() => Promise<void>) | undefined;
 afterEach(async () => { await restore?.(); restore = undefined; });
@@ -34,7 +29,7 @@ function fixture(reduce = false) {
       else Reflect.deleteProperty(globalThis, key);
     }
   };
-  new Function('createPageScope', 'onPageLoad', compiled)(createPageScope, (mount: Parameters<typeof onPageLoad>[0]) => { dispose = onPageLoad(mount); });
+  dispose = mountDocumentationDrawer();
   return {
     win, dialog, opener, desktop, reduced,
     open: () => opener.click(),

@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { isProjectStackSpacingValue, reorderProjectStackSpacingSeams } from '../../src/lib/projectStack';
+import { sectionDropMargins } from '../../src/lib/sectionDropMargins';
 import { isDevContentEditing, syncDevModeOnSection } from '../../src/scripts/devSectionMount';
 import { getDropZone, remapSectionPaths } from '../../src/scripts/devSectionPaths';
 import { createSectionCommands } from '../../src/scripts/devSectionCommands';
@@ -157,28 +156,17 @@ test('section insertion remaps queued media paths by document without aliasing',
 });
 
 test('a card dragged below body text previews the final card and heading margins', () => {
-  const source = readFileSync(new URL('../../src/components/DevSectionReorderEditor.astro', import.meta.url), 'utf8');
-  const start = source.indexOf('  const textKind =');
-  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-    source.slice(start, source.indexOf('  const controller =', start)),
-  );
-  const block = (kind: string, spacing: string) => ({
-    matches: (selector: string) => Boolean(kind && selector.includes(kind)),
-    dataset: { devSpacingValue: spacing },
-    classList: { contains: () => false },
-  });
-  const heading = block('> .project-section-title', 'related');
-  const card = block('', 'related');
-  const body = block('> .project-body-text', 'related');
-  const projectDropMargins = new Function('env', `with (env) { ${script}; return projectDropMargins; }`)({
-    grabSpacingSnapshot: [heading, card, body], dragItem: card,
-    activeIntroDrag: false, activeSourceIndex: 1, GAP_BEFORE_PLACEMENT_KEY: 'gap-before',
-    isProjectStackSpacingValue, reorderProjectStackSpacingSeams,
-  });
-  const margin = projectDropMargins(0, '');
-  expect(margin(card)).toBe('0px');
-  expect(margin(heading)).toContain('--text-heading-1-leading');
-  expect(projectDropMargins(2, '')(card)).toContain('--text-body-leading');
+  const win = new Window();
+  win.document.body.innerHTML = `
+    <section class="project-block--text" data-dev-spacing-value="related"><h2 class="project-section-title">Heading</h2></section>
+    <section class="project-card" data-dev-spacing-value="related"></section>
+    <section class="project-block--text" data-dev-spacing-value="related"><div class="project-body-text">Body</div></section>`;
+  const roots = [...win.document.querySelectorAll('section')] as unknown as HTMLElement[];
+  const projectDropMargins = (insertIndex: number) => sectionDropMargins(roots, roots[1], 1, insertIndex, 'after')!;
+  const margin = projectDropMargins(0);
+  expect(margin(roots[1])).toBe('0px');
+  expect(margin(roots[0])).toContain('--text-heading-1-leading');
+  expect(projectDropMargins(2)(roots[1])).toContain('--text-body-leading');
 });
 
 test('unkeyed drop zone lookup skips secondary zones and keyed lookup prefers an exact document', () => {

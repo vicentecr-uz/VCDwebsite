@@ -15,6 +15,8 @@ See `docs/dev-canvas.md` for what the canvas is and when it is on. This records 
 
 **Resize delivery.** In the canvas, `Layout.astro` registers a resize listener before any page script (so it also precedes capture-phase listeners) and holds back page resize listeners during a morph, about 120 ms of editor work per step, delivering one resize at the end. ResizeObservers still run, so script-sized content keeps up. Layout that cannot wait, the fixed header, listens for `vcd:viewport-flux-frame`, which the shell dispatches in the same frame as each width change because the page's own resize event arrives a frame late.
 
+**Width slider.** The canvas reports each width back a frame or two late, so while a requested width is on its way an older report must not pull the slider back. Releasing the thumb within 2px of a breakpoint mark lands on it; dragging past a mark never catches.
+
 **Timing.** The morph uses the page's clock, so an inspector that slows time in the page (Lapse) slows the morph too. A dragged width is laid out at most once a frame, and a slow page reflows only every second to fourth frame, so the slider keeps frames of its own in between.
 
 At the Desktop preset the frame is the window itself, which may still be narrow enough for another layout, so the effective viewport is measured rather than assumed.
@@ -25,4 +27,4 @@ At the Desktop preset the frame is the window itself, which may still be narrow 
 
 ## Where
 
-`src/pages/dev/canvas-shell.astro` → `anchor`, `settleAnchor`, `customGeometry`, `clock`; `src/layouts/Layout.astro` → `data-canvas-resize-observer` script, layout readiness script, `revealPage`; `src/lib/editViewportFollow.ts`; `src/lib/persistentPageSwap.ts`; `src/lib/safeVh.ts`
+`src/pages/dev/canvas-shell.astro` → `anchor`, `settleAnchor`, `customGeometry`, `clock`; `src/layouts/Layout.astro` → `data-canvas-resize-observer` script, layout readiness script, `revealPage`; `src/lib/editViewportFollow.ts`; `src/lib/persistentPageSwap.ts`; `src/lib/safeVh.ts`; `src/scripts/devViewportPreview.ts` → `mountDevViewportPreview`
