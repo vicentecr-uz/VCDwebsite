@@ -16,19 +16,19 @@ const frames = [
   { id: 'grid', label: 'Frame' },
   { id: 'logo', label: 'Logo' },
 ];
+const place = (row: number, column: number) => `grid-row: ${row}; grid-column: ${column};`;
 ---
 
 <Layout title="Skeletons" noindex skeletonPicker={false}>
   <main class="skeletons">
-    <ThemeSwitcher />
     <div class="skeletons__grid">
-      <span></span>
-      {styles.map(({ label }) => <h2 class="skeletons__label">{label}</h2>)}
-      {frames.map((frame) => (
+      <div class="skeletons__corner" style={place(1, 1)}><ThemeSwitcher /></div>
+      {styles.map(({ label }, column) => <h2 class="skeletons__label" style={place(1, column + 2)}>{label}</h2>)}
+      {frames.map((frame, row) => (
         <>
-          <h2 class="skeletons__label">{frame.label}</h2>
-          {styles.map(({ id }) => (
-            <div class="skeletons__cell" data-frame-skeleton={id}>
+          <h2 class="skeletons__label" style={place(row + 2, 1)}>{frame.label}</h2>
+          {styles.map(({ id }, column) => (
+            <div class="skeletons__cell" data-frame-skeleton={id} style={place(row + 2, column + 2)}>
               <div class:list={['skeletons__frame', `skeletons__frame--${frame.id}`]}>
                 <span class="frame-skeleton" aria-hidden="true" style={`inset: 0;${frame.id === 'logo' ? '' : ' --frame-ground: var(--project-image-background, var(--sys-color-srf-container-low));'}`}></span>
               </div>
@@ -45,8 +45,10 @@ const frames = [
   .skeletons {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'grid panel';
     align-items: start;
     gap: calc(var(--space-unit) * 2);
+    margin-inline: calc(50% - 50vw);
     padding: calc(var(--space-unit) * 2);
     background: var(--sys-color-srf);
     color: var(--sys-color-on-srf);
@@ -54,18 +56,17 @@ const frames = [
   }
 
   .skeletons__grid {
+    grid-area: grid;
     display: grid;
-    grid-template-columns: auto repeat(2, minmax(0, 1fr));
-    max-width: 64em;
-    gap: var(--space-unit);
+    grid-template-columns: max-content repeat(2, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    gap: calc(var(--space-unit) * 2) var(--space-unit);
     align-items: center;
-  }
-
-  .skeletons > :global(.theme-switcher) {
-    grid-column: 1 / -1;
+    max-width: 64em;
   }
 
   .skeletons__panel {
+    grid-area: panel;
     position: sticky;
     top: calc(var(--space-unit) * 2);
   }
@@ -79,6 +80,7 @@ const frames = [
   .skeletons__cell {
     display: grid;
     place-items: center;
+    min-width: 0;
   }
 
   .skeletons__frame {
@@ -102,5 +104,19 @@ const frames = [
   .skeletons__frame--logo {
     width: min(100%, 14em);
     height: 3em;
+  }
+
+  @media (max-width: 40em) {
+    .skeletons {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'grid' 'panel';
+    }
+
+    .skeletons__panel {
+      top: auto;
+      bottom: 0;
+      max-height: 50vh;
+      overflow: auto;
+    }
   }
 </style>
