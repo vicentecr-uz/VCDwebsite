@@ -1,15 +1,9 @@
 {
-  "angle": 0,
+  "angle": 270,
   "frequency": 1,
-  "cycle": 1600,
-  "gap": 100,
-  "grain": false,
-  "amount": 27,
-  "dark": 33,
-  "size": 1,
-  "clumping": 50,
-  "chroma": 35,
-  "animate": false,
-  "fps": 18,
-  "overlay": false
+  "cycle": 4300,
+  "gap": 85,
+  "band": 60,
+  "sweepOpacity": 100,
+  "groundOpacity": 100
 }
