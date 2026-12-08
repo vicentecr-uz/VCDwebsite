@@ -4,7 +4,7 @@ import { Window } from 'happy-dom';
 
 const source = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
 const start = source.indexOf('    const flushPendingEditsForDocument = async');
-const end = source.indexOf('    const persistPendingSectionInserts = async', start);
+const end = source.indexOf('    const persistPendingBlockConverts = async', start);
 if (start < 0 || end < 0) throw new Error('Missing flush function boundaries');
 const flushSource = source.slice(start, end);
 

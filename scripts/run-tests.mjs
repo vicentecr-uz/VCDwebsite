@@ -5,7 +5,6 @@ const QUARANTINED = [
 
 
 
-  'dev-block-delete-history',
 
 
 

@@ -1,27 +1,16 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { createHistory } from '../../src/lib/devHistory';
-import { sectionEditTarget } from '../../src/scripts/devEditTarget';
-
-const source = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
-const between = (a: string, b: string) => source.slice(source.indexOf(a), source.indexOf(b, source.indexOf(a)));
-const script = new Bun.Transpiler({ loader: 'ts' }).transformSync([
-  between('    const bumpSectionPath =', '    const remapPathsInStates ='),
-  between('    const reindexDevPaths =', '    /** Text entry proper'),
-  between('    const revertAllPending =', '    const detachSectionStates ='),
-  between('    const detachSectionStates =', '    const revertPendingBlockConverts ='),
-  between('    const revertPendingSectionDeletes =', '    const revertPersistedMediaInserts ='),
-  between('    const persistPendingSectionInserts =', '    const persistPendingBlockConverts ='),
-  'let deleteSectionAt;',
-  between('    const undoSectionDelete =', '    const blockParagraphs ='),
-  'return { deleteSectionAt, persistPendingSectionDeletes, persistPendingSectionInserts, revertPendingSectionDeletes, revertAllPending };',
-].join('\n'));
+import { createSectionCommands } from '../../src/scripts/devSectionCommands';
 
 function setup() {
   const window = new Window();
   const document = window.document;
-  document.body.innerHTML = '<main data-doc="home-index"></main><main data-doc="home"></main>';
+  Object.assign(globalThis, {
+    window, document, Node: window.Node, HTMLElement: window.HTMLElement, Event: window.Event, CustomEvent: window.CustomEvent,
+  });
+  document.body.innerHTML = '<main data-dev-project-drop-zone data-page-document="home-index"></main><main data-dev-project-drop-zone data-page-document="home"></main>';
+  window.addEventListener('vcd:section-history-reveal', (event) => event.preventDefault());
   const zone = document.querySelector('main')!;
   const blocks = ['First', 'Second', 'Third'].map((text, index) => {
     const root = document.createElement('section');
@@ -32,35 +21,33 @@ function setup() {
     root.dataset.devSectionDeletable = 'bodyText';
     root.innerHTML = `<div data-dev-text-document="home-index" data-dev-text-path='["sections",${index},"paragraphs"]'><p>${text}</p></div>`;
     zone.append(root);
-    return root;
+    return root as unknown as HTMLElement;
   });
-  const textStates = blocks.map((root, index) => ({ element: root.firstElementChild, document: 'home-index', path: ['sections', index, 'paragraphs'], savedValue: [root.textContent] }));
-  const spacingStates = blocks.map((element, index) => ({ element, document: 'home-index', path: ['sections', index, 'spacing'] }));
+  const textStates: any[] = blocks.map((root, index) => ({ element: root.firstElementChild, document: 'home-index', path: ['sections', index, 'paragraphs'], kind: 'paragraphs', savedValue: [root.textContent] }));
+  const spacingStates: any[] = blocks.map((element, index) => ({ element, document: 'home-index', path: ['sections', index, 'spacing'], introHeight: null }));
+  const deletableSections = [...blocks];
   const pageHistory = createHistory();
   const requests: any[] = [];
   let token = 0;
-  const env: any = {
-    sectionEditTarget,
-    window, document, Node: window.Node, HTMLElement: window.HTMLElement, CustomEvent: window.CustomEvent,
-    detailsBaselines: new Map(), stageProjectDetailsRows() {},
-    actionsBusy: false, savedFormatRange: null, pageHistory, textStates, spacingStates,
-    pendingSectionDeletes: [], pendingSectionInserts: [], persistedMediaInserts: [], pendingBlockConverts: [],
-    pendingMedia: new Map(),
-    deletableSections: [...blocks], serverSectionIds: new Map(),
-    DEV_PATH_ATTRS: ['data-dev-spacing-path', 'data-dev-text-path'],
-    getDropZone: (key: string) => document.querySelector(`[data-doc="${key}"]`),
-    shiftSectionOrderIds() {}, syncPageTopSpacingControls() {}, syncDevModeOnSection() {}, mountDeleteButton() {},
-    hideFormatBar() {}, syncSpacingCaretSuppression() {}, closeSectionMenus() {}, captureFieldHistory() {}, updateActions() {},
-    getDevSectionOutline: () => [], outlineAnchorId: (entry: any) => entry.anchor,
-    remapDevSectionOutlineId() {}, scrollToEditorBlock() {}, findSectionRootByIndex: () => null, editorSignal: new AbortController().signal,
-    sectionIndexFromRoot: (root: any) => JSON.parse(root?.dataset.devSpacingPath || '[]')[1] ?? null,
-    findInsertAnchor: (index: number, key: string) => [...env.getDropZone(key).children].find((root: any) => JSON.parse(root.dataset.devSpacingPath)[1] >= index),
+  Object.assign(globalThis, {
     fetch: async (_url: string, options: any) => {
       const body = JSON.parse(options.body); requests.push(body);
       return { ok: true, json: async () => body.action === 'delete' ? { restoreToken: `receipt-${++token}` } : { section: { id: blocks[1].id } } };
     },
-  };
-  return { ...new Function('env', `with(env) { ${script} }`)(env), env, blocks, zone, textStates, pageHistory, requests };
+  });
+  const commands = createSectionCommands({
+    textStates, spacingStates, editorSignal: new AbortController().signal, pageHistory,
+    deletableSections: () => deletableSections,
+    isBusy: () => false, getSavedFormatRange: () => null, showStatus() {}, stageDetailsRows() {},
+    findInsertAnchor: (index, key) => [...document.querySelector(`[data-page-document="${key}"]`)!.children]
+      .find((root: any) => JSON.parse(root.dataset.devSpacingPath)[1] >= index) as unknown as HTMLElement | undefined,
+    findSectionRootByIndex: () => null,
+    sectionIndexFromRoot: (root) => JSON.parse(root?.dataset.devSpacingPath || '[]')[1] ?? null,
+    syncPageTopSpacingControls() {}, syncSpacingCaretSuppression() {}, closeSectionMenus() {}, hideFormatBar() {},
+    captureFieldHistory() {}, updateActions() {},
+  });
+  const env: any = { ...commands, textStates, spacingStates };
+  return { ...commands, env, blocks, zone, textStates, pageHistory, requests };
 }
 
 test('trash deletion is an undoable command and redo deletes the same block repeatedly', async () => {

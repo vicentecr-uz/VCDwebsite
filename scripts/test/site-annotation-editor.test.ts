@@ -8,6 +8,8 @@ import { siteAnnotationSvg, siteAnnotationHasFreeInk } from '../../src/lib/siteA
 import { validateSiteAnnotations, type SiteAnnotation } from '../../src/lib/siteAnnotations';
 import { nextSiteDrawMode, sendSiteDrawEvent } from '../../src/lib/siteDrawMode';
 import { stampInsertedBlock } from '../../src/scripts/devSectionMount';
+import { createSectionCommands } from '../../src/scripts/devSectionCommands';
+import { createHistory } from '../../src/lib/devHistory';
 
 const fixture: SiteAnnotation = {
   id: 'drawing', sectionId: 'block', kind: 'highlight',
@@ -146,20 +148,30 @@ test('client-inserted text, heading and quote blocks receive drawing metadata im
   }
 });
 
-test('insert ID remapping updates the captured Save object and annotation state', () => {
+test('insert ID remapping updates the captured Save object and annotation state', async () => {
   const h = harness();
   h.annotationsFor(h.target).current = [structuredClone(fixture)];
   h.pushPending(h.target);
   const captured = [...h.pending.values()][0];
-  const start = textEditor.indexOf('        if (payload.section?.id) {');
-  const end = textEditor.indexOf('        const serverSectionId =', start);
-  const remap = new Bun.Transpiler({ loader: 'ts' }).transformSync(textEditor.slice(start, end));
-  new Function('env', `with (env) { ${remap} }`)({
-    ...h.env, pendingMedia: h.pending,
-    payload: { section: { id: 'server-block' } }, entry: { root: h.section, documentKey: 'page' },
+  Object.assign(globalThis, {
+    window: h.window, document: h.document, HTMLElement: h.window.HTMLElement, CustomEvent: h.window.CustomEvent,
+    fetch: async () => ({ ok: true, json: async () => ({ section: { id: 'server-block' } }) }),
   });
+  const commands = createSectionCommands({
+    textStates: [], spacingStates: [], deletableSections: () => [], editorSignal: new AbortController().signal,
+    pageHistory: createHistory(), isBusy: () => false, getSavedFormatRange: () => null, showStatus() {},
+    stageDetailsRows() {}, findInsertAnchor: () => null, findSectionRootByIndex: () => null, sectionIndexFromRoot: () => 0,
+    syncPageTopSpacingControls() {}, syncSpacingCaretSuppression() {}, closeSectionMenus() {}, hideFormatBar() {},
+    captureFieldHistory() {}, updateActions() {},
+  });
+  commands.pendingMedia.set(captured.id, captured);
+  commands.pendingSectionInserts.push({
+    documentKey: 'page', index: 0, type: 'bodyText', spacing: 'group', sectionId: 'block',
+    root: h.section as unknown as HTMLElement, textStates: [], spacingState: null,
+  });
+  await commands.persistPendingSectionInserts();
   expect(h.section.dataset.siteAnnotationSectionId).toBe('server-block');
-  expect(h.pending.get('annotation:page:server-block')).toBe(captured);
+  expect(commands.pendingMedia.get('annotation:page:server-block')).toBe(captured);
   expect(captured.payload.sectionId).toBe('server-block');
   expect(captured.prepare().sectionId).toBe('server-block');
   expect(captured.prepare().annotations[0].sectionId).toBe('server-block');
