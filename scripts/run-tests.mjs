@@ -1,14 +1,12 @@
 import { availableParallelism } from 'node:os';
 
-// known limit: issue #375
-const QUARANTINED = [];
 const GIT_INTEGRATION = ['branch-sync', 'branch-sync-content', 'dev-branch-update', 'publish-content-repo', 'publish-cross-branch', 'publish-styles'];
 const BUILD_OUTPUT = ['craft-demo-build', 'production-media-output'];
 const LOCAL_ONLY = {
   'inspector-hoist-contract': 'reads @aiforui/lapse, an optional dependency from a credentialed registry that CI installs without',
 };
 
-const skipped = new Set([...QUARANTINED, ...GIT_INTEGRATION, ...(process.argv.includes('--unit') ? BUILD_OUTPUT : []), ...(process.env.CI ? Object.keys(LOCAL_ONLY) : [])]);
+const skipped = new Set([...GIT_INTEGRATION, ...(process.argv.includes('--unit') ? BUILD_OUTPUT : []), ...(process.env.CI ? Object.keys(LOCAL_ONLY) : [])]);
 const files = [...new Bun.Glob('scripts/test/*.{test,spec}.{ts,tsx,mjs,js}').scanSync()]
   .filter((file) => !skipped.has(file.slice('scripts/test/'.length).replace(/\.(test|spec)\.\w+$/, '')))
   .sort();

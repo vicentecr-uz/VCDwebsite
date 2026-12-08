@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { copyFile, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import test from 'node:test';
-import { checkProductionOutput } from '../check-production-output.mjs';
-import { productionBoundary } from '../production-boundary.mjs';
+import { AUTHORING_API, checkProductionOutput } from '../check-production-output.mjs';
+import { authoringComponents, productionBoundary } from '../production-boundary.mjs';
 
 const checker = join(process.cwd(), 'scripts/check-production-output.mjs');
 
@@ -133,4 +133,79 @@ test('rejects orphan canvas flux shims in production output', async () => {
 test('stubs the canvas chrome module before production bundling', () => {
   const path = new URL('../../src/lib/canvasChrome.ts', import.meta.url).pathname;
   assert.equal(productionBoundary().load(path), 'export function hoistCanvasChrome() {}');
+});
+
+test('stubs DevAwardBadgeSize and DevVideoPoster and covers every dev-named component', async () => {
+  const plugin = productionBoundary();
+  for (const file of ['src/components/DevAwardBadgeSize.astro', 'src/components/DevVideoPoster.astro']) {
+    assert.equal(plugin.load(resolve(file)), '');
+  }
+
+  const publicDevNamed = new Set([
+    'DevPanel.astro',
+    'RemoteEditorEntry.astro',
+    'ui/DevCard.astro',
+    'ui/DevPanelFrame.astro',
+    'ui/DevPanelTitle.astro',
+    'ui/EditorSelectField.astro',
+  ]);
+  const componentsRoot = resolve('src/components');
+  const walk = async (dir) => {
+    const entries = await readdir(dir, { withFileTypes: true });
+    const out = [];
+    for (const entry of entries) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...await walk(full));
+      else if (entry.isFile() && entry.name.endsWith('.astro')) out.push(full);
+    }
+    return out;
+  };
+  const uncovered = [];
+  for (const full of await walk(componentsRoot)) {
+    const rel = relative(componentsRoot, full).replaceAll('\\', '/');
+    const base = rel.split('/').pop() ?? '';
+    const looksDev = base.startsWith('Dev')
+      || /(?:Tuner|Editor)\.astro$/.test(base)
+      || rel.startsWith('dev/')
+      || rel.startsWith('archive/')
+      || rel.includes('/archive/');
+    if (looksDev && !authoringComponents.has(full) && !publicDevNamed.has(rel)) uncovered.push(rel);
+  }
+  assert.deepEqual(uncovered, []);
+});
+
+test('rejects newly guarded authoring API routes and DevVariantPicker attribute', async () => {
+  for (const route of ['/api/image-crop', '/api/image-grid', '/api/award-block-size', '/api/carousel-drag-tuning', '/api/video-poster', '/api/publish-styles', '/api/component-notes']) {
+    const root = await fixture({ 'index.html': '<main>Public</main>', 'app.js': `fetch("${route}")` });
+    try { await assert.rejects(checkProductionOutput(root), /app\.js: authoring API endpoint/); }
+    finally { await rm(root, { recursive: true, force: true }); }
+  }
+
+  const picker = await fixture({ 'index.html': '<div data-dev-variant-picker="true"></div>' });
+  try { await assert.rejects(checkProductionOutput(picker), /index\.html: authoring control attribute/); }
+  finally { await rm(picker, { recursive: true, force: true }); }
+});
+
+test('every /api/ route referenced in src/ is either rejected by AUTHORING_API or allowlisted as public', async () => {
+  const publicApiRoutes = new Set(['/api/signup', '/api/local-checkout', '/api/remote-editor', '/api/subscribers']);
+  const srcRoot = resolve('src');
+  const walk = async (dir) => {
+    const entries = await readdir(dir, { withFileTypes: true });
+    const out = [];
+    for (const entry of entries) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...await walk(full));
+      else if (entry.isFile() && /\.(astro|ts|tsx|js|mjs)$/.test(entry.name)) out.push(full);
+    }
+    return out;
+  };
+  const unguarded = new Set();
+  for (const full of await walk(srcRoot)) {
+    const text = await readFile(full, 'utf8');
+    for (const match of text.matchAll(/\/api\/[a-z0-9-]+/g)) {
+      const route = match[0];
+      if (!AUTHORING_API.test(route) && !publicApiRoutes.has(route)) unguarded.add(route);
+    }
+  }
+  assert.deepEqual([...unguarded].sort(), []);
 });

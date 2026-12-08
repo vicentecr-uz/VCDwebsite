@@ -59,11 +59,15 @@ jobs:
             echo "Branch '$HEAD_REF' uses a tool prefix. Rename to <type>/<purpose>."
             exit 1
           fi
-      - name: Ban new code comments
+      - name: Ban private paths in engine tree
+        run: git ls-tree -r --name-only -z HEAD | bash scripts/commit-engine.sh --check-private-paths -z
+      - name: Ban new code comments and type baseline inflation
         run: |
           git fetch --no-tags --depth=1 origin main
           bun run lint:comments --against FETCH_HEAD
-      - name: Fast check (types, lint, comments, unit tests)
+          bun run astro sync
+          bun scripts/check-types.mjs --against FETCH_HEAD
+      - name: Fast check (types, lint, comments, tokens, unit tests)
         run: bun run check
       - name: Build and verify production output
         run: |
