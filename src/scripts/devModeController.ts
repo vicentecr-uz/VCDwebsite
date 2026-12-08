@@ -2,6 +2,7 @@ import { bindEditorChipMediaInk } from './bindEditorChipMediaInk';
 
 import { devPanels, frontmostOpenPanel } from '../lib/devPanelStack';
 import { createPageScope, onPageLoad, pageSetupPending } from '../lib/pageLifecycle';
+import { authoringLease } from '../lib/devAuthoringLease';
 
 export const mountDevModeController = () => {
   let scriptsRan = document.readyState === 'complete';
@@ -16,9 +17,7 @@ export const mountDevModeController = () => {
       const remoteEditor = window.location.hostname === 'edit.vicentecr.uz';
       html.classList.toggle('is-remote-editor', remoteEditor);
       const restrictedMobileEditor = () => remoteEditor && window.matchMedia('(max-width: 40em)').matches;
-      const leaseKey = '__vcdDevAuthoringLease';
-      const lease = ((window as Window & { [leaseKey]?: { id: string; timer: ReturnType<typeof setInterval> | null; active: boolean } })[leaseKey]
-        ??= { id: `dev-${crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')}`, timer: null, active: false });
+      const lease = authoringLease();
       const sendAuthoring = (active: boolean, beacon = false) => {
         const body = JSON.stringify({ id: lease.id, active });
         if (!active && beacon) {
