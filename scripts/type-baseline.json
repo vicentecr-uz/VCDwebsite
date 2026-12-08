@@ -33,7 +33,7 @@
   "scripts/test/crop-demo-authoring.test.ts": 41,
   "scripts/test/crop-demo-panel.test.ts": 23,
   "scripts/test/crop-frame-demo.test.ts": 15,
-  "scripts/test/crop-inheritance-editor.test.ts": 2,
+  "scripts/test/crop-inheritance-editor.test.ts": 1,
   "scripts/test/crop-page-history.test.ts": 5,
   "scripts/test/crop-stage-viewport.test.ts": 1,
   "scripts/test/crop-tuner-appearance.test.ts": 23,
