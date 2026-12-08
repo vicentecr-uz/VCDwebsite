@@ -395,13 +395,6 @@ export function mountHomeMobileProto(root: HTMLElement) {
       });
     });
   }
-  if (import.meta.env.DEV) {
-    scope.listen(window, 'vcd:home-entrance-replay', ((event: CustomEvent<HomeEntrance>) => {
-      settle();
-      void root.offsetWidth;
-      play(event.detail, (start) => start());
-    }) as EventListener);
-  }
   scope.add(settle);
 
   const follow = () => {
