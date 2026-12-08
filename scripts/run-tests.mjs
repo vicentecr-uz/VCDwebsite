@@ -13,8 +13,6 @@ const QUARANTINED = [
   'crop-inheritance-editor',
 
   'dev-block-delete-history',
-  'dev-text-editing',
-  'dev-text-format-placement',
 
   'header-current-page',
   'header-resize',
