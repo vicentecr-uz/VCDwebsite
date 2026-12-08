@@ -345,10 +345,11 @@ const commands = contextual ? [
 
   .command[data-contextual] .command__item[data-heading] ~ .command__item[data-heading]::after {
     content: '';
-    inset-inline: -4px;
+    inset-inline: 10px;
     bottom: calc(100% + 4px);
     height: 1px;
-    background: var(--sys-color-outline-subtle);
+    background: var(--sys-color-srf-container);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
   }
 
   .command__keys { display: inline-flex; gap: 3px; }
