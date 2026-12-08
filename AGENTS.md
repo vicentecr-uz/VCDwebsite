@@ -16,7 +16,7 @@ VCDwebsite is Vicente Cruz's Astro + Bun + Tailwind CSS v4 + GSAP portfolio site
 
 The primary checkout and its port `4321` session are reserved for the owner's uninterrupted work. Agents may read files and inspect state there only to understand the task or locate/create an isolated worktree. Never edit files, change its branch or index, commit/reset there, or start/stop/restart its dev session or branch sync.
 
-After creating or locating a dedicated sibling worktree, all edits, builds, servers, and task Git operations happen there. A harness-provided task worktree counts. Unless the task explicitly depends on another local base, start from the latest `origin/main`. The responsible agent owns branch, worktree, and preview-port collision avoidance; the owner should not have to operate the terminal or coordinate agent plumbing.
+After creating or locating a dedicated task worktree under `~/Developer/worktrees.noindex/` (never a sibling in `~/Developer`; the `.noindex` suffix keeps Spotlight from re-indexing every install and build), all edits, builds, servers, and task Git operations happen there. A harness-provided task worktree counts. Unless the task explicitly depends on another local base, start from the latest `origin/main`. The responsible agent owns branch, worktree, and preview-port collision avoidance; the owner should not have to operate the terminal or coordinate agent plumbing.
 
 Use `bun`; if it is not on `PATH`, use `$HOME/.bun/bin/bun`.
 
