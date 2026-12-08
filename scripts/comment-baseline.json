@@ -13,7 +13,7 @@
   "src/components/DevVariantPicker.astro": 5,
   "src/components/DevVideoPoster.astro": 14,
   "src/components/DevViewportPreview.astro": 3,
-  "src/components/Header.astro": 92,
+  "src/components/Header.astro": 80,
   "src/components/ImageLightbox.astro": 2,
   "src/components/ProjectGrid.astro": 60,
   "src/components/ProjectGridItem.astro": 2,

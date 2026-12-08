@@ -1,12 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { test, expect } from 'bun:test';
+import { afterEach, test, expect } from 'bun:test';
 import { Window } from 'happy-dom';
+import { installGlobals } from './lib/globals';
 
-const root = resolve(import.meta.dir, '../..');
-const source = readFileSync(resolve(root, 'src/scripts/headerTitleTransition.js'), 'utf8');
+let instance = 0;
+const restores: Array<() => void> = [];
+afterEach(() => { restores.splice(0).reverse().forEach((restore) => restore()); });
 
-function fixture() {
+async function fixture() {
   const win = new Window({ url: 'https://vcd.test/project' });
   const doc = win.document;
   const animateCalls: Array<{ element: HTMLElement; keyframes: Keyframe[]; options: KeyframeAnimationOptions; animation: any }> = [];
@@ -35,13 +35,14 @@ function fixture() {
   };
   Object.defineProperty(doc, 'timeline', { configurable: true, value: { currentTime: 5000 } });
   const computed = (element: HTMLElement) => ({ font: '400 16px sans-serif', fontSize: '16px', lineHeight: '24px', letterSpacing: '0px', fontKerning: 'auto', fontFeatureSettings: 'normal', opacity: element?.style.opacity || '1', filter: element?.style.filter || 'none' });
-  const run = new Function('window', 'document', 'getComputedStyle', source);
-  run(win, doc, computed);
+  restores.push(installGlobals({ window: win, document: doc, getComputedStyle: computed }));
+  instance += 1;
+  await import(`../../src/scripts/headerTitleTransition.js?instance=${instance}`);
   return { win, doc, stack, page, home, animateCalls };
 }
 
-test('title transition preserves shared zero-delay effects and descender bounds', () => {
-  const f = fixture();
+test('title transition preserves shared zero-delay effects and descender bounds', async () => {
+  const f = await fixture();
   const sourceChar = f.page.querySelector<HTMLElement>('.header-trigger__char')!;
   const sourceAnimation = sourceChar.style.animation;
   const pending = { title: 'Project', targetTitle: 'Play' };
@@ -88,7 +89,7 @@ test('title transition preserves shared zero-delay effects and descender bounds'
 });
 
 test('title completion waits for the last native letter effect', async () => {
-  const f = fixture();
+  const f = await fixture();
   const bridge = (f.win as any).__vcdHeaderTitleTransition({ title: 'Project', targetTitle: 'Play' });
   let complete = false;
   void bridge.finished.then((finished: boolean) => { complete = finished; });
@@ -102,15 +103,15 @@ test('title completion waits for the last native letter effect', async () => {
 });
 
 test('canceled title completion cannot authorize a queued hover', async () => {
-  const f = fixture();
+  const f = await fixture();
   const bridge = (f.win as any).__vcdHeaderTitleTransition({ title: 'Project', targetTitle: 'Play' });
   bridge.cleanup();
   expect(await bridge.finished).toBe(false);
   expect(f.stack.querySelector('.header-navigation-title')).toBeNull();
 });
 
-test('negative measured delay resumes against the same timeline anchor', () => {
-  const f = fixture();
+test('negative measured delay resumes against the same timeline anchor', async () => {
+  const f = await fixture();
   f.home.setAttribute('aria-hidden', 'false');
   f.page.setAttribute('aria-hidden', 'true');
   f.home.querySelector<HTMLElement>('.header-trigger__char')!.style.opacity = '0.5';
@@ -132,13 +133,13 @@ test('negative measured delay resumes against the same timeline anchor', () => {
   bridge.cleanup();
 });
 
-test('settled title stays untouched while partially faded Home still transitions', () => {
-  const fixed = fixture();
+test('settled title stays untouched while partially faded Home still transitions', async () => {
+  const fixed = await fixture();
   const fixedBridge = (fixed.win as any).__vcdHeaderTitleTransition({ title: 'Project', targetTitle: 'Project' });
   expect(fixedBridge).toBeNull();
   expect(fixed.animateCalls).toHaveLength(0);
 
-  const settled = fixture();
+  const settled = await fixture();
   [...settled.page.querySelectorAll<HTMLElement>('.header-trigger__char')].forEach((char) => {
     char.getAnimations = () => [{
       transitionProperty: 'opacity',

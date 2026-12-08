@@ -267,6 +267,7 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
   import { createHeaderMenuDemo } from '../lib/headerMenuDemo';
   import { mountHeaderCurrentPage } from '../scripts/headerCurrentPage';
   import { mountHeaderDock, type MenuScrollLatch } from '../scripts/headerDock';
+  import { applyWordmarkKerning } from '../scripts/wordmarkKerning';
 
   // Touch / no-hover devices open the menu on tap instead of on hover.
   const tapModeMq = window.matchMedia('(hover: none), (pointer: coarse)');
@@ -881,97 +882,6 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
   // the engine shapes across that boundary, so re-measure and settle rather
   // than trusting one pass. Everything comes from the loaded font, so there's
   // no per-pair table and it follows whatever the page name happens to be.
-  const KERN_MAX_PASSES = 3;
-  const KERN_TOLERANCE_PX = 0.02;
-
-  /** Correctly-shaped left offset of every character, via one unsplit text node. */
-  const measureShapedOffsets = (wordmark: HTMLElement, text: string) => {
-    const style = getComputedStyle(wordmark);
-    const probe = document.createElement('span');
-    Object.assign(probe.style, {
-      position: 'absolute',
-      top: '-9999px',
-      left: '0',
-      visibility: 'hidden',
-      whiteSpace: 'nowrap',
-      fontFamily: style.fontFamily,
-      fontSize: style.fontSize,
-      fontWeight: style.fontWeight,
-      fontStyle: style.fontStyle,
-      fontKerning: style.fontKerning,
-      fontFeatureSettings: style.fontFeatureSettings,
-      letterSpacing: style.letterSpacing,
-    });
-    probe.textContent = text;
-    document.body.appendChild(probe);
-
-    const textNode = probe.firstChild;
-    const origin = probe.getBoundingClientRect().left;
-    const offsets: number[] = [];
-    if (textNode) {
-      for (let i = 0; i < text.length; i++) {
-        const range = document.createRange();
-        range.setStart(textNode, i);
-        range.setEnd(textNode, i + 1);
-        offsets.push(range.getBoundingClientRect().left - origin);
-      }
-    }
-    probe.remove();
-    return offsets;
-  };
-
-  const applyWordmarkKerning = () => {
-    document.querySelectorAll<HTMLElement>('.header-trigger__wordmark').forEach((wordmark) => {
-      const chars = [...wordmark.querySelectorAll<HTMLElement>('.header-trigger__char')];
-      if (chars.length < 2) return;
-
-      const rect = wordmark.getBoundingClientRect();
-      const layoutWidth = parseFloat(getComputedStyle(wordmark).width);
-      // An unrendered wordmark measures as zero and would poison every residual.
-      if (!Number.isFinite(rect.width) || rect.width <= 0 || !Number.isFinite(layoutWidth) || layoutWidth <= 0) return;
-
-      const text = chars.map((char) => char.textContent ?? '').join('');
-      const target = measureShapedOffsets(wordmark, text);
-      // Range offsets are per code unit; a surrogate pair would desync them
-      // from the per-character spans, so only proceed when they line up.
-      if (target.length !== chars.length) return;
-
-      const fontSize = parseFloat(getComputedStyle(wordmark).fontSize) || 1;
-      // Read back in px — margins are written in em, so the inline style's own
-      // number is the wrong unit to resume from on a re-run.
-      const applied = chars.map((char) => parseFloat(getComputedStyle(char).marginLeft) || 0);
-
-      for (let pass = 0; pass < KERN_MAX_PASSES; pass++) {
-        // Rect offsets are viewport pixels under an intro scale; normalize them
-        // against the wordmark's layout width before comparing CSS-pixel probes.
-        const liveRect = wordmark.getBoundingClientRect();
-        const liveLayoutWidth = parseFloat(getComputedStyle(wordmark).width);
-        const horizontalScale = liveRect.width / liveLayoutWidth;
-        if (!Number.isFinite(horizontalScale) || horizontalScale <= 0) return;
-        const origin = liveRect.left;
-        const residual = chars.map(
-          (char, i) => target[i] - (char.getBoundingClientRect().left - origin) / horizontalScale,
-        );
-        // Margins accumulate down the line, so each char only needs the part of
-        // its residual that its predecessor didn't already account for.
-        let settled = true;
-        for (let i = 1; i < chars.length; i++) {
-          const correction = residual[i] - residual[i - 1];
-          if (Math.abs(correction) < KERN_TOLERANCE_PX) continue;
-          applied[i] += correction;
-          settled = false;
-        }
-        if (settled) break;
-
-        for (let i = 1; i < chars.length; i++) {
-          // em so it survives a resize without re-measuring. Cleared rather than
-          // set to 0 so an untouched boundary stays shapeable by the engine.
-          chars[i].style.marginLeft = applied[i] ? `${applied[i] / fontSize}em` : '';
-        }
-      }
-    });
-  };
-
   // Metrics are only final once the real face is in — fallback measurements
   // would be corrected on swap anyway, so just wait.
   void document.fonts?.ready.then(applyWordmarkKerning);
