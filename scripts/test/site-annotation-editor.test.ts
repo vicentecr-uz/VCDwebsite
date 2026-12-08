@@ -10,6 +10,7 @@ import { nextSiteDrawMode, sendSiteDrawEvent } from '../../src/lib/siteDrawMode'
 import { stampInsertedBlock } from '../../src/scripts/devSectionMount';
 import { createSectionCommands } from '../../src/scripts/devSectionCommands';
 import { createHistory } from '../../src/lib/devHistory';
+import { replaceConvertedBlock } from '../../src/scripts/devBlockIdentity';
 
 const fixture: SiteAnnotation = {
   id: 'drawing', sectionId: 'block', kind: 'highlight',
@@ -23,7 +24,6 @@ const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(editorSource
   .replace(/^import .*;\n/gm, '')
   .replace(/^if \(import\.meta\.hot\).*$/gm, '')
   + '\nreturn { state, annotationsFor, pushPending, startDrawing, createLauncher, launcherPoint, nearestLauncherPosition, positionDrawingMenu, getLauncherPosition: () => launcherPosition };');
-const textEditor = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
 
 const harness = (annotations: SiteAnnotation[] = [], storedPreferences?: unknown) => {
   const window = new Window();
@@ -122,12 +122,7 @@ test('conversion rebinds pending edits and revert to the replacement root', () =
   h.pushPending(h.target);
   const replacement = h.document.createElement('div');
   replacement.innerHTML = '<h2 class="project-section-title">word</h2>';
-  const start = textEditor.indexOf('      if (previousRoot.dataset.devContentId) built.root.dataset.devContentId');
-  const end = textEditor.indexOf('      const delIdx', start);
-  const convert = new Bun.Transpiler({ loader: 'ts' }).transformSync(textEditor.slice(start, end));
-  new Function('env', `with (env) { ${convert} }`)({
-    built: { root: replacement }, previousRoot: h.section, block: { state: { document: 'page' } },
-  });
+  replaceConvertedBlock(h.section as unknown as HTMLElement, replacement as unknown as HTMLElement, 'page');
   expect(replacement.dataset.siteAnnotationSectionId).toBe('block');
   h.structure();
   expect(replacement.querySelectorAll('[data-site-annotation]')).toHaveLength(1);
