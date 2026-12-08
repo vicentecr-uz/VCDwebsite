@@ -32,3 +32,24 @@ test('lookalike paths and the Sabi host do not proxy', async () => {
     expect(await response.text()).toBe('next');
   }
 });
+
+test('upstream playground proxy failure returns 502 with structured log', async () => {
+  const logged: string[] = [];
+  const realError = console.error;
+  console.error = (msg?: unknown) => { logged.push(String(msg)); };
+  globalThis.fetch = (async () => { throw new Error('upstream down'); }) as typeof fetch;
+  try {
+    const response = await onRequest({
+      request: new Request('https://vicentecr.uz/playground/broken/'),
+      next: async () => new Response('next'),
+      env,
+    });
+    expect(response.status).toBe(502);
+    expect(logged.length).toBe(1);
+    const parsed = JSON.parse(logged[0]);
+    expect(parsed.event).toBe('playground_proxy_error');
+    expect(parsed.path).toBe('/playground/broken/');
+  } finally {
+    console.error = realError;
+  }
+});
