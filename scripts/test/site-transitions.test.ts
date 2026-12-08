@@ -581,6 +581,18 @@ test('below the desktop breakpoint a case study hides its rail masthead, so the 
   expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(false);
 });
 
+test('the mobile veil flow drops the masthead under the veil as it starts covering, before the page loads', async () => {
+  const f = navigationFixture(home());
+  media['(min-width: 56em)'] = false;
+  const nav = f.navigate('/', '/tapico', caseStudy(), () => {
+    expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
+  });
+  expect(f.log).toEqual(['cover']);
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
+  await nav.preparation.loader();
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
+});
+
 test('a superseded unified navigation releases its names and the newest one owns the transition', async () => {
   const f = navigationFixture(home());
   const first = f.navigate('/', '/tapico', caseStudy());

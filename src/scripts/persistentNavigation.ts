@@ -70,6 +70,8 @@ export function installPersistentNavigation(hooks: Hooks) {
     const outgoingDocs = Boolean(document.querySelector('[data-page-shell][data-documentation-page]'));
     const veilFlow = Boolean(sitePageKind(document)) && 'startViewTransition' in document && !siteMotionEnabled();
     root.toggleAttribute('data-site-veil', veilFlow);
+    const mastheadVeiledEarly = veilFlow && showsMasthead(document);
+    if (mastheadVeiledEarly) root.setAttribute('data-site-masthead-veiled', '');
     let covered = veilFlow || (!outgoingDocs && (title || fadeHeader)) ? hooks.cover() : undefined;
     const cancel = () => {
       siteTransition?.finish();
@@ -104,7 +106,7 @@ export function installPersistentNavigation(hooks: Hooks) {
           skipVeil = true;
           return;
         }
-        root.toggleAttribute('data-site-masthead-veiled', showsMasthead(document) !== showsMasthead(event.newDocument));
+        root.toggleAttribute('data-site-masthead-veiled', mastheadVeiledEarly || showsMasthead(document) !== showsMasthead(event.newDocument));
         const incomingDocs = Boolean(event.newDocument.querySelector('[data-page-shell][data-documentation-page]'));
         if ((!outgoingDocs || !incomingDocs) && !covered) covered = hooks.cover();
         if (covered) await covered;
