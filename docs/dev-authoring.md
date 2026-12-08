@@ -112,9 +112,9 @@ The dev server must be restarted by its operator to mount newly pulled style-tok
 
 ## Project documents and routes
 
-Modern projects live in `src/content/projects/{slug}.json`, use `stack: "modern"`, and render through `src/pages/[slug].astro`. Documents contain `sections`, `outline`, `listings`, and `status`.
+Modern projects live in `src/content/projects/{slug}.json`, use `stack: "modern"`, and render through `src/pages/[slug].astro`. Documents contain `sections`, `outline`, `listing`, and `status`.
 
-The production-gallery column below assumes the document has a `listings[grid]` entry for a gallery reachable from Home; status alone does not create a card. A Public page always ships at `/slug`, whether or not anything links to it. Use Draft for a page that should not be reachable. Dev mode also exposes Draft cards for authoring.
+The production-gallery column below assumes the document has a `listing` and a Home list names its slug; status alone does not create a card. A Public page always ships at `/slug`, whether or not anything links to it. Use Draft for a page that should not be reachable. Dev mode also exposes Draft cards for authoring.
 
 | Status | Production gallery | Production `/slug` | Dev `/slug` |
 | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ The production-gallery column below assumes the document has a `listings[grid]` 
 
 Dev mode can create and author Public, Teaser, and Draft slugs without a server restart. `[slug].astro` prerenders only in production, and the create/settings/rename APIs send `astro:content-changed` to clear the dev route cache. A project file that appears or disappears any other way (an agent writing it, a pull, a content Update) clears the cache too: `projectRouteWatcher` in `scripts/dev-api-plugins.mjs` watches `src/content/projects/` directly, because Vite's watcher ignores `src/content`. `image` deliberately has no project route.
 
-Home, Work, and Play listing cards come from each project's `listings`. Dev-mode grid management is handled by `DevProjectGridEditor.astro`, including New page and project settings.
+Home list rows and the stage read each project's single `listing` (`date` is the label beside the title). Each `projectList` section on `home-index` names its projects in order; the next-project link on a project page follows that visible order. Dev-mode grid management is handled by `DevProjectGridEditor.astro`, including New page and project settings.
 
 ### Pretty referral links and reserved project slugs
 
