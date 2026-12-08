@@ -58,7 +58,8 @@ export function frameArrival(img: HTMLImageElement): Promise<void> {
     img.addEventListener('load', done);
     img.addEventListener('error', done);
   })
-    .then(() => (typeof img.decode === 'function' && img.naturalWidth > 0 ? Promise.resolve(img.decode()).catch(() => undefined) : undefined))
+    .then(() => (typeof img.decode === 'function' && img.naturalWidth > 0 ? img.decode() : undefined))
+    .catch(() => undefined)
     .then(() => {
       const { stall } = frameRevealTuning();
       return stall > 0 ? new Promise<void>((resolve) => setTimeout(resolve, stall)) : undefined;
@@ -81,6 +82,11 @@ export function holdFrame(img: HTMLImageElement, spinnerMarkup: string): void {
   spinner.innerHTML = spinnerMarkup;
   img.setAttribute('data-frame-pending', '');
   frame.append(spinner);
+  const box = (img.closest('.project-crop-clip, .project-image-grid__frame') ?? img).getBoundingClientRect();
+  const origin = spinner.getBoundingClientRect();
+  Object.assign(spinner.style, { left: `${box.left - origin.left}px`, top: `${box.top - origin.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+  const size = `${Math.round(Math.min(48, Math.max(12, Math.min(box.width, box.height) * 0.4)))}px`;
+  spinner.querySelector('svg')?.setAttribute('style', `width:${size};height:${size}`);
   void frameArrival(img).then(() => {
     const { fade } = frameRevealTuning();
     img.style.setProperty('--frame-reveal-fade', `${fade}ms`);

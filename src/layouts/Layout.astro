@@ -649,7 +649,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
           cleanups.push(() => window.removeEventListener('vcd:intro-layout-ready', ready));
         });
         let thumbIndex = 0;
-        const deferredImages: HTMLImageElement[] = [];
+        const frameImages: HTMLImageElement[] = [];
         void layoutReady.then(() => {
           if (signal.aborted || settled) return;
           document.body?.getBoundingClientRect();
@@ -666,35 +666,8 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
           for (const img of readinessImages) {
             img.loading = 'eager';
             const currentThumbIndex = thumbIndex++;
-            if (img.closest('[data-page-reveal-defer]')) {
-              deferredImages.push(img);
-              void frameArrival(img).then(() => emitTransitionMilestone('thumb-ready', { index: currentThumbIndex + 1 }));
-              continue;
-            }
-            waits.push((async () => {
-              if (!img.complete) {
-                await new Promise<void>((resolve) => {
-                  let finished = false;
-                  const done = () => {
-                    if (finished) return;
-                    finished = true;
-                    img.removeEventListener('load', done);
-                    img.removeEventListener('error', done);
-                    signal.removeEventListener('abort', done);
-                    resolve();
-                  };
-                  img.addEventListener('load', done, { once: true });
-                  img.addEventListener('error', done, { once: true });
-                  signal.addEventListener('abort', done, { once: true });
-                  cleanups.push(done);
-                });
-              }
-              if (signal.aborted || settled) return;
-              if (typeof img.decode === 'function' && img.naturalWidth > 0) {
-                await Promise.resolve(img.decode()).catch(() => undefined);
-              }
-              emitTransitionMilestone('thumb-ready', { index: currentThumbIndex + 1 });
-            })());
+            frameImages.push(img);
+            void frameArrival(img).then(() => emitTransitionMilestone('thumb-ready', { index: currentThumbIndex + 1 }));
           }
           const readinessRoots = Array.from(document.querySelectorAll<HTMLElement>('[data-page-reveal-ready]')).filter(isInViewport);
           for (const root of readinessRoots) {
@@ -728,7 +701,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
             let timer: ReturnType<typeof setTimeout> | null = null;
             const check = () => {
               timer = null;
-              const pending = deferredImages.filter((img) => !frameArrived(img));
+              const pending = frameImages.filter((img) => !frameArrived(img));
               const left = deadline - performance.now();
               if (signal.aborted || settled || !pending.length || left <= 0) { resolve(); return; }
               if (liftEarly(navigationSamples(navigationStartedAt), pending.length * THUMB_BYTES_ESTIMATE, left)) {
@@ -739,12 +712,12 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
               timer = setTimeout(check, Math.min(100, left));
             };
             cleanups.push(() => { if (timer !== null) clearTimeout(timer); });
-            void Promise.all(deferredImages.map(frameArrival)).then(() => { if (timer !== null) { clearTimeout(timer); check(); } });
+            void Promise.all(frameImages.map(frameArrival)).then(() => { if (timer !== null) { clearTimeout(timer); check(); } });
             check();
           });
           Promise.all(waits).then(graceOver, graceOver).then(() => settle('resources'));
         });
-        return { ready, cleanup: settle, deferredImages, get releaseReason() { return releaseReason; } };
+        return { ready, cleanup: settle, frameImages, get releaseReason() { return releaseReason; } };
       };
 
       const waitForPaint = (signal: AbortSignal) =>
@@ -795,7 +768,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
             incomingAnimation.pause();
             incomingAnimation.currentTime = 0;
           }
-          wait.deferredImages.forEach((img) => holdFrame(img, frameSpinnerMarkup));
+          wait.frameImages.forEach((img) => holdFrame(img, frameSpinnerMarkup));
           await waitForPaint(controller.signal);
           if (current !== generation || suspended) return;
           emitTransitionMilestone('opaque-paint');
