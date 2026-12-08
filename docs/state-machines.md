@@ -131,6 +131,15 @@ Every run takes a `wordmarkRunToken`. `data-header-title-pending` is the lock `o
 - **Client** (`ProjectSignup.astro`): Editing → Submitting → Celebrating, or Error/Invalid. `submitting` blocks double submits, and `scope.signal` aborts the request on navigation.
 - **Server** (`src/lib/signup-handler.ts`): rate-limits 8 requests per IP per window, keyed on `cf-connecting-ip`. `X-Forwarded-For` is only a fallback outside Cloudflare, because a client can prefix it.
 
+## Dev text caret
+
+`isDevTextCaretActive` in `DevTextEditor.astro` is the only definition of "the owner is typing into page content". It drives `html.is-dev-text-caret`.
+
+- **Content text box**: the focused element is a contenteditable host, a field marked `data-dev-content-text` (today only the caption tuner's textarea), or sits inside a tracked text block.
+- **Not a content text box**: every other input, select or textarea, such as the command-menu search, the issue logger or the asset search. Opt a field in with `data-dev-content-text`. Never special-case one out.
+- **Idle → Caret** on `focusin` of a content text box. **Caret → Idle** on `focusout` (synced next frame) or Esc.
+- **While Caret**: section drag handles, gap toolbars and image triggers fade, and every button in `#main-content` outside the text ignores the pointer. Panels, popovers and the format bar stay live.
+
 ## Machines with their own guards
 
 - **Image lightbox** (`ImageLightbox.astro`): a `session` token rises on open and dismiss, so stale loaders, timers and demo ticks are ignored. Gesture is `drag | pan | pinch | rotate | blocked | null`. Pagehide, opener removal and swaps all dismiss. Tests: `image-lightbox.test.ts`.
