@@ -82,6 +82,15 @@ test('a frame whose thumb already arrived gets no loading state', async () => {
   assert.equal(window.document.querySelector('.frame-loading'), null);
 });
 
+test('a frame that already has pixels gets no loading state, even before its arrival settles', () => {
+  window.document.body.innerHTML = '<div class="frame"><img src="/c.thumb.webp"></div>';
+  const img = window.document.querySelector('img')! as unknown as HTMLImageElement;
+  Object.defineProperty(img, 'complete', { value: true, configurable: true });
+  Object.defineProperty(img, 'naturalWidth', { value: 640, configurable: true });
+  holdFrame(img, '<svg></svg>');
+  assert.equal(window.document.querySelector('.frame-loading'), null);
+});
+
 test('strip leads are the first, second and last slide of each carousel section, skipping list sections', () => {
   window.document.body.innerHTML = `
     <section data-home-list="a"><div data-site-row="s1"></div><div data-site-row="s2"></div><div data-site-row="s3"></div><div data-site-row="s4"></div></section>

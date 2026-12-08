@@ -1214,6 +1214,16 @@ test('navigation releases at page-ready plus the grace window when a stage thumb
   assert.deepEqual(f.held, [stage]);
 });
 
+test('a site-transition swap holds every in-viewport frame whose thumb has not arrived', async () => {
+  const pending = new ImageFixture();
+  pending.loading = 'lazy';
+  const offscreen = new ImageFixture(false);
+  const f = fixture({ images: [pending, offscreen] });
+  f.persistentHooks.holdFrames();
+  assert.equal(pending.loading, 'eager');
+  assert.deepEqual(f.held, [pending]);
+});
+
 test('navigation releases as soon as a stage thumb lands inside the grace window, with no loading state', async () => {
   const stage = stalledStage();
   const f = fixture({ images: [stage] });

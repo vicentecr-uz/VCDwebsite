@@ -507,6 +507,7 @@ function navigationFixture(outgoing: string, options: { viewTransitions?: boolea
     reveal: (silent: boolean) => log.push(silent ? 'reveal:silent' : 'reveal'),
     cancel: (silent: boolean) => log.push(silent ? 'cancel:silent' : 'cancel'),
     beforeSwap: () => log.push('before-swap'),
+    holdFrames: () => log.push('hold-frames'),
   };
   installNavigation(win, hooks, options.overrides);
   const navigate = (from: string, to: string, markup: string, load: (event: any) => void = () => {}) => {
@@ -540,7 +541,7 @@ test('unified pages swap inside the view transition with no veil, record the pag
   expect(nav.preparation.defaultPrevented).toBe(false);
   expect(f.doc.documentElement.dataset.siteTransition).toBe('pinned');
   await nav.swap();
-  expect(f.log).toEqual(['before-swap']);
+  expect(f.log).toEqual(['before-swap', 'hold-frames']);
   expect(f.doc.documentElement.dataset.siteFrom).toBe('/');
   expect(f.doc.documentElement.dataset.siteTransition).toBe('pinned');
   expect(f.doc.querySelector('[data-page-shell]').dataset.sitePage).toBe('case-study');
@@ -549,7 +550,7 @@ test('unified pages swap inside the view transition with no veil, record the pag
   expect(Object.keys(names(f.doc)).sort()).toEqual(['site-masthead', 'site-media', 'site-rail', 'site-title']);
   nav.finish();
   await Promise.resolve();
-  expect(f.log).toEqual(['before-swap', 'reveal:silent']);
+  expect(f.log).toEqual(['before-swap', 'hold-frames', 'reveal:silent']);
   expect(names(f.doc)).toEqual({});
   expect(f.doc.documentElement.hasAttribute('data-site-transition')).toBe(false);
   expect(f.doc.documentElement.dataset.siteFrom).toBe('/');
@@ -606,10 +607,10 @@ test('a superseded unified navigation releases its names and the newest one owns
   expect(f.doc.documentElement.dataset.siteTransition).toBe('quiet');
   expect(f.log).toEqual([]);
   await second.swap();
-  expect(f.log).toEqual(['before-swap']);
+  expect(f.log).toEqual(['before-swap', 'hold-frames']);
   second.finish();
   await Promise.resolve();
-  expect(f.log).toEqual(['before-swap', 'reveal:silent']);
+  expect(f.log).toEqual(['before-swap', 'hold-frames', 'reveal:silent']);
 });
 
 test('a navigation superseded after its view transition started keeps its names until that transition ends', async () => {
