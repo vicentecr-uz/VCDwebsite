@@ -139,7 +139,7 @@ Every run takes a `wordmarkRunToken`. `data-header-title-pending` is the lock `o
 - **Not a content text box**: every other input, select or textarea, such as the command-menu search, the issue logger or the asset search. Opt a field in with `data-dev-content-text`. Never special-case one out.
 - **Idle → Caret** on `focusin` of a content text box. **Caret → Idle** on `focusout` (synced next frame) or Esc.
 - **While Caret**: section drag handles, gap toolbars and image triggers fade, and every button in `#main-content` outside the text ignores the pointer. Panels, popovers and the format bar stay live.
-- **Dashed ring is the hit area**: a click inside a text box's ring that misses the text puts the caret at the nearest point in it. The bio's ring wraps its whole pane.
+- **Dashed ring is the hit area**: a click inside a text box's ring that misses the text puts the caret at the nearest point in it. When the editable text is narrower than its box, the box is marked `data-dev-text-frame`; that element owns the ring, the hover and the text cursor. Today only the bio panes use it.
 - **Links inside editable text** never navigate on a plain click. Cmd/Ctrl+click opens them in a new tab.
 
 ## Machines with their own guards

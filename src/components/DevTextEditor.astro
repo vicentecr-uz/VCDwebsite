@@ -6364,11 +6364,10 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     }, { capture: true, signal: editorSignal });
 
     const isInsideTextRing = (element: HTMLElement, x: number, y: number) => {
-      const style = getComputedStyle(element);
-      const host = style.position === 'static' ? element.offsetParent : element;
-      if (!(host instanceof HTMLElement)) return false;
-      const inset = parseFloat(style.fontSize) * 0.25;
-      const rect = host.getBoundingClientRect();
+      const frame = element.closest<HTMLElement>('[data-dev-text-frame]');
+      const inset = frame ? 0 : parseFloat(getComputedStyle(element).fontSize) * 0.25;
+      const rect = (frame ?? element).getBoundingClientRect();
+      if (!rect.width || !rect.height) return false;
       return x >= rect.left - inset && x <= rect.right + inset && y >= rect.top - inset && y <= rect.bottom + inset;
     };
 
@@ -7507,6 +7506,15 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     corner-shape: var(--squircle-shape);
     cursor: text;
     outline: none;
+  }
+
+  .is-dev-mode [data-dev-text-frame] {
+    cursor: text;
+  }
+
+  html.is-dev-mode:not(.is-dev-mode-entering):not(.is-dev-mode-exiting)
+    [data-dev-text-frame]:hover > [data-dev-text-document]::before {
+    opacity: 1;
   }
 
   .is-dev-mode :is([data-dev-text-document], [data-dev-outline-label])::before {
