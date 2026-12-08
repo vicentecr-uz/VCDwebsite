@@ -1,14 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
-const root = resolve(import.meta.dir, '../..');
-const header = readFileSync(resolve(root, 'src/components/Header.astro'), 'utf8');
-const start = header.indexOf('  const KERN_MAX_PASSES = 3;');
-const end = header.indexOf('  // Metrics are only final once the real face is in', start);
-const kerningSource = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-  `${header.slice(start, end)}\nreturn applyWordmarkKerning;`,
-);
+import { applyWordmarkKerning } from '../../src/scripts/wordmarkKerning';
+import { installGlobals } from './lib/globals';
 
 type Fixture = {
   apply: () => void;
@@ -68,7 +60,10 @@ function fixture(scale: number, target: number[], rendered = true): Fixture {
       set: (value: string) => { char._marginPx = value ? parseFloat(value) * fontSize : 0; },
     });
   });
-  const apply = new Function('document', 'getComputedStyle', kerningSource)(document, getComputedStyle);
+  const apply = () => {
+    const restore = installGlobals({ document, getComputedStyle });
+    try { applyWordmarkKerning(); } finally { restore(); }
+  };
   return { apply, margins: () => chars.map((char) => char._marginPx) };
 }
 
