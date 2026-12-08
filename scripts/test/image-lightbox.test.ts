@@ -1,19 +1,19 @@
 import { afterEach, expect, test } from 'bun:test';
-import { Window, BrowserErrorCaptureEnum } from 'happy-dom';
 import { readFileSync } from 'node:fs';
+import { Window, BrowserErrorCaptureEnum } from 'happy-dom';
 import * as geometry from '../../src/lib/imageLightbox';
-import { gsap } from 'gsap';
-import { CustomEase } from 'gsap/CustomEase';
+import { bindImageLightbox } from '../../src/scripts/bindImageLightbox';
+import { installGlobals, setGlobals } from './lib/globals';
 
-const script = readFileSync(new URL('../../src/components/ImageLightbox.astro', import.meta.url), 'utf8')
-  .match(/<script>([\s\S]*?)<\/script>/)![1];
-const source = script.slice(0, script.indexOf('  import { onPageLoad }'))
-  .replace(/import\s+\{[\s\S]*?\}\s+from\s+'\.\.\/lib\/imageLightbox';/, '')
-  .replace(/import\s+\{\s*gsap\s*\}\s+from\s+'gsap';/, '')
-  .replace(/import\s+\{\s*CustomEase\s*\}\s+from\s+'gsap\/CustomEase';/, '');
-const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
 const cleanups: (() => void)[] = [];
-afterEach(() => { cleanups.splice(0).forEach((cleanup) => cleanup()); });
+const random = Math.random;
+let restoreGlobals: (() => void) | undefined;
+afterEach(() => {
+  cleanups.splice(0).forEach((cleanup) => cleanup());
+  restoreGlobals?.();
+  restoreGlobals = undefined;
+  Math.random = random;
+});
 
 function fixture(reducedMotion = false, options: { loaded?: boolean; preview?: string; session?: Storage; coarse?: boolean; width?: number; imageHeight?: number; random?: () => number } = {}) {
   const window = new Window({ url: 'http://localhost:4323', settings: { errorCapture: BrowserErrorCaptureEnum.disabled } });
@@ -48,13 +48,15 @@ function fixture(reducedMotion = false, options: { loaded?: boolean; preview?: s
     Object.defineProperties(image, { complete: { value: true, configurable: true }, naturalWidth: { value: 1200 }, naturalHeight: { value: 800 } });
   }
   viewer.getBoundingClientRect = () => ({ left: 100, top: 100, width: options.width ?? 800, height: 600 } as DOMRect);
-  const env = { ...geometry, window, document, Element: window.Element, MutationObserver: window.MutationObserver,
+  const env = { window, document, Element: window.Element, MutationObserver: window.MutationObserver,
     requestAnimationFrame: raf, cancelAnimationFrame: (id: number) => frames.delete(id),
     getComputedStyle: window.getComputedStyle.bind(window), localStorage: window.localStorage, sessionStorage: options.session || window.sessionStorage, performance: { now: () => now },
-    matchMedia: (query: string) => ({ matches: query.includes('prefers-reduced-motion') ? reducedMotion : query.includes('pointer: coarse') ? Boolean(options.coarse) : false }), gsap, CustomEase, Math: Object.assign(Object.create(Math), { random: options.random ?? (() => .9) }) };
-  const bind = new Function(...Object.keys(env), `${compiled}; return bindImageLightbox;`)(...Object.values(env));
-  const dispose = bind(dialog);
-  cleanups.push(dispose);
+    matchMedia: (query: string) => ({ matches: query.includes('prefers-reduced-motion') ? reducedMotion : query.includes('pointer: coarse') ? Boolean(options.coarse) : false }) };
+  const use = () => { setGlobals(env); Math.random = options.random ?? (() => .9); };
+  restoreGlobals ??= installGlobals(env);
+  use();
+  const dispose = bindImageLightbox(dialog as unknown as HTMLDialogElement);
+  cleanups.push(() => { use(); dispose(); });
   const frame = () => { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach((callback) => callback(now)); };
   const tick = (ms: number) => {
     now += ms;
@@ -79,7 +81,8 @@ function fixture(reducedMotion = false, options: { loaded?: boolean; preview?: s
     Object.assign(event, { altKey });
     return target.dispatchEvent(event);
   };
-  return { window, document, original, dialog, viewer, image, click, key, wheel, gesture, settleSpring, pointer, frame, tick, frames, timers, captured, dispose };
+  const using = <A extends unknown[], R>(action: (...args: A) => R) => (...args: A) => { use(); return action(...args); };
+  return { window, document, original, dialog, viewer, image, click: using(click), key: using(key), wheel: using(wheel), gesture: using(gesture), settleSpring: using(settleSpring), pointer: using(pointer), frame: using(frame), tick: using(tick), frames, timers, captured, dispose: using(dispose) };
 }
 
 for (const key of ['Enter', ' ']) {
