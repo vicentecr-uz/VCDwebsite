@@ -14,7 +14,7 @@ const hash = await new Promise((resolve, reject) => crypto.scrypt(password, 'tes
 let root; let gateway; let upstream;
 
 function request(port, route, init = {}) {
-  return fetch(`http://127.0.0.1:${port}${route}`, { ...init, headers: { host: 'edit.example.test', ...(init.headers || {}) } });
+  return fetch(`http://127.0.0.1:${port}${route}`, { ...init, headers: { host: 'edit.example.test', ...init.headers } });
 }
 async function login(port) {
   const response = await request(port, '/api/remote-editor/login', { method: 'POST', headers: { origin: 'https://edit.example.test', 'content-type': 'application/json' }, body: JSON.stringify({ password }) });

@@ -99,7 +99,7 @@ const legacy: Record<string, z.ZodRawShape> = {
   finalHero: imageFields,
 };
 const rail: Record<string, z.ZodRawShape> = Object.fromEntries(RAIL_SECTION_TYPES.map((type) => [type, {}]));
-const sectionSchemas = Object.fromEntries(Object.entries({ modern, legacy, rail }).map(([stack, types]) => [
+const sectionSchemas = Object.fromEntries<Record<string, z.ZodType>>(Object.entries({ modern, legacy, rail }).map(([stack, types]) => [
   stack, Object.fromEntries(Object.entries(types).map(([type, fields]) => [type, sectionBase.extend(fields)])),
 ])) as Record<'modern' | 'legacy' | 'rail', Record<string, z.ZodType>>;
 const stylesExamples = object.extend({

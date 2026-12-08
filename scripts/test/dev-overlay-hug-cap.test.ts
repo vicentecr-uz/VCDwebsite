@@ -36,7 +36,7 @@ function fixture(viewport: number, content: number) {
     observe(target: unknown) { observed.push(target); }
     disconnect() {}
   }
-  class FakeMutationObserver { constructor(_: unknown) {} observe() {} disconnect() {} }
+  class FakeMutationObserver { observe() {} disconnect() {} }
   const api = new Function(
     'overlay', 'body', 'scope', 'collapse', 'wantVisible', 'ownObserver', 'ResizeObserver', 'MutationObserver', 'getComputedStyle',
     'const isPortrait = true; let exposed = null; let portraitScheduleConstrain = null;\n' + compiled + '\nreturn { constrain: exposed };',

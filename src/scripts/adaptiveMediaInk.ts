@@ -109,7 +109,7 @@ export function readCropVars(host: HTMLElement, hover: boolean): { w: number; cx
 export type MediaGround = 'light' | 'dark';
 export type { NormalizedRegion };
 
-const decodeCache = new Map<string, Promise<HTMLImageElement | null>>();
+const decodeCache = new Map<string, Promise<CanvasImageSource | null>>();
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 

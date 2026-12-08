@@ -735,10 +735,10 @@ function bindDrag(carousel: Carousel): void {
   track.addEventListener('pointerleave', (event) => {
     if (dragging && event.pointerId === pointerId && !track.hasPointerCapture(event.pointerId)) endDrag(event, false);
   });
-  track.addEventListener('wheel', cancelMomentum, { passive: true });
-  track.addEventListener('touchstart', cancelMomentum, { passive: true });
-  carousel.scope.listen(window, 'resize', cancelMomentum, { passive: true });
-  carousel.scope.listen(window, 'pagehide', cancelMomentum, { passive: true });
+  track.addEventListener('wheel', () => cancelMomentum(), { passive: true });
+  track.addEventListener('touchstart', () => cancelMomentum(), { passive: true });
+  carousel.scope.listen(window, 'resize', () => cancelMomentum(), { passive: true });
+  carousel.scope.listen(window, 'pagehide', () => cancelMomentum(), { passive: true });
   carousel.scope.add(() => { cancelMomentum(); clearRubberband(false); });
 }
 

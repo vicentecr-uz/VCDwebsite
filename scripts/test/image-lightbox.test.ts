@@ -654,7 +654,7 @@ for (const reject of [false, true]) {
     const loaders = loadersFor(f);
     f.click(); loaders[0].image.dispatchEvent(new f.window.Event('load'));
     f.key('Escape'); f.tick(150); f.original.dataset.imageOriginal = '/images/next.jpg'; f.click();
-    reject ? loaders[0].reject() : loaders[0].resolve();
+    if (reject) loaders[0].reject(); else loaders[0].resolve();
     await Promise.resolve(); await Promise.resolve();
     expect(f.image.getAttribute('src')).toBe('/images/study.preview.webp');
     expect(f.dialog.querySelector<HTMLElement>('[data-image-lightbox-error]')!.hidden).toBe(true);
@@ -825,7 +825,7 @@ for (const choice of dismissalCases) {
   for (const input of ['pointer', 'key']) {
     test(`${input} interrupts ${choice.method} ending without a delayed close`, () => {
       const { f } = endingFixture(choice); startDemo(f); advance(f, 3200);
-      input === 'pointer' ? f.pointer('pointerdown', 1) : f.key('a');
+      if (input === 'pointer') f.pointer('pointerdown', 1); else f.key('a');
       expect(demoPointer(f, 'two').classList.contains('is-visible')).toBe(false);
       advance(f, 10000); f.tick(1000); expect(f.dialog.open).toBe(true);
     });

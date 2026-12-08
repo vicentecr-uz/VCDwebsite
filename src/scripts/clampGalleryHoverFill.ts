@@ -20,6 +20,8 @@ function readNumber(cover: HTMLElement, prop: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+type HoverVariants = Record<string, { aspect?: string; cx?: number; cy?: number; w?: number }>;
+
 /** Clamp one cover’s hover content widths to fill the linked frame. */
 export function clampHoverFillOnCover(cover: HTMLElement): void {
   if (!cover.classList.contains('project-grid__cover--hover-cropped')) return;
@@ -30,10 +32,10 @@ export function clampHoverFillOnCover(cover: HTMLElement): void {
   if (!(nw > 0) || !(nh > 0)) return;
   const srcAspect = nw / nh;
 
-  let hoverVariants: Record<string, { aspect?: string; cx?: number; cy?: number; w?: number }> | null = null;
+  let hoverVariants: HoverVariants | null = null;
   if (cover.dataset.devHoverVariants) {
     try {
-      hoverVariants = JSON.parse(cover.dataset.devHoverVariants) as typeof hoverVariants;
+      hoverVariants = JSON.parse(cover.dataset.devHoverVariants) as HoverVariants;
     } catch {
       hoverVariants = null;
     }

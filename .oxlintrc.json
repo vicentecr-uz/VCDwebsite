@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["src/vendor/**", "src/lib/stageshow/**"],
+  "rules": {
+    "unicorn/no-useless-spread": "off",
+    "no-unused-vars": ["warn", { "ignoreRestSiblings": true, "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrorsIgnorePattern": "^_" }]
+  },
+  "overrides": [
+    {
+      "files": ["scripts/dev-image-descriptions.mjs"],
+      "rules": { "no-control-regex": "off" }
+    }
+  ]
+}

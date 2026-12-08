@@ -1,3 +1,43 @@
+diff --git a/node_modules/drawesome/.bun-tag-7aef226fac0c53cb b/.bun-tag-7aef226fac0c53cb
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/dist/components/Draw.d.ts b/dist/components/Draw.d.ts
+index 86f2b41b52fee8ceacb55ef24486c6209269ef23..0df1680cd5643c35745a9226e3b0640eb24de354 100644
+--- a/dist/components/Draw.d.ts
++++ b/dist/components/Draw.d.ts
+@@ -1,5 +1,6 @@
+ import type { TooltipOptions } from "./Tooltip";
+ import type { Board, PenId, Stroke } from "../engine/types";
++import type { ToolState } from "./Toolbar";
+ import "./tokens.css";
+ /** Which of the built-in controls the toolbar offers. */
+ export type DrawControls = {
+@@ -59,6 +60,16 @@ export type MotionOptions = {
+     /** Milliseconds, for both directions. */
+     duration?: number;
+ };
++export type DrawPreferences = {
++    tool: ToolState;
++    inks: Partial<Record<PenId, string>>;
++    tuned: Partial<Record<PenId, {
++        size: number;
++        opacity: number;
++    }>>;
++    ink: string;
++    chosen: boolean;
++};
+ export type DrawProps = {
+     /** Fixed surface size. Omit and it matches the element, which is usually
+      * what you want — a fixed board letterboxes inside its container. */
+@@ -68,6 +79,8 @@ export type DrawProps = {
+     /** Strokes to start from. */
+     initialStrokes?: Stroke[];
+     onChange?: (strokes: Stroke[]) => void;
++    initialPreferences?: DrawPreferences;
++    onPreferencesChange?: (preferences: DrawPreferences) => void;
+     /** Turn the built-in chrome off and drive it yourself. */
+     chrome?: boolean;
+     /**
 diff --git a/dist/index.cjs b/dist/index.cjs
 index bdaca8bcd4cf9b9eee34436bc49586ef8cf3d8bf..517c6d9185485ca534e9d23c475d44cfb88f0d8f 100644
 --- a/dist/index.cjs
@@ -62,6 +102,19 @@ index bdaca8bcd4cf9b9eee34436bc49586ef8cf3d8bf..517c6d9185485ca534e9d23c475d44cf
    const inkFor = (0, import_react10.useCallback)(
      (id) => inkMode === "shared" ? ink : inks[id] ?? (inkMode === "auto" ? PEN_BY_ID[id].defaultColor : void 0) ?? ink,
      [inks, ink, inkMode]
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 15c3174be3bd9de12c259f132b81e1833fb2d8e2..06559a2dd41925565a6351ad353e674d6452fb8a 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -8,7 +8,7 @@ export type { Board, Pen, PenId, Point, Stroke, StrokeShape, ToolId, } from "./e
+ export { useDrawing } from "./hooks/use-drawing";
+ export type { DrawingController } from "./hooks/use-drawing";
+ export { Draw } from "./components/Draw";
+-export type { DrawControls, DrawHandle, DrawProps, InkMode, MotionOptions, MotionPreset, } from "./components/Draw";
++export type { DrawControls, DrawHandle, DrawPreferences, DrawProps, InkMode, MotionOptions, MotionPreset, } from "./components/Draw";
+ export type { TooltipOptions } from "./components/Tooltip";
+ export { DrawSurface } from "./components/DrawSurface";
+ /** The bar on its own, for hosts laying the pieces out themselves. */
 diff --git a/dist/index.js b/dist/index.js
 index c9d5e7cbf77f1351e8ee28aef829f3144cd4d526..2abaaa533fa7a023f92691bc243f34005ea982d2 100644
 --- a/dist/index.js

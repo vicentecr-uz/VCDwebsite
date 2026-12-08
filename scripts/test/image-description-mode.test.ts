@@ -1,3 +1,4 @@
+import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
@@ -101,7 +102,6 @@ test('cloned image mode controls keep island triggers and save native auto inten
     const articles = [...window.document.querySelectorAll<HTMLElement>('[data-image-description-row]')];
     assert.equal(articles.length, 2);
     for (const article of articles) {
-      const select = article.querySelector<HTMLSelectElement>('[data-image-description-intent]')!;
       const label = article.querySelector('label')!;
       const button = article.querySelector<HTMLButtonElement>('astro-island button')!;
       const props = JSON.parse(article.querySelector('astro-island')!.getAttribute('props')!);

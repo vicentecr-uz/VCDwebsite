@@ -200,7 +200,7 @@ export function hoistCanvasChrome(scope: ReturnType<typeof createPageScope>) {
     if (event.type === 'pointercancel') mousePressed = false;
   };
   host.addEventListener('mousedown', rememberMouse, true);
-  for (const type of ['mousemove', 'mouseup']) host.addEventListener(type, mouseDragEvent, true);
+  for (const type of ['mousemove', 'mouseup'] as const) host.addEventListener(type, mouseDragEvent, true);
   host.addEventListener('pointerdown', rememberPointer, true);
   document.addEventListener('pointerdown', rememberPointer, true);
   for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const) host.addEventListener(type, dragEvent, true);
@@ -340,7 +340,7 @@ export function hoistCanvasChrome(scope: ReturnType<typeof createPageScope>) {
     for (const type of eventTypes) layer.removeEventListener(type, onLayerEvent);
     layer.removeEventListener('toggle', onToggle, true);
     host.removeEventListener('mousedown', rememberMouse, true);
-    for (const type of ['mousemove', 'mouseup']) host.removeEventListener(type, mouseDragEvent, true);
+    for (const type of ['mousemove', 'mouseup'] as const) host.removeEventListener(type, mouseDragEvent, true);
     host.removeEventListener('pointerdown', rememberPointer, true);
     document.removeEventListener('pointerdown', rememberPointer, true);
     document.removeEventListener('toggle', onToggle, true);

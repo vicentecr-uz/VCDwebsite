@@ -38,14 +38,14 @@ export async function branchUpdateState(cwd = process.cwd()) {
   try {
     revision = await git(cwd, 'rev-parse', 'HEAD');
   } catch {
-    return { branch, revision: null, mainRevision: null, behind: 0, ahead: 0, clean, available: false, ...(content || {}) };
+    return { branch, revision: null, mainRevision: null, behind: 0, ahead: 0, clean, available: false, ...content };
   }
 
   let mainRevision;
   try {
     mainRevision = await git(cwd, 'rev-parse', 'origin/main');
   } catch {
-    return { branch, revision, mainRevision: null, behind: 0, ahead: 0, clean, available: false, ...(content || {}) };
+    return { branch, revision, mainRevision: null, behind: 0, ahead: 0, clean, available: false, ...content };
   }
 
   let behind = 0;
@@ -56,7 +56,7 @@ export async function branchUpdateState(cwd = process.cwd()) {
       .map(Number);
     [ahead, behind] = counts;
   } catch {
-    return { branch, revision, mainRevision: null, behind, ahead, clean: false, available: false, ...(content || {}) };
+    return { branch, revision, mainRevision: null, behind, ahead, clean: false, available: false, ...content };
   }
 
   const update = await readUpdateStatus(cwd);

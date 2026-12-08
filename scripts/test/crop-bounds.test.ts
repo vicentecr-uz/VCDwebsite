@@ -14,7 +14,7 @@ test("finds transparent content and fine disconnected lines", () => {
   const d = image(10, 8, () => [0, 0, 0, 0]);
   for (let y = 2; y < 6; y++)
     for (let x = 3; x < 7; x++) d.set([255, 0, 0, 255], (y * 10 + x) * 4);
-  d.set([255, 0, 0, 255], (0 * 10 + 9) * 4);
+  d.set([255, 0, 0, 255], 9 * 4);
   expect(findCropBounds(d, 10, 8).bounds).toEqual({
     left: 3,
     top: 0,

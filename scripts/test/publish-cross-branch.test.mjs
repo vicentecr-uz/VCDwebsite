@@ -11,7 +11,6 @@ const execFile = promisify(execFileCb);
 const { publishContent, publishStatus, renderingChanges, revertUnpublishedContent } = await import('../dev-publish.mjs');
 
 let failures = 0;
-let current = '';
 
 const check = (label, condition, detail = '') => {
   if (condition) {
@@ -51,7 +50,6 @@ async function makeRepo() {
 }
 
 async function inRepo(label, fn) {
-  current = label;
   console.log(`\n${label}`);
   const repo = await makeRepo();
   const previous = process.cwd();
@@ -449,4 +447,4 @@ await inRepo('revert with nothing unpublished refuses', async () => {
 });
 
 console.log(failures ? `\n${failures} failing check(s)\n` : '\nAll checks passed\n');
-process.exit(failures ? 1 : 0);
+if (failures) process.exit(1);

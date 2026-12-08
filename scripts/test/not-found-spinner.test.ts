@@ -25,7 +25,7 @@ test('every pile ends at rest above the floor without overlap', () => {
     const rest = bodies.map((b) => b.samples[b.samples.length - 1]);
     expect(bodies).toHaveLength(8);
     for (const p of rest) {
-      const [ax, ay, bx, by] = segment(p);
+      const [, ay, , by] = segment(p);
       expect(Math.max(ay, by) + R).toBeLessThanOrEqual(FLOOR + 0.3);
     }
     for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) {

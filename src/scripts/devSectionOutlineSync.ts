@@ -7,7 +7,6 @@ import {
   reorderOutlinePreservingGroups,
   type OutlineEntry,
   type SectionNavGroup,
-  type SectionNavItem,
 } from '../lib/projectOutline';
 
 import { getSectionRootsInDomOrder, sectionIndexFromElement } from './devSectionPaths';

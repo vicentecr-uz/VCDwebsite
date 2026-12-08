@@ -51,7 +51,6 @@ function setup(initialVariants: Record<string, unknown> = {}) {
     },
     normalizeImageVariants, responsiveImageStyle, coverWidthFraction, imageSourceDims,
     imageVariantsSavePayload, resetImageVariantSetting, setImageVariantSetting,
-    coverWidthFraction,
     pageHistory: { push: (entry: any) => history.push(entry) },
   };
   new Function('env', `with (env) { ${compiled} }`)(env);
