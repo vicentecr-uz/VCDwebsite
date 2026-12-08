@@ -26,6 +26,7 @@ export const authoringComponents = new Set([
   'StyleColorTokenEditor.astro',
   'archive/ArchivedDevPanels.astro',
   'archive/DevHeaderSurfaceTuner.astro',
+  'home/DevHomeEntrance.astro',
   'home/HomeRowDevControls.astro',
   'home/StageMediaEditor.astro',
   'project/ProjectImageCaptionTuner.astro',

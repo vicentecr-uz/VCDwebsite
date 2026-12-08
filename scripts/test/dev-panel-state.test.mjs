@@ -12,6 +12,10 @@ const good = { bounce: 0.5, gravity: 420, drag: 1, live: false };
 for (const bad of [{ ...good, bounce: 0.91 }, { ...good, bounce: -0.1 }, { ...good, drag: 4.1 }, { ...good, gravity: 99 }, { ...good, gravity: 1201 }, { bounce: 0.5, drag: 1, live: false }, { ...good, bounce: '0.5' }, { bounce: 0.5, gravity: 420, drag: 1 }, { ...good, live: 'true' }, { ...good, live: 1 }, { ...good, live: null }]) {
   assert.throws(() => validateDevPanelState('404-physics', bad), /Invalid/);
 }
+assert.deepEqual(validateDevPanelState('home-entrance', { duration: 50, bioGap: 1500 }), { duration: 50, bioGap: 1500 });
+for (const bad of [{ duration: 49, bioGap: 774 }, { duration: 151, bioGap: 774 }, { duration: 100, bioGap: -1 }, { duration: 100, bioGap: 1501 }, { duration: 100 }, { duration: '100', bioGap: 774 }]) {
+  assert.throws(() => validateDevPanelState('home-entrance', bad), /Invalid/);
+}
 assert.throws(() => validateDevPanelState('nope', {}), /Unknown/);
 assert.throws(() => validateDevPanelState('__proto__', {}), /Unknown/);
 

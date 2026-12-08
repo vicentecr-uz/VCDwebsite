@@ -18,6 +18,7 @@ export const DEV_PANEL_TITLES = {
   'caption-shadow': 'Caption shadow',
   'award-badge-size': 'Award badge size',
   'award-block-size': 'Award block size',
+  'home-entrance': 'Home entrance',
 } as const;
 
 export type DevPanelKey = keyof typeof DEV_PANEL_TITLES;
