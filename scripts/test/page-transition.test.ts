@@ -105,6 +105,9 @@ class Anchor extends Target {
   removeAttribute(name: string) { delete this.attributes[name]; }
 }
 
+const stageWrapper = readFileSync(new URL('../../src/components/home/HomeStage.astro', import.meta.url), 'utf8').match(/<div class="home-stage"[^>]*>/)?.[0] ?? '';
+assert.ok(stageWrapper, 'Read the real home stage wrapper');
+const stageSelectors = [...stageWrapper.matchAll(/([\w-]+)(?==|[\s>])/g)].map(([, name]) => `[${name}`).concat('.home-stage');
 const deferred = () => {
   let resolve!: () => void;
   let reject!: (reason: Error) => void;
@@ -121,6 +124,7 @@ class ImageFixture extends Target {
   parentElement: ContainerFixture | null = null;
   frame: ContainerFixture | null = null;
   preview = true;
+  inStage = false;
   style: Record<string, string> = { overflow: 'clip' };
   rect: { top: number; left: number; bottom: number; right: number };
   constructor(public visible = true) {
@@ -132,7 +136,10 @@ class ImageFixture extends Target {
   getBoundingClientRect() {
     return this.rect;
   }
-  closest(selector: string) { return selector.includes('.project-crop-clip') ? this.frame : null; }
+  closest(selector: string) {
+    if (this.inStage && stageSelectors.some((name) => selector.includes(name))) return this;
+    return selector.includes('.project-crop-clip') ? this.frame : null;
+  }
   decode() { this.decodeCalls++; return this.decoded.promise; }
   load() { this.complete = true; this.naturalWidth = 300; this.emit('load'); }
   fail() { this.complete = true; this.naturalWidth = 0; this.emit('error'); }
@@ -1165,6 +1172,53 @@ for (const initialController of [false, true]) {
     }
   });
 }
+
+test('first load does not wait for the home stage, whose entrance covers its loading', async () => {
+  const stage = new ImageFixture();
+  stage.inStage = true;
+  stage.loading = 'lazy';
+  const f = fixture({ initialController: true, images: [stage] });
+  await f.paint();
+  assert.equal(stage.loading, 'lazy');
+  assert.equal(stage.count('load') + stage.count('error'), 0);
+  await f.finishReveal();
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
+});
+
+test('navigation veil waits for the low-res thumb of a visible home-stage image', async () => {
+  const stage = new ImageFixture();
+  stage.inStage = true;
+  stage.loading = 'lazy';
+  const f = fixture({ images: [stage] });
+  await f.paint();
+  assert.equal(stage.loading, 'eager');
+  assert.equal(stage.count('load'), 1);
+  await f.advance(10000);
+  await f.paint();
+  assert.equal(f.animations.length, 0);
+  stage.load();
+  stage.decoded.resolve();
+  await flush();
+  await f.paint();
+  await f.finishReveal();
+  assert.equal(f.overlay.hidden, true);
+});
+
+test('navigation veil releases on the thumb without waiting for the full-res upgrade', async () => {
+  const stage = new ImageFixture();
+  stage.inStage = true;
+  const f = fixture({ images: [stage] });
+  await f.paint();
+  stage.load();
+  stage.decoded.resolve();
+  await flush();
+  assert.equal(f.upgrades, 0);
+  await f.paint();
+  await f.finishReveal();
+  assert.equal(f.overlay.hidden, true);
+  await f.paint();
+  assert.equal(f.upgrades, 1);
+});
 
 for (const initialController of [false, true]) {
   test(`${initialController ? 'inline' : 'deferred'} readiness uses the owning crop frame for unloaded thumbnails`, async () => {
