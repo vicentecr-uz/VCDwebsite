@@ -4,11 +4,12 @@
   "cycle": 1600,
   "gap": 100,
   "grain": false,
-  "amount": 30,
-  "size": 1.4,
-  "octaves": 3,
-  "chroma": 4,
-  "animate": true,
+  "amount": 27,
+  "dark": 33,
+  "size": 1,
+  "clumping": 50,
+  "chroma": 35,
+  "animate": false,
   "fps": 18,
   "overlay": false
 }

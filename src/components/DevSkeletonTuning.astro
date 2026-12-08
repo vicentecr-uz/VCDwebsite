@@ -20,9 +20,10 @@ const ranges = [
 ] as const;
 const grainRanges = [
   { key: 'amount', label: 'Amount', min: 0, max: 100, step: 1, unit: '%' },
-  { key: 'size', label: 'Grain size', min: 0.5, max: 4, step: 0.1, unit: 'px' },
-  { key: 'octaves', label: 'Clumping', min: 1, max: 6, step: 1, unit: '' },
-  { key: 'chroma', label: 'Colour', min: 0, max: 30, step: 1, unit: '%' },
+  { key: 'dark', label: 'Dark amount', min: 0, max: 100, step: 1, unit: '%' },
+  { key: 'size', label: 'Grain size', min: 0.5, max: 2, step: 0.05, unit: '×' },
+  { key: 'clumping', label: 'Clumping', min: 0, max: 100, step: 1, unit: '%' },
+  { key: 'chroma', label: 'Colour', min: 0, max: 100, step: 1, unit: '%' },
   { key: 'fps', label: 'Grain fps', min: 6, max: 30, step: 1, unit: '' },
 ] as const;
 ---
@@ -55,7 +56,7 @@ const grainRanges = [
 
 <script>
   import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
-  import { SKELETON_DEFAULTS, skeletonVariables, type SkeletonTuning } from '../lib/skeletonTuning';
+  import { grainTileUrl, SKELETON_DEFAULTS, skeletonVariables, type SkeletonTuning } from '../lib/skeletonTuning';
 
   const dispose = onPageLoad(() => {
     const scope = createPageScope();
@@ -68,8 +69,28 @@ const grainRanges = [
     let values: SkeletonTuning = { ...SKELETON_DEFAULTS };
     const toast = (message: string, icon: 'success' | 'warning') => window.dispatchEvent(new CustomEvent('vcd:edit-toast', { detail: { message, icon } }));
 
+    let tileKey = '';
+    let tileUrl = '';
+    let tileTimer = 0;
+    const renderTile = () => {
+      const key = `${values.clumping}:${values.chroma}`;
+      if (key === tileKey) return;
+      tileKey = key;
+      window.clearTimeout(tileTimer);
+      tileTimer = window.setTimeout(async () => {
+        const started = performance.now();
+        const url = await grainTileUrl(values);
+        performance.mark('vcd:grain-tile', { detail: { ms: performance.now() - started } });
+        if (key !== tileKey) { URL.revokeObjectURL(url.slice(5, -2)); return; }
+        if (tileUrl) URL.revokeObjectURL(tileUrl.slice(5, -2));
+        tileUrl = url;
+        target.style.setProperty('--skeleton-grain-tile', url);
+      }, 120);
+    };
+    scope.add(() => { window.clearTimeout(tileTimer); if (tileUrl) URL.revokeObjectURL(tileUrl.slice(5, -2)); });
     const apply = () => {
       for (const [name, value] of Object.entries(skeletonVariables(values))) target.style.setProperty(name, value);
+      renderTile();
     };
     const show = () => {
       ranges.forEach((input) => {
