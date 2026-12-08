@@ -7,7 +7,6 @@ const QUARANTINED = [
   'image-replacement-lifecycle',
   'image-upload',
 
-  'video-upload-save',
 
   'crop-demo-panel',
   'crop-inheritance-editor',
