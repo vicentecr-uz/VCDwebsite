@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: engine-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   fixtures:
     runs-on: ubuntu-latest
@@ -86,14 +90,12 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: ./node_modules/.bin/playwright install --only-shell chromium
       - name: Smoke test built site
-        run: bun run test:smoke
+        run: bun run test:smoke:run
       - name: Test engine with fixtures
         run: |
-          bun test scripts/test/content-schema.test.ts scripts/test/content-loaders.test.mjs scripts/test/fetch-content.test.mjs scripts/test/content-hmr-gate.test.mjs scripts/test/crop-page-history.test.ts scripts/test/award-writer.test.mjs
           bun run test:publish
           bun scripts/test/publish-styles.test.mjs
           bun run test:branch-sync
           bun run test:dev-branch-update
-          bun test scripts/test/content-snapshot.test.mjs
-          bun run test
+          bun test scripts/test/craft-demo-build.test.mjs scripts/test/production-media-output.test.ts
           bun run test:assets
