@@ -380,18 +380,17 @@ test('a specimen slide previews its first cover and reverts to the specimen', as
   expect(slide.querySelector('[data-stage-cover-preview]')).toBeNull();
 });
 
-// known limit: issue #375
-test.failing('a cover slide previews a background colour on its media and a specimen slide ignores it', async () => {
+test('a cover slide previews a background colour on its media and a specimen slide ignores it', async () => {
   const { root } = fixture();
   const { writeStageBackground } = await import('../../src/scripts/stageMediaEditor');
   const slide = root.querySelector<HTMLElement>('[data-stage-slide="sabi-input"]')!;
   slide.innerHTML = '<div class="home-stage__media"></div>';
   const media = slide.querySelector<HTMLElement>('.home-stage__media')!;
   slide.dataset.stageKind = 'specimen';
-  writeStageBackground(slide, '#ff0000');
+  writeStageBackground(slide, 'rgb(255, 0, 0)');
   expect(media.style.backgroundColor).toBe('');
   slide.dataset.stageKind = 'cover';
-  writeStageBackground(slide, '#ff0000');
+  writeStageBackground(slide, 'rgb(255, 0, 0)');
   expect(media.style.backgroundColor).toBe('rgb(255, 0, 0)');
   writeStageBackground(slide, '');
   expect(media.style.backgroundColor).toBe('rgb(255, 0, 0)');

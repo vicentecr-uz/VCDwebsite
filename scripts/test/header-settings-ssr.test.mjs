@@ -34,7 +34,7 @@ test('a running Astro header renders saved and externally updated settings witho
     await rm(path.join(root, 'src/pages'), { recursive: true });
     await mkdir(path.join(root, 'src/pages'));
     await mkdir(path.join(root, 'media'));
-    await cp(path.join(repo, 'media/LG Square.svg'), path.join(root, 'media/LG Square.svg'));
+    await cp(path.join(repo, 'media/fixture.svg'), path.join(root, 'media/LG Square.svg'));
     await symlink(path.join(repo, 'node_modules'), path.join(root, 'node_modules'), 'dir');
     await writeFile(path.join(root, 'src/components/TestShell.astro'), '---\nconst html = await Astro.slots.render("default");\n---\n<html><body set:html={html} /></html>');
     const page = '---\nimport Header from "../components/Header.astro";\nimport Shell from "../components/TestShell.astro";\n---\n<Shell><Header /></Shell>';

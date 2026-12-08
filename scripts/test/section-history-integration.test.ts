@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import { reorderProjectStackSpacingSeams } from '../../src/lib/projectStack';
 import { createHistory } from '../../src/lib/devHistory';
 
-const source = readFileSync(new URL('../../src/components/project/ProjectSectionNavEditor.astro', import.meta.url), 'utf8');
-const start = source.indexOf('          (historyScope ?? pageHistory).push(');
-const end = source.indexOf('          } });', start);
+const source = readFileSync(new URL('../../src/scripts/sectionNavEditor.ts', import.meta.url), 'utf8');
+const start = source.indexOf('        (historyScope ?? pageHistory).push(');
+const end = source.indexOf('        } });', start);
 if (start < 0 || end < 0) throw new Error('Could not extract section history command');
-const command = source.slice(start, end + '          } });'.length);
+const command = source.slice(start, end + '        } });'.length);
 
 for (const active of [true, false]) {
   test(`production outline command restores state with section mode ${active ? 'open' : 'closed'}`, async () => {
