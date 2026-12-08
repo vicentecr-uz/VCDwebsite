@@ -25,6 +25,11 @@ export function installPersistentNavigation(hooks: Hooks) {
     pendingReveal = undefined;
   };
   const root = document.documentElement;
+  const showsMasthead = (doc: Document) => {
+    const masthead = doc.querySelector('[data-site-masthead]');
+    const media = masthead?.closest('[data-site-masthead-media]')?.getAttribute('data-site-masthead-media');
+    return Boolean(masthead) && (!media || window.matchMedia(media).matches);
+  };
   const headerVisibleForTitleMotion = () => {
     const header = document.querySelector<HTMLElement>('.site-header');
     if (!header || header.classList.contains('is-scrolled-hidden')) return false;
@@ -65,6 +70,8 @@ export function installPersistentNavigation(hooks: Hooks) {
     const outgoingDocs = Boolean(document.querySelector('[data-page-shell][data-documentation-page]'));
     const veilFlow = Boolean(sitePageKind(document)) && 'startViewTransition' in document && !siteMotionEnabled();
     root.toggleAttribute('data-site-veil', veilFlow);
+    const mastheadVeiledEarly = veilFlow && showsMasthead(document);
+    if (mastheadVeiledEarly) root.setAttribute('data-site-masthead-veiled', '');
     let covered = veilFlow || (!outgoingDocs && (title || fadeHeader)) ? hooks.cover() : undefined;
     const cancel = () => {
       siteTransition?.finish();
@@ -99,7 +106,7 @@ export function installPersistentNavigation(hooks: Hooks) {
           skipVeil = true;
           return;
         }
-        root.toggleAttribute('data-site-masthead-veiled', Boolean(document.querySelector('[data-site-masthead]')) !== Boolean(event.newDocument.querySelector('[data-site-masthead]')));
+        root.toggleAttribute('data-site-masthead-veiled', mastheadVeiledEarly || showsMasthead(document) !== showsMasthead(event.newDocument));
         const incomingDocs = Boolean(event.newDocument.querySelector('[data-page-shell][data-documentation-page]'));
         if ((!outgoingDocs || !incomingDocs) && !covered) covered = hooks.cover();
         if (covered) await covered;
