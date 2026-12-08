@@ -8,7 +8,7 @@ const caseStudy = readdirSync(projectsDir)
   .map((file) => JSON.parse(readFileSync(path.join(projectsDir, file), 'utf8')) as { slug?: string; status?: string })
   .find(({ slug, status }) => slug && status === 'published' && existsSync(path.join('dist', slug, 'index.html')))?.slug;
 
-type TraceObject = { layer_id?: number; draw_info?: { is_solid_color?: boolean }; can_have_tilings_state?: { raster_source_solid_color?: boolean } };
+type TraceObject = { layer_id?: number; bounds?: { width: number; height: number }; draw_info?: { is_solid_color?: boolean }; can_have_tilings_state?: { raster_source_solid_color?: boolean } };
 
 for (const colorScheme of ['dark', 'light'] as const) {
   for (const route of ['/', `/${caseStudy}/`]) {
@@ -18,28 +18,21 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await browser.startTracing(page, { categories: ['disabled-by-default-cc.debug'] });
       await page.goto(route, { waitUntil: 'networkidle' });
       await page.waitForFunction(() => getComputedStyle(document.getElementById('transition-overlay')!).opacity === '0');
-      const height = await page.evaluate(() => document.documentElement.scrollHeight);
-      for (let y = 0; y <= height; y += 450) {
-        await page.evaluate((top) => scrollTo(0, top), y);
-        await page.waitForTimeout(100);
-      }
+      const viewport = await page.evaluate(() => ({ width: document.documentElement.clientWidth, height: innerHeight }));
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(300);
       const trace = JSON.parse((await browser.stopTracing()).toString()) as { traceEvents: { args?: { snapshot?: unknown } }[] };
-      const cdp = await context.newCDPSession(page);
-      const layers = await new Promise<{ layerId: string; width: number; height: number }[]>((resolve) => {
-        cdp.on('LayerTree.layerTreeDidChange', ({ layers }) => layers && resolve(layers));
-        void cdp.send('LayerTree.enable');
-      });
-      const groundLayer = Number(layers.find(({ width, height }) => width === 1440 && height === 1800)?.layerId);
-      expect(groundLayer).toBeGreaterThan(0);
-
-      const ground: TraceObject[] = [];
+      const objects: TraceObject[] = [];
       const collect = (value: unknown) => {
         if (Array.isArray(value)) return value.forEach(collect);
         if (!value || typeof value !== 'object') return;
-        if ((value as TraceObject).layer_id === groundLayer) ground.push(value as TraceObject);
+        if ('layer_id' in value) objects.push(value as TraceObject);
         Object.values(value).forEach(collect);
       };
       trace.traceEvents.forEach((event) => collect(event.args?.snapshot));
+      const groundLayer = objects.find(({ bounds }) => bounds?.width === viewport.width && bounds.height === viewport.height * 2)?.layer_id;
+      expect(groundLayer).toBeDefined();
+      const ground = objects.filter(({ layer_id }) => layer_id === groundLayer);
       expect(ground.some((entry) => entry.can_have_tilings_state)).toBe(true);
       expect(ground.filter((entry) => entry.can_have_tilings_state?.raster_source_solid_color).length).toBe(0);
       expect(ground.filter((entry) => entry.draw_info?.is_solid_color).length).toBe(0);
