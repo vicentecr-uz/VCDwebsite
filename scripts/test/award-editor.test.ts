@@ -1,21 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { normalizeHref } from '../../src/lib/normalizeHref.mjs';
-
-const source = readFileSync(new URL('../../src/scripts/projectAwardEditor.ts', import.meta.url), 'utf8')
-  .replace(/^import .*;\n/gm, '').replaceAll('export function', 'function');
-const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
+import { bindProjectAwardEditors } from '../../src/scripts/projectAwardEditor';
+import { installDom } from './lib/globals';
 
 test('new awards apply, clear and restore links; cancel and teardown leave the saved value intact', async () => {
   const dom = new Window();
   const doc = dom.document;
   doc.documentElement.classList.add('is-dev-mode');
   const controller = new dom.AbortController();
-  const setup = new Function('window', 'document', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLFormElement', 'MutationObserver', 'Event', 'CustomEvent', 'normalizeHref', 'pageHistory', 'isDevContentEditing', `${code}; return bindProjectAwardEditors;`);
-  const bind = setup(dom, doc, dom.Element, dom.HTMLElement, dom.HTMLInputElement, dom.HTMLFormElement, dom.MutationObserver, dom.Event, dom.CustomEvent, normalizeHref, { breakGroup() {} }, () => doc.documentElement.classList.contains('is-dev-mode'));
-  bind(controller.signal);
+  const restore = installDom(dom, { HTMLFormElement: dom.HTMLFormElement });
+  bindProjectAwardEditors(controller.signal as unknown as AbortSignal);
   doc.body.innerHTML = `<section data-project-award><span class="project-award__proxy" hidden></span><a class="project-award__hit"><img alt="Award"></a><button data-award-edit>Edit award</button><form data-award-editor hidden><button type="button" data-award-remove>Remove</button><input data-award-input></form></section>`;
   const root = doc.querySelector('[data-project-award]')!;
   const proxy = root.querySelector('.project-award__proxy')!;
@@ -71,6 +66,7 @@ test('new awards apply, clear and restore links; cancel and teardown leave the s
     assert.equal(form.hidden, true);
   } finally {
     controller.abort();
+    restore();
     await dom.happyDOM.close();
   }
 });
