@@ -2,7 +2,6 @@ import { availableParallelism } from 'node:os';
 
 // known limit: issue #375
 const QUARANTINED = [
-  'image-replacement-lifecycle',
 
 
   'crop-inheritance-editor',
