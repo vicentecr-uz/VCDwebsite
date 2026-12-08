@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { bindImageReplaceControls } from '../../src/lib/imageReplaceControls';
+import { createImageReplacement } from '../../src/lib/imageReplacement';
 import { devEditPendingId, withDevEditTarget, canConvertCarouselToImage, canConvertImageToCarousel } from '../../src/scripts/devEditTarget';
 import { imageGridConstrainedStyle, imageHasWidthConstraint, resolveImageGridConstrained, normalizeImageVariants, coverWidthFraction } from '../../src/lib/responsiveImage';
 import { projectImage } from '../../src/lib/images';
@@ -67,7 +68,7 @@ function setup(target: string, hosted = false) {
     HTMLElement: win.HTMLElement, MutationObserver: win.MutationObserver, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     requestAnimationFrame: (callback: any) => setTimeout(() => callback(0), 0), cancelAnimationFrame: clearTimeout,
     getComputedStyle: win.getComputedStyle.bind(win), localStorage: win.localStorage, fetch: async () => ({ ok: true, json: async () => ({}) }),
-    bindImageReplaceControls, devEditPendingId, withDevEditTarget, canConvertCarouselToImage, canConvertImageToCarousel,
+    bindImageReplaceControls, createImageReplacement, devEditPendingId, withDevEditTarget, canConvertCarouselToImage, canConvertImageToCarousel,
     imageGridConstrainedStyle, imageHasWidthConstraint, resolveImageGridConstrained, normalizeImageVariants, coverWidthFraction,
     projectImage, homeStageRatioVars, syncLightboxImage, setImageVariantSetting, resetImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload,
     normalizeImageBackground, applyImageAppearance, IMAGE_APPEARANCE_DEFAULTS, readImageAppearance, isAcceptedImageFile,
