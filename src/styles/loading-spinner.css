@@ -56,11 +56,13 @@ svg.loading-spinner > g > rect {
   --skeleton-tone: var(--sys-color-on-srf, #000);
   --skeleton-fill: color-mix(in srgb, var(--skeleton-tone) 7%, transparent);
   --skeleton-peak: 8%;
-  --skeleton-cycle: 1600ms;
+  --skeleton-period: calc(var(--skeleton-band, 60cqmax) + var(--skeleton-gap, 100cqmax));
+  --skeleton-travel: calc(var(--skeleton-period) * var(--skeleton-frequency, 1));
   position: absolute;
   top: 0;
   left: 0;
   overflow: hidden;
+  container-type: size;
   pointer-events: none;
   background: var(--skeleton-fill);
   opacity: 1;
@@ -84,34 +86,42 @@ svg.loading-spinner > g > rect {
 .frame-skeleton::after {
   content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0), transparent) 0%, color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.146), transparent) 12.5%, color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.5), transparent) 25%, color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.854), transparent) 37.5%, color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 1), transparent) 50%, color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.854), transparent) 62.5%, color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.5), transparent) 75%, color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.146), transparent) 87.5%, color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0), transparent) 100%);
-  transform: translateX(-100%);
-  animation: frame-skeleton-sweep var(--skeleton-cycle) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--skeleton-travel) + 150cqmax);
+  height: 150cqmax;
+  translate: -50% -50%;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0), transparent) calc(var(--skeleton-band, 60cqmax) * 0), color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.146), transparent) calc(var(--skeleton-band, 60cqmax) * 0.125), color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.5), transparent) calc(var(--skeleton-band, 60cqmax) * 0.25), color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.854), transparent) calc(var(--skeleton-band, 60cqmax) * 0.375), color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 1), transparent) calc(var(--skeleton-band, 60cqmax) * 0.5), color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.854), transparent) calc(var(--skeleton-band, 60cqmax) * 0.625), color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.5), transparent) calc(var(--skeleton-band, 60cqmax) * 0.75), color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0.146), transparent) calc(var(--skeleton-band, 60cqmax) * 0.875), color-mix(in srgb, var(--skeleton-tone) calc(var(--skeleton-peak) * 0), transparent) calc(var(--skeleton-band, 60cqmax) * 1), transparent var(--skeleton-period));
+  animation: frame-skeleton-sweep var(--skeleton-cycle, 1600ms) linear infinite;
 }
 
 @keyframes frame-skeleton-sweep {
-  to { transform: translateX(100%); }
+  from { transform: rotate(var(--skeleton-angle, 0deg)) translateX(calc(var(--skeleton-travel) / -2)); }
+  to { transform: rotate(var(--skeleton-angle, 0deg)) translateX(calc(var(--skeleton-travel) / 2)); }
 }
 
-[data-frame-skeleton='breathe'] .frame-skeleton::after {
-  background: color-mix(in srgb, var(--skeleton-tone) 6%, transparent);
-  transform: none;
-  animation: frame-skeleton-breathe 1800ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+.frame-skeleton::before {
+  content: '';
+  display: var(--skeleton-grain-display, none);
+  position: absolute;
+  z-index: 1;
+  inset: -50%;
+  background: var(--skeleton-grain-tile, none);
+  mix-blend-mode: var(--skeleton-grain-blend, soft-light);
+  opacity: var(--skeleton-grain-amount, 0.3);
+  animation: frame-skeleton-grain var(--skeleton-grain-step, 444ms) steps(1) infinite;
+  animation-play-state: var(--skeleton-grain-play, running);
 }
 
-@keyframes frame-skeleton-breathe {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-[data-frame-skeleton='drift'] .frame-skeleton {
-  --skeleton-peak: 5%;
-  --skeleton-cycle: 3200ms;
-}
-
-[data-frame-skeleton='drift'] .frame-skeleton::after {
-  inset: 0 -60%;
+@keyframes frame-skeleton-grain {
+  0% { transform: translate(0, 0); }
+  12.5% { transform: translate(-7%, 4%); }
+  25% { transform: translate(5%, -9%); }
+  37.5% { transform: translate(-11%, -3%); }
+  50% { transform: translate(9%, 8%); }
+  62.5% { transform: translate(-3%, 11%); }
+  75% { transform: translate(12%, -6%); }
+  87.5% { transform: translate(-8%, -12%); }
 }
 
 [data-frame-skeleton='ground'] .frame-skeleton {
@@ -122,8 +132,11 @@ svg.loading-spinner > g > rect {
 
 @media (prefers-reduced-motion: reduce) {
   .frame-skeleton::after,
-  [data-frame-skeleton] .frame-skeleton::after {
+  .frame-skeleton::before {
     animation: none;
+  }
+
+  .frame-skeleton::after {
     opacity: 0;
   }
 }

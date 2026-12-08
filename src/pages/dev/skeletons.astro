@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import ThemeSwitcher from '../../components/site/ThemeSwitcher.astro';
+import DevSkeletonTuning from '../../components/DevSkeletonTuning.astro';
 
 if (!import.meta.env.DEV) {
   return Astro.redirect('/404');
@@ -8,8 +9,6 @@ if (!import.meta.env.DEV) {
 
 const styles = [
   { id: 'sweep', label: 'Sweep' },
-  { id: 'breathe', label: 'Breathe' },
-  { id: 'drift', label: 'Drift' },
   { id: 'ground', label: 'Ground' },
 ];
 const frames = [
@@ -38,12 +37,15 @@ const frames = [
         </>
       ))}
     </div>
+    <div class="skeletons__panel"><DevSkeletonTuning target=".skeletons" /></div>
   </main>
 </Layout>
 
 <style>
   .skeletons {
     display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
     gap: calc(var(--space-unit) * 2);
     padding: calc(var(--space-unit) * 2);
     background: var(--sys-color-srf);
@@ -53,9 +55,19 @@ const frames = [
 
   .skeletons__grid {
     display: grid;
-    grid-template-columns: auto repeat(4, minmax(0, 1fr));
+    grid-template-columns: auto repeat(2, minmax(0, 1fr));
+    max-width: 64em;
     gap: var(--space-unit);
     align-items: center;
+  }
+
+  .skeletons > :global(.theme-switcher) {
+    grid-column: 1 / -1;
+  }
+
+  .skeletons__panel {
+    position: sticky;
+    top: calc(var(--space-unit) * 2);
   }
 
   .skeletons__label {

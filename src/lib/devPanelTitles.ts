@@ -18,6 +18,7 @@ export const DEV_PANEL_TITLES = {
   'award-badge-size': 'Award badge size',
   'award-block-size': 'Award block size',
   'frame-reveal': 'Loading',
+  skeleton: 'Skeleton',
 } as const;
 
 export type DevPanelKey = keyof typeof DEV_PANEL_TITLES;

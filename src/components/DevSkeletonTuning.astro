@@ -1,0 +1,118 @@
+---
+import DevPanel from './DevPanel.astro';
+import RangeField from './ui/RangeField.astro';
+import ToggleRow from './ui/ToggleRow.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import Button from './ui/Button.astro';
+import PanelActions from './ui/PanelActions.astro';
+import { SKELETON_DEFAULTS } from '../lib/skeletonTuning';
+
+interface Props {
+  target: string;
+}
+
+const { target } = Astro.props;
+const ranges = [
+  { key: 'angle', label: 'Direction', min: 0, max: 360, step: 1, unit: '°' },
+  { key: 'frequency', label: 'Bands', min: 1, max: 6, step: 1, unit: '' },
+  { key: 'cycle', label: 'Speed', min: 400, max: 8000, step: 50, unit: 'ms' },
+  { key: 'gap', label: 'Separation', min: 0, max: 300, step: 5, unit: '%' },
+] as const;
+const grainRanges = [
+  { key: 'amount', label: 'Amount', min: 0, max: 100, step: 1, unit: '%' },
+  { key: 'size', label: 'Grain size', min: 0.5, max: 4, step: 0.1, unit: 'px' },
+  { key: 'octaves', label: 'Clumping', min: 1, max: 6, step: 1, unit: '' },
+  { key: 'chroma', label: 'Colour', min: 0, max: 30, step: 1, unit: '%' },
+  { key: 'fps', label: 'Grain fps', min: 6, max: 30, step: 1, unit: '' },
+] as const;
+---
+
+<DevPanel embedded storageKey="skeleton-tuning" panelKey="skeleton">
+  <div class="skeleton-tuning" data-skeleton-tuning={target}>
+    {ranges.map(({ key, label, min, max, step, unit }) => (
+      <RangeField variant="compact" label={label} id={`skeleton-${key}`} min={min} max={max} step={step} unit={unit} value={SKELETON_DEFAULTS[key]} data-skeleton-value={key} />
+    ))}
+    <ToggleRow label="Grain" checked={SKELETON_DEFAULTS.grain} data-skeleton-flag="grain" />
+    {grainRanges.map(({ key, label, min, max, step, unit }) => (
+      <RangeField variant="compact" label={label} id={`skeleton-${key}`} min={min} max={max} step={step} unit={unit} value={SKELETON_DEFAULTS[key]} data-skeleton-value={key} />
+    ))}
+    <ToggleRow label="Animate" checked={SKELETON_DEFAULTS.animate} data-skeleton-flag="animate" />
+    <SegmentedControl label="Blend">
+      <Button emphasis="ghost" width="fill" label="Soft light" class={SKELETON_DEFAULTS.overlay ? undefined : 'is-active'} data-skeleton-blend="soft-light" />
+      <Button emphasis="ghost" width="fill" label="Overlay" class={SKELETON_DEFAULTS.overlay ? 'is-active' : undefined} data-skeleton-blend="overlay" />
+    </SegmentedControl>
+    <PanelActions>
+      <Button emphasis="ghost" label="Reset" data-skeleton-reset />
+      <Button emphasis="ghost" label="Copy" data-skeleton-copy />
+      <Button label="Save" data-skeleton-save />
+    </PanelActions>
+  </div>
+</DevPanel>
+
+<style>
+  .skeleton-tuning { display: grid; gap: var(--dev-panel-content-gap); }
+</style>
+
+<script>
+  import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+  import { SKELETON_DEFAULTS, skeletonVariables, type SkeletonTuning } from '../lib/skeletonTuning';
+
+  const dispose = onPageLoad(() => {
+    const scope = createPageScope();
+    const panel = document.querySelector<HTMLElement>('[data-skeleton-tuning]');
+    const target = panel && document.querySelector<HTMLElement>(panel.dataset.skeletonTuning!);
+    if (!panel || !target) return scope.destroy;
+    const ranges = [...panel.querySelectorAll<HTMLInputElement>('input[data-skeleton-value]')];
+    const flags = [...panel.querySelectorAll<HTMLInputElement>('[data-skeleton-flag]')];
+    const blends = [...panel.querySelectorAll<HTMLButtonElement>('[data-skeleton-blend]')];
+    let values: SkeletonTuning = { ...SKELETON_DEFAULTS };
+    const toast = (message: string, icon: 'success' | 'warning') => window.dispatchEvent(new CustomEvent('vcd:edit-toast', { detail: { message, icon } }));
+
+    const apply = () => {
+      for (const [name, value] of Object.entries(skeletonVariables(values))) target.style.setProperty(name, value);
+    };
+    const show = () => {
+      ranges.forEach((input) => {
+        input.value = String(values[input.dataset.skeletonValue as keyof SkeletonTuning]);
+        input.dispatchEvent(new Event('vcd:range-refresh'));
+      });
+      flags.forEach((input) => { input.checked = Boolean(values[input.dataset.skeletonFlag as keyof SkeletonTuning]); });
+      blends.forEach((button) => button.classList.toggle('is-active', (button.dataset.skeletonBlend === 'overlay') === values.overlay));
+      apply();
+    };
+
+    ranges.forEach((input) => scope.listen(input, 'input', () => {
+      values = { ...values, [input.dataset.skeletonValue!]: Number(input.value) };
+      apply();
+    }));
+    flags.forEach((input) => scope.listen(input, 'change', () => {
+      values = { ...values, [input.dataset.skeletonFlag!]: input.checked };
+      apply();
+    }));
+    blends.forEach((button) => scope.listen(button, 'click', () => {
+      values = { ...values, overlay: button.dataset.skeletonBlend === 'overlay' };
+      show();
+    }));
+    scope.listen(panel.querySelector('[data-skeleton-reset]'), 'click', () => { values = { ...SKELETON_DEFAULTS }; show(); });
+    scope.listen(panel.querySelector('[data-skeleton-copy]'), 'click', async () => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(values, null, 2));
+        toast('Copied', 'success');
+      } catch (error) {
+        toast(error instanceof Error ? error.message : 'Copy failed', 'warning');
+      }
+    });
+    scope.listen(panel.querySelector('[data-skeleton-save]'), 'click', async () => {
+      try {
+        const response = await fetch('/api/dev-panel-state', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: 'skeleton', values }) });
+        if (!response.ok) throw new Error((await response.json()).error ?? 'Save failed');
+        toast('Saved', 'success');
+      } catch (error) {
+        toast(error instanceof Error ? error.message : 'Save failed', 'warning');
+      }
+    });
+    show();
+    return scope.destroy;
+  });
+  import.meta.hot?.dispose(dispose);
+</script>

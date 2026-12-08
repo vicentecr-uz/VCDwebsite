@@ -1,0 +1,14 @@
+{
+  "angle": 0,
+  "frequency": 1,
+  "cycle": 1600,
+  "gap": 100,
+  "grain": false,
+  "amount": 30,
+  "size": 1.4,
+  "octaves": 3,
+  "chroma": 4,
+  "animate": true,
+  "fps": 18,
+  "overlay": false
+}
