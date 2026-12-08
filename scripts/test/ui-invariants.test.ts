@@ -4,6 +4,8 @@ import { cssRules, sourceFiles, subjects, type Rule } from './lib/devChromeSourc
 const LABEL_SELECTOR = /(?:^|[\s>+~])label(?![\w-])|\.dev-field__label(?:__row|-row)?(?![\w-])/;
 const DISABLED_SELECTOR = /(?::disabled|\[disabled\]|\[aria-disabled=['"]?true['"]?\]|\.is-disabled)/;
 const NEUTRAL_BG = /^(?:transparent|none|inherit|initial|unset)(?:\s*!important)?$/i;
+const PAGE_GROUND_SELECTOR = /^(?:html|body|\.site-header__bg|\.nav-panel|\.dev-menu)(?:$|[\s.:[>+~])/;
+const LITERAL_WHITE = /(?:^|[\s,(])(?:#fff(?:fff)?(?![0-9a-f])|white(?![\w-])|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))/i;
 
 const FADE_MASK_BASELINE = new Set<string>([
   'src/styles/project.css img[data-preview-thumb]',
@@ -135,7 +137,39 @@ const twoStopMaskFadeOffences = (rules: Rule[]) => {
   return offences;
 };
 
+const LITERAL_WHITE_GROUND_BASELINE = new Set<string>([
+  'src/layouts/Layout.astro html',
+  'src/layouts/Layout.astro body',
+]);
+
+const literalWhiteGroundOffences = (rules: Rule[]) => {
+  const offences: Array<{ key: string; message: string }> = [];
+  for (const rule of rules) {
+    const whiteDecls = rule.declarations.filter(
+      ([prop, val]) => (prop === 'background' || prop === 'background-color') && LITERAL_WHITE.test(val.trim()),
+    );
+    if (whiteDecls.length === 0) continue;
+    for (const { selector, subject } of subjects(rule.selectors)) {
+      if (PAGE_GROUND_SELECTOR.test(subject)) {
+        const declSummary = whiteDecls.map(([p, v]) => `${p}: ${v}`).join('; ');
+        offences.push({
+          key: `${rule.file} ${subject}`,
+          message: `${rule.file}:${rule.line} — ${selector} sets literal white (${declSummary}); use var(--sys-color-srf)`,
+        });
+      }
+    }
+  }
+  return offences;
+};
+
 const allRules = () => sourceFiles(undefined, /\.(astro|css)$/).flatMap(cssRules);
+
+test('page-ground surfaces use surface tokens instead of literal white', () => {
+  const offences = literalWhiteGroundOffences(allRules())
+    .filter((o) => !LITERAL_WHITE_GROUND_BASELINE.has(o.key))
+    .map((o) => o.message);
+  expect(offences).toEqual([]);
+});
 
 test('disabled controls never put cursor: not-allowed on labels', () => {
   expect(disabledLabelCursorOffences(allRules())).toEqual([]);

@@ -42,6 +42,7 @@
     "test": "bun scripts/run-tests.mjs",
     "test:unit": "bun scripts/run-tests.mjs --unit",
     "test:smoke": "astro build && playwright test",
+    "test:smoke:run": "playwright test",
     "test:assets": "bun scripts/test-assets.mjs",
     "test:publish": "bun scripts/test/publish-cross-branch.test.mjs && bun scripts/test/publish-content-repo.test.mjs",
     "build": "astro build",
