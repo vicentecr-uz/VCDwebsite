@@ -62,21 +62,6 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
       const local = createPageScope();
       outlineScope = local;
       local.add(mountSectionOutline(outline));
-      const editButton = outline.querySelector<HTMLButtonElement>('[data-section-nav-edit]');
-      if (!editButton) return;
-      const syncButton = () => {
-        const active = document.documentElement.classList.contains('show-section-nav-editor')
-          && document.documentElement.classList.contains('is-dev-mode');
-        editButton.setAttribute('aria-pressed', String(active));
-        editButton.classList.toggle('is-selected', active);
-      };
-      local.listen(editButton, 'click', () => {
-        const active = document.documentElement.classList.contains('show-section-nav-editor');
-        window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-request', { detail: { active: !active } }));
-      });
-      local.listen(window, 'vcd:section-nav-editor-change', syncButton);
-      local.listen(window, 'vcd:dev-mode-change', syncButton);
-      syncButton();
     };
     mountOutline();
     scope.listen(window, 'vcd:dev-section-structure-changed', mountOutline);
@@ -212,14 +197,6 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     font-variant-numeric: tabular-nums;
   }
 
-  .project-rail__outline-edit {
-    margin-top: calc(var(--space-unit) * 0.75);
-  }
-
-  .project-rail__outline[data-outline-empty] .project-rail__outline-edit {
-    margin-top: 0;
-  }
-
   [data-rail-block='projectContributions'] {
     position: relative;
   }
@@ -259,8 +236,6 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     opacity: 1;
   }
 
-  .project-rail__outline-edit[hidden],
-  html:not(.is-dev-mode) .project-rail__outline-edit,
   html:not(.is-dev-mode) :is(.project-rail__details-add, .project-rail__row-actions) {
     display: none;
   }
