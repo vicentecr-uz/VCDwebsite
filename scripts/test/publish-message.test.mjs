@@ -24,7 +24,7 @@ await execFile('mkdir', ['-p', fakeBin]);
 const ssh = path.join(fakeBin, 'ssh');
 await writeFile(ssh, `#!/bin/sh
 cat > ${capture}
-case "\$VCD_TEST_MODE" in
+case "$VCD_TEST_MODE" in
   nonzero) exit 7 ;;
   empty) exit 0 ;;
   timeout) sleep 1 ;;

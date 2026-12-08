@@ -16,7 +16,7 @@ function setup(finePointer = true) {
   };
   const env = {
     window,
-    document: { documentElement: { dataset: {}, classList: { contains: () => dragging } }, fonts: { ready: { then() {} }, addEventListener: (type: string, fn: () => void) => handlers.set(type, fn) } },
+    document: { documentElement: { dataset: {}, classList: { contains: () => dragging } }, fonts: { ready: new Promise(() => {}), addEventListener: (type: string, fn: () => void) => handlers.set(type, fn) } },
     BOUND_FLAG: '__bound',
     requestAnimationFrame: (fn: () => void) => { frames.set(++nextFrame, fn); return nextFrame; },
     cancelAnimationFrame: (id: number) => frames.delete(id),

@@ -115,7 +115,7 @@ export function installPersistentNavigation(hooks: Hooks) {
         const header = persistentPageParts(event.newDocument)!.header;
         if (!title && header) announceTitle(header.querySelector('.header-trigger__wordmark--page')?.textContent?.trim(), preserveTitleMotionForNavigation);
         skipVeil = outgoingDocs && incomingDocs;
-      } catch (error) {
+      } catch {
         if (!event.signal.aborted) { cancel(); event.preventDefault(); }
       }
     };

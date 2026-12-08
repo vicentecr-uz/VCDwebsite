@@ -1,5 +1,5 @@
 // @ts-check
-import { createReadStream, mkdirSync, readdirSync, readFileSync, watch, writeFileSync } from 'node:fs';
+import { createReadStream, readdirSync, watch } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { execFile as execFileCallback } from 'node:child_process';
@@ -409,7 +409,7 @@ export async function buildImageSection(documentKey, filenames) {
     src: filenames[0],
     alt: '',
     spacing: 'group',
-    ...(await readImageDimsFromSrc(filenames[0]) ?? {}),
+    ...(await readImageDimsFromSrc(filenames[0])),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   });
 }
@@ -424,7 +424,7 @@ export async function buildImageSectionFromSrcs(srcs) {
     src,
     alt: '',
     spacing: 'group',
-    ...(await readImageDimsFromSrc(src) ?? {}),
+    ...(await readImageDimsFromSrc(src)),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   });
 }
@@ -534,7 +534,7 @@ export async function buildImageGridSection(documentKey, filenames) {
     id: `item-${index + 1}-${Date.now().toString(36)}`,
     src: filename,
     alt: '',
-    ...(await readImageDimsFromSrc(filename) ?? {}),
+    ...(await readImageDimsFromSrc(filename)),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   })));
   const visible = items.map((item) => item.id);
@@ -560,7 +560,7 @@ export async function buildImageGridSectionFromSrcs(srcs) {
     id: `item-${index + 1}-${Date.now().toString(36)}`,
     src,
     alt: '',
-    ...(await readImageDimsFromSrc(src) ?? {}),
+    ...(await readImageDimsFromSrc(src)),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   })));
   const visible = items.map((item) => item.id);
@@ -584,7 +584,7 @@ export async function buildImageCarouselSection(documentKey, filenames) {
     id: `item-${index + 1}-${Date.now().toString(36)}`,
     src: filename,
     alt: '',
-    ...(await readImageDimsFromSrc(filename) ?? {}),
+    ...(await readImageDimsFromSrc(filename)),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   })));
   return markAutomaticImageAltIntent({
@@ -608,7 +608,7 @@ export async function buildImageCarouselSectionFromSrcs(srcs) {
     id: `item-${index + 1}-${Date.now().toString(36)}`,
     src,
     alt: '',
-    ...(await readImageDimsFromSrc(src) ?? {}),
+    ...(await readImageDimsFromSrc(src)),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   })));
   return markAutomaticImageAltIntent({
@@ -1068,7 +1068,7 @@ export function projectSettingsDevWriter() {
                 ...(listing.stage ? { stage: resolvedStage(listing.stage) } : {}),
               },
               teaser: {
-                ...(data.teaser ?? {}),
+                ...data.teaser,
                 coverImage: data.teaser?.coverImage ? assetUrlFromSrc(data.teaser.coverImage) : '',
               },
             });

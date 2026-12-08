@@ -64,10 +64,26 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin main
           bun run lint:comments --against FETCH_HEAD
+      - name: Fast check (types, lint, comments, unit tests)
+        run: bun run check
       - name: Build and verify production output
         run: |
           bun run build
           bun scripts/check-production-output.mjs
+      - name: Read Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-headless-shell
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: ./node_modules/.bin/playwright install --only-shell chromium
+      - name: Smoke test built site
+        run: bun run test:smoke
       - name: Test engine with fixtures
         run: |
           bun test scripts/test/content-schema.test.ts scripts/test/content-loaders.test.mjs scripts/test/fetch-content.test.mjs scripts/test/content-hmr-gate.test.mjs scripts/test/crop-page-history.test.ts scripts/test/award-writer.test.mjs

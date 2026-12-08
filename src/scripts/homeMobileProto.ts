@@ -6,7 +6,7 @@ const CONTROLS = 'a[href], button, input, select, textarea, label, summary, [rol
 const isEntrance = (animation: Animation) => {
   const { animationName } = animation as CSSAnimation;
   const target = (animation.effect as KeyframeEffect | null)?.target;
-  return /^home-enter-/.test(animationName ?? '') || (animationName === 'site-fade-in' && Boolean(target?.hasAttribute('data-home-enter')));
+  return (animationName ?? '').startsWith('home-enter-') || (animationName === 'site-fade-in' && Boolean(target?.hasAttribute('data-home-enter')));
 };
 
 const halfway = (animation: Animation) => {

@@ -5,7 +5,6 @@ import { Window } from 'happy-dom';
 const root = resolve(import.meta.dir, '../..');
 const header = readFileSync(resolve(root, 'src/components/Header.astro'), 'utf8');
 const titleTransition = readFileSync(resolve(root, 'src/scripts/headerTitleTransition.js'), 'utf8');
-const settleMicrotasks = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
 
 function menuFixture(linkCount = 2, tap = false) {
   const win = new Window();

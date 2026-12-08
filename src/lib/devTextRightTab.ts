@@ -29,7 +29,7 @@ const paragraphFor = (root: HTMLElement, node: Node | null, offset = 0): HTMLEle
 };
 
 const rightRunFor = (node: Node | null, root: HTMLElement): HTMLSpanElement | null => {
-  let current = node?.nodeType === 1 ? node as HTMLElement : node?.parentElement ?? null;
+  let current: Element | null = node?.nodeType === 1 ? node as Element : node?.parentElement ?? null;
   while (current && current !== root) {
     if (isRightRun(current)) return current;
     current = current.parentElement;
@@ -112,7 +112,7 @@ const normalizedPoint = (node: Node, offset: number): [Node, number] => {
     if (!atStart && !atEnd) break;
     const parent = current.parentNode;
     if (!parent) break;
-    const index = [...parent.childNodes].indexOf(current);
+    const index = [...parent.childNodes].indexOf(current as ChildNode);
     position = index + (position ? 1 : 0);
     current = parent;
   }
@@ -151,7 +151,7 @@ export const removeRightIndentTab = (root: HTMLElement, direction: 'backward' | 
   if (!state) return false;
   const { range } = state;
   const run = rightRunFor(range.startContainer, root);
-  const beforeRun = run ? null : [...root.querySelectorAll(`span[${RIGHT_TAB_ATTRIBUTE}="true"]`)]
+  const beforeRun = run ? null : [...root.querySelectorAll<HTMLSpanElement>(`span[${RIGHT_TAB_ATTRIBUTE}="true"]`)]
     .find((candidate) => atBoundary(root.ownerDocument, range, candidate, false));
   const target = run ?? beforeRun ?? null;
   if (!target) return false;

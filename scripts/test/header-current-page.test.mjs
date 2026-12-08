@@ -372,7 +372,7 @@ for (const options of [{ analyticsThrows: true }, { analyticsRejects: true }]) {
 }
 
 {
-  const harness = createHarness();
+  createHarness();
   const { messageForClick } = globalThis.controller;
   assert.equal(messageForClick(1), 'You are on this page');
   assert.equal(messageForClick(4), 'chill out');

@@ -26,7 +26,7 @@ export function createDemoBlockGuide({ root, cursor, imageBlock, textBlock, gaps
   const pressedScale = 0.95;
   let generation = 0;
   let frame: number | null = null;
-  let timer: ReturnType<typeof win.setTimeout> | undefined;
+  let timer: number | undefined;
   let lifting = false;
   let dropStarted = false;
   let active = false;

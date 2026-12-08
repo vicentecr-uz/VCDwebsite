@@ -11,6 +11,7 @@ export function resolveImageAppearance(source, surface = 'project') {
   };
 }
 
+/** @returns {Record<string, string>} */
 export function imageAppearanceAttrs(source, surface = 'project', video = false) {
   if (video) return {};
   const { outline, rounded } = resolveImageAppearance(source, surface);

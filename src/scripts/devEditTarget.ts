@@ -47,7 +47,7 @@ export function withDevEditTarget<T extends FieldChange>(change: T, element?: HT
     while (path[mediaPathLength] === 'items' && typeof path[mediaPathLength + 1] === 'number') mediaPathLength += 2;
     const item = element?.closest<HTMLElement>('[data-grid-item-id]')
       ?? [...root.querySelectorAll<HTMLElement>('[data-grid-item-id]')].find((candidate) => {
-        const itemPath = JSON.parse(candidate.dataset.devImagePath || candidate.dataset.devItemPath || '[]');
+        const itemPath: unknown[] = JSON.parse(candidate.dataset.devImagePath || candidate.dataset.devItemPath || '[]');
         return itemPath.length === mediaPathLength && itemPath.every((part, index) => part === path[index]);
       });
     if (item && root.contains(item)) {

@@ -1172,7 +1172,7 @@ const menuDemoFeatherStops = Array.from({ length: 33 }, (_, index) => {
     delete document.documentElement.dataset.devHeaderLinkEditorOpen;
     linkEditorIndex = null;
     linkEditorTrigger = null;
-    linkEditorError && (linkEditorError.textContent = '');
+    if (linkEditorError) linkEditorError.textContent = '';
   };
   const updateHeaderMenuLink = (index: number, href: string) => {
     document.querySelectorAll<HTMLAnchorElement>(`.header-menu__link`).forEach((link) => {

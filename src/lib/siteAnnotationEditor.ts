@@ -1,6 +1,6 @@
 import { createElement, createRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { Draw, PEN_BY_ID, type DrawHandle, type Stroke } from 'drawesome';
+import { Draw, PEN_BY_ID, type DrawHandle, type DrawPreferences, type Stroke } from 'drawesome';
 import 'drawesome/styles.css';
 import type { SiteAnnotation } from './siteAnnotations';
 import { siteAnnotationSvg, siteAnnotationHasFreeInk } from './siteAnnotationSvg';
@@ -10,16 +10,9 @@ import { annotationRect, annotationBaseRect, annotationVisibleRect, rangeForOffs
 
 type TextAnchor = NonNullable<SiteAnnotation['anchor']>;
 type Target = { section: HTMLElement; documentKey: string; sectionId: string };
-type DrawingPreferences = {
-  tool: { active: Stroke['pen'] | 'eraser'; color: string; size: number; opacity: number; eraserSize: number };
-  inks: Partial<Record<Stroke['pen'], string>>;
-  tuned: Partial<Record<Stroke['pen'], { size: number; opacity: number }>>;
-  ink: string;
-  chosen: boolean;
-};
 
 const preferenceKey = 'vcd:drawesome-preferences:v1';
-const readPreferences = (): DrawingPreferences | undefined => {
+const readPreferences = (): DrawPreferences | undefined => {
   try {
     const value = JSON.parse(window.localStorage.getItem(preferenceKey) || 'null');
     const record = (item: unknown) => item !== null && typeof item === 'object' && !Array.isArray(item);
@@ -480,7 +473,7 @@ const startDrawing = (target: Target, selected: { anchor: TextAnchor; rect: DOMR
     background: 'transparent',
     initialStrokes: latest,
     initialPreferences: drawingPreferences ? structuredClone(drawingPreferences) : undefined,
-    onPreferencesChange: (preferences: DrawingPreferences) => {
+    onPreferencesChange: (preferences: DrawPreferences) => {
       drawingPreferences = preferences;
       try { window.localStorage.setItem(preferenceKey, JSON.stringify(preferences)); }
       catch {}

@@ -51,7 +51,6 @@ import { branchUpdateDevWriter } from './scripts/dev-branch-update.mjs';
 import {
   assetsDevWriter,
   normalizeAssetSrc,
-  readImageDimsFromSrc,
   readMediaDimsFromSrc,
   removeMediaItemFromDocument,
 } from './scripts/dev-assets.mjs';

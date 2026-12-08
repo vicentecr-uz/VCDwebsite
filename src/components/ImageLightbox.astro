@@ -819,7 +819,7 @@ const inputModeOptions = [
 </script>
 
 <style>
-  .image-lightbox { position: fixed; inset: 0; border: 0; outline: 0; box-shadow: none; margin: 0; padding: 0; width: 100%; max-width: none; height: auto; max-height: none; overflow: hidden; color: var(--color-ink, CanvasText); background: transparent; opacity: 0; transition: opacity 150ms ease; }
+  .image-lightbox { position: fixed; inset: 0; border: 0; outline: 0; box-shadow: none; margin: 0; padding: 0; width: 100%; max-width: none; height: auto; max-height: none; overflow: hidden; color: CanvasText; background: transparent; opacity: 0; transition: opacity 150ms ease; }
   .image-lightbox.is-visible { opacity: 1; }
   :global(html:has(dialog[data-image-lightbox][open])) { overflow: hidden; }
   .image-lightbox::backdrop { background: color-mix(in srgb, var(--sys-color-srf) var(--header-surface-backdrop-opacity, 90%), transparent); opacity: 0; transition: opacity 150ms ease; }

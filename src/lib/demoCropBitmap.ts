@@ -3,7 +3,7 @@ const MAX_PIXELS = 8_000_000;
 interface DemoCropBitmapOptions {
   image: HTMLImageElement;
   ghostImage: HTMLImageElement;
-  previewImage?: HTMLImageElement;
+  previewImage?: HTMLImageElement | null;
 }
 
 interface CanvasRecord {
