@@ -1100,4 +1100,7 @@ document.addEventListener('astro:before-swap', closeStage, { signal: lifecycle.s
 bindButtons();
 syncLauncher();
 
+export { state, annotationsFor, pushPending, startDrawing, createLauncher, launcherPoint, nearestLauncherPosition, positionDrawingMenu };
+export const getLauncherPosition = () => launcherPosition;
+
 if (import.meta.hot) import.meta.hot.dispose(() => { lifecycle.abort(); closeStage(); drawLauncher?.remove(); drawLauncher = null; state.clear(); });
