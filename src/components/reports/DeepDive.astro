@@ -111,7 +111,7 @@ const dives = [
 
   .dive__media { aspect-ratio: 16 / 9; overflow: hidden; border-radius: calc(var(--radius-control-smooth) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); }
   .dive__strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-unit); }
-  .dive__strip span { aspect-ratio: 1; border-radius: calc(var(--radius-control-smooth) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); background: var(--sys-color-srf-container-low); }
+  .dive__strip span { aspect-ratio: 1; border-radius: calc(var(--radius-control-smooth) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); background: var(--sys-color-srf-container-low); --on-surface-faint: var(--sys-color-on-srf-container-faint); }
 
   @media (prefers-reduced-motion: reduce) {
     .dive__panel, .dive__chevron { transition: none; }

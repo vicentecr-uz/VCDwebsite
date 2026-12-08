@@ -53,11 +53,12 @@ const icons: Record<string, string | undefined> = {
     padding: 0.375em 0.75em;
     border-radius: var(--radius-control);
     background: var(--sys-color-srf-container-low);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
     font-weight: 500;
     text-decoration: none;
   }
   span { display: flex; color: var(--sys-color-on-srf-subtle); }
   @media (hover: hover) { a:hover { background: var(--comp-button-ghost-container-pressed); } }
-  a:active { background: var(--sys-color-srf-container-high); }
+  a:active { background: var(--sys-color-srf-container-high); --on-surface-faint: var(--sys-color-on-srf-container-faint); }
   a:focus-visible { outline: 2px solid var(--sys-color-on-srf); outline-offset: 2px; }
 </style>
