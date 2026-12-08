@@ -1,11 +1,7 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
-
-const source = readFileSync(new URL('../../src/components/DevImageDescriptions.astro', import.meta.url), 'utf8');
-const transpile = (value: string) => new Bun.Transpiler({ loader: 'ts' }).transformSync(value);
+import { mountDevImageDescriptions } from '../../src/scripts/devImageDescriptions';
 
 function installGlobals(window: Window, fetch: typeof globalThis.fetch) {
   const Option = function (label: string, value: string) {
@@ -91,12 +87,9 @@ test('cloned image mode controls keep island triggers and save native auto inten
       <button data-image-description-revert>Revert</button>
     </article>
   </template>`;
-  const script = source.slice(source.indexOf('<script>') + '<script>'.length, source.indexOf('</script>'))
-    .replace(/^\s*import .*;$/gm, '')
-    .replace(/\s*import\.meta\.hot\?\.dispose\(dispose\);\s*$/, '\nreturn dispose;');
   let dispose: (() => void) | undefined;
   try {
-    dispose = new Function('onPageLoad', 'createPageScope', transpile(script))(onPageLoad, createPageScope);
+    dispose = mountDevImageDescriptions();
     await Promise.resolve();
     await Promise.resolve();
     const articles = [...window.document.querySelectorAll<HTMLElement>('[data-image-description-row]')];
