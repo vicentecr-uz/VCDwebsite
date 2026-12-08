@@ -14,6 +14,7 @@ const commands = contextual ? [
   ['Image', 'Edit image', '', 'image'],
   ['Image', 'Caption', '', 'caption'],
   ['Image', 'Make carousel', '', 'carousel'],
+  ['Outline', 'Edit sections', '', 'sections'],
   ['Block', 'Duplicate', '', 'duplicate'],
   ['Block', 'Delete', '', 'delete'],
 ] : [
@@ -151,6 +152,12 @@ const commands = contextual ? [
           const key = item.dataset.commandAction!;
           if (key === 'delete') {
             if (block) actions.set(key, () => window.dispatchEvent(new CustomEvent('vcd:dev-section-delete-request', { detail: block })));
+            continue;
+          }
+          if (key === 'sections') {
+            if (block?.dataset.railBlock === 'projectOutline' && document.querySelector('[data-section-nav-editor]')) {
+              actions.set(key, () => window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-request', { detail: { active: true } })));
+            }
             continue;
           }
           if (key === 'duplicate') {
@@ -330,6 +337,19 @@ const commands = contextual ? [
     color: var(--sys-color-on-srf-subtle);
     font: var(--dev-text-status);
     pointer-events: none;
+  }
+
+  .command[data-contextual] .command__item[data-heading] { margin-top: 0; }
+  .command[data-contextual] .command__item[data-heading] ~ .command__item[data-heading] { margin-top: 5px; }
+  .command[data-contextual] .command__item[data-heading]::after { content: none; }
+
+  .command[data-contextual] .command__item[data-heading] ~ .command__item[data-heading]::after {
+    content: '';
+    inset-inline: 10px;
+    bottom: calc(100% + 4px);
+    height: 1px;
+    background: var(--sys-color-srf-container);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
   }
 
   .command__keys { display: inline-flex; gap: 3px; }
