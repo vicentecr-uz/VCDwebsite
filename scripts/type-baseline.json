@@ -144,7 +144,7 @@
   "scripts/test/section-outline.test.ts": 8,
   "scripts/test/signup-handler.test.ts": 1,
   "scripts/test/signup-viewport.test.ts": 14,
-  "scripts/test/site-annotation-editor.test.ts": 44,
+  "scripts/test/site-annotation-editor.test.ts": 42,
   "scripts/test/site-annotation-position.test.ts": 38,
   "scripts/test/site-annotations.test.ts": 1,
   "scripts/test/site-index.test.ts": 1,
