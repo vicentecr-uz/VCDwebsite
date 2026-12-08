@@ -42,7 +42,6 @@ const BASELINE: string[] = [
   'src/components/project/ProjectSignup.astro .dev-field__value padding',
   'src/components/project/ProjectSignup.astro .dev-field__input padding',
   'src/components/project/ProjectSignup.astro .dev-text-field padding-block',
-  'src/components/DevProjectGridEditor.astro .dev-field__input padding',
   'src/components/project/ProjectSignup.astro .dev-field__value border-radius',
   'src/components/project/ProjectSignup.astro .dev-field__value:has(input:focus-visible)::after border-radius',
   'src/components/project/demos/sabi-stage.css .dev-btn padding-inline',
@@ -110,8 +109,7 @@ test('call sites do not override spacing, gap or radius a ui component owns', ()
   expect(offenders).toEqual([]);
 });
 
-// known limit: issue #375
-test.failing('every baseline entry still matches an override', () => {
+test('every baseline entry still matches an override', () => {
   const keys = new Set(ownershipOffences().map((offence) => offence.key));
   expect(BASELINE.filter((entry) => !keys.has(entry))).toEqual([]);
 });

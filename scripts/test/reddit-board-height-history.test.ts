@@ -1,13 +1,16 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { parse } from '@astrojs/compiler';
 import { Window } from 'happy-dom';
-import { createHistory, type HistoryCommand } from '../../src/lib/devHistory';
-import { boardViewports, resolveRedditBoardHeights } from '../../src/lib/redditBoardHeight';
+import { pageHistory, type HistoryCommand } from '../../src/lib/devHistory';
+import { onPageLoad } from '../../src/lib/pageLifecycle';
+import { initDevRedditBoardHeight } from '../../src/scripts/devRedditBoardHeight';
 
-const component = readFileSync(new URL('../../src/components/DevRedditBoardHeight.astro', import.meta.url), 'utf8');
-const source = component.split('<script>')[1].split('</script>')[0].replace(/^\s*import .*?;\s*$/gm, '');
-const lifecycle = readFileSync(new URL('../../src/lib/pageLifecycle.ts', import.meta.url), 'utf8').replaceAll('export function', 'function');
-const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(`${lifecycle}\n${source}`);
+const GLOBALS = ['window', 'document', 'Event', 'CustomEvent', 'Node', 'matchMedia', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'fetch'] as const;
+
+const elementWith = (node: any, attribute: string): any => node.attributes?.some((a: any) => a.name === attribute)
+  ? node
+  : node.children?.map((child: any) => elementWith(child, attribute)).find(Boolean);
 
 function setup(initial = { desktop: 20, tablet: null, mobile: 26 }) {
   const win = new Window({ url: 'http://localhost/' });
@@ -37,12 +40,12 @@ function setup(initial = { desktop: 20, tablet: null, mobile: 26 }) {
   win.clearTimeout = ((id: number) => { timers.delete(id); }) as typeof win.clearTimeout;
   const writes: any[] = [];
   const commands: HistoryCommand[] = [];
-  const history = createHistory();
+  const history = pageHistory;
+  history.clear();
   const push = history.push;
   history.push = (command, owner) => { commands.push(command); push(command, owner); };
   const env = {
     window: win, document, Event: win.Event, CustomEvent: win.CustomEvent, Node: win.Node,
-    AbortController: win.AbortController, pageHistory: history, breakpoints: boardViewports, resolveRedditBoardHeights,
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     getComputedStyle: win.getComputedStyle.bind(win),
     requestAnimationFrame: win.requestAnimationFrame.bind(win), cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
@@ -51,7 +54,9 @@ function setup(initial = { desktop: 20, tablet: null, mobile: 26 }) {
       return { ok: true, json: async () => ({}) };
     },
   };
-  const dispose = new Function('env', `with (env) { ${code}; return dispose; }`)(env);
+  const originals = GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+  for (const name of GLOBALS) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: env[name] });
+  const dispose = onPageLoad(initDevRedditBoardHeight);
   const input = document.querySelector<HTMLInputElement>('input')!;
   const handle = board.querySelector<HTMLButtonElement>('.reddit-board-height-grabber')!;
   handle.setPointerCapture = () => {};
@@ -69,7 +74,15 @@ function setup(initial = { desktop: 20, tablet: null, mobile: 26 }) {
     callbacks.forEach((callback) => callback());
     for (let i = 0; i < 8; i++) await Promise.resolve();
   };
-  const close = async () => { dispose(); await win.happyDOM.close(); };
+  const close = async () => {
+    dispose();
+    history.push = push;
+    for (const [name, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete (globalThis as any)[name];
+    }
+    await win.happyDOM.close();
+  };
   return { win, document, board, otherBoard, input, handle, history, commands, timers, writes, pointer, change, slider, flush, close };
 }
 
@@ -120,7 +133,8 @@ test('unchanged gestures record nothing and separate slider drags remain separat
 test('keyboard steps merge for a board and viewport; Reset is its own reversible command', async () => {
   const h = setup();
   try {
-    expect(component).toContain('data-reddit-board-height-value data-dev-history-text');
+    const { ast } = await parse(readFileSync(new URL('../../src/components/DevRedditBoardHeight.astro', import.meta.url), 'utf8'));
+    expect(elementWith(ast, 'data-reddit-board-height-value')?.attributes.map((a: any) => a.name)).toContain('data-dev-history-text');
     h.change(21);
     h.change(22);
     expect(h.commands[0].mergeKey).toBe(h.commands[1].mergeKey);
