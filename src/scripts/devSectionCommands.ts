@@ -1,12 +1,25 @@
 import { DEV_PATH_ATTRS, getDropZone, shiftSectionOrderIds } from './devSectionPaths';
-import { syncDevModeOnSection } from './devSectionMount';
+import { isDevContentEditing, stampInsertedBlock, syncDevModeOnSection } from './devSectionMount';
 import { getDevSectionOutline, remapDevSectionOutlineId } from './devSectionOutlineSync';
 import { sectionEditTarget } from './devEditTarget';
 import type { EditableTextValue } from './devTextFields';
 import { outlineAnchorId, type OutlineEntry } from '../lib/projectOutline';
 import { scrollToEditorBlock } from '../lib/sectionScroll';
 import type { createHistory } from '../lib/devHistory';
-import type { ProjectStackSpacingResolved, ProjectStackSpacingValue } from '../lib/projectStack';
+import { projectStackClass, resolveProjectStackSpacing, type ProjectStackSpacingResolved, type ProjectStackSpacingValue } from '../lib/projectStack';
+import { RAIL_SINGLETON_TYPES } from '../lib/projectRail.mjs';
+import { syncInlineSidenotes } from './inlineSidenotes';
+import { ensureParagraphSelection, placeCaretInParagraph } from './devTextFields';
+
+export type RailSectionType = 'projectTitle' | 'projectDescription' | 'projectContributions' | 'projectOutline';
+export type InsertableSectionType = 'divider' | 'bodyText' | 'quote' | 'sidenotes' | 'sectionTitle' | 'projectDetails' | 'award' | 'projectList' | 'image' | 'imageGrid' | 'imageCarousel' | RailSectionType;
+export const isRailSectionType = (type: string | undefined): type is RailSectionType => (RAIL_SINGLETON_TYPES as string[]).includes(type ?? '');
+
+export const projectStackClassName = (spacing: ProjectStackSpacingValue, precedeRelated: boolean) => {
+  const classes = [projectStackClass(spacing)];
+  if (precedeRelated) classes.push('project-stack--precede-related');
+  return classes.filter(Boolean).join(' ');
+};
 
 export interface EditableTextState {
   element: HTMLElement;
@@ -135,12 +148,26 @@ export interface SectionCommandEditor {
   hideFormatBar: () => void;
   captureFieldHistory: () => void;
   updateActions: () => void;
+  mountSpacingControl: (element: HTMLElement) => EditableSpacingState | null;
+  wireSectionAddMenu: (state: EditableSpacingState) => void;
+  registerTextStates: (root: HTMLElement) => void;
+  bindTextState: (state: EditableTextState) => void;
+  buildInsertedSection: (
+    type: Exclude<InsertableSectionType, 'divider' | RailSectionType>,
+    documentKey: string,
+    index: number,
+    spacing: ProjectStackSpacingValue,
+    intro?: boolean,
+    introHeight?: number,
+  ) => { root: HTMLElement; textElement: HTMLElement | null; textKind: EditableTextState['kind'] | null; textPath: Array<string | number> | null };
+  frame: (callback: () => void) => void;
 }
 
 export const createSectionCommands = ({
   textStates, spacingStates, deletableSections, editorSignal, pageHistory, isBusy, getSavedFormatRange, showStatus,
   stageDetailsRows, findInsertAnchor, findSectionRootByIndex, sectionIndexFromRoot, syncPageTopSpacingControls,
   syncSpacingCaretSuppression, closeSectionMenus, hideFormatBar, captureFieldHistory, updateActions,
+  mountSpacingControl, wireSectionAddMenu, registerTextStates, bindTextState, buildInsertedSection, frame,
 }: SectionCommandEditor) => {
   const pendingMedia = new Map<string, PendingMediaChange>();
   const pendingSectionDeletes: PendingSectionDelete[] = [];
@@ -616,10 +643,204 @@ export const createSectionCommands = ({
     return entry;
   };
 
+  const revertPendingSectionInserts = () => {
+    const pending = [...pendingSectionInserts].sort((a, b) => b.index - a.index);
+    if (!pending.length) return;
+    pendingSectionInserts.length = 0;
+    pending.forEach((entry) => {
+      entry.textStates.forEach((state) => {
+        const index = textStates.indexOf(state);
+        if (index >= 0) textStates.splice(index, 1);
+      });
+      if (entry.spacingState) {
+        const index = spacingStates.indexOf(entry.spacingState);
+        if (index >= 0) spacingStates.splice(index, 1);
+      }
+      const deletableIdx = deletableSections().indexOf(entry.root);
+      if (deletableIdx >= 0) deletableSections().splice(deletableIdx, 1);
+      reindexDevPaths(entry.index, -1, entry.documentKey);
+      entry.root.remove();
+      window.dispatchEvent(new CustomEvent('vcd:dev-section-structure-changed', {
+        detail: {
+          action: 'delete',
+          index: entry.index,
+          sectionId: entry.sectionId,
+          type: entry.type,
+        },
+      }));
+    });
+    syncPageTopSpacingControls();
+  };
+
+  const insertSectionAt = (
+    anchor: EditableSpacingState | HTMLElement,
+    type: InsertableSectionType,
+    options?: { placement?: 'before' | 'after'; spacing?: ProjectStackSpacingValue; intro?: boolean },
+  ) => {
+    const host = anchor instanceof HTMLElement ? anchor : anchor.element;
+    const documentKey = anchor instanceof HTMLElement
+      ? (anchor.dataset.devSpacingDocument || '')
+      : anchor.document;
+    let path: Array<string | number>;
+    if (anchor instanceof HTMLElement) {
+      try {
+        path = JSON.parse(anchor.dataset.devSpacingPath || '[]');
+      } catch {
+        path = [];
+      }
+    } else {
+      path = anchor.path;
+    }
+
+    const sectionIndex = path.at(-2);
+    if (typeof sectionIndex !== 'number' || !documentKey) {
+      showStatus('Could not find where to insert.');
+      return;
+    }
+
+    const placement = options?.placement ?? 'before';
+    const insertIndex = placement === 'after' ? sectionIndex + 1 : sectionIndex;
+    const newSpacing: ProjectStackSpacingValue =
+      options?.spacing ?? (sectionIndex === 0 ? 'none' : 'group');
+    const sectionId = isRailSectionType(type) ? `rail-${type.replace(/^project/, '').toLowerCase()}-${Date.now().toString(36)}` : `${type === 'sectionTitle' ? 'title' : type === 'projectDetails' ? 'details' : type === 'award' ? 'award' : type === 'divider' ? 'divider' : type === 'quote' ? 'quote' : type === 'sidenotes' ? 'sidenotes' : type === 'projectList' ? 'projects' : 'body'}-${Date.now().toString(36)}`;
+
+    closeSectionMenus();
+    reindexDevPaths(insertIndex, 1, documentKey);
+
+    const introHeight = options?.intro
+      ? (spacingStates.find((candidate) => candidate.document === documentKey && candidate.introHeight)?.introHeight?.currentValue ?? 75)
+      : undefined;
+    const buildDivider = () => {
+      const template = document.querySelector<HTMLTemplateElement>('[data-divider-template]')!;
+      const root = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      root.className = `project-block project-block--text project-divider ${projectStackClassName(newSpacing, false)}`;
+      root.dataset.devSpacingDocument = documentKey;
+      root.dataset.devSpacingPath = JSON.stringify(['sections', insertIndex, 'spacing']);
+      root.dataset.devProjectStackSpacingValue = newSpacing;
+      root.dataset.devProjectStackSpacingValues = JSON.stringify(resolveProjectStackSpacing(newSpacing));
+      root.dataset.devSectionDeletable = 'divider';
+      root.dataset.siteAnnotationSectionId = sectionId;
+      root.dataset.siteAnnotationDocument = documentKey;
+      root.tabIndex = -1;
+      root.setAttribute('aria-label', 'Divider');
+      return { root, textElement: null, textKind: null, textPath: null };
+    };
+    const buildRailBlock = (railType: RailSectionType) => {
+      const template = document.querySelector<HTMLTemplateElement>(`[data-rail-block-template="${railType}"]`)!;
+      const root = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      root.className = `project-block project-rail-block ${projectStackClassName(newSpacing, false)}`;
+      root.dataset.devSpacingDocument = documentKey;
+      root.dataset.devSpacingPath = JSON.stringify(['sections', insertIndex, 'spacing']);
+      root.dataset.devProjectStackSpacingValue = newSpacing;
+      root.dataset.devProjectStackSpacingValues = JSON.stringify(resolveProjectStackSpacing(newSpacing));
+      root.dataset.devSectionDeletable = railType;
+      root.tabIndex = -1;
+      return { root, textElement: null, textKind: null, textPath: null };
+    };
+    const built = type === 'divider' ? buildDivider() : isRailSectionType(type) ? buildRailBlock(type) : buildInsertedSection(type, documentKey, insertIndex, newSpacing, options?.intro, introHeight);
+    stampInsertedBlock(built.root, type, sectionId, documentKey, options?.intro);
+    if (placement === 'after') host.after(built.root);
+    else host.before(built.root);
+
+    const spacingState = mountSpacingControl(built.root);
+    if (built.root.dataset.inlineSidenoteBlock === 'true') syncInlineSidenotes(built.root);
+    if (spacingState) {
+      spacingStates.push(spacingState);
+      wireSectionAddMenu(spacingState);
+    }
+
+    const textState: EditableTextState | null = built.textElement && built.textPath && built.textKind ? {
+      element: built.textElement,
+      document: documentKey,
+      path: built.textPath,
+      kind: built.textKind,
+      savedValue: built.textKind === 'paragraphs' ? [''] : type === 'award' ? '' : type === 'projectList' ? 'Projects' : 'Section title',
+    } : null;
+    if (type === 'projectDetails' || type === 'sidenotes' || isRailSectionType(type)) {
+      registerTextStates(built.root);
+    } else if (textState) {
+      textStates.push(textState);
+      bindTextState(textState);
+    }
+    if (built.textElement && isDevContentEditing() && type !== 'award') {
+      built.textElement.setAttribute(
+        'contenteditable',
+        built.textKind === 'paragraphs' ? 'true' : 'plaintext-only',
+      );
+      built.textElement.setAttribute('spellcheck', 'true');
+    }
+
+    deletableSections().push(built.root);
+
+    if (type === 'projectDetails') {
+      built.root.id = sectionId;
+      built.root.classList.add('section-block');
+    } else if (type === 'sectionTitle') {
+      built.root.id = sectionId;
+      built.root.classList.add('section-block');
+      built.root.dataset.devSectionTitle = 'true';
+    }
+
+    pendingSectionInserts.push({
+      documentKey,
+      index: insertIndex,
+      type,
+      spacing: newSpacing,
+      sectionId,
+      root: built.root,
+      textStates: type === 'projectDetails' || type === 'sidenotes' || isRailSectionType(type) ? textStates.filter((state) => built.root.contains(state.element)) : textState ? [textState] : [],
+      spacingState: spacingState ?? null,
+      ...(options?.intro ? { intro: true } : {}),
+    });
+
+    window.dispatchEvent(new CustomEvent('vcd:dev-section-structure-changed', {
+      detail: {
+        document: documentKey,
+        action: 'insert',
+        index: insertIndex,
+        type,
+        sectionId,
+        section: {
+          type,
+          id: sectionId,
+          sectionId,
+          ...(type === 'sidenotes'
+            ? { items: [{ paragraph: '', continuation: '', note: '' }] }
+            : type === 'divider' || isRailSectionType(type) ? {} : type === 'projectList' ? { title: 'Projects', grid: 'home', projects: [] } : { title: type === 'projectDetails' ? 'Project details & credits' : type === 'award' ? 'Award' : 'Section title' }),
+        },
+        ...(type === 'sectionTitle' ? { outlineEntries: [] } : {}),
+      },
+    }));
+
+    syncPageTopSpacingControls();
+    updateActions();
+    frame(() => {
+      if (!built.textElement) { built.root.focus({ preventScroll: true }); return; }
+      if (type === 'award') {
+        built.root.querySelector<HTMLButtonElement>('[data-award-edit]')?.focus({ preventScroll: true });
+        return;
+      }
+      built.textElement.focus();
+      if (built.textKind === 'paragraphs') {
+        const first = built.textElement.querySelector<HTMLElement>(':scope > p, :scope > div');
+        if (first) placeCaretInParagraph(first, true);
+        else ensureParagraphSelection(built.textElement);
+      } else if (built.textKind === 'text') {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(built.textElement);
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+    });
+    return built;
+  };
+
   return {
     pendingMedia, pendingSectionDeletes, pendingSectionInserts, persistedMediaInserts, pendingBlockConverts, serverSectionIds,
     bumpSectionPath, isPathPendingMediaChange, readPendingMediaPath, remapPathsInStates, reindexDevPaths, bumpPathAttrsOnElement,
     revertAllPending, detachSectionStates, restorePendingSectionDelete, revertPendingSectionDeletes,
     persistPendingSectionInserts, persistPendingSectionDeletes, undoSectionDelete, deleteSectionAt,
+    insertSectionAt, revertPendingSectionInserts,
   };
 };
