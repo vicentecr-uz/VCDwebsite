@@ -1,5 +1,4 @@
 import { expect, spyOn, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { swapPageContent } from '../../src/lib/persistentPageSwap';
 
@@ -28,7 +27,7 @@ test('React selectors mount and release their bridge across persistent page swap
         await island.hydrate();
       },
     } });
-    new Function(readFileSync(new URL('../../node_modules/astro/dist/runtime/server/astro-island.js', import.meta.url), 'utf8'))();
+    await import('../../node_modules/astro/dist/runtime/server/astro-island.js');
 
     const shell = (content: string) => `<body><div id="transition-overlay"></div><div id="site-wrapper"><div data-page-shell><div class="header-menu-backdrop"></div><div class="site-header-slot"><header>Play</header></div><main id="main-content">${content}</main></div></div></body>`;
     win.document.write(shell('Play'));
