@@ -1,13 +1,8 @@
 [
-  "scripts/test/canvas-chrome.test.ts",
   "scripts/test/dev-branch-update-ui.test.ts",
-  "scripts/test/dev-canvas-shell.test.mjs",
-  "scripts/test/dev-debug-record.test.mjs",
   "scripts/test/dev-gallery-pages-layout.test.ts",
   "scripts/test/dev-gap-hover-intent.test.ts",
   "scripts/test/dev-navigation-lifecycle.test.ts",
-  "scripts/test/documentation-contents.test.ts",
-  "scripts/test/documentation-drawer.test.ts",
   "scripts/test/empty-page.test.ts",
   "scripts/test/header-kerning.test.ts",
   "scripts/test/header-menu-editor.test.ts",
