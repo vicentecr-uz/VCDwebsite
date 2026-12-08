@@ -103,6 +103,6 @@ test('the Pages panel edits one list at a time and saves a list as its ordered p
   const reorder = readFileSync(new URL('../../src/components/DevGalleryReorder.astro', import.meta.url), 'utf8');
   expect(reorder).toContain("grid.dataset.homeListId");
   expect(reorder).toContain("'vcd:dev-list-order-change'");
-  const editor = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
+  const editor = readFileSync(new URL('../../src/scripts/devTextEditor.ts', import.meta.url), 'utf8');
   expect(editor).toMatch(/lists: \[\{ document: membership\.document, target: \{ sectionId: serverId \}, projects: membership\.projects \}\]/);
 });
