@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { createHistory, installHistoryShortcuts, pageHistory, registerHistoryScope } from '../../src/lib/devHistory';
+import { ownsSectionNavHistoryTarget } from '../../src/scripts/sectionNavEditor';
 
 class FakeTarget {
   listeners = new Map<string, Set<(event: any) => void>>();
@@ -474,18 +474,15 @@ describe('editor history', () => {
 });
 
 for (const surface of ['block', 'outline'] as const) {
-  // known limit: issue #375
-  (surface === 'outline' ? test.failing : test)(`section ${surface} selection owns shortcuts until the mode closes`, async () => withShortcuts(async (doc, _win, panel, signal) => {
-    const source = readFileSync(new URL('../../src/components/project/ProjectSectionNavEditor.astro', import.meta.url), 'utf8');
-    const helper = source.match(/const ownsHistoryTarget = \(target: Element \| null\) =>[\s\S]*?;\n/)?.[0];
-    if (!helper) throw new Error('Missing section ownership helper');
+  test(`section ${surface} selection owns shortcuts until the mode closes`, async () => withShortcuts(async (doc, _win, panel, signal) => {
     let active = true, text = 'edited', outline = 'changed';
-    const block = new FakeElement('block');
+    (doc as any).documentElement.classList = { contains: (name: string) => name !== 'show-section-nav-editor' || active };
+    const container = new FakeElement(surface);
+    const owner = surface === 'block' ? '[data-section-nav-block]' : '[data-site-outline-list]';
     const child = new FakeElement('child');
-    if (surface === 'block') child.closest = (selector) => selector === '[data-section-nav-block]' ? block : null;
-    const outlineList = new FakeElement('outline');
-    if (surface === 'outline') child.parent = outlineList;
-    const owns = new Function('isActive', 'outlineList', `${new Bun.Transpiler({ loader: 'ts' }).transformSync(helper)}; return ownsHistoryTarget;`)(() => active, outlineList);
+    child.parent = container;
+    child.closest = (selector) => selector === owner ? container : null;
+    const owns = ownsSectionNavHistoryTarget as (target: unknown) => boolean;
     expect(owns(child)).toBe(true);
     expect(owns(doc.body)).toBe(false);
     expect(owns(null)).toBe(false);

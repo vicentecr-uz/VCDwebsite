@@ -2,7 +2,7 @@ import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
 
-const source = readFileSync(new URL('../../src/components/DevModeController.astro', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../src/scripts/devModeController.ts', import.meta.url), 'utf8');
 const leaseSource = source.slice(source.indexOf('const leaseKey ='), source.indexOf('const sendAuthoring ='));
 const createLease = new Function('window', 'crypto', `${new Bun.Transpiler({ loader: 'ts' }).transformSync(leaseSource)}; return lease;`);
 

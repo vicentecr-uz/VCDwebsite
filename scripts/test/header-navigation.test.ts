@@ -216,7 +216,7 @@ function navigationFixture(pageTitle = 'Home') {
     clearTimeout(id: number) { f.timers.delete(id); }, addEventListener() {},
     __vcdHeaderTitleTransition: (win as any).__vcdHeaderTitleTransition,
   };
-  const script = header.slice(header.indexOf("  const startTrigger = document.querySelector('.header-trigger--start');"), header.indexOf('  let currentPageLinks = [')).replaceAll('import.meta.env.DEV', 'false');
+  const script = header.slice(header.indexOf("  const startTrigger = document.querySelector('.header-trigger--start');"), header.indexOf('  mountHeaderCurrentPage(syncMenuSurfaceInlineSize, isDevEditing);')).replaceAll('import.meta.env.DEV', 'false');
   const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(script);
   new Function('document', 'window', 'headerSlot', 'requestAnimationFrame', 'cancelAnimationFrame', 'applyWordmarkKerning', 'isDevEditing', 'CustomEvent', compiled)(doc, clock, slot, (fn: () => void) => { frames.set(++sequence, fn); return sequence; }, (id: number) => frames.delete(id), () => {}, () => false, win.CustomEvent);
   const page = () => stack.querySelector<HTMLElement>('.header-trigger__wordmark--page')!;
