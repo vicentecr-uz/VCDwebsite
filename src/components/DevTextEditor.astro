@@ -6354,6 +6354,54 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       return true;
     };
 
+    document.addEventListener('click', (event) => {
+      if (!isDevContentEditing()) return;
+      const anchor = closestAnchor(event.target as Node | null);
+      if (!anchor?.isContentEditable || !anchor.href) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.metaKey || event.ctrlKey) window.open(anchor.href, '_blank', 'noopener');
+    }, { capture: true, signal: editorSignal });
+
+    const isInsideTextRing = (element: HTMLElement, x: number, y: number) => {
+      const style = getComputedStyle(element);
+      const host = style.position === 'static' ? element.offsetParent : element;
+      if (!(host instanceof HTMLElement)) return false;
+      const inset = parseFloat(style.fontSize) * 0.25;
+      const rect = host.getBoundingClientRect();
+      return x >= rect.left - inset && x <= rect.right + inset && y >= rect.top - inset && y <= rect.bottom + inset;
+    };
+
+    const placeCaretNearest = (element: HTMLElement, x: number, y: number) => {
+      const contents = document.createRange();
+      contents.selectNodeContents(element);
+      const distance = (rect: DOMRect) =>
+        Math.max(rect.top - y, 0, y - rect.bottom) * 1000 + Math.max(rect.left - x, 0, x - rect.right);
+      const line = [...contents.getClientRects()].filter((rect) => rect.width && rect.height)
+        .reduce<DOMRect | null>((best, rect) => (!best || distance(rect) < distance(best) ? rect : best), null);
+      if (!line) return false;
+      const px = Math.min(Math.max(x, line.left + 1), line.right - 1);
+      const py = (line.top + line.bottom) / 2;
+      const position = document.caretPositionFromPoint?.(px, py);
+      const fallback = position ? null : document.caretRangeFromPoint?.(px, py);
+      const node = position?.offsetNode ?? fallback?.startContainer;
+      const offset = position?.offset ?? fallback?.startOffset;
+      if (!node || offset === undefined || !element.contains(node)) return false;
+      element.focus({ preventScroll: true });
+      window.getSelection()?.collapse(node, offset);
+      return true;
+    };
+
+    document.addEventListener('mousedown', (event) => {
+      if (event.button !== 0 || event.shiftKey || !isDevContentEditing()) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('[contenteditable]:not([contenteditable="false"]), a[href], button, [role="button"], input, textarea, select, [popover], [role="dialog"]')) return;
+      const state = textStates.find(({ element }) =>
+        element.isContentEditable && isInsideTextRing(element, event.clientX, event.clientY));
+      if (state && placeCaretNearest(state.element, event.clientX, event.clientY)) event.preventDefault();
+    }, { capture: true, signal: editorSignal });
+
     document.addEventListener(
       'keydown',
       (event) => {
