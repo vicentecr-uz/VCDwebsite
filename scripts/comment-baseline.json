@@ -11,7 +11,7 @@
   "src/components/DevRedditBoardHeight.astro": 3,
   "src/components/DevSectionReorderEditor.astro": 57,
   "src/components/DevShortcutsHelp.astro": 1,
-  "src/components/DevTextEditor.astro": 168,
+  "src/components/DevTextEditor.astro": 157,
   "src/components/DevVariantPicker.astro": 5,
   "src/components/DevVideoEditor.astro": 1,
   "src/components/DevVideoPoster.astro": 14,

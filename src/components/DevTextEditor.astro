@@ -1122,25 +1122,13 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       });
     };
 
-    /** Text entry proper — not a checkbox, range or select a tuner uses for settings. */
-    const isTextEntryField = (element: HTMLElement) => {
-      if (element instanceof HTMLTextAreaElement) return true;
-      if (!(element instanceof HTMLInputElement)) return false;
-      return ['text', 'search', 'url', 'email', 'tel'].includes(element.type);
-    };
+    const isContentTextBox = (element: HTMLElement) =>
+      element.isContentEditable || element.matches('[data-dev-content-text]');
 
     const isDevTextCaretActive = () => {
       const active = document.activeElement;
       if (!(active instanceof HTMLElement)) return false;
-      // Generic first: any focused editing host — grid card titles
-      // (DevProjectGridEditor), inline captions, section nav labels — counts,
-      // not just this component's own tracked body-text fields.
-      if (active.closest('[data-command][data-contextual]')) return false;
-      if (active.isContentEditable) return true;
-      // Panel text fields count too. Clicking into an existing caption enables
-      // inline contenteditable, but "Add caption" focuses the tuner's own
-      // <textarea>, which is just as much an active text affordance.
-      if (isTextEntryField(active)) return true;
+      if (isContentTextBox(active)) return true;
       return textStates.some(
         (state) => state.element === active || state.element.contains(active),
       );
@@ -6352,14 +6340,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     const deselectDevTextCaret = () => {
       const active = document.activeElement;
       if (!(active instanceof HTMLElement)) return false;
-      // Any editing surface, not just this component's tracked body-text fields:
-      // a caret in a gallery card title or an inline caption is a level to
-      // escape from too, and matching only textStates left those falling through
-      // to DevModeController, which exited Dev Mode outright.
-      const isEditingSurface = active.isContentEditable
-        || isTextEntryField(active)
-        || textStates.some((state) => state.element === active || state.element.contains(active));
-      if (!isEditingSurface) return false;
+      if (!isDevTextCaretActive()) return false;
       // Tuner / overlay fields keep their own Esc layering.
       if (active.closest('[data-dev-panel-key], .dev-overlay')) return false;
 
@@ -6372,6 +6353,53 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       syncSpacingCaretSuppression();
       return true;
     };
+
+    document.addEventListener('click', (event) => {
+      if (!isDevContentEditing()) return;
+      const anchor = closestAnchor(event.target as Node | null);
+      if (!anchor?.isContentEditable || !anchor.href) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.metaKey || event.ctrlKey) window.open(anchor.href, '_blank', 'noopener');
+    }, { capture: true, signal: editorSignal });
+
+    const isInsideTextRing = (element: HTMLElement, x: number, y: number) => {
+      const frame = element.closest<HTMLElement>('[data-dev-text-frame]');
+      const inset = frame ? 0 : parseFloat(getComputedStyle(element).fontSize) * 0.25;
+      const rect = (frame ?? element).getBoundingClientRect();
+      if (!rect.width || !rect.height) return false;
+      return x >= rect.left - inset && x <= rect.right + inset && y >= rect.top - inset && y <= rect.bottom + inset;
+    };
+
+    const placeCaretNearest = (element: HTMLElement, x: number, y: number) => {
+      const contents = document.createRange();
+      contents.selectNodeContents(element);
+      const distance = (rect: DOMRect) =>
+        Math.max(rect.top - y, 0, y - rect.bottom) * 1000 + Math.max(rect.left - x, 0, x - rect.right);
+      const line = [...contents.getClientRects()].filter((rect) => rect.width && rect.height)
+        .reduce<DOMRect | null>((best, rect) => (!best || distance(rect) < distance(best) ? rect : best), null);
+      if (!line) return false;
+      const px = Math.min(Math.max(x, line.left + 1), line.right - 1);
+      const py = (line.top + line.bottom) / 2;
+      const position = document.caretPositionFromPoint?.(px, py);
+      const fallback = position ? null : document.caretRangeFromPoint?.(px, py);
+      const node = position?.offsetNode ?? fallback?.startContainer;
+      const offset = position?.offset ?? fallback?.startOffset;
+      if (!node || offset === undefined || !element.contains(node)) return false;
+      element.focus({ preventScroll: true });
+      window.getSelection()?.collapse(node, offset);
+      return true;
+    };
+
+    document.addEventListener('mousedown', (event) => {
+      if (event.button !== 0 || event.shiftKey || !isDevContentEditing()) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('[contenteditable]:not([contenteditable="false"]), a[href], button, [role="button"], input, textarea, select, [popover], [role="dialog"]')) return;
+      const state = textStates.find(({ element }) =>
+        element.isContentEditable && isInsideTextRing(element, event.clientX, event.clientY));
+      if (state && placeCaretNearest(state.element, event.clientX, event.clientY)) event.preventDefault();
+    }, { capture: true, signal: editorSignal });
 
     document.addEventListener(
       'keydown',
@@ -7478,6 +7506,15 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     corner-shape: var(--squircle-shape);
     cursor: text;
     outline: none;
+  }
+
+  .is-dev-mode [data-dev-text-frame] {
+    cursor: text;
+  }
+
+  html.is-dev-mode:not(.is-dev-mode-entering):not(.is-dev-mode-exiting)
+    [data-dev-text-frame]:hover > [data-dev-text-document]::before {
+    opacity: 1;
   }
 
   .is-dev-mode :is([data-dev-text-document], [data-dev-outline-label])::before {
