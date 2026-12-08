@@ -1,6 +1,5 @@
-import { test, expect } from 'bun:test';
+import { afterEach, test, expect } from 'bun:test';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +7,7 @@ import { Window } from 'happy-dom';
 import { build } from 'vite';
 import { checkProductionOutput } from '../check-production-output.mjs';
 import { productionBoundary } from '../production-boundary.mjs';
+import { installGlobals } from './lib/globals.ts';
 import { createDebugRecordStore, debugRecordDevApi, isRecordTopic, isSameOriginRequest, recordFlagReturnPath } from '../dev-debug-record.mjs';
 
 const clientPath = path.join(process.cwd(), 'src/lib/debugRecord.ts');
@@ -104,19 +104,23 @@ test('HTTP contract: flag links, same-origin posts, validation and limits', () =
   expect(await lines(path.join(directory, 'drag-jump.jsonl'))).toMatchObject([{ userAgent: 'Zen/1.0', path: '/tapico?x=1', entries: [{ t: 1 }] }]);
 })));
 
-function client(cookie) {
+let page = 0;
+const restores = [];
+afterEach(() => { restores.splice(0).reverse().forEach((restore) => restore()); });
+
+async function client(cookie) {
   const window = new Window({ url: 'http://localhost:4322/tapico?x=1' });
   if (cookie) window.document.cookie = cookie;
   const beacons = [];
   const navigator = { sendBeacon: (url, body) => { beacons.push({ url, body: JSON.parse(body) }); return true; } };
-  const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(readFileSync(clientPath, 'utf8')).replace('export function', 'function');
-  const debugRecord = new Function('window', 'document', 'location', 'navigator', `${code}; return debugRecord;`)(window, window.document, window.location, navigator);
+  restores.push(installGlobals({ window, document: window.document, location: window.location, navigator }));
+  const { debugRecord } = await import(`${clientPath}?page=${++page}`);
   return { window, beacons, debugRecord };
 }
 
 test('the client does nothing without the cookie or for another topic', async () => {
   for (const cookie of ['', 'vcd-record=other']) {
-    const { window, beacons, debugRecord } = client(cookie);
+    const { window, beacons, debugRecord } = await client(cookie);
     debugRecord('drag-jump', { step: 'down' });
     window.dispatchEvent(new window.Event('pagehide'));
     await new Promise((resolve) => setTimeout(resolve, 450));
@@ -125,7 +129,7 @@ test('the client does nothing without the cookie or for another topic', async ()
 });
 
 test('the client batches entries and sends them when the page hides', async () => {
-  const { window, beacons, debugRecord } = client('vcd-record=drag-jump');
+  const { window, beacons, debugRecord } = await client('vcd-record=drag-jump');
   debugRecord('drag-jump', { step: 'down' });
   debugRecord('drag-jump', { step: 'up' });
   expect(beacons).toEqual([]);
