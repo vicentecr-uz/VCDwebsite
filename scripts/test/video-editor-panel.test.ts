@@ -1,15 +1,13 @@
-import { expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
-import { normalizeImageVariants, responsiveImageStyle, coverWidthFraction } from '../../src/lib/responsiveImage';
-import { imageSourceDims } from '../../src/lib/projectImageFrame';
-import { imageVariantsSavePayload, resetImageVariantSetting, setImageVariantSetting } from '../../src/lib/imageVariantInheritance';
+import { pageHistory } from '../../src/lib/devHistory';
+import { bindDevVideoEditor } from '../../src/scripts/devVideoEditor';
+import { installDom } from './lib/globals';
 const projectStyles = readFileSync(new URL('../../src/styles/project.css', import.meta.url)).toString();
 
-const source = readFileSync(new URL('../../src/components/DevVideoEditor.astro', import.meta.url))
-  .toString().split('<script>')[1].split('</script>')[0]
-  .replace(/^\s*import .*?;\s*$/gm, '');
-const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
+const cleanups: Array<() => void> = [];
+afterEach(() => { cleanups.splice(0).reverse().forEach((cleanup) => cleanup()); pageHistory.clear(); });
 
 function setup(initialVariants: Record<string, unknown> = {}) {
   const win = new Window({ url: 'http://localhost/' });
@@ -34,31 +32,14 @@ function setup(initialVariants: Record<string, unknown> = {}) {
   Object.defineProperty(preview, 'videoWidth', { configurable: true, value: 1920 });
   Object.defineProperty(preview, 'videoHeight', { configurable: true, value: 1080 });
   const pending: any[] = [];
-  const history: any[] = [];
-  const env: any = {
-    window: win, document, CustomEvent: win.CustomEvent, AbortController: win.AbortController,
-    devEditPendingId: () => 'crop:test', withDevEditTarget: (value: any) => value,
-    projectImage: (value: string) => value, isVideoSrc: (value: string) => /\.(mp4|webm|m4v)$/i.test(value),
-    isAcceptedVideoFile: () => true,
-    resolveVideoAudio: (value: any) => {
-      const input = value && typeof value === 'object' ? value : {};
-      let previous = true;
-      return ['desktop', 'tablet', 'mobile'].reduce((out: any, viewport) => {
-        out[viewport] = typeof input[viewport] === 'boolean' ? input[viewport] : previous;
-        previous = out[viewport];
-        return out;
-      }, {});
-    },
-    normalizeImageVariants, responsiveImageStyle, coverWidthFraction, imageSourceDims,
-    imageVariantsSavePayload, resetImageVariantSetting, setImageVariantSetting,
-    pageHistory: { push: (entry: any) => history.push(entry) },
-  };
-  new Function('env', `with (env) { ${compiled} }`)(env);
+  const restore = installDom(win, { AbortController: win.AbortController });
+  bindDevVideoEditor();
+  cleanups.push(() => { document.dispatchEvent(new win.Event('astro:before-swap')); restore(); });
   win.addEventListener('vcd:dev-pending-upsert', (event: any) => pending.push(event.detail));
   const open = () => win.dispatchEvent(new win.CustomEvent('vcd:dev-edit-open', {
     detail: { panel: document.querySelector('[data-dev-panel-key="image"]'), trigger: target },
   }));
-  return { win, document, target, pending, history, open };
+  return { win, document, target, pending, open };
 }
 
 test('opening a video applies shared crop geometry and cancel restores the target', () => {
@@ -100,9 +81,9 @@ test('save history updates the pending crop payload on undo and redo', () => {
   aspect.dispatchEvent(new h.win.Event('change'));
   (h.document.querySelector('[data-video-save]') as HTMLButtonElement).click();
   expect(h.pending.at(-1).payload.variants.desktop.w).toBeUndefined();
-  h.history[0].undo();
+  pageHistory.undo();
   expect(h.pending.at(-1).payload.variants).toEqual({ desktop: {}, tablet: {}, mobile: {} });
-  h.history[0].redo();
+  pageHistory.redo();
   expect(h.pending.at(-1).payload.variants.desktop.w).toBeUndefined();
 });
 
