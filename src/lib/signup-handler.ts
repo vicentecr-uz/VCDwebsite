@@ -14,6 +14,8 @@ export type SignupHandlerOptions = {
 const MAX_BODY_BYTES = 4096;
 const RATE_LIMIT_MAX = 8;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const MEMORY_RATE_MAX_ENTRIES = 1000;
+const UPSTREAM_TIMEOUT_MS = 8000;
 
 const PROD_ORIGINS = new Set([
   'https://vicentecr.uz',
@@ -22,7 +24,14 @@ const PROD_ORIGINS = new Set([
 // known limit: issue #277
 const HTML_EMAIL =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
-const VALID_TLDS = new Set(tlds.map((tld) => new URL(`https://${tld}`).hostname));
+let validTldsCache: Set<string> | null = null;
+
+function getValidTlds(): Set<string> {
+  if (!validTldsCache) {
+    validTldsCache = new Set(tlds.map((tld) => new URL(`https://${tld}`).hostname));
+  }
+  return validTldsCache;
+}
 
 const memoryRates = new Map<string, { count: number; resetAt: number }>();
 
@@ -88,16 +97,28 @@ export function validateSignupEmail(raw: unknown): string | null {
   const email = raw.trim();
   if (!email || !HTML_EMAIL.test(email)) return 'Enter a valid email address.';
   const tld = email.split('.').at(-1)?.toLowerCase();
-  if (!tld || !VALID_TLDS.has(tld)) {
+  if (!tld || !getValidTlds().has(tld)) {
     return 'Enter an email with a recognized TLD (like .com, .net, .org, etc...)';
   }
   return null;
+}
+
+function pruneMemoryRates(now: number) {
+  for (const [key, entry] of memoryRates) {
+    if (entry.resetAt <= now) memoryRates.delete(key);
+  }
+  while (memoryRates.size >= MEMORY_RATE_MAX_ENTRIES) {
+    const oldest = memoryRates.keys().next().value;
+    if (oldest === undefined) break;
+    memoryRates.delete(oldest);
+  }
 }
 
 function memoryRateLimit(ip: string): boolean {
   const now = Date.now();
   const entry = memoryRates.get(ip);
   if (!entry || entry.resetAt <= now) {
+    if (memoryRates.size >= MEMORY_RATE_MAX_ENTRIES) pruneMemoryRates(now);
     memoryRates.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
     return true;
   }
@@ -121,31 +142,36 @@ async function allowRequest(ip: string): Promise<boolean> {
   const cache = getCache();
   if (!cache) return memoryRateLimit(ip);
 
+  const now = Date.now();
   const key = new Request(`https://signup-rate.internal/${encodeURIComponent(ip)}`);
   try {
     const hit = await cache.match(key);
     if (hit) {
-      const data = await hit.json() as { count?: number };
+      const data = await hit.json() as { count?: number; resetAt?: number };
       const count = typeof data.count === 'number' ? data.count : 0;
-      if (count >= RATE_LIMIT_MAX) return false;
-      const next = count + 1;
-      const remaining = hit.headers.get('Cache-Control')?.match(/max-age=(\d+)/)?.[1];
-      const maxAge = remaining ? Number(remaining) : Math.ceil(RATE_LIMIT_WINDOW_MS / 1000);
-      await cache.put(
-        key,
-        new Response(JSON.stringify({ count: next }), {
-          headers: {
-            'content-type': 'application/json',
-            'Cache-Control': `max-age=${Number.isFinite(maxAge) && maxAge > 0 ? maxAge : 600}`,
-          },
-        }),
-      );
-      return true;
+      const resetAt = typeof data.resetAt === 'number' && data.resetAt > now
+        ? data.resetAt
+        : now + RATE_LIMIT_WINDOW_MS;
+      if (typeof data.resetAt === 'number' && data.resetAt > now) {
+        if (count >= RATE_LIMIT_MAX) return false;
+        const remainingSec = Math.max(1, Math.ceil((resetAt - now) / 1000));
+        await cache.put(
+          key,
+          new Response(JSON.stringify({ count: count + 1, resetAt }), {
+            headers: {
+              'content-type': 'application/json',
+              'Cache-Control': `max-age=${remainingSec}`,
+            },
+          }),
+        );
+        return true;
+      }
     }
 
+    const resetAt = now + RATE_LIMIT_WINDOW_MS;
     await cache.put(
       key,
-      new Response(JSON.stringify({ count: 1 }), {
+      new Response(JSON.stringify({ count: 1, resetAt }), {
         headers: {
           'content-type': 'application/json',
           'Cache-Control': `max-age=${Math.ceil(RATE_LIMIT_WINDOW_MS / 1000)}`,
@@ -257,8 +283,13 @@ export async function handleSignupRequest(
         status: 'enabled',
         lists: [config.listId],
       }),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
-  } catch {
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: 'signup_upstream_network_error',
+      error: error instanceof Error ? error.name : 'unknown',
+    }));
     return badGateway();
   }
 
@@ -275,9 +306,9 @@ export async function handleSignupRequest(
     return json(200, { ok: true });
   }
 
-  if (listmonkResponse.status >= 500 || listmonkResponse.status === 0) {
-    return badGateway();
-  }
-
+  console.error(JSON.stringify({
+    event: 'signup_upstream_error',
+    status: listmonkResponse.status,
+  }));
   return badGateway();
 }

@@ -2,6 +2,7 @@ import { sabiDocsPages } from '../src/lib/sabi-docs-pages';
 
 const SABI_HOST = 'sabi.vicentecr.uz';
 const PLAYGROUND_ORIGIN = 'https://playground-f5h.pages.dev';
+const PLAYGROUND_TIMEOUT_MS = 8000;
 const RENAMED: Record<string, string> = { '/getting-started': '/introduction' };
 
 type PagesContext = {
@@ -13,7 +14,19 @@ type PagesContext = {
 export async function onRequest({ request, next, env }: PagesContext): Promise<Response> {
   const url = new URL(request.url);
   if (url.hostname !== SABI_HOST && (url.pathname === '/playground' || url.pathname.startsWith('/playground/'))) {
-    return fetch(new Request(new URL(url.pathname + url.search, PLAYGROUND_ORIGIN), request), { redirect: 'manual' });
+    try {
+      return await fetch(new Request(new URL(url.pathname + url.search, PLAYGROUND_ORIGIN), request), {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(PLAYGROUND_TIMEOUT_MS),
+      });
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: 'playground_proxy_error',
+        path: url.pathname,
+        error: error instanceof Error ? error.name : 'unknown',
+      }));
+      return new Response('Bad gateway', { status: 502 });
+    }
   }
   if (url.pathname === '/sabi' || url.pathname.startsWith('/sabi/')) {
     if (!(await env.ASSETS.fetch(new URL('/sabi/', url))).ok) return next();
