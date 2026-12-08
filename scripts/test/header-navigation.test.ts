@@ -26,13 +26,13 @@ function menuFixture(linkCount = 2, tap = false) {
   const timings: number[][] = [];
   let sequence = 0;
   const clearTimer = (id: number) => timers.delete(id);
-  new Function('document', 'window', 'MouseEvent', 'HTMLElement', 'CustomEvent', 'syncMenuSurfaceInlineSize', 'setMenuSurfaceTiming', 'isTapMode', 'isDevEditing', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'menuScrollClosed', script)(
+  new Function('document', 'window', 'MouseEvent', 'HTMLElement', 'CustomEvent', 'syncMenuSurfaceInlineSize', 'setMenuSurfaceTiming', 'isTapMode', 'isDevEditing', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'menuScrollLatch', script)(
     doc, win, win.MouseEvent, win.HTMLElement, win.CustomEvent, () => {}, (...values: number[]) => timings.push(values), () => tap, () => false,
     (callback: Function, delay: number) => { timers.set(++sequence, { callback, delay }); return sequence; },
-    clearTimer, (callback: Function) => frames.push(callback), false,
+    clearTimer, (callback: Function) => frames.push(callback), { closed: false },
   );
   const forceScript = new Bun.Transpiler({ loader: 'ts' }).transformSync(header.slice(header.indexOf('  const forceCloseMenus ='), begin));
-  const forceClose = new Function('document', 'HTMLElement', 'CustomEvent', 'setMenuSurfaceTiming', 'clearTimeout', `let menuScrollClosed = false; ${forceScript}; return forceCloseMenus;`)(doc, win.HTMLElement, win.CustomEvent, (...values: number[]) => timings.push(values), clearTimer);
+  const forceClose = new Function('document', 'HTMLElement', 'CustomEvent', 'setMenuSurfaceTiming', 'clearTimeout', `const menuScrollLatch = { closed: false }; ${forceScript}; return forceCloseMenus;`)(doc, win.HTMLElement, win.CustomEvent, (...values: number[]) => timings.push(values), clearTimer);
   return { win, doc, start, brand, links, timers, timings, forceClose, setHovered: (value: boolean) => { hovered = value; }, frame: () => frames.splice(0).forEach((callback) => callback()) };
 }
 

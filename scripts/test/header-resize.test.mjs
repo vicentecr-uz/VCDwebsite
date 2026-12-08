@@ -1,99 +1,142 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { Window } from 'happy-dom';
+import postcss from 'postcss';
+import { mountHeaderDock } from '../../src/scripts/headerDock.ts';
 
-const source = fs.readFileSync(new URL('../../src/components/Header.astro', import.meta.url), 'utf8');
-assert.match(source, /window\.innerWidth <= 767/);
-assert.match(source, /if \(mode !== 'docked'\) setMode\('docked'\)/);
-assert.match(source, /header\.classList\.remove\('is-scrolled-hidden'\)/);
-assert.match(source, /if \(mode !== 'flow'\) setMode\('flow'\)/);
-assert.match(source, /--header-chrome-height/);
-assert.match(source, /--header-chrome-height: 0px/);
-assert.match(source, /header\.style\.width = '100%'/);
-assert.match(source, /box-sizing: border-box/);
-assert.match(
-  source,
-  /const applyGeo = \(\) => \{\s*captureGeo\(\);/,
-  'docked applyGeo must recapture from the in-flow slot before writing width',
-);
-assert.match(
-  source,
-  /else if \(mode === 'riding'\) \{\s*header\.style\.left = '0';\s*header\.style\.width = '100%';/,
-  'riding width must follow the slot, not a cached pixel measure',
-);
-const mobileStyles = source.slice(source.indexOf('  @media (max-width: 767px) {'), source.indexOf('\n  }\n\n  /* Deliberately', source.indexOf('  @media (max-width: 767px) {')));
-assert.match(mobileStyles, /\.site-header-slot\s*\{[\s\S]*height:\s*calc\(var\(--space-unit\) \* 3\.75\)/);
-assert.match(mobileStyles, /\.site-header\s*\{[\s\S]*position:\s*fixed;[\s\S]*top:\s*0;[\s\S]*left:\s*0;[\s\S]*width:\s*100%/);
-assert.match(source.slice(0, source.indexOf('  @media (max-width: 767px) {')), /\.site-header\s*\{[\s\S]*position:\s*relative;/);
-const marker = "window.addEventListener('resize', () => {";
-const start = source.indexOf(marker);
-const end = source.indexOf('\n    });', start);
-assert.ok(start >= 0 && end > start, 'resize callback should remain discoverable');
-const callbackBody = source.slice(start + marker.length, end);
+const CHROME = 10;
+const HEIGHT = 60;
+const GUTTER = 24;
 
-function createHarness({ width = 800, mode = 'flow' } = {}) {
-  const calls = { syncHeaderWidth: 0, syncSlot: 0, menuSizes: 0, captureGeo: 0, applyGeo: 0 };
-  const header = { style: { left: 'original-left', width: 'original-width', top: '123px', opacity: '0.4' } };
-  const state = { width, mode, geoWidth: 640 };
-  const document = {
-    documentElement: { clientWidth: width },
-    querySelectorAll: () => ({ forEach: () => { calls.menuSizes += 1; } }),
+function createHarness(width = 1200) {
+  const window = new Window({ url: 'https://vcd.test/' });
+  const document = window.document;
+  document.body.innerHTML = '<div class="site-header-slot"><header class="site-header"></header></div><main style="height: 5000px"></main>';
+  const header = document.querySelector('.site-header');
+  const slot = document.querySelector('.site-header-slot');
+  header.style.setProperty('--header-chrome-height', `${CHROME}px`);
+  const viewport = { width, scrollY: 0 };
+  Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => viewport.width });
+  Object.defineProperty(window, 'scrollY', { configurable: true, get: () => viewport.scrollY });
+  Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, get: () => viewport.width });
+  Object.defineProperty(header, 'offsetHeight', { configurable: true, get: () => HEIGHT + CHROME });
+  slot.getBoundingClientRect = () => ({ left: GUTTER, width: viewport.width - 2 * GUTTER, top: -viewport.scrollY, bottom: HEIGHT - viewport.scrollY, height: HEIGHT });
+  header.getBoundingClientRect = () => {
+    const top = header.classList.contains('is-docked') ? Number.parseFloat(header.style.top)
+      : header.classList.contains('is-riding') ? Number.parseFloat(header.style.top) - viewport.scrollY
+        : -CHROME - viewport.scrollY;
+    return { top, bottom: top + HEIGHT + CHROME, height: HEIGHT + CHROME, left: GUTTER, width: viewport.width - 2 * GUTTER };
   };
-  const runSource = [
-    'window', 'document', 'header', 'mode', 'headerHeight', 'calls',
-    'syncMobileHeaderMode', 'syncHeaderWidth', 'syncSlot', 'syncMenuSurfaceInlineSize', 'applyGeo',
-  ];
-  const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(`
-    let viewportWidth = ${width};
-    let geoWidth = 640;
-    const captureGeo = () => { calls.captureGeo += 1; geoWidth = 777; };
-    ${callbackBody}
-  `);
-  const run = new Function(
-    ...runSource,
-    compiled,
-  );
-  const execute = (nextWidth) => {
-    document.documentElement.clientWidth = nextWidth;
-    run(
-      { innerWidth: nextWidth },
-      document,
-      header,
-      state.mode,
-      72,
-      calls,
-      () => {},
-      () => { calls.syncHeaderWidth += 1; },
-      () => { calls.syncSlot += 1; },
-      () => {},
-      () => { calls.applyGeo += 1; header.style.left = 'captured-left'; header.style.width = '777px'; },
-    );
+  const frames = [];
+  const globals = {
+    window, document, HTMLElement: window.HTMLElement, getComputedStyle: window.getComputedStyle.bind(window), CustomEvent: window.CustomEvent,
+    requestAnimationFrame: (callback) => frames.push(callback), cancelAnimationFrame: () => {},
   };
-  return { calls, header, state, execute };
+  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+  Object.entries(globals).forEach(([key, value]) => Object.defineProperty(globalThis, key, { configurable: true, writable: true, value }));
+  const flush = () => { while (frames.length) frames.shift()(); };
+  mountHeaderDock(header, slot, { isTapMode: () => false, syncMenuSurfaceInlineSize: () => {}, latch: { closed: false } });
+  const scrollTo = (y) => {
+    viewport.scrollY = y;
+    window.dispatchEvent(new window.Event('scroll'));
+    flush();
+  };
+  const resize = (nextWidth) => {
+    viewport.width = nextWidth;
+    window.dispatchEvent(new window.Event('resize'));
+    flush();
+  };
+  const dock = () => {
+    scrollTo(500);
+    scrollTo(490);
+    assert.ok(header.classList.contains('is-docked'));
+  };
+  const ride = () => {
+    dock();
+    scrollTo(495);
+    assert.ok(header.classList.contains('is-riding'));
+  };
+  const style = () => ({ top: header.style.top, left: header.style.left, width: header.style.width, opacity: header.style.opacity });
+  const close = async () => {
+    previous.forEach(([key, descriptor]) => descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key));
+    await window.happyDOM.close();
+  };
+  return { header, scrollTo, resize, dock, ride, style, close };
 }
 
 {
-  const harness = createHarness({ mode: 'riding' });
-  harness.execute(800);
-  assert.deepEqual(harness.calls, { syncHeaderWidth: 0, syncSlot: 0, menuSizes: 0, captureGeo: 0, applyGeo: 0 });
-  assert.equal(harness.header.style.top, '123px');
-  assert.equal(harness.header.style.opacity, '0.4');
+  const h = createHarness();
+  h.dock();
+  assert.deepEqual(h.style(), { top: `-${CHROME}px`, left: `${GUTTER}px`, width: `${1200 - 2 * GUTTER}px`, opacity: '1' });
+  await h.close();
 }
 
 {
-  const harness = createHarness({ mode: 'docked' });
-  harness.execute(960);
-  assert.deepEqual(harness.calls, { syncHeaderWidth: 1, syncSlot: 1, menuSizes: 1, captureGeo: 1, applyGeo: 1 });
-  assert.equal(harness.header.style.left, 'captured-left');
-  assert.equal(harness.header.style.width, '777px');
-  assert.equal(harness.header.style.top, '123px');
+  const h = createHarness();
+  h.ride();
+  h.header.style.opacity = '0.4';
+  h.header.style.left = '5px';
+  h.header.style.width = '777px';
+  const before = h.style();
+  h.resize(1200);
+  assert.deepEqual(h.style(), before);
+  assert.ok(h.header.classList.contains('is-riding'));
+  await h.close();
 }
 
 {
-  const harness = createHarness({ mode: 'riding' });
-  harness.execute(960);
-  assert.deepEqual(harness.calls, { syncHeaderWidth: 1, syncSlot: 1, menuSizes: 1, captureGeo: 1, applyGeo: 0 });
-  assert.equal(harness.header.style.left, '0');
-  assert.equal(harness.header.style.width, '100%');
-  assert.equal(harness.header.style.top, '123px');
-  assert.equal(harness.header.style.opacity, '0.4');
+  const h = createHarness();
+  h.dock();
+  h.resize(1000);
+  assert.ok(h.header.classList.contains('is-docked'));
+  assert.deepEqual(h.style(), { top: `-${CHROME}px`, left: `${GUTTER}px`, width: `${1000 - 2 * GUTTER}px`, opacity: '1' });
+  await h.close();
 }
+
+{
+  const h = createHarness();
+  h.ride();
+  h.header.style.opacity = '0.4';
+  const { top } = h.style();
+  assert.equal(top, `${495 - CHROME}px`);
+  h.header.style.left = '5px';
+  h.header.style.width = '777px';
+  h.resize(960);
+  assert.ok(h.header.classList.contains('is-riding'));
+  assert.deepEqual(h.style(), { top, left: '0px', width: '100%', opacity: '0.4' });
+  await h.close();
+}
+
+for (const start of ['flow', 'docked']) {
+  const h = createHarness();
+  if (start === 'docked') h.dock();
+  else h.scrollTo(300);
+  assert.equal(h.header.classList.contains('is-docked'), start === 'docked');
+  h.resize(700);
+  assert.ok(h.header.classList.contains('is-docked'));
+  assert.deepEqual(h.style(), { top: `-${CHROME}px`, left: '0px', width: '100%', opacity: '' });
+  h.scrollTo(900);
+  assert.ok(h.header.classList.contains('is-docked'));
+  assert.equal(h.header.classList.contains('is-scrolled-hidden'), false);
+  assert.equal(h.style().left, '0px');
+  assert.equal(h.style().width, '100%');
+  await h.close();
+}
+
+const css = postcss.parse(readFileSync(new URL('../../src/components/Header.astro', import.meta.url), 'utf8')
+  .match(/<style[^>]*>([\s\S]*?)<\/style>/g).map((block) => block.replace(/^<style[^>]*>|<\/style>$/g, '')).join('\n'));
+const declarations = (selector, phone) => {
+  const values = {};
+  css.walkRules((rule) => {
+    const inPhone = rule.parent?.type === 'atrule' && rule.parent.name === 'media' && /max-width:\s*767px/.test(rule.parent.params);
+    if (inPhone !== phone || !rule.selectors.includes(selector)) return;
+    rule.walkDecls((declaration) => { values[declaration.prop] = declaration.value; });
+  });
+  return values;
+};
+assert.equal(declarations('.site-header-slot', true).height, 'calc(var(--space-unit) * 3.75)');
+assert.deepEqual(
+  Object.fromEntries(['position', 'top', 'left', 'width', 'box-sizing', '--header-chrome-height'].map((prop) => [prop, declarations('.site-header', true)[prop]])),
+  { position: 'fixed', top: '0', left: '0', width: '100%', 'box-sizing': 'border-box', '--header-chrome-height': '0px' },
+);
+assert.equal(declarations('.site-header', false).position, 'relative');
