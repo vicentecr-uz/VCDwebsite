@@ -568,6 +568,19 @@ test('browsers without view transitions keep the veil and hold the masthead abov
   expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
 });
 
+test('below the desktop breakpoint a case study hides its rail masthead, so the home masthead goes under the veil', async () => {
+  const railCaseStudy = caseStudy().replace(masthead, `<header data-site-masthead-media="(min-width: 56em)">${masthead}</header>`);
+  const f = navigationFixture(home(), { viewTransitions: false });
+  media['(min-width: 56em)'] = false;
+  const nav = f.navigate('/', '/tapico', railCaseStudy);
+  await nav.preparation.loader();
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
+  media['(min-width: 56em)'] = true;
+  const wide = f.navigate('/', '/tapico', railCaseStudy);
+  await wide.preparation.loader();
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(false);
+});
+
 test('a superseded unified navigation releases its names and the newest one owns the transition', async () => {
   const f = navigationFixture(home());
   const first = f.navigate('/', '/tapico', caseStudy());

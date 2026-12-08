@@ -16,7 +16,7 @@ const { context, documentKey = '', sections, trailingSpacing = 'none' } = Astro.
 const editable = import.meta.env.DEV && Boolean(documentKey);
 ---
 
-<header class="project-rail">
+<header class="project-rail" data-site-masthead-media="(min-width: 56em)">
   <SiteMasthead href="/" />
   <div class="site-rail-body project-rail__body" data-site-rail-body>
     <div class="project-rail__scroll site-scroll-fade">
