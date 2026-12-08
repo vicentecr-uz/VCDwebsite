@@ -9,7 +9,6 @@ const QUARANTINED = [
 
   'video-upload-save',
 
-  'crop-demo-panel',
   'crop-inheritance-editor',
 
   'dev-block-delete-history',

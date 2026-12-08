@@ -1,12 +1,15 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { readFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../../src/components/project/demos/CropFrameDemo.astro', import.meta.url), 'utf8')
-  .split('<script>')[1].split('</script>')[0]
-  .replaceAll('import.meta.env.DEV', 'false')
-  .replace(/^\s*import .*?;\s*$/gm, '');
-const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
+const win = new Window({ url: 'http://localhost/' });
+const { document } = win;
+Object.assign(globalThis, { window: win, document, HTMLElement: win.HTMLElement, customElements: win.customElements, Event: win.Event });
+let deps: Record<string, (...args: any[]) => unknown> = {};
+for (const [module, name] of [['demoImageCrop', 'createDemoImageCrop'], ['demoImageReplacement', 'createDemoImageReplacement'], ['devPanelCollapse', 'createDevPanelCollapse'], ['demoAssetPicker', 'createDemoAssetPicker'], ['demoImageViewport', 'createDemoImageViewport'], ['devPanelDrag', 'createDevPanelDrag'], ['demoCropGuide', 'createDemoCropGuide']]) {
+  mock.module(`../../src/lib/${module}`, () => ({ [name]: (...args: any[]) => deps[name](...args) }));
+}
+const realTimers = { setTimeout: win.setTimeout, clearTimeout: win.clearTimeout, requestAnimationFrame: win.requestAnimationFrame, cancelAnimationFrame: win.cancelAnimationFrame };
+await import('../../src/scripts/cropFrameDemo');
 
 const deferred = <T = void>() => {
   let resolve!: (value: T) => void;
@@ -15,42 +18,17 @@ const deferred = <T = void>() => {
 };
 
 function setup(options: { imageComplete?: boolean; imageDecodePending?: boolean; imageError?: boolean; missingHost?: boolean } = {}) {
-  const win = new Window({ url: 'http://localhost/' });
-  const { document } = win;
-  document.body.innerHTML = `<div id="transition-overlay" data-vcd-initial-reveal="running"></div><vcd-crop-frame-demo>
-    <div class="crop-frame-demo__layout"><div class="crop-frame-demo__panel"><div data-crop-panel class="dev-overlay is-dev-overlay-open">
-      <header data-drag-handle><button data-drag-ignore data-minimize-toggle aria-expanded="true"></button><button data-drag-ignore data-hide-toggle></button></header>
-      <div data-overlay-body><button>Crop control</button><button data-crop-replace-assets>Asset manager</button><button data-demo-author-reset>Reset</button><button data-demo-author-revert>Revert</button></div>
-    </div></div>
-    <button data-crop-viewport="desktop" aria-pressed="false"></button><button data-crop-viewport="tablet" aria-pressed="false"></button><button data-crop-viewport="mobile" aria-pressed="false"></button>
-    <div class="crop-frame-demo__preview-column"><div class="crop-frame-demo__preview-shell"><iframe></iframe></div></div></div>
-    ${options.missingHost ? '' : '<div class="project-image"><img src="/source.jpg"></div>'}
-    <div data-demo-asset-picker hidden></div>
-  </vcd-crop-frame-demo>`;
-  const frame = document.querySelector('iframe') as HTMLIFrameElement;
-  const overlay = document.getElementById('transition-overlay') as HTMLElement;
-  const frameHost = document.querySelector('.project-image') as HTMLElement | null;
-  if (frameHost) frame.contentDocument!.body.append(frameHost);
+  document.body.innerHTML = '';
+  Object.assign(win, realTimers);
   const parentFonts = deferred();
   const childFonts = deferred();
   Object.defineProperty(document, 'fonts', { value: { ready: parentFonts.promise, [Symbol.iterator]: function* () {} }, configurable: true });
-  if (frame.contentDocument) Object.defineProperty(frame.contentDocument, 'fonts', { value: { ready: childFonts.promise, [Symbol.iterator]: function* () {} }, configurable: true });
-  const demoButtons = [...document.querySelectorAll<HTMLElement>('[data-crop-viewport]')];
   const media = { matches: true, listeners: [] as Array<() => void>, addEventListener(_: string, listener: () => void) { this.listeners.push(listener); }, removeEventListener() {} };
   win.matchMedia = (() => media) as typeof win.matchMedia;
   const timers = new Map<number, () => void>();
   let nextTimer = 0;
-  win.setTimeout = ((callback: () => void, delay?: number) => {
-    if (delay !== 2000) throw new Error(`unexpected timer delay: ${delay}`);
-    const id = ++nextTimer;
-    timers.set(id, callback);
-    return id;
-  }) as typeof win.setTimeout;
-  win.clearTimeout = ((id: number) => { timers.delete(id); }) as typeof win.clearTimeout;
   const frames = new Map<number, FrameRequestCallback>();
   let nextFrame = 0;
-  win.requestAnimationFrame = ((callback: FrameRequestCallback) => { const id = ++nextFrame; frames.set(id, callback); return id; }) as typeof win.requestAnimationFrame;
-  win.cancelAnimationFrame = ((id: number) => { frames.delete(id); }) as typeof win.cancelAnimationFrame;
   const cropImages = deferred<void>();
   let imageDecodeCalls = 0;
   let cropActive = true;
@@ -78,21 +56,16 @@ function setup(options: { imageComplete?: boolean; imageDecodePending?: boolean;
   let ghostImage: HTMLImageElement | undefined;
   let revertClicks = 0;
   const setupOptions = options;
-  const env = {
-    HTMLElement: win.HTMLElement,
-    customElements: win.customElements,
-    document,
-    window: win,
-    Event: win.Event,
-    AbortController: win.AbortController,
-    IntersectionObserver: class {
+  Object.assign(globalThis, { IntersectionObserver: class {
       callback: (entries: Array<{ isIntersecting: boolean }>) => void;
       observed: Element | undefined;
       constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) { this.callback = callback; intersections.push(this); }
       observe(element: Element) { this.observed = element; }
       disconnect() {}
     },
-    ResizeObserver: class { constructor(callback: () => void) { resizeCallbacks.push(callback); } observe() {} unobserve() {} disconnect() { resizeDisconnects += 1; } },
+    ResizeObserver: class { constructor(callback: () => void) { resizeCallbacks.push(callback); } observe() {} unobserve() {} disconnect() { resizeDisconnects += 1; } } });
+  let demoButtons: HTMLElement[] = [];
+  deps = {
     createDemoImageCrop: (cropOptions: { host: HTMLElement }) => { cropCreated += 1;
       const image = cropOptions.host.querySelector<HTMLImageElement>('.project-crop-clip img') ?? document.createElement('img');
       cropImage = image;
@@ -132,7 +105,33 @@ function setup(options: { imageComplete?: boolean; imageDecodePending?: boolean;
       destroy() { collapseDestroyed += 1; },
     }),
   };
-  new Function('env', `with (env) { ${compiled} }`)(env);
+  const markup = document.createElement('div');
+  markup.innerHTML = `<div id="transition-overlay" data-vcd-initial-reveal="running"></div><vcd-crop-frame-demo>
+    <div class="crop-frame-demo__layout"><div class="crop-frame-demo__panel"><div data-crop-panel class="dev-overlay is-dev-overlay-open">
+      <header data-drag-handle><button data-drag-ignore data-minimize-toggle aria-expanded="true"></button><button data-drag-ignore data-hide-toggle></button></header>
+      <div data-overlay-body><button>Crop control</button><button data-crop-replace-assets>Asset manager</button><button data-demo-author-reset>Reset</button><button data-demo-author-revert>Revert</button></div>
+    </div></div>
+    <button data-crop-viewport="desktop" aria-pressed="false"></button><button data-crop-viewport="tablet" aria-pressed="false"></button><button data-crop-viewport="mobile" aria-pressed="false"></button>
+    <div class="crop-frame-demo__preview-column"><div class="crop-frame-demo__preview-shell"><iframe></iframe></div></div></div>
+    ${options.missingHost ? '' : '<div class="project-image"><img src="/source.jpg"></div>'}
+    <div data-demo-asset-picker hidden></div>
+  </vcd-crop-frame-demo>`;
+  document.body.append(...markup.childNodes);
+  win.setTimeout = ((callback: () => void, delay?: number) => {
+    if (delay !== 2000) throw new Error(`unexpected timer delay: ${delay}`);
+    const id = ++nextTimer;
+    timers.set(id, callback);
+    return id;
+  }) as typeof win.setTimeout;
+  win.clearTimeout = ((id: number) => { timers.delete(id); }) as typeof win.clearTimeout;
+  win.requestAnimationFrame = ((callback: FrameRequestCallback) => { const id = ++nextFrame; frames.set(id, callback); return id; }) as typeof win.requestAnimationFrame;
+  win.cancelAnimationFrame = ((id: number) => { frames.delete(id); }) as typeof win.cancelAnimationFrame;
+  demoButtons = [...document.querySelectorAll<HTMLElement>('[data-crop-viewport]')];
+  const frame = document.querySelector('iframe') as HTMLIFrameElement;
+  const overlay = document.getElementById('transition-overlay') as HTMLElement;
+  const frameHost = document.querySelector('.project-image') as HTMLElement | null;
+  if (frame.contentDocument) Object.defineProperty(frame.contentDocument, 'fonts', { value: { ready: childFonts.promise, [Symbol.iterator]: function* () {} }, configurable: true });
+  if (frameHost) frame.contentDocument!.body.append(frameHost);
   frame.dispatchEvent(new win.Event('load'));
   const demo = document.querySelector('vcd-crop-frame-demo') as HTMLElement;
   const panel = demo.querySelector('[data-crop-panel]') as HTMLElement;
