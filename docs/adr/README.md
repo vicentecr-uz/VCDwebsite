@@ -27,6 +27,7 @@ Each record names files and symbols, never line numbers, so `rg` finds the code.
 | [0019](0019-dev-panel-window.md) | Dev panels report visibility as intent, store position as viewport fractions and cap portrait height at the content |
 | [0020](0020-in-page-text-editor.md) | Gap toolbars reveal on intent; Save writes structure first; the bar tracks unsaved and unpublished work separately |
 | [0021](0021-header-wordmark-kerning.md) | Split wordmark letters get their kerning back from an unsplit probe |
+| [0022](0022-rasterised-page-ground.md) | A fixed, overhanging, same-colour-gradient layer paints the ground so Chromium never draws it, or the bounce gap, as flat colour that converts differently on external displays |
 
 ## Template
 
