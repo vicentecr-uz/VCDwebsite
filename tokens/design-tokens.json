@@ -1100,6 +1100,17 @@
         "$value": "{ref.palette.grey.900}",
         "$description": "Low-emphasis decorative outlines and separators."
       },
+      "data-fill": {
+        "$type": "color",
+        "$extensions": {
+          "modes": {
+            "light": "{ref.palette.grey.600}",
+            "dark": "{ref.palette.grey.400}"
+          }
+        },
+        "$value": "{ref.palette.grey.600}",
+        "$description": "Neutral data marks such as chart bars: a fill that carries a value, not a glyph. Shares faint ink's greys today but is a separate role, so either can move without the other."
+      },
       "error": {
         "$type": "color",
         "$extensions": {
@@ -1704,6 +1715,11 @@
         "$type": "color",
         "$value": "{sys.color.srf-container}",
         "$description": "Chart gridlines from axis ticks: one step off the frame surface so they sit behind the data."
+      },
+      "bar-fill": {
+        "$type": "color",
+        "$value": "{sys.color.data-fill}",
+        "$description": "Fill of a neutral chart bar."
       }
     },
     "documentation": {
