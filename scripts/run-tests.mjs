@@ -4,7 +4,6 @@ import { availableParallelism } from 'node:os';
 const QUARANTINED = [
 
 
-  'crop-inheritance-editor',
 
   'dev-block-delete-history',
 
