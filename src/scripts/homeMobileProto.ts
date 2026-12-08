@@ -442,6 +442,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
 
   scope.add(() => order.forEach((slide) => stack.append(slide)));
   scope.listen(compact, 'change', sync);
+  sync();
   scope.frame(sync);
 
   return scope.destroy;
