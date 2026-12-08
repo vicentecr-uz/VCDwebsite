@@ -7,6 +7,7 @@ import { Draw, PEN_BY_ID } from 'drawesome';
 import { siteAnnotationSvg, siteAnnotationHasFreeInk } from '../../src/lib/siteAnnotationSvg';
 import { validateSiteAnnotations, type SiteAnnotation } from '../../src/lib/siteAnnotations';
 import { nextSiteDrawMode, sendSiteDrawEvent } from '../../src/lib/siteDrawMode';
+import { stampInsertedBlock } from '../../src/scripts/devSectionMount';
 
 const fixture: SiteAnnotation = {
   id: 'drawing', sectionId: 'block', kind: 'highlight',
@@ -132,21 +133,16 @@ test('conversion rebinds pending edits and revert to the replacement root', () =
   expect(replacement.querySelectorAll('[data-site-annotation]')).toHaveLength(0);
 });
 
-// known limit: issue #375
-test.failing('client-inserted text and heading blocks receive drawing metadata immediately', () => {
+test('client-inserted text, heading and quote blocks receive drawing metadata immediately', () => {
   const h = harness();
-  const start = textEditor.indexOf('      built.root.dataset.devContentId = sectionId;');
-  const end = textEditor.indexOf('      if (placement', start);
-  const initialize = new Bun.Transpiler({ loader: 'ts' }).transformSync(textEditor.slice(start, end));
-  for (const type of ['bodyText', 'sectionTitle']) {
+  for (const type of ['bodyText', 'sectionTitle', 'quote']) {
     const root = h.document.createElement('section');
-    new Function('env', `with (env) { ${initialize} }`)({
-      built: { root }, type, documentKey: 'page', sectionId: `new-${type}`,
-    });
+    stampInsertedBlock(root as unknown as HTMLElement, type, `new-${type}`, 'page');
     h.document.body.append(root);
     h.structure();
     expect(root.querySelector('[data-site-draw-manage]')).not.toBeNull();
     expect(root.dataset.siteAnnotationSectionId).toBe(`new-${type}`);
+    expect(root.dataset.siteAnnotationDocument).toBe('page');
   }
 });
 
@@ -620,36 +616,33 @@ test('Escape closes the drawing stage before the page editor can leave Edit mode
   expect(pageEscape).toBe(0);
 });
 
-// known limit: issue #375
-test.failing('Alt D without a selection opens a doodle stage for the nearest visible text block', () => {
+test('Option D shows and hides the Draw button in Edit mode but not while typing in a field', () => {
   const h = harness();
+  const optionD = (target: EventTarget = h.window) => {
+    const event = new h.window.KeyboardEvent('keydown', { key: 'd', code: 'KeyD', altKey: true, bubbles: true, cancelable: true });
+    target.dispatchEvent(event as unknown as Event);
+    return event;
+  };
+  const launcher = () => h.document.querySelector<HTMLElement>('.site-draw-launcher');
+  expect(optionD().defaultPrevented).toBe(false);
+  expect(launcher()).toBeNull();
   h.document.documentElement.classList.add('is-dev-mode');
-  const event = new h.window.KeyboardEvent('keydown', {
-    key: 'd', code: 'KeyD', altKey: true, cancelable: true,
-  });
-  h.window.dispatchEvent(event);
-  expect(event.defaultPrevented).toBe(true);
-  expect(h.document.querySelector('.site-draw-stage')).not.toBeNull();
+  expect(optionD().defaultPrevented).toBe(true);
+  expect(launcher()!.hidden).toBe(false);
+  expect(optionD().defaultPrevented).toBe(true);
+  expect(launcher()!.hidden).toBe(true);
+  const input = h.document.createElement('input');
+  const editable = h.section.querySelector('p')!;
+  editable.contentEditable = 'true';
+  h.document.body.append(input);
+  for (const target of [input, editable]) {
+    expect(optionD(target).defaultPrevented).toBe(false);
+    expect(launcher()!.hidden).toBe(true);
+  }
+  expect(h.document.querySelector('.site-draw-stage')).toBeNull();
 });
 
-// known limit: issue #375
-test.failing('Alt D with one selected word opens an anchored highlight stage', () => {
-  const h = harness();
-  h.document.documentElement.classList.add('is-dev-mode');
-  const paragraph = h.section.querySelector('p')!;
-  const range = h.document.createRange();
-  range.selectNodeContents(paragraph);
-  range.getClientRects = () => [new h.window.DOMRect(120, 50, 40, 20)] as unknown as DOMRectList;
-  h.window.getSelection()!.addRange(range);
-  h.document.dispatchEvent(new h.window.Event('selectionchange'));
-  h.window.dispatchEvent(new h.window.KeyboardEvent('keydown', {
-    key: 'd', code: 'KeyD', altKey: true, cancelable: true,
-  }));
-  expect(h.document.querySelector<HTMLButtonElement>('.site-draw-stage__controls button')!.textContent)
-    .toBe('Highlight');
-});
-
-test('tapping Draw with a selected word uses the same highlight flow as Alt D', () => {
+test('tapping Draw with a selected word opens an anchored highlight stage', () => {
   const h = harness();
   h.document.documentElement.classList.add('is-dev-mode');
   const paragraph = h.section.querySelector('p')!;
