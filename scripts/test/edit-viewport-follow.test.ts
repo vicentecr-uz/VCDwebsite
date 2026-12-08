@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { followEditViewport } from '../../src/lib/editViewportFollow';
+import { installGlobals } from './lib/globals';
 
 function fixture(attribute = 'data-crop-viewport', visible = true) {
   const window = new Window();
@@ -19,8 +20,8 @@ function fixture(attribute = 'data-crop-viewport', visible = true) {
     },
     frame(callback: () => void) { frames.push(callback); },
   };
-  const mount = new Function('window', 'document', `return (${followEditViewport.toString()});`)(window, document);
-  mount(scope);
+  const restore = installGlobals({ window, document });
+  followEditViewport(scope as unknown as Parameters<typeof followEditViewport>[0]);
   const clicks: string[] = [];
   const details: number[] = [];
   group.addEventListener('click', (event) => details.push(event.detail));
@@ -29,6 +30,7 @@ function fixture(attribute = 'data-crop-viewport', visible = true) {
   const step = () => frames.splice(0).forEach((callback) => callback());
   return { window, group, clicks, details, change, step, dispose: async () => {
     cleanups.forEach((cleanup) => cleanup());
+    restore();
     await window.happyDOM.abort();
   } };
 }

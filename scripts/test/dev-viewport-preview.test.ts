@@ -1,11 +1,7 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { followEditViewport } from '../../src/lib/editViewportFollow';
-
-const source = readFileSync(new URL('../../src/components/DevViewportPreview.astro', import.meta.url), 'utf8');
-const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.split('<script>')[1].split('</script>')[0]
-  .replace(/^\s*import .*;$/gm, '').replace('import.meta.hot?.dispose(dispose);', 'return dispose;'));
+import { mountDevViewportPreview } from '../../src/scripts/devViewportPreview';
+import { installDom } from './lib/globals';
 
 function fixture(canvasMode = false) {
   const window = new Window({ url: 'http://localhost:4358/' });
@@ -21,26 +17,14 @@ function fixture(canvasMode = false) {
   }
   let reloads = 0;
   Object.defineProperty(window.location, 'reload', { value: () => reloads++ });
-  const cleanups: Array<() => void> = [];
-  const scope = {
-    listen(target: EventTarget, event: string, listener: EventListener, options?: boolean) {
-      target.addEventListener(event, listener, options);
-      cleanups.push(() => target.removeEventListener(event, listener, options));
-    },
-    frame(callback: () => void) { callback(); },
-    add(callback: () => void) { cleanups.push(callback); },
-    destroy() { cleanups.reverse().forEach(fn => fn()); },
-  };
-  const follow = new Function('window', 'document', `return (${followEditViewport.toString()});`)(window, document);
-  const dispose = new Function('window', 'document', 'HTMLElement', 'Element', 'location', 'CustomEvent', 'Event', 'createPageScope', 'onPageLoad', 'followEditViewport', 'hoistCanvasChrome', script)(
-    window, document, window.HTMLElement, window.Element, window.location, window.CustomEvent, window.Event,
-    () => scope, (mount: () => () => void) => mount(), follow, () => {},
-  );
+  document.cookie = 'vcd-canvas-chrome=0';
+  const restore = installDom(window, { MessageEvent: window.MessageEvent, requestAnimationFrame: (callback: FrameRequestCallback) => { callback(0); return 0; } });
+  const dispose = mountDevViewportPreview();
   const request = (preset: string) => window.dispatchEvent(new window.CustomEvent('vcd:edit-viewport-request', { detail: { preset } }));
   const message = (type: string, extra = {}) => window.dispatchEvent(new window.MessageEvent('message', { origin: window.location.origin, source: window, data: { type, ...extra } }));
   const parentMessage = (type: string, extra = {}) => window.dispatchEvent(new window.MessageEvent('message', { origin: window.location.origin, source: parent, data: { type, ...extra } }));
   return { window, document, posts, request, message, parentMessage, reloads: () => reloads,
-    dispose: async () => { dispose(); await window.happyDOM.abort(); } };
+    dispose: async () => { dispose(); restore(); await window.happyDOM.abort(); } };
 }
 
 test('plain page removes the width panel and leaves device shortcuts and messaging inactive', async () => {

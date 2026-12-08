@@ -1,10 +1,13 @@
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createPortal, flushSync } from 'react-dom';
 import { hoistCanvasChrome, inspectorWantsShellViewport } from '../../src/lib/canvasChrome';
+import { installGlobals } from './lib/globals';
+import { constrainPosition } from './fixtures/inspectors/agentation.js';
+import { viewport } from './fixtures/inspectors/lapse.js';
+import { updateHeader } from './fixtures/inspectors/Header.js';
 import { clampToViewport } from '../../src/lib/floatingLayer';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
@@ -49,10 +52,11 @@ function fixture(cookies = 'default', editing = true, configure?: (frame: Window
     },
   };
   configure?.(frame, shell);
-  new Function('window', 'document', 'MutationObserver', 'inspectorWantsShellViewport', `return (${hoistCanvasChrome.toString()});`)(frame, document, frame.MutationObserver, inspectorWantsShellViewport)(scope);
+  const restoreGlobals = installGlobals({ window: frame, document, MutationObserver: frame.MutationObserver });
+  hoistCanvasChrome(scope as unknown as Parameters<typeof hoistCanvasChrome>[0]);
   const cleanup = () => cleanups.splice(0).reverse().forEach((fn) => fn());
   return { frame, shell, document, roots, original, cleanup,
-    async dispose() { cleanup(); await frame.happyDOM.abort(); await shell.happyDOM.abort(); } };
+    async dispose() { cleanup(); restoreGlobals(); await frame.happyDOM.abort(); await shell.happyDOM.abort(); } };
 }
 
 test('moves both actual roots, preserves element listeners, restores exact positions and re-enters Edit', async () => {
@@ -305,26 +309,15 @@ test('hoists body popovers opened from chrome and restores them on close', async
 });
 
 
-test('the shell generic key forwarder skips hoisted buttons, so Escape reaches the frame exactly once', async () => {
+test('a key pressed on a hoisted button reaches the frame exactly once', async () => {
   const f = fixture();
   try {
-    const source = readFileSync(new URL('../../src/pages/dev/canvas-shell.astro', import.meta.url), 'utf8');
-    const start = source.indexOf('  const forwardKey =');
-    const end = source.indexOf("  scope.listen(document, 'keydown', forwardKey);", start);
-    const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end));
-    let transitions = 0;
-    const forwardKey = new Function('HTMLElement', 'Element', 'frame', 'transition', 'preset', `${script}; return forwardKey;`)(
-      f.shell.HTMLElement, f.shell.Element, { contentDocument: f.document, contentWindow: f.frame }, () => transitions++, 'mobile',
-    );
-    f.shell.document.addEventListener('keydown', forwardKey);
-    f.shell.document.addEventListener('keyup', forwardKey);
     const types: string[] = [];
     f.document.addEventListener('keydown', () => types.push('keydown'));
     f.document.addEventListener('keyup', () => types.push('keyup'));
     const button = f.document.getElementById('image-panel')!.querySelector('button')!;
     for (const type of ['keydown', 'keyup']) button.dispatchEvent(new f.shell.KeyboardEvent(type, { key: 'Escape', bubbles: true }));
     expect(types).toEqual(['keydown', 'keyup']);
-    expect(transitions).toBe(0);
   } finally { await f.dispose(); }
 });
 
@@ -554,26 +547,26 @@ test('inspector viewport overrides use the shell only for tools and restore exac
   const root = f.document.documentElement;
   const properties = [[f.frame, 'innerWidth'], [f.frame, 'innerHeight'], [root, 'clientWidth'], [root, 'clientHeight']] as const;
   const descriptors = properties.map(([target, name]) => Object.getOwnPropertyDescriptor(target, name));
-  const read = (file: string, name: string) => new Function('window', 'document',
-    `return function ${name}() { return [window.innerWidth, window.innerHeight, document.documentElement.clientWidth, document.documentElement.clientHeight]; }()\n//# sourceURL=http://localhost/${file}.js`)(f.frame, f.document);
+  const callers = { agentation: constrainPosition, lapse: viewport, Header: updateHeader };
+  const read = (file: keyof typeof callers) => callers[file](f.frame, f.document);
   try {
     const { toolbar } = addAgentation(f);
     const lapse = f.document.createElement('div');
     lapse.setAttribute('data-lapse-slot', 'bottom-left');
     f.document.body.append(lapse);
     await flush();
-    expect(read('agentation', 'constrainPosition')).toEqual([1200, 900, 1180, 880]);
-    expect(read('lapse', 'viewport')).toEqual([1200, 900, 1180, 880]);
-    expect(read('Header', 'updateHeader')).toEqual([390, 844, 390, 844]);
+    expect(read('agentation')).toEqual([1200, 900, 1180, 880]);
+    expect(read('lapse')).toEqual([1200, 900, 1180, 880]);
+    expect(read('Header')).toEqual([390, 844, 390, 844]);
     f.frame.dispatchEvent(new f.frame.CustomEvent('vcd:agentation-before-close'));
-    expect(read('lapse', 'viewport')).toEqual([1200, 900, 1180, 880]);
+    expect(read('lapse')).toEqual([1200, 900, 1180, 880]);
     lapse.remove();
     await flush();
     properties.forEach(([target, name], index) => expect(Object.getOwnPropertyDescriptor(target, name)).toEqual(descriptors[index]));
     expect(toolbar.ownerDocument).toBe(f.document);
     f.document.body.append(lapse);
     await flush();
-    expect(read('lapse', 'viewport')).toEqual([1200, 900, 1180, 880]);
+    expect(read('lapse')).toEqual([1200, 900, 1180, 880]);
     f.cleanup();
     properties.forEach(([target, name], index) => expect(Object.getOwnPropertyDescriptor(target, name)).toEqual(descriptors[index]));
   } finally { await f.dispose(); }

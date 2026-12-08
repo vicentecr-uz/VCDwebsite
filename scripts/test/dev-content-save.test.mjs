@@ -400,7 +400,7 @@ test('the gap menu inserts an empty Project list with a fresh id on Home only', 
 });
 
 test('the gap menu markup offers Project list only through the Home gate', async () => {
-  const editor = await readFile(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
+  const editor = await readFile(new URL('../../src/scripts/devTextEditor.ts', import.meta.url), 'utf8');
   assert.match(editor, /supportsProjectList\(docKey\)[\s\S]{0,200}data-dev-section-type="projectList">Project list/);
   assert.match(editor, /\$\{projectListMenuItem\}/);
 });

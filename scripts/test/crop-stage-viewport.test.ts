@@ -1,73 +1,45 @@
-import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { expect, test, afterEach, mock } from 'bun:test';
+import { loadCropTuner, setupCropTuner, unmountCropTuners } from './lib/cropTuner';
 
-const source = readFileSync(new URL('../../src/components/project/ProjectImageCropTuner.astro', import.meta.url), 'utf8');
-const start = source.indexOf('    const refreshCover = () => {');
-const end = source.indexOf("    pageScope.listen(previewImage, 'load', refreshCover);", start);
-if (start < 0 || end < 0) throw new Error('Missing crop refresh boundaries');
-const refreshSource = `${source.slice(start, end)}\nreturn refreshCover;`;
+await loadCropTuner(mock.module);
+afterEach(unmountCropTuners);
 
-function harness() {
-  const env: any = {
-    editingSession: true,
-    pageStage: null,
-    selectedViewport: 'mobile',
-    gate: false,
-    editedImage: { naturalWidth: 0 },
-    draft: { cx: 0.4, cy: 0.6, w: 0.75 },
-    viewportGateOk: () => env.gate,
-    mountCalls: 0,
-    unmountCalls: 0,
-    renderCalls: 0,
-    mountPageStage: () => {
-      env.mountCalls += 1;
-      env.pageStage = { stage: {} };
-    },
-    unmountPageStage: (options: { immediate?: boolean }) => {
-      expect(options.immediate).toBe(true);
-      env.unmountCalls += 1;
-      env.pageStage = null;
-    },
-    renderDraft: () => { env.renderCalls += 1; },
-  };
-  const refresh = new Function('env', `with (env) { ${refreshSource} }`)(env) as () => void;
-  return { env, refresh };
+const figure = '<figure class="project-media project-cropped" data-dev-image-target data-dev-document="d" data-dev-image-path=\'["s",0]\' data-dev-image-variants=\'{"desktop":{"aspect":"4:3","cx":0.4,"cy":0.6,"w":0.75},"tablet":{"aspect":"4:3","cx":0.4,"cy":0.6,"w":0.75},"mobile":{"aspect":"4:3","cx":0.4,"cy":0.6,"w":0.75}}\'><img src="/images/a.jpg"></figure>';
+
+function resize(h: ReturnType<typeof setupCropTuner>, width: number) {
+  h.win.happyDOM.setViewport({ width, height: 800 });
+  h.win.dispatchEvent(new h.win.Event('resize'));
 }
 
-test('refreshCover mounts and unmounts the page stage as the selected viewport crosses the gate', () => {
-  const h = harness();
-  h.refresh();
-  expect(h.env.mountCalls).toBe(0);
-  expect(h.env.unmountCalls).toBe(0);
+const stages = (h: ReturnType<typeof setupCropTuner>) => h.document.querySelectorAll('.dev-crop-stage').length;
+const selected = (h: ReturnType<typeof setupCropTuner>) => h.document.querySelector<HTMLElement>('[data-crop-viewport][aria-pressed="true"]')?.dataset.cropViewport;
 
-  h.env.gate = true;
-  h.refresh();
-  h.refresh();
-  expect(h.env.mountCalls).toBe(1);
-  expect(h.env.unmountCalls).toBe(0);
-  expect(h.env.selectedViewport).toBe('mobile');
-  expect(h.env.draft).toEqual({ cx: 0.4, cy: 0.6, w: 0.75 });
+test('the page stage mounts and unmounts as the selected viewport crosses the live viewport', () => {
+  const h = setupCropTuner(figure);
+  h.open();
+  expect(stages(h)).toBe(1);
 
-  h.env.gate = false;
-  h.refresh();
-  expect(h.env.unmountCalls).toBe(1);
-  h.env.gate = true;
-  h.refresh();
-  expect(h.env.mountCalls).toBe(2);
-  expect(h.env.unmountCalls).toBe(1);
+  h.document.querySelector<HTMLButtonElement>('[data-crop-viewport="mobile"]')!.click();
+  expect(stages(h)).toBe(0);
+  const crop = h.el.style.cssText;
+
+  resize(h, 500);
+  resize(h, 500);
+  expect(stages(h)).toBe(1);
+  expect(selected(h)).toBe('mobile');
+  expect(h.el.style.cssText).toBe(crop);
+
+  resize(h, 1280);
+  expect(stages(h)).toBe(0);
+  resize(h, 500);
+  expect(stages(h)).toBe(1);
 });
 
-test('refreshCover leaves inactive sessions alone and waits for the image before rendering drafts', () => {
-  const h = harness();
-  h.env.editingSession = false;
-  h.env.gate = true;
-  h.refresh();
-  expect(h.env.mountCalls).toBe(0);
-  expect(h.env.renderCalls).toBe(0);
-
-  h.env.editingSession = true;
-  h.env.editedImage.naturalWidth = 1200;
-  h.refresh();
-  expect(h.env.mountCalls).toBe(1);
-  expect(h.env.renderCalls).toBe(1);
+test('a closed tuner leaves the page alone', () => {
+  const h = setupCropTuner(figure);
+  resize(h, 500);
+  resize(h, 1280);
+  expect(stages(h)).toBe(0);
+  h.open();
+  expect(stages(h)).toBe(1);
 });

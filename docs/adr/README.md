@@ -23,7 +23,11 @@ Each record names files and symbols, never line numbers, so `rg` finds the code.
 | [0015](0015-webkit-view-transition-workarounds.md) | WebKit needs blur on the snapshot pair, clipped live snapshots and no filtered inline spans |
 | [0016](0016-mobile-index-layouts.md) | Superseded by 0017. Mobile index: Snap, the strip prototypes and the layout poll |
 | [0017](0017-mobile-home-split-layout.md) | Mobile home: one looping Flow carousel per section; a word-by-word entrance that gates the load cover and removes itself |
-| [0018](0018-rasterised-page-ground.md) | A fixed, overhanging, same-colour-gradient layer paints the ground so Chromium never draws it, or the bounce gap, as flat colour that converts differently on external displays |
+| [0018](0018-on-page-image-crop-editor.md) | The crop editor previews until the first edit, cancels losslessly and keeps its on-page ghost out of the content |
+| [0019](0019-dev-panel-window.md) | Dev panels report visibility as intent, store position as viewport fractions and cap portrait height at the content |
+| [0020](0020-in-page-text-editor.md) | Gap toolbars reveal on intent; Save writes structure first; the bar tracks unsaved and unpublished work separately |
+| [0021](0021-header-wordmark-kerning.md) | Split wordmark letters get their kerning back from an unsplit probe |
+| [0022](0022-rasterised-page-ground.md) | A fixed, overhanging, same-colour-gradient layer paints the ground so Chromium never draws it, or the bounce gap, as flat colour that converts differently on external displays |
 
 ## Template
 

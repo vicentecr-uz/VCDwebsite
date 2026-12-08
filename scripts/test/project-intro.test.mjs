@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { test, afterEach } from 'bun:test';
+import { mountTextEditor, unmountTextEditors } from './lib/textEditor.ts';
 import { readFileSync } from 'node:fs';
 import { introLayout, introRun, normalizeIntroHeight, resolveIntroHeight } from '../../src/lib/projectIntro.ts';
 import {
@@ -15,29 +17,29 @@ import { createScrollDriver, EDGE_SCROLL, resolveGapLaneSide } from '../../src/s
 import { resolveProjectOutline } from '../../src/lib/projectOutline.ts';
 import { validateProjectOutlineTargets } from '../dev-api-plugins.mjs';
 
+afterEach(unmountTextEditors);
+
 const projectBodyText = readFileSync(new URL('../../src/components/project/ProjectBodyText.astro', import.meta.url), 'utf8');
 const projectSectionTitle = readFileSync(new URL('../../src/components/project/ProjectSectionTitle.astro', import.meta.url), 'utf8');
 const globalCss = readFileSync(new URL('../../src/styles/global.css', import.meta.url), 'utf8');
 const projectCss = readFileSync(new URL('../../src/styles/project.css', import.meta.url), 'utf8');
-const devTextEditor = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
+const devTextEditor = readFileSync(new URL('../../src/scripts/devTextEditor.ts', import.meta.url), 'utf8');
 const devSectionReorderEditor = readFileSync(new URL('../../src/components/DevSectionReorderEditor.astro', import.meta.url), 'utf8');
 
-const spacingHelperStart = devTextEditor.indexOf('  const suppressGalleryPageTopSpacing = (');
-const spacingHelperEnd = devTextEditor.indexOf('\n  };', spacingHelperStart) + '\n  };'.length;
-if (spacingHelperStart < 0 || spacingHelperEnd < 0) throw new Error('Could not extract page-top spacing helper');
-const spacingHelperSource = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-  devTextEditor.slice(spacingHelperStart, spacingHelperEnd),
-);
-const suppressGalleryPageTopSpacing = new Function(
-  `${spacingHelperSource}; return suppressGalleryPageTopSpacing;`,
-)();
-const spacingElement = (documentKey, intro) => ({
-  dataset: { devSpacingDocument: documentKey, ...(intro ? { devIntro: 'true' } : {}) },
+test('home and play intro blocks carry no page-top spacing toolbar', async () => {
+  const pageTopSuppressed = async (documentKey, intro, pageTop) => {
+    const block = (index, isIntro) => `<section data-dev-spacing-document="${documentKey}" data-dev-spacing-path='["sections",${index},"spacing"]'${isIntro ? ' data-dev-intro="true"' : ''}><p>Block ${index}</p></section>`;
+    const blocks = pageTop ? [block(0, intro), block(1, false), block(2, false)] : [block(0, false), block(1, intro), block(2, false)];
+    const h = await mountTextEditor(`<main data-dev-project-drop-zone data-page-document="${documentKey}">${blocks.join('')}</main>`);
+    const control = [...h.document.querySelectorAll('.dev-gap-toolbar')][pageTop ? 0 : 1];
+    return control.hasAttribute('data-dev-suppress-gallery-page-top');
+  };
+  assert.equal(await pageTopSuppressed('home', false, true), false);
+  assert.equal(await pageTopSuppressed('home', true, true), true);
+  assert.equal(await pageTopSuppressed('home', true, false), false);
+  assert.equal(await pageTopSuppressed('play', true, true), true);
+  assert.equal(await pageTopSuppressed('about', true, true), false);
 });
-assert.equal(suppressGalleryPageTopSpacing(spacingElement('home', false), true), false);
-assert.equal(suppressGalleryPageTopSpacing(spacingElement('home', true), true), true);
-assert.equal(suppressGalleryPageTopSpacing(spacingElement('home', true), false), false);
-assert.equal(suppressGalleryPageTopSpacing(spacingElement('about', true), true), false);
 
 const validSections = [{ id: 'overview' }, { id: 'details' }];
 assert.deepEqual(resolveProjectOutline({
@@ -271,16 +273,29 @@ assert.ok(edgeStep(10) < edgeStep(250));
   assert.equal(zeroSteps.length, 0, 'maxScrollSpeed: 0 disables scrolling');
 }
 
-const viewportSource = readFileSync(new URL('../../src/lib/safeVh.ts', import.meta.url), 'utf8');
-const geometryStart = viewportSource.indexOf('    const pageViewport =');
-const geometryEnd = viewportSource.indexOf('    const outerAir =', geometryStart);
-const geometryScript = new Bun.Transpiler({ loader: 'ts' }).transformSync(viewportSource.slice(geometryStart, geometryEnd));
-const measureIntro = new Function('first', 'next', 'last', 'scrollTop', 'height', 'safeViewportHeight', 'introLayout', `${geometryScript}; return layout;`);
-const overlayViewport = { scrollTop: 150, getBoundingClientRect: () => ({ top: 20 }) };
-const overlayFirst = { closest: () => overlayViewport };
-const overlayNext = { getBoundingClientRect: () => ({ top: 170 }) };
-assert.equal(measureIntro(overlayFirst, overlayNext, null, 900, 100, 1000, introLayout).outerGapPx, 350);
-overlayViewport.scrollTop = 200;
-overlayNext.getBoundingClientRect = () => ({ top: 120 });
-assert.equal(measureIntro(overlayFirst, overlayNext, null, 900, 100, 1000, introLayout).outerGapPx, 350);
-assert.equal(measureIntro({ closest: () => null }, { getBoundingClientRect: () => ({ top: 200 }) }, null, 100, 100, 1000, introLayout).outerGapPx, 350);
+test('intro air measures the next block in document space, inside a scrolled page viewport or the window', async () => {
+  const { Window } = await import('happy-dom');
+  const { installDom } = await import('./lib/globals.ts');
+  const { setIntroFoldOffsets } = await import('../../src/lib/safeVh.ts');
+  const measure = ({ overlay, viewportScroll = 0, nextTop, scrollY = 0 }) => {
+    const win = new Window({ url: 'http://localhost/', width: 1200, height: 1000 });
+    const document = win.document;
+    const blocks = '<section class="project-block--intro" data-dev-intro-height-value="100">Intro</section><section id="next">Next</section>';
+    document.body.innerHTML = overlay ? `<div data-page-viewport>${blocks}</div>` : blocks;
+    const viewport = document.querySelector('[data-page-viewport]');
+    if (viewport) {
+      Object.defineProperty(viewport, 'scrollTop', { configurable: true, value: viewportScroll });
+      viewport.getBoundingClientRect = () => ({ top: 20 });
+    }
+    document.getElementById('next').getBoundingClientRect = () => ({ top: nextTop, bottom: nextTop + 100 });
+    Object.defineProperty(win, 'scrollY', { configurable: true, value: scrollY });
+    const restore = installDom(win);
+    try {
+      setIntroFoldOffsets(document);
+      return Number.parseFloat(document.querySelector('.project-intro-air--start').style.height);
+    } finally { restore(); }
+  };
+  assert.equal(measure({ overlay: true, viewportScroll: 150, nextTop: 170, scrollY: 900 }), 350);
+  assert.equal(measure({ overlay: true, viewportScroll: 200, nextTop: 120, scrollY: 900 }), 350);
+  assert.equal(measure({ overlay: false, nextTop: 200, scrollY: 100 }), 350);
+});
