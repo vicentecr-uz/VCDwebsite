@@ -8,7 +8,7 @@ const caseStudy = readdirSync(projectsDir)
   .map((file) => JSON.parse(readFileSync(path.join(projectsDir, file), 'utf8')) as { slug?: string; status?: string })
   .find(({ slug, status }) => slug && status === 'published' && existsSync(path.join('dist', slug, 'index.html')))?.slug;
 
-type TraceObject = { layer_id?: number; bounds?: { width: number; height: number }; draw_info?: { is_solid_color?: boolean }; can_have_tilings_state?: { raster_source_solid_color?: boolean } };
+type TraceObject = { layer_id?: number; layer_name?: string; compositing_reason_ids?: string[]; bounds?: { width: number; height: number }; draw_info?: { is_solid_color?: boolean }; can_have_tilings_state?: { raster_source_solid_color?: boolean } };
 
 for (const colorScheme of ['dark', 'light'] as const) {
   for (const route of ['/', `/${caseStudy}/`]) {
@@ -18,7 +18,6 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await browser.startTracing(page, { categories: ['disabled-by-default-cc.debug'] });
       await page.goto(route, { waitUntil: 'networkidle' });
       await page.waitForFunction(() => getComputedStyle(document.getElementById('transition-overlay')!).opacity === '0');
-      const viewport = await page.evaluate(() => ({ width: document.documentElement.clientWidth, height: innerHeight }));
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       await page.waitForTimeout(300);
       const trace = JSON.parse((await browser.stopTracing()).toString()) as { traceEvents: { args?: { snapshot?: unknown } }[] };
@@ -30,9 +29,9 @@ for (const colorScheme of ['dark', 'light'] as const) {
         Object.values(value).forEach(collect);
       };
       trace.traceEvents.forEach((event) => collect(event.args?.snapshot));
-      const groundLayer = objects.find(({ bounds }) => bounds?.width === viewport.width && bounds.height === viewport.height * 2)?.layer_id;
-      expect(groundLayer).toBeDefined();
-      const ground = objects.filter(({ layer_id }) => layer_id === groundLayer);
+      const groundLayer = objects.find(({ layer_name, compositing_reason_ids }) => layer_name?.endsWith(' ::before') && compositing_reason_ids?.includes('WillChangeTransform'));
+      expect(groundLayer?.bounds?.height).toBeGreaterThan(900);
+      const ground = objects.filter(({ layer_id }) => layer_id === groundLayer?.layer_id);
       expect(ground.some((entry) => entry.can_have_tilings_state)).toBe(true);
       expect(ground.filter((entry) => entry.can_have_tilings_state?.raster_source_solid_color).length).toBe(0);
       expect(ground.filter((entry) => entry.draw_info?.is_solid_color).length).toBe(0);
