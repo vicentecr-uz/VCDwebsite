@@ -53,12 +53,12 @@ export const IMAGE_VIEWPORTS: ImageViewport[] = ['desktop', 'tablet', 'mobile'];
 
 const VIEWPORTS = IMAGE_VIEWPORTS;
 
-const normalizeConstrainPercent = (value: unknown, fallback = 100): ImageGridConstrainPercent => {
+const normalizeConstrainPercent = (value: unknown, fallback: ImageGridConstrainPercent = 100): ImageGridConstrainPercent => {
   if (value === true) return 80;
   if (value === 'text') return 'text';
-  if (value === false || value === null || value === undefined) return fallback as ImageGridConstrainPercent;
+  if (value === false || value === null || value === undefined) return fallback;
   const n = Math.round(Number(value));
-  if (!Number.isFinite(n)) return fallback as ImageGridConstrainPercent;
+  if (!Number.isFinite(n)) return fallback;
   if (n >= 100) return 100;
   const stepped = Math.round(n / 10) * 10;
   if (stepped < 30) return 30;

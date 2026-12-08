@@ -12,7 +12,7 @@ export function createDemoGapSpacing(root: HTMLElement, options: DemoGapSpacingO
   let suppressed = false;
   let escaped = false;
   let latest: { x: number; y: number; time: number } | undefined;
-  let intent: ReturnType<typeof win.setTimeout> | undefined;
+  let intent: number | undefined;
   let candidate: HTMLElement | undefined;
   const initial = options.initial ?? 'group';
   const states = [...root.querySelectorAll<HTMLElement>('[data-gap-toolbar]')].map((toolbar) => ({
@@ -20,7 +20,7 @@ export function createDemoGapSpacing(root: HTMLElement, options: DemoGapSpacingO
     block: toolbar.closest<HTMLElement>('[data-reorder-demo-block]')!,
     pill: toolbar.querySelector<HTMLElement>('.dev-gap-toolbar__pill')!,
     choices: [...toolbar.querySelectorAll<HTMLButtonElement>('[data-dev-spacing-option]')],
-    relocation: undefined as ReturnType<typeof win.setTimeout> | undefined,
+    relocation: undefined as number | undefined,
     touch: false,
   }));
   let saved = states.map(() => initial);

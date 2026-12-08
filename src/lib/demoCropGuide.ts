@@ -49,7 +49,7 @@ export function createDemoCropGuide({ root, host, trigger, fingers, crop, onFini
 
   let generation = 0;
   let frame: number | null = null;
-  let timer: ReturnType<typeof win.setTimeout> | undefined;
+  let timer: number | undefined;
   let pendingResolve: ((value: boolean) => void) | undefined;
   let active = false;
   let destroyed = false;

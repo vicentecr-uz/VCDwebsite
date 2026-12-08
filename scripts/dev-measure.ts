@@ -94,7 +94,7 @@ export const rows = (container: Element) => {
   const groups: Fragment[][] = [];
   for (const f of fragments) {
     const row = groups.find((g) => g.some((o) => f.capTop < o.baseline && o.capTop < f.baseline && (f.left >= o.right || o.left >= f.right)));
-    row ? row.push(f) : groups.push([f]);
+    if (row) row.push(f); else groups.push([f]);
   }
   return groups.filter((g) => g.length > 1).map((g) => {
     const baselines = g.map((f) => f.baseline);

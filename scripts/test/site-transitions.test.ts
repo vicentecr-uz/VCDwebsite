@@ -155,7 +155,7 @@ test('rail lines group inline text on one visual line, skip clipped lines, and k
 });
 
 test('rail rows stagger one beat per visual line with no cap, and a wrapped dd border follows its last line', async () => {
-  const win = fixture(home()); const doc = win.document as any;
+  const win = fixture(home());
   const links = [1, 2, 3, 4, 5, 6].map((n) => `<a class="site-outline__link" data-top="${200 + n * 20}" href="#l${n}">L${n}</a>`).join('');
   const body = '<dl class="project-rail__details"><div class="project-rail__detail"><dt data-top="0">Role</dt><dd data-top="0">aaaaaaaaaa bbbbbbbbbb</dd></div></dl>'
     + `<nav class="project-rail__outline"><ul class="site-outline__list">${links}</ul></nav>`;
@@ -191,13 +191,13 @@ test('setRailDuration overrides the saved duration', async () => {
 test('rail text is visible again when a newer navigation starts, on resize, and on cancellation', async () => {
   const markup = '<p class="project-rail__description" data-top="0">aaaaaaaaaa bbbbbbbbbb</p>';
   let win = fixture(home()); let doc = win.document as any;
-  let transition = await arrive(win, railPage(win, markup));
+  await arrive(win, railPage(win, markup));
   await prepareSiteTransition(navigation(win, '/', '/tapico', railPage(win, markup)));
   expect(doc.documentElement.hasAttribute('data-site-rail-lines')).toBe(false);
   expect(lines(doc).length).toBe(0);
 
   win = fixture(home()); doc = win.document as any;
-  transition = await arrive(win, railPage(win, markup));
+  await arrive(win, railPage(win, markup));
   expect(lines(doc).length).toBe(2);
   win.dispatchEvent(new win.Event('resize'));
   expect(lines(doc).length).toBe(0);

@@ -18,7 +18,7 @@ export function setImageVariantSetting(
   value: ImageVariant,
 ): ImageVariants {
   const next = structuredClone(variants);
-  next[viewport] = { ...(next[viewport] ?? {}) };
+  next[viewport] = { ...next[viewport] };
   if (setting === 'aspect') next[viewport]!.aspect = value.aspect;
   else {
     next[viewport]!.cx = value.cx;

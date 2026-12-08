@@ -47,5 +47,5 @@ test('home.css has no hardcoded stage ratio outside the var fallbacks', async ()
   const { readFile } = await import('node:fs/promises');
   const css = await readFile(new URL('../../src/styles/home.css', import.meta.url), 'utf8');
   const stripped = css.replace(/var\(--home-stage-ratio(?:-num)?-\w+, [^)]*\)/g, '');
-  assert.doesNotMatch(stripped, /aspect-ratio:\s*(?:4 \/ 3|16 \/ 10)|[*\/] 1\.6\b/);
+  assert.doesNotMatch(stripped, /aspect-ratio:\s*(?:4 \/ 3|16 \/ 10)|[*/] 1\.6\b/);
 });

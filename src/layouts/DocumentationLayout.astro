@@ -89,7 +89,7 @@ const websiteHref = import.meta.env.DEV ? '/' : 'https://vicentecr.uz';
       if (reducedMotion.matches) { closeImmediately(); return; }
       const current = ++generation;
       dialog.dataset.closing = 'true';
-      getComputedStyle(dialog).transform;
+      getComputedStyle(dialog).getPropertyValue('transform');
       const animations = dialog.getAnimations?.({ subtree: true }) ?? [];
       void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
         if (current === generation && !scope.signal.aborted) closeImmediately();

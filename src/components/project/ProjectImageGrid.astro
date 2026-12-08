@@ -125,7 +125,7 @@ const constrained = resolveImageGridConstrained(constrainedProp);
 const itemIds = items.map((item, index) => item.id ?? `item-${index}`);
 
 /** Seed mobile hide from legacy hideOnMobile when no layouts.mobile override exists. */
-const layouts: ImageGridLayouts = { ...(layoutsProp ?? {}) };
+const layouts: ImageGridLayouts = { ...layoutsProp };
 if (!layouts.mobile && items.some((item) => item.hideOnMobile)) {
   layouts.mobile = {
     visible: itemIds.filter((_, index) => !items[index]?.hideOnMobile),
