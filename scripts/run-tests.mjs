@@ -1,15 +1,7 @@
 import { availableParallelism } from 'node:os';
 
 // known limit: issue #375
-const QUARANTINED = [
-
-
-
-
-
-
-  'surface-faint-ink',
-];
+const QUARANTINED = [];
 const GIT_INTEGRATION = ['branch-sync', 'branch-sync-content', 'dev-branch-update', 'publish-content-repo', 'publish-cross-branch', 'publish-styles'];
 const BUILD_OUTPUT = ['craft-demo-build', 'production-media-output'];
 const LOCAL_ONLY = {
