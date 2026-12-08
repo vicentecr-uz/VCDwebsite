@@ -7,7 +7,7 @@
   "src/components/DevLogIssue.astro": 5,
   "src/components/DevModeController.astro": 1,
   "src/components/DevProjectGridEditor.astro": 74,
-  "src/components/DevSectionReorderEditor.astro": 57,
+  "src/components/DevSectionReorderEditor.astro": 56,
   "src/components/DevShortcutsHelp.astro": 1,
   "src/components/DevTextEditor.astro": 18,
   "src/components/DevVariantPicker.astro": 5,
