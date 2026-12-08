@@ -39,7 +39,7 @@ function coverFor(caption: HTMLElement): HTMLElement | null {
   return clip ?? media;
 }
 
-function imgIn(cover: HTMLElement): HTMLImageElement | null {
+export function imgIn(cover: HTMLElement): HTMLImageElement | null {
   return (
     cover.querySelector<HTMLImageElement>(
       'img.project-image-grid__image, img.project-media__img, img.project-image__img',
