@@ -1,12 +1,12 @@
-import { expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { normalizeHref } from '../../src/lib/normalizeHref.mjs';
+import { bindHeaderLinkEditor } from '../../src/scripts/headerLinkEditor';
+import { installDom } from './lib/globals';
 
 const source = readFileSync(new URL('../../src/components/Header.astro', import.meta.url), 'utf8');
-const start = source.indexOf('  const linkEditor =');
-const scriptEnd = source.indexOf('\n  }\n\n  // Switching between hover and tap', start);
-const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, scriptEnd));
+const restores: Array<() => void> = [];
+afterEach(() => { restores.splice(0).reverse().forEach((restore) => restore()); });
 const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
 function fixture(ok = true, hrefs = ['/0', '/1']) {
@@ -24,14 +24,13 @@ function fixture(ok = true, hrefs = ['/0', '/1']) {
   let visibleInputEvents = 0;
   input.addEventListener('input', () => { if (!panel.hidden) visibleInputEvents++; });
   window.addEventListener('vcd:dev-content-written', () => writes++);
-  new Function('env', `with(env) { ${script} }`)({
-    document, window, CustomEvent: window.CustomEvent, Event: window.Event,
-    normalizeHref, initTextField() {}, syncMenuSurfaceInlineSize() {},
+  restores.push(installDom(window, {
     fetch: async (_url: string, init: RequestInit) => {
       requests.push(JSON.parse(String(init.body)));
       return { ok, json: async () => ok ? { ok: true } : { error: 'Save failed' } };
     },
-  });
+  }));
+  bindHeaderLinkEditor({ syncMenuSurfaceInlineSize() {} });
   const key = (key: string) => input.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
   return { window, document, panel, input, buttons, requests, key, writes: () => writes, visibleInputEvents: () => visibleInputEvents };
 }
