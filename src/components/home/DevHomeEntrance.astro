@@ -6,7 +6,7 @@ import PanelActions from '../ui/PanelActions.astro';
 import tuning from '../../lib/homeEntrance.json';
 ---
 
-<DevPanel storageKey="home-entrance" panelKey="home-entrance">
+<DevPanel storageKey="home-entrance" title="Home entrance">
   <div class="home-entrance-tuning" data-home-entrance-tuning>
     <RangeField variant="compact" label="Duration" id="home-entrance-duration" min="50" max="150" step="5" unit="%" value={tuning.duration} data-home-entrance-field="duration" />
     <RangeField variant="compact" label="Bio gap" id="home-entrance-bio-gap" min="0" max="1500" step="1" unit="ms" value={tuning.bioGap} data-home-entrance-field="bioGap" />
