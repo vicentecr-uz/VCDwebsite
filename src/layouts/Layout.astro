@@ -10,6 +10,8 @@ import Analytics from '../components/Analytics.astro';
 import '../styles/dev-chrome.css';
 import loadingSpinnerStyles from '../styles/loading-spinner.css?raw';
 import spinnerMarkup from '../components/ui/LoadingSpinner.svg?raw';
+import frameReadyScript from '../scripts/frameReady.js?raw';
+import { FRAME_FADE_MS, REVEAL_GRACE_MS } from '../lib/frameReveal';
 import DevModeController from '../components/DevModeController.astro';
 import ThemeFollower from '../components/ThemeFollower.astro';
 import DevTextEditor from '../components/DevTextEditor.astro';
@@ -29,6 +31,7 @@ import DevViewportPreview from '../components/DevViewportPreview.astro';
 import DevAssetManager from '../components/DevAssetManager.astro';
 import DevImageDescriptions from '../components/DevImageDescriptions.astro';
 import DevAwardBadgeSize from '../components/DevAwardBadgeSize.astro';
+import DevVariantPicker from '../components/DevVariantPicker.astro';
 import DevAwardBlockSize from '../components/DevAwardBlockSize.astro';
 import DevRedditBoardHeight from '../components/DevRedditBoardHeight.astro';
 import ArchivedDevPanels from '../components/archive/ArchivedDevPanels.astro';
@@ -82,8 +85,10 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-frame-fade={FRAME_FADE_MS} data-frame-tuning={import.meta.env.DEV ? '' : undefined}>
   <head>
+    <script is:inline set:html={frameReadyScript}></script>
+    <noscript set:html={'<style>#site-wrapper img { opacity: 1 !important; }</style>'}></noscript>
     {showDevTools && (
       <script is:inline data-canvas-resize-observer>
         if (window.name === 'vcd-canvas') {
@@ -150,6 +155,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
       html { background: #ffffff; }
       html::before { content: ''; position: fixed; inset: -50vh 0; z-index: -1; pointer-events: none; will-change: transform; background: var(--sys-color-srf) linear-gradient(var(--sys-color-srf), var(--sys-color-srf)); }
       html { position: relative; }
+      #site-wrapper img:not([data-frame-ready], [data-preview-thumb], [data-preview-reveal]) { opacity: 0 !important; }
       #transition-overlay {
         position: absolute;
         inset: 0;
@@ -303,7 +309,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
   </head>
   <body data-dev-authoring={showDevTools ? '' : undefined}>
     <a href="#main-content" class="skip-to-content">Skip to content</a>
-    <div id="transition-overlay" data-loading="true">
+    <div id="transition-overlay" data-loading="true" data-reveal-grace={REVEAL_GRACE_MS}>
       <div class="page-loading-indicator" role="status" aria-label="Loading page">
         <Fragment set:html={spinnerMarkup} />
       </div>
@@ -397,13 +403,29 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
           imageCleanups.push(() => root.removeEventListener('vcd:page-reveal-ready', ready));
           ready();
         });
+        let releaseImages = () => {};
+        const graceOrEarly = new Promise((resolve) => { releaseImages = resolve; });
+        const earlyLift = () => { mark('initial-early-lift'); releaseImages(); };
+        window.addEventListener('vcd:reveal-early', earlyLift, { once: true });
+        imageCleanups.push(() => window.removeEventListener('vcd:reveal-early', earlyLift));
         const imageReady = introLayoutReady.then(() => {
           if (overlay.dataset.vcdInitialReveal !== 'running') return;
           const images = Array.from(document.querySelectorAll('img')).filter((image) => !image.closest('[data-page-reveal-defer]') && visible(image));
           const readinessRoots = Array.from(document.querySelectorAll('[data-page-reveal-ready]')).filter(visible);
           images.forEach((image) => { image.loading = 'eager'; });
-          return Promise.all([
-            ...images.map((image) => new Promise((resolve) => {
+          const rootsReady = Promise.all(readinessRoots.map(readinessRootReady));
+          Promise.all([rootsReady, fontReady]).then(() => {
+            if (overlay.dataset.vcdInitialReveal !== 'running') return;
+            let grace = Number(overlay.dataset.revealGrace) || 0;
+            if (document.documentElement.hasAttribute('data-frame-tuning')) {
+              try { grace = Number(JSON.parse(localStorage.getItem('vcd:frame-reveal-tuning') || '{}').grace ?? grace); } catch {}
+            }
+            overlay.dataset.vcdGraceDeadline = String(performance.now() + grace);
+            mark('initial-page-ready');
+            const timer = setTimeout(releaseImages, grace);
+            imageCleanups.push(() => clearTimeout(timer));
+          });
+          const imagesReady = Promise.all(images.map((image) => new Promise((resolve) => {
             const finish = () => {
               let decoded = Promise.resolve();
               if (typeof image.decode === 'function' && image.naturalWidth > 0) {
@@ -416,11 +438,10 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
             imageCleanups.push(() => { image.removeEventListener('load', done); image.removeEventListener('error', done); });
             image.addEventListener('load', done, { once: true });
             image.addEventListener('error', done, { once: true });
-            })),
-            ...readinessRoots.map(readinessRootReady),
-          ]).then(() => {
+          }))).then(() => {
             if (overlay.dataset.vcdInitialReveal === 'running') mark('initial-thumbnails-ready');
           });
+          return Promise.all([rootsReady, Promise.race([imagesReady, graceOrEarly])]);
         });
         Promise.all([imageReady, fontReady]).then(() => {
           layoutCleanup();
@@ -465,6 +486,16 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
     {showDevTools && <DevProjectGridEditor />}
     {showDevTools && <DevGalleryReorder />}
     {showDevTools && <DevAwardBadgeSize />}
+    {showDevTools && (
+      <DevVariantPicker
+        label="Skeleton"
+        target="html"
+        attribute="frame-skeleton"
+        param="skeleton"
+        position="top"
+        variants={[{ id: 'sweep', label: 'Sweep' }, { id: 'breathe', label: 'Breathe' }, { id: 'drift', label: 'Drift' }, { id: 'ground', label: 'Ground' }]}
+      />
+    )}
     {showDevTools && <DevAwardBlockSize />}
     {showDevTools && <DevRedditBoardHeight />}
     {showDevTools && <DevSectionReorderEditor />}
@@ -520,11 +551,11 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
       import { installPersistentNavigation } from '../scripts/persistentNavigation';
       import { resetImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
       import { bindExternalLinks } from '../lib/externalLinks';
-      import { frameArrival, frameArrived, frameRevealTuning, holdFrame, liftEarly, navigationSamples, THUMB_BYTES_ESTIMATE } from '../lib/frameReveal';
-      import frameSpinnerMarkup from '../components/ui/LoadingSpinner.svg?raw';
+      import { frameArrival, frameArrived, frameRevealTuning, holdFrame, liftEarly, markFrameReady, navigationSamples, THUMB_BYTES_ESTIMATE, watchFrames } from '../lib/frameReveal';
       import { bindImagePreviewUpgrade, openImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 
       bindExternalLinks();
+      watchFrames();
 
       const overlay = document.getElementById('transition-overlay');
       const visibleTransition = document.documentElement.dataset.devTransition === 'visible';
@@ -590,6 +621,23 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
         }
         return true;
       };
+
+      const watchInitialEarlyLift = () => {
+        if (overlay?.dataset.vcdInitialReveal !== 'running') return;
+        const deadline = Number(overlay.dataset.vcdGraceDeadline);
+        if (deadline) {
+          const pending = Array.from(document.querySelectorAll('img'))
+            .filter((img) => !img.closest('[data-page-reveal-defer]') && !(img.complete && img.naturalWidth > 0) && isInViewport(img));
+          const left = deadline - performance.now();
+          if (!pending.length || left <= 0) return;
+          if (liftEarly(navigationSamples(0), pending.length * THUMB_BYTES_ESTIMATE, left)) {
+            window.dispatchEvent(new Event('vcd:reveal-early'));
+            return;
+          }
+        }
+        setTimeout(watchInitialEarlyLift, 100);
+      };
+      watchInitialEarlyLift();
 
       let generation = 0;
       let activeTween: gsap.core.Tween | null = null;
@@ -768,7 +816,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
             incomingAnimation.pause();
             incomingAnimation.currentTime = 0;
           }
-          wait.frameImages.forEach((img) => holdFrame(img, frameSpinnerMarkup));
+          wait.frameImages.forEach(holdFrame);
           await waitForPaint(controller.signal);
           if (current !== generation || suspended) return;
           emitTransitionMilestone('opaque-paint');
@@ -878,7 +926,8 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
         beforeSwap: resetImagePreviewUpgrade,
         holdFrames: () => Array.from(document.querySelectorAll('img')).filter(isInViewport).forEach((img) => {
           img.loading = 'eager';
-          holdFrame(img, frameSpinnerMarkup);
+          if (img.complete && img.naturalWidth > 0) markFrameReady(img, false);
+          else holdFrame(img);
         }),
       });
 
