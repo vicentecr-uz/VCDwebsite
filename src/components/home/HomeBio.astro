@@ -42,7 +42,7 @@ const textAttrs = (field: 'summary' | 'paragraphs') => editable
   data-site-annotation-document={import.meta.env.DEV ? documentKey : undefined}
 >
   <div class="home-bio__stage" data-bio-stage>
-    <div class="home-bio__pane home-bio__pane--summary" data-bio-summary>
+    <div class="home-bio__pane home-bio__pane--summary" data-bio-summary data-dev-text-frame={editable ? '' : undefined}>
       <div class="project-body-text home-bio__text" data-bio-text {...textAttrs('summary')}>{summary.map((paragraph) => <p class={`project-body-text__wrap-${resolveTextWrapHtml(paragraph)}`} set:html={paragraph} />)}</div>&nbsp;<button
         type="button"
         class="home-bio__toggle"
@@ -52,7 +52,7 @@ const textAttrs = (field: 'summary' | 'paragraphs') => editable
         aria-label="Show more"
        set:html={plusSvg} />
     </div>
-    <div class="home-bio__pane home-bio__pane--full" id="bio-more" data-bio-full inert>
+    <div class="home-bio__pane home-bio__pane--full" id="bio-more" data-bio-full data-dev-text-frame={editable ? '' : undefined} inert>
       <div class="project-body-text home-bio__text" data-bio-text {...textAttrs('paragraphs')}>{paragraphs.map((paragraph) => <p class={`project-body-text__wrap-${resolveTextWrapHtml(paragraph)}`} set:html={paragraph} />)}</div>&nbsp;<button
         type="button"
         class="home-bio__toggle"

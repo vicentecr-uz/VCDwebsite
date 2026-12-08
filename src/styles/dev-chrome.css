@@ -1043,6 +1043,12 @@
 
 .dev-field__overflow-content { display: block; min-width: 0; width: 100%; }
 
+html.is-dev-mode.is-dev-text-caret #main-content :is(button, [role="button"], select):not(
+  [contenteditable], [contenteditable] *, :has([contenteditable]), [popover] *, [role="dialog"] *
+) {
+  pointer-events: none;
+}
+
 @media (max-width: 40em) {
   html.is-dev-mode.is-remote-editor :is(
     [data-dev-mode-only], [data-dev-edit-trigger], [data-dev-panel-key],

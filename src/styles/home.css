@@ -85,6 +85,16 @@
 
 html.is-dev-mode .home-bio:not([data-animating]) .home-bio__pane {
   position: relative;
+  margin: -0.25em;
+  padding: 0.25em;
+}
+
+html.is-dev-mode .home-bio .home-bio__pane .home-bio__text::before {
+  inset: 0;
+}
+
+html.is-dev-mode .home-bio .home-bio__pane .home-bio__text::after {
+  inset: 0.1em;
 }
 
 html.is-dev-mode .home-bio .home-bio__pane .home-bio__text {
