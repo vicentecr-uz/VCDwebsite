@@ -16,7 +16,6 @@ const componentScript = async (name: string, attribute: string) => {
   return ast.children.find((node): node is ElementNode => node.type === 'element' && node.name === 'script'
     && node.attributes.some((candidate) => candidate.name === attribute));
 };
-const transpile = (source: string) => new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
 
 function browserGlobals(window: Window, extra: Record<string, unknown> = {}) {
   const values = {
@@ -121,7 +120,7 @@ test('real Edit controller survives repeated page swaps with one heartbeat and n
 
 test('real gallery editor reruns after Astro deduplicates an identical page script', async () => {
   const pageScript = await componentScript('DevProjectGridEditor', 'define:vars');
-  const window = new Window({ url: 'http://localhost:4322/' });
+  const window = new Window({ url: 'http://localhost:4322/', settings: { enableJavaScriptEvaluation: true } } as ConstructorParameters<typeof Window>[0]);
   const restoreGlobals = browserGlobals(window, {
     HTMLAnchorElement: window.HTMLAnchorElement,
     HTMLButtonElement: window.HTMLButtonElement,
@@ -140,7 +139,6 @@ test('real gallery editor reruns after Astro deduplicates an identical page scri
     ? ' data-astro-rerun'
     : '';
   expect(inline).toBeTruthy();
-  const scriptBody = transpile(inline!);
   const history = { replaying: false, push() {} };
   window.__vcdPageHistory = history;
   window.__vcdRegisterHistoryScope = () => () => {};
@@ -167,7 +165,11 @@ test('real gallery editor reruns after Astro deduplicates an identical page scri
   const runPageScript = () => {
     const script = window.document.scripts[0]!;
     deselectScripts(window.document);
-    if (script.dataset.astroExec === undefined) new Function(scriptBody)();
+    if (script.dataset.astroExec !== undefined) return;
+    const executed = window.document.createElement('script');
+    for (const attribute of [...script.attributes]) executed.setAttribute(attribute.name, attribute.value);
+    executed.textContent = script.textContent;
+    script.replaceWith(executed);
   };
 
   try {
