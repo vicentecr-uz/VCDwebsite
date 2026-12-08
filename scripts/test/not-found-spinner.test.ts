@@ -119,7 +119,7 @@ test('the floor line is invisible by default and no per-pill shadows remain', ()
 
 test('the floor line uses the faint token and the home link sits two space units above the floor line', () => {
   const css = readFileSync('src/components/NotFoundSpinner.astro', 'utf8');
-  expect(css).toMatch(/__floor \{[^}]*background: var\(--sys-color-on-srf-faint\)/);
+  expect(css).toMatch(/__floor \{[^}]*background: var\(--on-surface-faint\)/);
   expect(css).toMatch(/__home \{[^}]*bottom: calc\(var\(--space-unit\) \* 2 - var\(--floor-drop\)\)/);
 });
 
