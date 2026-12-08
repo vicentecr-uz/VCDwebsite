@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { test } from 'bun:test';
 import gsap from 'gsap';
+import { frameArrival, frameArrived, frameRevealTuning, liftEarly, REVEAL_GRACE_MS, THUMB_BYTES_ESTIMATE, type ResourceSample } from '../../src/lib/frameReveal';
 
 const layout = readFileSync(process.env.LAYOUT_TEST_SOURCE ?? new URL('../../src/layouts/Layout.astro', import.meta.url), 'utf8');
 const spinnerMarkup = readFileSync(new URL('../../src/components/ui/LoadingSpinner.svg', import.meta.url), 'utf8');
@@ -178,7 +179,7 @@ class ReadinessRoot extends Target {
 
 async function flush() { for (let i = 0; i < 20; i++) await Promise.resolve(); }
 
-function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessRoot[]; fonts?: Promise<void>; fontSetReady?: Promise<void>; fontFaces?: Array<{ status: string; loaded: Promise<void> }>; noOverlay?: boolean; initialController?: boolean; intro?: boolean; layoutPending?: boolean; deferNavigationModule?: boolean; reduced?: boolean; visible?: boolean; failTween?: boolean; failUpgrade?: boolean; failNavigation?: boolean; deferAnimationReady?: boolean; failAnimation?: boolean } = {}) {
+function fixture(options: { samples?: ResourceSample[]; images?: ImageFixture[]; readinessRoots?: ReadinessRoot[]; fonts?: Promise<void>; fontSetReady?: Promise<void>; fontFaces?: Array<{ status: string; loaded: Promise<void> }>; noOverlay?: boolean; initialController?: boolean; intro?: boolean; layoutPending?: boolean; deferNavigationModule?: boolean; reduced?: boolean; visible?: boolean; failTween?: boolean; failUpgrade?: boolean; failNavigation?: boolean; deferAnimationReady?: boolean; failAnimation?: boolean } = {}) {
   let now = 0;
   let nextId = 0;
   let bodyReads = 0;
@@ -288,6 +289,7 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
   const tweens: any[] = [];
   let persistentHooks: any;
   let upgrades = 0;
+  const held: ImageFixture[] = [];
   let bound = 0;
   const fakeGsap = {
     to(target: any, vars: any) {
@@ -317,6 +319,9 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
     Event: class { constructor(public type: string) {} }, innerHeight: 800, innerWidth: 1200,
     setTimeout, clearTimeout, requestAnimationFrame, cancelAnimationFrame,
     installPersistentNavigation(hooks: any) { persistentHooks = hooks; }, resetImagePreviewUpgrade() {},
+    frameArrival, frameArrived, frameRevealTuning, liftEarly, THUMB_BYTES_ESTIMATE, frameSpinnerMarkup: '<svg></svg>',
+    navigationSamples: () => options.samples ?? [],
+    holdFrame(img: ImageFixture) { if (!frameArrived(img as any)) held.push(img); },
     gsap: fakeGsap, bindSafeVh() {}, bindExternalLinks() {}, bindImagePreviewUpgrade() { bound++; },
     openImagePreviewUpgrade() { if (options.failUpgrade) throw new Error('upgrade unavailable'); upgrades++; },
     getComputedStyle: (element: any) => ({
@@ -332,6 +337,7 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
   return {
     overlay, anchors, window, document, destinations, tweens, animations, frames, timers, marks, readinessRoots: options.readinessRoots ?? [],
     get persistentHooks() { return persistentHooks; },
+    held,
     get upgrades() { return upgrades; }, get bound() { return bound; }, get bodyReads() { return bodyReads; },
     click(index = 0, properties: Record<string, unknown> = {}) {
       return anchors[index].emit('click', {
@@ -1185,24 +1191,61 @@ test('first load does not wait for the home stage, whose entrance covers its loa
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
 });
 
-test('navigation veil waits for the low-res thumb of a visible home-stage image', async () => {
+const stalledStage = () => {
   const stage = new ImageFixture();
   stage.inStage = true;
   stage.loading = 'lazy';
+  return stage;
+};
+const slow = Array.from({ length: 4 }, (_, i) => ({ transferSize: 10000, responseStart: i * 1000, responseEnd: i * 1000 + 1000 }));
+const fast = Array.from({ length: 4 }, (_, i) => ({ transferSize: 10000, responseStart: i * 10, responseEnd: i * 10 + 5 }));
+
+test('navigation releases at page-ready plus the grace window when a stage thumb stalls, and holds that frame', async () => {
+  const stage = stalledStage();
   const f = fixture({ images: [stage] });
   await f.paint();
   assert.equal(stage.loading, 'eager');
-  assert.equal(stage.count('load'), 1);
-  await f.advance(10000);
+  await f.advance(REVEAL_GRACE_MS - 1);
   await f.paint();
   assert.equal(f.animations.length, 0);
+  await f.advance(1);
+  await f.paint();
+  assert.equal(f.animations.length, 1);
+  assert.deepEqual(f.held, [stage]);
+});
+
+test('navigation releases as soon as a stage thumb lands inside the grace window, with no loading state', async () => {
+  const stage = stalledStage();
+  const f = fixture({ images: [stage] });
+  await f.paint();
+  await f.advance(200);
   stage.load();
   stage.decoded.resolve();
   await flush();
   await f.paint();
-  await f.finishReveal();
-  assert.equal(f.overlay.hidden, true);
+  assert.equal(f.animations.length, 1);
+  assert.deepEqual(f.held, []);
 });
+
+test('navigation lifts early when measured throughput says the thumbs cannot make the grace deadline', async () => {
+  const stage = stalledStage();
+  const f = fixture({ images: [stage, stalledStage(), stalledStage()], samples: slow });
+  await f.paint();
+  assert.equal(f.animations.length, 1);
+  assert.ok(f.marks.some((mark: { name: string }) => mark.name === 'vcd:early-lift'));
+  assert.equal(f.held.length, 3);
+});
+
+for (const [label, samples] of [['fast', fast], ['cached', fast.map((sample) => ({ ...sample, transferSize: 0 }))], ['unsampled', []]] as const) {
+  test(`navigation does not lift early on ${label} samples`, async () => {
+    const f = fixture({ images: [stalledStage(), stalledStage(), stalledStage()], samples: [...samples] });
+    await f.paint();
+    assert.equal(f.animations.length, 0);
+    await f.advance(REVEAL_GRACE_MS);
+    await f.paint();
+    assert.equal(f.animations.length, 1);
+  });
+}
 
 test('navigation veil releases on the thumb without waiting for the full-res upgrade', async () => {
   const stage = new ImageFixture();
