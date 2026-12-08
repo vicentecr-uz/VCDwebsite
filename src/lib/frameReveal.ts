@@ -73,6 +73,7 @@ export const frameArrived = (img: HTMLImageElement) => arrived.has(img);
 export function holdFrame(img: HTMLImageElement, spinnerMarkup: string): void {
   const frame = img.parentElement;
   if (!frame || frameArrived(img) || img.hasAttribute('data-frame-pending')) return;
+  if (img.complete && img.naturalWidth > 0 && !frameRevealTuning().stall) return;
   const spinner = document.createElement('span');
   spinner.className = 'frame-loading page-loading-indicator';
   spinner.setAttribute('role', 'status');

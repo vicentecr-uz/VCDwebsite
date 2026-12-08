@@ -10,6 +10,7 @@ type Hooks = {
   reveal: (skipVeil?: boolean) => void;
   cancel: (skipVeil?: boolean) => void;
   beforeSwap: () => void;
+  holdFrames: () => void;
 };
 
 export function installPersistentNavigation(hooks: Hooks) {
@@ -150,7 +151,10 @@ export function installPersistentNavigation(hooks: Hooks) {
       else root.removeAttribute('data-header-navigation');
       swapFunctions.swapHeadElements(event.newDocument);
       swapPageContent(document, event.newDocument);
-      if (transition) setIntroFoldOffsets();
+      if (transition) {
+        setIntroFoldOffsets();
+        hooks.holdFrames();
+      }
       if (nextHeader) document.dispatchEvent(new CustomEvent('header:navigation-commit', { detail: { header: nextHeader, url: event.to } }));
       swapped = true;
     };

@@ -903,6 +903,10 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
         reveal: (skipVeil = false) => { if (skipVeil) revealWithoutVeil(); else { bindImagePreviewUpgrade(); void revealPage(); } },
         cancel: (skipVeil = false) => { clearHeaderNavigationState(); if (skipVeil) revealWithoutVeil(); else void revealPage(); },
         beforeSwap: resetImagePreviewUpgrade,
+        holdFrames: () => Array.from(document.querySelectorAll('img')).filter(isInViewport).forEach((img) => {
+          img.loading = 'eager';
+          holdFrame(img, frameSpinnerMarkup);
+        }),
       });
 
       const transitionLinks = new WeakSet<HTMLAnchorElement>();
