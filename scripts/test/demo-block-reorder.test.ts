@@ -1,4 +1,4 @@
-import { test, expect } from 'bun:test';
+import { test, expect, spyOn } from 'bun:test';
 import { Window } from 'happy-dom';
 import { createDemoBlockReorder } from '../../src/lib/demoBlockReorder';
 
@@ -129,17 +129,29 @@ test('re-lifts a block while its drop is settling', async () => {
     requestAnimationFrame: win.requestAnimationFrame.bind(win),
     cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
   });
+  let now = performance.now();
+  const clock = spyOn(performance, 'now').mockImplementation(() => now);
+  const running = new Set<{ end: number; finish: () => void }>();
+  const frame = () => new Promise<void>((resolve) => { win.requestAnimationFrame(() => resolve()); });
+  const advance = async (ms: number) => {
+    for (const end = now + ms; now < end;) {
+      now += 1;
+      for (const animation of running) if (animation.end <= now) animation.finish();
+      await frame();
+    }
+  };
   (win.HTMLElement.prototype as HTMLElement & { animate?: unknown }).animate = (_keyframes: Keyframe[], options: KeyframeAnimationOptions = {}) => {
     let resolveFinished!: () => void;
     const finished = new Promise<void>((resolve) => { resolveFinished = resolve; });
-    const timer = win.setTimeout(resolveFinished, Number(options.duration) || 0);
-    return {
-      finished,
-      cancel() {
-        win.clearTimeout(timer);
+    const animation = {
+      end: now + (Number(options.duration) || 0),
+      finish() {
+        running.delete(animation);
         resolveFinished();
       },
-    } as unknown as Animation;
+    };
+    running.add(animation);
+    return { finished, cancel: animation.finish } as unknown as Animation;
   };
   document.body.innerHTML = `<div>
     <div data-reorder-demo-list>
@@ -181,13 +193,13 @@ test('re-lifts a block while its drop is settling', async () => {
   expect(blocks[0].classList.contains('is-section-lifted-session')).toBe(true);
   expect(blocks[0].querySelector('.dev-section-lift-backdrop')?.classList.contains('is-visible')).toBe(true);
 
-  await new Promise<void>((resolve) => setTimeout(resolve, 650));
+  await advance(650);
   expect(blocks[0].classList.contains('is-section-lifted-session')).toBe(true);
   expect(settled).toBe(0);
   expect(blocks[0].querySelector<HTMLElement>('.dev-section-lift-backdrop')?.style.boxShadow).toBe('');
 
   handles[0].dispatchEvent(pointer('pointerup', 2));
-  await new Promise<void>((resolve) => setTimeout(resolve, 650));
+  await advance(650);
   expect(settled).toBeGreaterThanOrEqual(1);
   expect(blocks[0].classList.contains('is-section-lifted-session')).toBe(false);
   expect(blocks[0].querySelector('.dev-section-lift-backdrop')?.classList.contains('is-visible')).toBe(false);
@@ -201,12 +213,12 @@ test('re-lifts a block while its drop is settling', async () => {
   expect(blocks[1].classList.contains('is-section-lifted-session')).toBe(true);
   expect(blocks[1].querySelector('.dev-section-lift-backdrop')?.classList.contains('is-visible')).toBe(true);
 
-  await new Promise<void>((resolve) => setTimeout(resolve, 650));
+  await advance(650);
   expect(blocks[1].classList.contains('is-section-lifted-session')).toBe(true);
   expect(blocks[1].querySelector('.dev-section-lift-backdrop')?.classList.contains('is-visible')).toBe(true);
 
   handles[1].dispatchEvent(pointer('pointerup', 4));
-  await new Promise<void>((resolve) => setTimeout(resolve, 650));
+  await advance(650);
   root.querySelector<HTMLButtonElement>('[data-reorder-demo-reset]')?.click();
   expect(document.documentElement.classList.contains('is-section-reorder-holding')).toBe(false);
   expect(blocks.some((block) => block.classList.contains('is-section-lifted-session'))).toBe(false);
@@ -217,4 +229,5 @@ test('re-lifts a block while its drop is settling', async () => {
   handles[0].dispatchEvent(pointer('pointerdown', 6));
   reorder.destroy();
   expect(document.documentElement.classList.contains('is-section-reorder-holding')).toBe(false);
+  clock.mockRestore();
 });
