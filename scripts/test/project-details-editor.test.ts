@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { readFileSync } from 'node:fs';
 import { pageHistory } from '../../src/lib/devHistory';
 import { createPageScope } from '../../src/lib/pageLifecycle';
 import { initProjectDetailsEditor } from '../../src/scripts/projectDetailsEditor';
-import { stampInsertedBlock } from '../../src/scripts/devSectionMount';
-
-const source = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
+import { createSectionCommands, type EditableSpacingState, type EditableTextState, type SectionCommandEditor } from '../../src/scripts/devSectionCommands';
 
 type TextState = { element: HTMLElement; path: Array<string | number>; savedValue: string };
 type Harness = {
@@ -251,32 +248,44 @@ test('reordered pending rows use the moved section target and revert restores ba
   assert.equal(h.root.querySelector('dt')?.textContent, 'Role <x>');
 });
 
+function insertCommands(dom: Window, editor: Pick<SectionCommandEditor, 'buildInsertedSection' | 'registerTextStates' | 'bindTextState'>) {
+  active?.();
+  const names = ['window', 'document', 'HTMLElement', 'Node', 'CustomEvent'] as const;
+  const originals = names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+  const values = { window: dom, document: dom.document, HTMLElement: dom.HTMLElement, Node: dom.Node, CustomEvent: dom.CustomEvent };
+  for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: values[name] });
+  active = () => {
+    for (const [name, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete (globalThis as any)[name];
+    }
+    active = null;
+  };
+  const textStates: EditableTextState[] = [], spacingStates: EditableSpacingState[] = [], deletableSections: HTMLElement[] = [], events: any[] = [];
+  dom.addEventListener('vcd:dev-section-structure-changed', (event) => events.push((event as unknown as CustomEvent).detail));
+  const commands = createSectionCommands({
+    ...editor, textStates, spacingStates, deletableSections: () => deletableSections,
+    editorSignal: new AbortController().signal, pageHistory, isBusy: () => false, getSavedFormatRange: () => null, showStatus() {},
+    stageDetailsRows() {}, findInsertAnchor: () => null, findSectionRootByIndex: () => null, sectionIndexFromRoot: () => null,
+    syncPageTopSpacingControls() {}, syncSpacingCaretSuppression() {}, closeSectionMenus() {}, hideFormatBar() {},
+    captureFieldHistory() {}, updateActions() {},
+    mountSpacingControl: (element) => ({ element }) as EditableSpacingState, wireSectionAddMenu() {},
+    frame: (callback) => callback(),
+  });
+  return { commands, textStates, spacingStates, deletableSections, events };
+}
+
 test('client Divider insertion registers no text state, emits divider metadata and reverts cleanly', () => {
   const dom = new Window(); const document = dom.document;
   document.body.innerHTML = '<template data-divider-template><section class="project-block project-divider" data-dev-section-deletable="divider"><hr></section></template><section data-anchor data-dev-spacing-document="fixture" data-dev-spacing-path=\'["sections",2,"spacing"]\'></section>';
   const anchor = document.querySelector<HTMLElement>('[data-anchor]')!;
-  const inserts: any[] = [], textStates: any[] = [], spacingStates: any[] = [], deletableSections: any[] = [], events: any[] = [];
-  const start = source.indexOf('    const insertSectionAt =');
-  const end = source.indexOf('    splitBlockAtCaret =', start);
-  const revertStart = source.indexOf('    const revertPendingSectionInserts =');
-  const revertEnd = source.indexOf('    const revertPendingSectionDeletes =', revertStart);
-  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end) + source.slice(revertStart, revertEnd) + '\nreturn { insertSectionAt, revertPendingSectionInserts };');
-  const environment = {
-    document, HTMLElement: dom.HTMLElement, CustomEvent: dom.CustomEvent,
-    window: { dispatchEvent(event: CustomEvent) { events.push(event.detail); } },
-    spacingStates, textStates, deletableSections, pendingSectionInserts: inserts,
-    closeSectionMenus() {}, reindexDevPaths() {}, projectStackClassName: (spacing: string) => `project-stack--${spacing}`,
-    resolveProjectStackSpacing: (spacing: string) => ({ desktop: spacing, tablet: spacing, mobile: spacing }),
+  const { commands, textStates, spacingStates, deletableSections, events } = insertCommands(dom, {
     buildInsertedSection() { throw new Error('Divider must not become a text block'); },
-    mountSpacingControl: (element: HTMLElement) => ({ element }), wireSectionAddMenu() {},
     registerTextStates() { throw new Error('Divider must not register editable text'); },
     bindTextState() { throw new Error('Divider must not bind editable text'); },
-    isDevContentEditing: () => true, stampInsertedBlock, mountDeleteButton() {}, syncPageTopSpacingControls() {}, updateActions() {},
-    pageScope: { frame(callback: () => void) { callback(); } },
-    isRailSectionType: (type: string) => type.startsWith('project') && type !== 'projectDetails',
-  };
-  const commands = new Function('env', `with (env) { ${script} }`)(environment);
-  const built = commands.insertSectionAt(anchor, 'divider');
+  });
+  const inserts = commands.pendingSectionInserts;
+  const built = commands.insertSectionAt(anchor, 'divider')!;
   assert.equal(built.textElement, null);
   assert.equal(built.root.getAttribute('contenteditable'), null);
   assert.equal(built.root.tabIndex, -1);
@@ -303,25 +312,14 @@ test('client rail block insertion clones its template into the rail document and
   const dom = new Window(); const document = dom.document;
   document.body.innerHTML = '<template data-rail-block-template="projectDescription"><section class="project-block project-rail-block"><p class="project-rail__description" data-dev-text-document="case" data-dev-text-path=\'["description"]\' data-dev-text-kind="text">Hi</p></section></template><section data-anchor data-dev-spacing-document="case:rail" data-dev-spacing-path=\'["sections",1,"spacing"]\'></section>';
   const anchor = document.querySelector<HTMLElement>('[data-anchor]')!;
-  const inserts: any[] = [], textStates: any[] = [], registered: HTMLElement[] = [], events: any[] = [];
-  const start = source.indexOf('    const insertSectionAt =');
-  const end = source.indexOf('    splitBlockAtCaret =', start);
-  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end) + '\nreturn { insertSectionAt };');
-  const environment = {
-    document, HTMLElement: dom.HTMLElement, CustomEvent: dom.CustomEvent,
-    window: { dispatchEvent(event: CustomEvent) { events.push(event.detail); } },
-    spacingStates: [], textStates, deletableSections: [], pendingSectionInserts: inserts,
-    closeSectionMenus() {}, reindexDevPaths() {}, projectStackClassName: (spacing: string) => `project-stack--${spacing}`,
-    resolveProjectStackSpacing: (spacing: string) => ({ desktop: spacing, tablet: spacing, mobile: spacing }),
+  const registered: HTMLElement[] = [];
+  const { commands, textStates, events } = insertCommands(dom, {
     buildInsertedSection() { throw new Error('Rail blocks come from their template'); },
-    mountSpacingControl: (element: HTMLElement) => ({ element }), wireSectionAddMenu() {},
-    registerTextStates(root: HTMLElement) { registered.push(root); textStates.push({ element: root.querySelector('p') }); },
-    bindTextState() {}, isDevContentEditing: () => true, stampInsertedBlock, mountDeleteButton() {}, syncPageTopSpacingControls() {}, updateActions() {},
-    pageScope: { frame(callback: () => void) { callback(); } },
-    isRailSectionType: (type: string) => type === 'projectDescription',
-  };
-  const commands = new Function('env', `with (env) { ${script} }`)(environment);
-  const built = commands.insertSectionAt(anchor, 'projectDescription', { spacing: 'related' });
+    registerTextStates(root) { registered.push(root); textStates.push({ element: root.querySelector('p')! } as never); },
+    bindTextState() {},
+  });
+  const inserts = commands.pendingSectionInserts;
+  const built = commands.insertSectionAt(anchor, 'projectDescription', { spacing: 'related' })!;
   assert.equal(built.root.dataset.devSpacingDocument, 'case:rail');
   assert.deepEqual(JSON.parse(built.root.dataset.devSpacingPath), ['sections', 1, 'spacing']);
   assert.equal(built.root.dataset.devSectionDeletable, 'projectDescription');
