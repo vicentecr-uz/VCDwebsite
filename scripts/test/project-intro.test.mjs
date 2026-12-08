@@ -273,16 +273,29 @@ assert.ok(edgeStep(10) < edgeStep(250));
   assert.equal(zeroSteps.length, 0, 'maxScrollSpeed: 0 disables scrolling');
 }
 
-const viewportSource = readFileSync(new URL('../../src/lib/safeVh.ts', import.meta.url), 'utf8');
-const geometryStart = viewportSource.indexOf('    const pageViewport =');
-const geometryEnd = viewportSource.indexOf('    const outerAir =', geometryStart);
-const geometryScript = new Bun.Transpiler({ loader: 'ts' }).transformSync(viewportSource.slice(geometryStart, geometryEnd));
-const measureIntro = new Function('first', 'next', 'last', 'scrollTop', 'height', 'safeViewportHeight', 'introLayout', `${geometryScript}; return layout;`);
-const overlayViewport = { scrollTop: 150, getBoundingClientRect: () => ({ top: 20 }) };
-const overlayFirst = { closest: () => overlayViewport };
-const overlayNext = { getBoundingClientRect: () => ({ top: 170 }) };
-assert.equal(measureIntro(overlayFirst, overlayNext, null, 900, 100, 1000, introLayout).outerGapPx, 350);
-overlayViewport.scrollTop = 200;
-overlayNext.getBoundingClientRect = () => ({ top: 120 });
-assert.equal(measureIntro(overlayFirst, overlayNext, null, 900, 100, 1000, introLayout).outerGapPx, 350);
-assert.equal(measureIntro({ closest: () => null }, { getBoundingClientRect: () => ({ top: 200 }) }, null, 100, 100, 1000, introLayout).outerGapPx, 350);
+test('intro air measures the next block in document space, inside a scrolled page viewport or the window', async () => {
+  const { Window } = await import('happy-dom');
+  const { installDom } = await import('./lib/globals.ts');
+  const { setIntroFoldOffsets } = await import('../../src/lib/safeVh.ts');
+  const measure = ({ overlay, viewportScroll = 0, nextTop, scrollY = 0 }) => {
+    const win = new Window({ url: 'http://localhost/', width: 1200, height: 1000 });
+    const document = win.document;
+    const blocks = '<section class="project-block--intro" data-dev-intro-height-value="100">Intro</section><section id="next">Next</section>';
+    document.body.innerHTML = overlay ? `<div data-page-viewport>${blocks}</div>` : blocks;
+    const viewport = document.querySelector('[data-page-viewport]');
+    if (viewport) {
+      Object.defineProperty(viewport, 'scrollTop', { configurable: true, value: viewportScroll });
+      viewport.getBoundingClientRect = () => ({ top: 20 });
+    }
+    document.getElementById('next').getBoundingClientRect = () => ({ top: nextTop, bottom: nextTop + 100 });
+    Object.defineProperty(win, 'scrollY', { configurable: true, value: scrollY });
+    const restore = installDom(win);
+    try {
+      setIntroFoldOffsets(document);
+      return Number.parseFloat(document.querySelector('.project-intro-air--start').style.height);
+    } finally { restore(); }
+  };
+  assert.equal(measure({ overlay: true, viewportScroll: 150, nextTop: 170, scrollY: 900 }), 350);
+  assert.equal(measure({ overlay: true, viewportScroll: 200, nextTop: 120, scrollY: 900 }), 350);
+  assert.equal(measure({ overlay: false, nextTop: 200, scrollY: 100 }), 350);
+});

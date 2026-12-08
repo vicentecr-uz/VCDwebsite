@@ -136,7 +136,7 @@
   "scripts/test/reorder-lifecycle.test.ts": 29,
   "scripts/test/sabi-demo.test.ts": 16,
   "scripts/test/sabi-routing.test.ts": 1,
-  "scripts/test/safe-vh-lifecycle.test.ts": 2,
+  "scripts/test/safe-vh-lifecycle.test.ts": 1,
   "scripts/test/section-edit-mode.test.ts": 2,
   "scripts/test/section-history-integration.test.ts": 2,
   "scripts/test/section-nav-lifecycle.test.ts": 8,
