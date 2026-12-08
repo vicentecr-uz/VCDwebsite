@@ -320,7 +320,7 @@ function fixture(options: { samples?: ResourceSample[]; images?: ImageFixture[];
     Event: class { constructor(public type: string) {} }, innerHeight: 800, innerWidth: 1200,
     setTimeout, clearTimeout, requestAnimationFrame, cancelAnimationFrame,
     installPersistentNavigation(hooks: any) { persistentHooks = hooks; }, resetImagePreviewUpgrade() {},
-    frameArrival, frameArrived, frameRevealTuning, liftEarly, THUMB_BYTES_ESTIMATE, watchFrames: () => () => {}, markFrameReady() {},
+    frameArrival, frameArrived, frameRevealTuning, liftEarly, THUMB_BYTES_ESTIMATE, markFrameReady() {},
     navigationSamples: () => options.samples ?? [],
     holdFrame(img: ImageFixture) { if (!frameArrived(img as any)) held.push(img); },
     gsap: fakeGsap, bindSafeVh() {}, bindExternalLinks() {}, bindImagePreviewUpgrade() { bound++; },

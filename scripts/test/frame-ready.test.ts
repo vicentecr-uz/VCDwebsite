@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 
 const window = new Window({ url: 'http://localhost/' });
+const observers: Array<{ callback: (entries: unknown[]) => void; targets: Set<unknown> }> = [];
 Object.assign(globalThis, {
   window,
   document: window.document,
@@ -10,6 +11,16 @@ Object.assign(globalThis, {
   getComputedStyle: window.getComputedStyle.bind(window),
   Event: window.Event,
   HTMLImageElement: window.HTMLImageElement,
+  Element: window.Element,
+  MutationObserver: window.MutationObserver,
+  innerWidth: 1200,
+  innerHeight: 800,
+  IntersectionObserver: class {
+    constructor(public callback: (entries: unknown[]) => void) { observers.push(this); }
+    targets = new Set<unknown>();
+    observe(target: unknown) { this.targets.add(target); }
+    unobserve(target: unknown) { this.targets.delete(target); }
+  },
 });
 window.document.documentElement.dataset.frameFade = '500';
 const frameReadyPath = '../../src/scripts/frameReady.js';
@@ -70,3 +81,88 @@ test('an image that becomes ready under the opaque veil skips the fade', async (
   assert.equal(img.hasAttribute('data-frame-ready'), true);
   assert.equal(fades.length, 0);
 });
+
+const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} });
+const enter = (target: unknown, box = rect(0, 0, 224, 48)) => observers[0].callback([{ target, isIntersecting: true, boundingClientRect: box }]);
+const pending = (img: unknown) => Object.defineProperty(img as object, 'complete', { value: false, configurable: true });
+const hold = (img: unknown) => (window as any).vcdFrameReady.hold(img);
+
+test('an undecoded image that enters view later gets a skeleton as it enters', async () => {
+  window.document.body.innerHTML = '<div id="site-wrapper"><span class="slot" style="position: relative"><img src="/late.png"></span></div>';
+  const img = window.document.querySelector('img')!;
+  pending(img);
+  await flush();
+  const slot = img.parentElement!;
+  assert.ok(observers[0].targets.has(slot));
+  assert.equal(slot.querySelector('.frame-skeleton'), null);
+  enter(slot);
+  const skeleton = slot.querySelector('.frame-skeleton')!;
+  assert.ok(skeleton);
+  assert.ok(skeleton.hasAttribute('data-instant'));
+});
+
+test('ticker duplicates each get a skeleton when their slot slides into view, and flip when decoded', async () => {
+  window.document.body.innerHTML = '<div id="site-wrapper"><div class="ticker" style="overflow: hidden">'
+    + '<span class="slot" style="position: relative"><img src="/logo.png"></span>'
+    + '<span class="slot" style="position: relative"><img src="/logo.png"></span></div></div>';
+  const [original, duplicate] = [...window.document.querySelectorAll('img')];
+  pending(original);
+  pending(duplicate);
+  await flush();
+  enter(original.parentElement);
+  enter(duplicate.parentElement);
+  for (const img of [original, duplicate]) {
+    assert.ok(img.parentElement!.querySelector('.frame-skeleton'));
+    Object.defineProperty(img, 'complete', { value: true, configurable: true });
+    load(img);
+  }
+  await flush();
+  assert.ok(original.hasAttribute('data-frame-ready'));
+  assert.ok(duplicate.hasAttribute('data-frame-ready'));
+  assert.equal(window.document.querySelectorAll('.frame-skeleton:not([data-leaving])').length, 0);
+});
+
+test('the skeleton fills a positioned frame, so it follows the frame when it resizes', () => {
+  window.document.body.innerHTML = '<div id="site-wrapper"><div class="project-image-grid__frame" style="position: relative"><img src="/f.thumb.webp"></div></div>';
+  const img = window.document.querySelector('img')!;
+  pending(img);
+  hold(img);
+  const skeleton = window.document.querySelector('.frame-skeleton')! as unknown as HTMLElement;
+  assert.equal(skeleton.parentElement, img.parentElement);
+  assert.equal(skeleton.style.inset, '0');
+  assert.equal(skeleton.style.width, '');
+});
+
+test('the skeleton covers an unpositioned crop frame, not the transformed image inside it', () => {
+  window.document.body.innerHTML = '<div id="site-wrapper"><div class="project-crop-clip"><img src="/d.thumb.webp"></div></div>';
+  const img = window.document.querySelector('img')!;
+  pending(img);
+  (img.parentElement as any).getBoundingClientRect = () => rect(100, 50, 300, 200);
+  (img as any).getBoundingClientRect = () => rect(40, -20, 600, 400);
+  const create = window.document.createElement.bind(window.document);
+  window.document.createElement = ((name: string) => {
+    const element = create(name);
+    if (name === 'span') (element as any).getBoundingClientRect = () => rect(100, 50, 0, 0);
+    return element;
+  }) as any;
+  hold(img);
+  window.document.createElement = create as any;
+  const skeleton = window.document.querySelector('.frame-skeleton')! as unknown as HTMLElement;
+  assert.deepEqual([skeleton.style.left, skeleton.style.top, skeleton.style.width, skeleton.style.height], ['0px', '0px', '300px', '200px']);
+});
+
+test(`the skeleton takes the frame's own background colour when it has one`, () => {
+  window.document.body.innerHTML = '<div id="site-wrapper"><div class="project-image-grid__frame" style="position: relative; background-color: rgb(10, 20, 30)"><img src="/g.thumb.webp"></div></div>';
+  const img = window.document.querySelector('img')!;
+  pending(img);
+  hold(img);
+  const skeleton = window.document.querySelector('.frame-skeleton')! as unknown as HTMLElement;
+  assert.equal(skeleton.style.getPropertyValue('--frame-ground'), 'rgb(10, 20, 30)');
+});
+
+test('a frame that is already ready gets no skeleton', () => {
+  window.document.body.innerHTML = '<div id="site-wrapper"><div class="frame"><img src="/b.thumb.webp" data-frame-ready></div></div>';
+  hold(window.document.querySelector('img'));
+  assert.equal(window.document.querySelector('.frame-skeleton'), null);
+});
+
