@@ -1,7 +1,9 @@
-import { expect, test } from 'bun:test';
+import { expect, test, afterEach } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { reorderProjectStackSpacingSeams } from '../../src/lib/projectStack';
-import { createHistory } from '../../src/lib/devHistory';
+import { mountTextEditor, unmountTextEditors } from './lib/textEditor';
+
+afterEach(unmountTextEditors);
+import { createHistory, pageHistory } from '../../src/lib/devHistory';
 
 const source = readFileSync(new URL('../../src/scripts/sectionNavEditor.ts', import.meta.url), 'utf8');
 const start = source.indexOf('        (historyScope ?? pageHistory).push(');
@@ -53,45 +55,30 @@ for (const active of [true, false]) {
 }
 
 test('drag reorder undoes and redoes section order and responsive spacing in one step', async () => {
-  const editor = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
-  const start = editor.indexOf("    window.addEventListener('vcd:dev-section-reordered', ((event");
-  const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-    editor.slice(start, editor.indexOf("    window.addEventListener('vcd:dev-section-structure-changed'", start)),
-  );
-  const pageHistory = createHistory();
-  const before = [{}, {}, {}];
+  const values = [{ desktop: 'none', tablet: 'none', mobile: 'none' }, { desktop: 'section', tablet: 'group', mobile: 'related' }, { desktop: 'related', tablet: 'group', mobile: 'related' }];
+  const block = (index: number) => `<section id="s${index}" class="project-stack" data-dev-spacing-document="sabi" data-dev-spacing-path='["sections",${index},"spacing"]' data-dev-spacing-value="${values[index].desktop}" data-dev-spacing-values='${JSON.stringify(values[index])}'><p>Block ${index}</p></section>`;
+  const h = await mountTextEditor(`<main data-dev-project-drop-zone data-page-document="sabi">${[0, 1, 2].map(block).join('')}</main>`);
+  const zone = h.document.querySelector<HTMLElement>('[data-dev-project-drop-zone]')!;
+  const before = [0, 1, 2].map((index) => h.document.getElementById(`s${index}`)!);
   const after = [before[1], before[2], before[0]];
-  const spacingStates = before.map((element, index) => {
-    const currentValue = { desktop: ['none', 'section', 'related'][index], tablet: 'group', mobile: 'related' };
-    return { element, document: 'sabi', currentValue, visualSavedValue: { ...currentValue } };
-  });
-  const stateValues = () => spacingStates.map(({ currentValue, visualSavedValue }) => [currentValue, visualSavedValue]);
-  const initial = structuredClone(stateValues());
-  let order = after;
-  let listener: (event: CustomEvent) => void = () => {};
-  new Function('env', `with(env) { ${code} }`)({
-    window: { addEventListener: (_type: string, fn: typeof listener) => { listener = fn; }, dispatchEvent() {} },
-    editorSignal: new AbortController().signal,
-    pageHistory, spacingStates, spacingHistoryValues: new WeakMap(),
-    reorderProjectStackSpacingSeams,
-    captureFieldHistory() {}, cloneSpacing: structuredClone,
-    spacingEqual: (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b),
-    applySpacingClass() {}, syncSpacingControl() {}, syncPageTopSpacingControls() {},
-    syncIntroRunControls() {}, updateActions() {}, stickyStatus: 'Saved.',
-  });
-  listener(new CustomEvent('vcd:dev-section-reordered', { detail: {
+  const place = (order: HTMLElement[]) => order.forEach((element) => zone.append(element));
+  const classes = () => before.map((element) => element.className);
+  const initial = classes();
+  place(after);
+  h.win.dispatchEvent(new h.win.CustomEvent('vcd:dev-section-reordered', { detail: {
     document: 'sabi', before, after, moved: before[0], destinationSide: 'after',
-    restoreOrder: (direction: string) => { order = direction === 'before' ? before : after; },
+    restoreOrder: (direction: string) => place(direction === 'before' ? before : after),
   } }));
-  const reordered = structuredClone(stateValues());
+  const reordered = classes();
   expect(reordered).not.toEqual(initial);
   await pageHistory.undo();
-  expect(order).toBe(before);
-  expect(stateValues()).toEqual(initial);
-  expect(pageHistory.canUndo).toBe(false);
+  expect([...zone.children]).toEqual(before);
+  expect(classes()).toEqual(initial);
+  await pageHistory.undo();
+  expect(classes()).toEqual(initial);
   await pageHistory.redo();
-  expect(order).toBe(after);
-  expect(stateValues()).toEqual(reordered);
+  expect([...zone.children]).toEqual(after);
+  expect(classes()).toEqual(reordered);
 });
 
 test('pending section order identifies the dragged block and survives a structural refresh', () => {

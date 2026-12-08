@@ -9,7 +9,7 @@
   "src/components/DevProjectGridEditor.astro": 74,
   "src/components/DevSectionReorderEditor.astro": 57,
   "src/components/DevShortcutsHelp.astro": 1,
-  "src/components/DevTextEditor.astro": 143,
+  "src/components/DevTextEditor.astro": 18,
   "src/components/DevVariantPicker.astro": 5,
   "src/components/DevVideoPoster.astro": 14,
   "src/components/DevViewportPreview.astro": 3,

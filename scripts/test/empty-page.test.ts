@@ -1,89 +1,46 @@
-import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { getSectionRoots } from '../../src/scripts/devSectionPaths';
+import { afterEach, expect, test } from 'bun:test';
+import { Window } from 'happy-dom';
+import { syncEmptyZoneState } from '../../src/scripts/devEmptyPage';
+import { installDom } from './lib/globals';
 
-class FakeClassList {
-  private values = new Set<string>();
-  toggle(name: string, force?: boolean) {
-    const next = force === undefined ? !this.values.has(name) : force;
-    if (next) this.values.add(name);
-    else this.values.delete(name);
-    return next;
-  }
-  contains(name: string) { return this.values.has(name); }
-}
-
-type FakeNode = {
-  dataset: Record<string, string>;
-  parentElement: FakeZone | null;
-  classList: FakeClassList;
-  contains: (other: FakeNode) => boolean;
-};
-
-class FakeZone {
-  dataset: Record<string, string>;
-  classList = new FakeClassList();
-  nodes: FakeNode[] = [];
-  constructor(documentKey: string) {
-    this.dataset = { pageDocument: documentKey };
-  }
-  querySelectorAll() { return this.nodes; }
-}
-
-const node = (zone: FakeZone, path: string, writePath?: string, deletable = true): FakeNode => {
-  const value: FakeNode = {
-    dataset: {
-      devSpacingPath: path,
-      ...(writePath ? { devSpacingWritePath: writePath } : {}),
-      ...(deletable ? { devSectionDeletable: 'bodyText' } : {}),
-    },
-    parentElement: zone,
-    classList: new FakeClassList(),
-    contains: () => false,
-  };
-  zone.nodes.push(value);
-  return value;
-};
-
-const source = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
-const start = source.indexOf('    const syncEmptyZoneState = () => {');
-const end = source.indexOf('    let lastSpacingViewport', start);
-if (start < 0 || end < 0) throw new Error('Could not extract empty-page state helper');
-const helperSource = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end));
+let restore: (() => void) | undefined;
+afterEach(() => { restore?.(); restore = undefined; });
 
 test('empty state follows actual roots and targets only the trailing sentinel per zone', () => {
-  const filled = new FakeZone('home');
-  const text = node(filled, '["sections",0,"spacing"]');
-  node(filled, '["sections",1,"spacing"]', undefined, false);
-  const sentinel = node(filled, '["sections",2,"spacing"]', '["trailingSpacing"]', false);
-  const hidden = new FakeZone('home-index');
-  node(hidden, '["sections",0,"spacing"]', undefined, false);
-  const hiddenSentinel = node(hidden, '["sections",0,"spacing"]', '["trailingSpacing"]', false);
-  const states = [text, sentinel, hiddenSentinel].map((element) => ({
-    element,
-    control: { classList: new FakeClassList() },
-  }));
-  const document = { querySelectorAll: () => [filled, hidden] };
-  const syncEmptyZoneState = new Function('env', `with (env) { ${helperSource}; return syncEmptyZoneState; }`)({
-    document,
-    getSectionRoots,
-    spacingStates: states,
-  }) as () => void;
+  const win = new Window();
+  const document = win.document as unknown as Document;
+  restore = installDom(win);
+  document.body.innerHTML = `
+    <main data-dev-project-drop-zone data-page-document="home">
+      <section id="text" data-dev-spacing-document="home" data-dev-spacing-path='["sections",0,"spacing"]' data-dev-section-deletable="bodyText"></section>
+      <section id="fixed" data-dev-spacing-document="home" data-dev-spacing-path='["sections",1,"spacing"]'></section>
+      <div id="sentinel" data-dev-spacing-document="home" data-dev-spacing-path='["sections",2,"spacing"]' data-dev-spacing-write-path='["trailingSpacing"]'></div>
+    </main>
+    <div data-dev-project-drop-zone data-page-document="home-index">
+      <section data-dev-spacing-document="home-index" data-dev-spacing-path='["sections",0,"spacing"]'></section>
+      <div id="hidden-sentinel" data-dev-spacing-document="home-index" data-dev-spacing-path='["sections",0,"spacing"]' data-dev-spacing-write-path='["trailingSpacing"]'></div>
+    </div>`;
+  const filled = document.querySelector<HTMLElement>('[data-page-document="home"]')!;
+  const hidden = document.querySelector<HTMLElement>('[data-page-document="home-index"]')!;
+  const states = ['text', 'sentinel', 'hidden-sentinel'].map((id) => ({ element: document.getElementById(id)!, control: document.createElement('button') }));
+  const adds = () => states.filter((state) => state.control.classList.contains('is-dev-empty-add'));
 
-  syncEmptyZoneState();
+  syncEmptyZoneState(states);
   expect(filled.classList.contains('is-dev-empty-page')).toBe(false);
-  expect(states[1].control.classList.contains('is-dev-empty-add')).toBe(false);
   expect(hidden.classList.contains('is-dev-empty-page')).toBe(false);
-  expect(hiddenSentinel.classList.contains('is-dev-empty-add')).toBe(false);
+  expect(adds()).toEqual([]);
 
-  filled.nodes = [sentinel];
-  syncEmptyZoneState();
+  document.getElementById('text')!.remove();
+  document.getElementById('fixed')!.remove();
+  syncEmptyZoneState(states);
   expect(filled.classList.contains('is-dev-empty-page')).toBe(true);
-  expect(states[1].control.classList.contains('is-dev-empty-add')).toBe(true);
-  expect(states.filter((state) => state.control.classList.contains('is-dev-empty-add'))).toHaveLength(1);
+  expect(adds()).toEqual([states[1]]);
 
-  filled.nodes.push(node(filled, '["sections",0,"spacing"]'));
-  syncEmptyZoneState();
+  const restored = document.createElement('section');
+  restored.dataset.devSpacingDocument = 'home';
+  restored.dataset.devSpacingPath = '["sections",0,"spacing"]';
+  filled.prepend(restored);
+  syncEmptyZoneState(states);
   expect(filled.classList.contains('is-dev-empty-page')).toBe(false);
-  expect(states[1].control.classList.contains('is-dev-empty-add')).toBe(false);
+  expect(adds()).toEqual([]);
 });

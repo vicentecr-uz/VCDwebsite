@@ -25,6 +25,7 @@ Each record names files and symbols, never line numbers, so `rg` finds the code.
 | [0017](0017-mobile-home-split-layout.md) | Mobile home: one looping Flow carousel per section; a word-by-word entrance that gates the load cover and removes itself |
 | [0018](0018-on-page-image-crop-editor.md) | The crop editor previews until the first edit, cancels losslessly and keeps its on-page ghost out of the content |
 | [0019](0019-dev-panel-window.md) | Dev panels report visibility as intent, store position as viewport fractions and cap portrait height at the content |
+| [0020](0020-in-page-text-editor.md) | Gap toolbars reveal on intent; Save writes structure first; the bar tracks unsaved and unpublished work separately |
 
 ## Template
 
