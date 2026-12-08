@@ -1,6 +1,4 @@
 [
-  "scripts/test/award-block-size-panel.test.ts",
-  "scripts/test/award-editor.test.ts",
   "scripts/test/canvas-chrome.test.ts",
   "scripts/test/dev-authoring-lease.test.ts",
   "scripts/test/dev-branch-update-ui.test.ts",
@@ -21,8 +19,6 @@
   "scripts/test/header-menu-editor.test.ts",
   "scripts/test/header-navigation.test.ts",
   "scripts/test/header-title-transition.test.ts",
-  "scripts/test/image-description-mode.test.ts",
-  "scripts/test/image-drop-ownership.test.ts",
   "scripts/test/media-append-flush.test.ts",
   "scripts/test/page-transition.test.ts",
   "scripts/test/persistent-page.test.ts",
@@ -32,7 +28,5 @@
   "scripts/test/section-history-integration.test.ts",
   "scripts/test/site-annotation-editor.test.ts",
   "scripts/test/site-annotations.test.ts",
-  "scripts/test/site-transitions.test.ts",
-  "scripts/test/video-editor-panel.test.ts",
-  "scripts/test/video-replacement.test.ts"
+  "scripts/test/site-transitions.test.ts"
 ]
