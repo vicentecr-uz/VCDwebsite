@@ -172,7 +172,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
   import { projectImage } from '../../lib/images';
   import { homeStageRatioVars } from '../../lib/homeStageRatio.mjs';
   import { syncLightboxImage } from '../../lib/imageLightbox';
-  import { setImageVariantSetting, resetImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload, type ImageVariantSetting } from '../../lib/imageVariantInheritance';
+  import { createCropAuthorship, setImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload, type CropAuthorship, type ImageVariantSetting } from '../../lib/imageVariantInheritance';
   import 'color-dialog-box';
   import { normalizeImageBackground } from '../../lib/imageBackground.mjs';
   import { applyImageAppearance, IMAGE_APPEARANCE_DEFAULTS, readImageAppearance } from '../../lib/imageAppearance.mjs';
@@ -790,11 +790,6 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     let activeSlot: 'cover' | 'hover' = 'cover';
     let saved: CropState = { ...savedVariants[selectedViewport] };
     let draft: CropState = { ...draftVariants[selectedViewport] };
-    interface CropAuthorship {
-      cover: ImageVariants;
-      hover: ImageVariants;
-      constrained: Partial<ConstrainedByViewport>;
-    }
     const readAuthorship = (target: HTMLElement): CropAuthorship => {
       const read = (raw: string | undefined) => {
         try {
@@ -820,9 +815,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       }
       return { cover, hover, constrained };
     };
-    let authored = readAuthorship(editTarget);
-    let savedAuthored = structuredClone(authored);
-    const pendingSettings = new Set<ImageVariantSetting>();
+    const authorship = createCropAuthorship(readAuthorship(editTarget));
+    const { authored } = authorship;
     const syncAuthorship = (target: HTMLElement, value: CropAuthorship) => {
       target.dataset.devImageVariantsAuthored = JSON.stringify(value.cover);
       target.dataset.devHoverVariantsAuthored = JSON.stringify(value.hover);
@@ -841,43 +835,25 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       const coverDims = activeSlot === 'cover' && draftSrcWidth && draftSrcHeight
         ? { width: draftSrcWidth, height: draftSrcHeight }
         : dims.srcWidth && dims.srcHeight ? { width: dims.srcWidth, height: dims.srcHeight } : undefined;
-      draftCoverVariants = normalizeImageVariants(authored.cover, defaultAspectsFor(editTarget), coverDims);
+      draftCoverVariants = authorship.resolveCover(defaultAspectsFor(editTarget), coverDims);
       if (draftHoverVariants) {
         const hoverDims = readTargetDims(pageImageFor(editTarget, 'hover'));
-        draftHoverVariants = normalizeImageVariants(authored.hover, Object.fromEntries(
-          VIEWPORTS.map((viewport) => [viewport, draftCoverVariants[viewport].aspect]),
-        ) as Record<ImageViewport, string>, hoverDims.srcWidth && hoverDims.srcHeight
+        draftHoverVariants = authorship.resolveHover(draftCoverVariants, hoverDims.srcWidth && hoverDims.srcHeight
           ? { width: hoverDims.srcWidth, height: hoverDims.srcHeight } : undefined);
-        VIEWPORTS.forEach((viewport) => { draftHoverVariants![viewport].aspect = draftCoverVariants[viewport].aspect; });
       }
       draftVariants = activeSlot === 'hover' && draftHoverVariants ? draftHoverVariants : draftCoverVariants;
-      draftConstrained = resolveImageGridConstrained(authored.constrained);
+      draftConstrained = authorship.resolveConstrained();
       draft = { ...draftVariants[selectedViewport] };
     };
     const commitDraftSettings = () => {
-      if (!pendingSettings.size) return;
+      if (!authorship.hasPending) return;
       constrainDraft();
-      const slot = activeSlot === 'hover' ? 'hover' : 'cover';
-      for (const setting of pendingSettings) {
-        authored[slot] = setImageVariantSetting(authored[slot], selectedViewport, setting, draft);
-        if (setting === 'aspect' && isListingCover(editTarget)) {
-          const other = slot === 'hover' ? 'cover' : 'hover';
-          authored[other] = setImageVariantSetting(authored[other], selectedViewport, 'aspect', draft);
-        }
-      }
-      pendingSettings.clear();
+      authorship.commit(activeSlot === 'hover' ? 'hover' : 'cover', selectedViewport, draft, isListingCover(editTarget));
       resolveAuthoredDraft();
-    };
-    const widthSource = () => {
-      for (const viewport of VIEWPORTS.slice(0, VIEWPORTS.indexOf(selectedViewport) + 1).reverse()) {
-        if (authored.constrained[viewport] !== undefined) return viewport;
-      }
-      return undefined;
     };
     const syncInheritanceUi = () => {
       for (const setting of ['aspect', 'crop', 'width'] as const) {
-        const source = setting === 'width' ? widthSource()
-          : imageVariantSettingSource(authored[activeSlot], selectedViewport, setting);
+        const source = authorship.source(activeSlot, selectedViewport, setting);
         const local = source === selectedViewport;
         const text = tuner.querySelector<HTMLElement>(`[data-crop-setting-source="${setting}"]`);
         if (setting === 'aspect' && isStageTarget(editTarget)) {
@@ -1030,8 +1006,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       const vp = entry.selectedViewport;
       selectedViewport = vp;
       activeSlot = entry.activeSlot;
-      pendingSettings.clear();
-      authored = structuredClone(entry.authored);
+      authorship.restore(entry.authored);
       syncAuthorship(editTarget, authored);
       if (entry.stageRatio) {
         draftStageRatio = { ...entry.stageRatio };
@@ -1548,8 +1523,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
 
     const beginCropEdit = (setting: ImageVariantSetting | 'both' = 'crop') => {
       beginLiveEdits();
-      if (setting === 'both') { pendingSettings.add('aspect'); pendingSettings.add('crop'); }
-      else pendingSettings.add(setting);
+      authorship.mark(setting);
     };
 
     /**
@@ -1669,9 +1643,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         stagedSources.set(pendingIdFor(target, slot), { src, srcWidth: state.srcWidth, srcHeight: state.srcHeight });
       }
       if (target === editTarget) {
-        pendingSettings.clear();
-        authored = structuredClone(state.authored);
-        savedAuthored = structuredClone(authored);
+        authorship.restore(state.authored);
+        authorship.markSaved();
         savedCoverVariants = structuredClone(state.allCover);
         savedHoverVariants = state.allHover ? structuredClone(state.allHover) : null;
         draftCoverVariants = structuredClone(savedCoverVariants);
@@ -1790,7 +1763,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       const pendingId = pendingIdFor(target);
       if (!diskBaselines.has(pendingId)) {
         diskBaselines.set(pendingId, {
-          authored: structuredClone(savedAuthored),
+          authored: structuredClone(authorship.saved),
           variants: structuredClone(savedVariants),
           constrained: savedConstrained,
           maxVh: savedMaxVh,
@@ -1852,7 +1825,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       savedBackground = draftBackground;
       applyAppearanceLive(target, stagedAppearance);
       savedAppearance = stagedAppearance;
-      savedAuthored = structuredClone(authored);
+      authorship.markSaved();
       syncAuthorship(target, authored);
       savedSinceSelect = true;
       if (isGridTarget(target) && persistCrop) {
@@ -1966,8 +1939,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         return;
       }
 
-      pendingSettings.clear();
-      authored = structuredClone(savedAuthored);
+      authorship.restore(authorship.saved);
       syncAuthorship(target, authored);
       draftCoverVariants = structuredClone(savedCoverVariants);
       if (savedHoverVariants) {
@@ -2015,7 +1987,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
             {
               ...(isGridTarget(target) && !targetHadOwnVariants ? { clearOwn: true } : {}),
               ...(savedHoverVariants ? { hoverVariants: savedHoverVariants } : {}),
-              authored: savedAuthored,
+              authored: authorship.saved,
             },
           );
         } else if (liveApply || savedSinceSelect) {
@@ -2118,9 +2090,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       targetVariantsAttr = target.dataset.devImageVariants ?? null;
       targetAuthoredVariantsAttr = target.dataset.devImageVariantsAuthored ?? targetVariantsAttr;
       savedSinceSelect = false;
-      pendingSettings.clear();
-      authored = readAuthorship(target);
-      savedAuthored = structuredClone(authored);
+      authorship.restore(readAuthorship(target));
+      authorship.markSaved();
 
       selectedViewport = viewportForWidth();
       const pendingId = pendingIdFor(target);
@@ -3048,19 +3019,10 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     });
     const resetSetting = (setting: ImageVariantSetting | 'width') => {
       if (selectedViewport === 'desktop') return;
-      const source = setting === 'width' ? widthSource() : imageVariantSettingSource(authored[activeSlot], selectedViewport, setting);
-      if (source !== selectedViewport) return;
+      if (authorship.source(activeSlot, selectedViewport, setting) !== selectedViewport) return;
       pushUndo();
-      if (setting === 'width') {
-        delete authored.constrained[selectedViewport];
-      } else {
-        authored[activeSlot] = resetImageVariantSetting(authored[activeSlot], selectedViewport, setting);
-        if (setting === 'aspect' && isListingCover(editTarget)) {
-          const other = activeSlot === 'hover' ? 'cover' : 'hover';
-          authored[other] = resetImageVariantSetting(authored[other], selectedViewport, setting);
-        }
-        beginLiveEdits();
-      }
+      authorship.reset(activeSlot, selectedViewport, setting, isListingCover(editTarget));
+      if (setting !== 'width') beginLiveEdits();
       resolveAuthoredDraft();
       syncAuthorship(editTarget, authored);
       if (setting === 'width') applyFrameFlagsLive(editTarget, { constrained: draftConstrained, maxVh: draftMaxVh });
@@ -3226,8 +3188,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         return;
       }
       pushUndo();
-      authored.constrained[selectedViewport] = widthConstrainSelect.value === 'text' ? 'text' : Number(widthConstrainSelect.value) as ImageGridConstrainPercent;
-      draftConstrained = resolveImageGridConstrained(authored.constrained);
+      authorship.setWidth(selectedViewport, widthConstrainSelect.value === 'text' ? 'text' : Number(widthConstrainSelect.value) as ImageGridConstrainPercent);
+      draftConstrained = authorship.resolveConstrained();
       syncAuthorship(editTarget, authored);
       syncInheritanceUi();
       applyFrameFlagsLive(editTarget, {
@@ -3693,7 +3655,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       const pendingId = pendingIdFor(target);
       if (!diskBaselines.has(pendingId)) {
         diskBaselines.set(pendingId, {
-          authored: structuredClone(savedAuthored),
+          authored: structuredClone(authorship.saved),
           variants: structuredClone(savedVariants),
           constrained: savedConstrained,
           maxVh: savedMaxVh,
@@ -3709,7 +3671,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       const defaultVariants = gridDefaultVariantsFor(target);
 
       authored.cover = {};
-      savedAuthored = structuredClone(authored);
+      authorship.markSaved();
       applyVariantsToTarget(target, defaultVariants, { clearOwn: true, authored });
       savedVariants = structuredClone(defaultVariants);
       savedCoverVariants = structuredClone(defaultVariants);
@@ -3738,8 +3700,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
             applyVariantsToTarget(target, baseline.variants, { authored: baseline.authored });
             target.dataset.devHasOwnVariants = 'true';
             if (editTarget === target) {
-              authored = structuredClone(baseline.authored);
-              savedAuthored = structuredClone(authored);
+              authorship.restore(baseline.authored);
+              authorship.markSaved();
               savedVariants = structuredClone(baseline.variants);
               draftVariants = structuredClone(baseline.variants);
               saved = { ...baseline.variants[selectedViewport] };
@@ -3796,7 +3758,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
       if (editTarget) {
         const currentId = pendingIdFor(editTarget);
         if (!ids || ids.includes(currentId)) diskBaselines.set(currentId, {
-          authored: structuredClone(savedAuthored),
+          authored: structuredClone(authorship.saved),
           variants: structuredClone(savedVariants),
           constrained: savedConstrained,
           maxVh: savedMaxVh,
