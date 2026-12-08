@@ -1,261 +1,210 @@
-import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { createHistory } from '../../src/lib/devHistory';
-import * as captions from '../../src/lib/imageCaptions';
+import { afterEach, expect, test } from 'bun:test';
+import { Window } from 'happy-dom';
+import { installHistoryShortcuts } from '../../src/lib/devHistory';
+import { bindProjectImageCaptionTuners } from '../../src/scripts/projectImageCaptionTuner';
+import { installDom } from './lib/globals';
 
-const source = readFileSync(new URL('../../src/scripts/projectImageCaptionTuner.ts', import.meta.url), 'utf8')
-  .replace(/pageScope\.listen\((\w+),\s*/g, '$1.addEventListener(')
-  .replace('pageScope.add(registerHistoryScope(', 'registerHistoryScope(');
-const between = (start: string, end: string) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
-const functions = [
-  between('    const captureDraft =', '    registerHistoryScope('),
-  between('    const applyCaptionsToTarget =', "    window.addEventListener('vcd:dev-media-captions-mount'"),
-  between('    const renderFields =', '    const notifyCarouselCaptions ='),
-  between("    positionSelect.addEventListener('change'", "    revealSelect.addEventListener('change'"),
-  between("    textArea.addEventListener('input'", "    viewportButtons.forEach((button) => {"),
-  between("    document.addEventListener('input'", "    window.addEventListener('vcd:dev-edit-open'"),
-].join('\n');
-const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(functions);
+const cleanups: Array<() => void> = [];
+afterEach(() => { cleanups.splice(0).reverse().forEach((cleanup) => cleanup()); });
+
+const captionMarkup = (text: string) => text
+  ? `<span class="project-caption" data-project-image-caption>${['desktop', 'tablet', 'mobile'].map((bp) => `<span data-caption-bp="${bp}">${text}</span>`).join('')}</span>`
+  : '';
 
 function setup(surface: 'panel' | 'page', initial = 'before') {
-  class CaptionNode {
-    childNodes: Array<{ textContent: string }> = [];
-    dataset: { captionBp: string };
-    constructor(bp: string) { this.dataset = { captionBp: bp }; this.textContent = initial; }
-    get ownerDocument() { return env.document; }
-    get textContent() { return this.childNodes.map(node => node.textContent).join(''); }
-    set textContent(value: string) { this.childNodes = value ? [{ textContent: value }] : []; }
-    contains(node: unknown) { return node === this || this.childNodes.includes(node as any); }
-    matches() { return true; }
-    closest() { return host; }
-    focus() { env.document.activeElement = this; }
-  }
-  const nodes = Object.fromEntries(['desktop', 'tablet', 'mobile'].map(bp => [bp, new CaptionNode(bp)]));
-  const inputHandlers: Record<string, (event: any) => void> = {};
-  const documentHandlers: Record<string, (event: any) => void> = {};
-  const selection = {
-    anchorNode: null as any, focusNode: null as any, anchorOffset: 0, focusOffset: 0,
-    setBaseAndExtent(anchor: any, a: number, focus: any, f: number) {
-      this.anchorNode = anchor; this.anchorOffset = a; this.focusNode = focus; this.focusOffset = f;
-    },
-  };
-  let removed = false;
-  const host = {
-    dataset: {}, className: '', classList: { contains: () => false }, hasAttribute: () => false,
-    querySelector: (selector: string) => nodes[selector.match(/"(.*?)"/)![1]],
-    remove: () => { removed = true; },
-  };
-  const target = { dataset: {}, closest: () => null };
-  let areaValue = initial;
-  const textArea = {
-    get ownerDocument() { return env.document; },
-    get value() { return areaValue; },
-    set value(value: string) { areaValue = value; this.selectionStart = this.selectionEnd = value.length; },
-    selectionStart: 0, selectionEnd: 0, selectionDirection: 'none',
-    setSelectionRange(start: number, end: number, direction = 'none') { this.selectionStart = start; this.selectionEnd = end; this.selectionDirection = direction; },
-    focus() { env.document.activeElement = this; },
-    addEventListener(event: string, handler: (event: any) => void) { inputHandlers[event] = handler; },
-  };
-  const positionHandlers: Record<string, () => void> = {};
-  const history = createHistory();
-  const env = {
-    ...captions,
-    draftCaptions: { desktop: initial, tablet: initial, mobile: initial },
-    draftStyle: 'white', draftOverlayPosition: 'bottom-left', draftBelowAlign: 'left',
-    draftReveals: { desktop: 'always', tablet: 'always', mobile: 'always' },
-    selectedViewport: 'desktop', captionSession: true, lastDraft: null,
-    pendingSelection: null, lastTextSelection: null,
-    syncingUi: false, editTarget: target, localHistory: history,
-    activePosition: (style: string) => style === 'below' ? env.draftBelowAlign : env.draftOverlayPosition,
-    resolveDraftsFromRaw: (position: string) => ({ overlay: captions.resolveImageCaptionPosition(position, 'white'), below: captions.resolveImageCaptionPosition(position, 'below') }),
-    HTMLElement: CaptionNode, NodeFilter: { SHOW_TEXT: 4 },
-    window: { getSelection: () => selection },
-    document: {
-      activeElement: (surface === 'panel' ? textArea : nodes.desktop) as any,
-      addEventListener: (event: string, handler: (event: any) => void) => { documentHandlers[event] = handler; },
-      createRange: () => {
-        let root: CaptionNode, endpoint: any, offset = 0;
-        return {
-          selectNodeContents(node: CaptionNode) { root = node; },
-          setEnd(node: any, value: number) { endpoint = node; offset = value; },
-          toString() {
-            const prefix = endpoint === root ? root.childNodes.slice(0, offset) : root.childNodes.slice(0, root.childNodes.indexOf(endpoint));
-            return prefix.map(node => node.textContent).join('') + (endpoint === root ? '' : endpoint.textContent.slice(0, offset));
-          },
-        };
-      },
-      createTreeWalker: (node: CaptionNode) => {
-        let index = 0;
-        return { nextNode: () => node.childNodes[index++] ?? null };
-      },
-    },
-    resolveCaptionEditTarget: () => target,
-    matchImageCaptionViewport: () => 'desktop',
-    textArea, styleButtons: [], revealSelect: { value: 'always' },
-    positionSelect: { value: 'bottom-left', addEventListener: (event: string, fn: () => void) => { positionHandlers[event] = fn; } },
-    tuner: { querySelectorAll: () => [] }, status: { textContent: '' },
-    rebuildPositionOptions: () => {}, renderViewportButtons: () => {},
-    IMAGE_VIEWPORTS: ['desktop', 'tablet', 'mobile'],
-    ensureCaptionHost: () => host, findCaptionHost: () => host,
-    syncCaptionChromeButton: () => {}, refreshProjectCropCovers: () => {},
-  };
-  const api = new Function('env', `with (env) { ${script}; lastDraft = captureDraft(); return { setDraftText, renderFields, captureDraft, applyCaptionsToTarget, capturePanelSelection, capturePageSelection }; }`)(env);
-  const type = (text: string) => {
-    if (surface === 'panel') textArea.value = text;
-    else nodes.desktop.textContent = text;
-    api.setDraftText(text, 'desktop');
-  };
+  const win = new Window({ url: 'http://localhost/', width: 1280, height: 800 });
+  const dom = win as unknown as typeof globalThis;
+  const document = win.document as unknown as Document;
+  document.documentElement.classList.add('is-dev-mode');
+  document.body.innerHTML = `
+    <div data-dev-panel-key="caption"><div data-project-image-caption-tuner>
+      <button data-caption-viewport="desktop"></button><button data-caption-viewport="tablet"></button><button data-caption-viewport="mobile"></button>
+      <textarea data-caption-text></textarea>
+      <button data-caption-style="white"></button><button data-caption-style="below"></button>
+      <select data-caption-position><option value="bottom-left">bottom-left</option><option value="top-right">top-right</option></select>
+      <select data-caption-reveal><option value="always">always</option></select>
+      <button data-caption-cancel></button><button data-caption-clear></button><button data-caption-revert></button><button data-caption-save></button>
+      <p data-caption-status></p>
+    </div></div>
+    <figure data-dev-image-target data-dev-document="d" data-dev-image-path='["sections",0]'><img src="/a.jpg">${captionMarkup(initial)}${initial ? '<button class="dev-caption-edit-trigger" data-caption-action="edit"></button>' : '<button class="dev-caption-add-trigger" data-caption-action="add"></button>'}</figure>`;
+  const restore = installDom(win, { NodeFilter: win.NodeFilter, HTMLTextAreaElement: win.HTMLTextAreaElement, HTMLSelectElement: win.HTMLSelectElement, HTMLButtonElement: win.HTMLButtonElement, Text: win.Text, Range: win.Range });
+  const shortcuts = new AbortController();
+  installHistoryShortcuts(shortcuts.signal);
+  const unbind = bindProjectImageCaptionTuners();
+  cleanups.push(() => { unbind(); shortcuts.abort(); restore(); win.happyDOM.abort(); });
+
+  const panel = document.querySelector<HTMLElement>('[data-dev-panel-key="caption"]')!;
+  const textArea = document.querySelector<HTMLTextAreaElement>('[data-caption-text]')!;
+  const target = document.querySelector<HTMLElement>('[data-dev-image-target]')!;
+  const trigger = target.querySelector<HTMLElement>('[data-caption-action]')!;
+  window.dispatchEvent(new dom.CustomEvent('vcd:dev-edit-open', { detail: { panel, trigger } }));
+  const pageNode = () => target.querySelector<HTMLElement>('[data-caption-bp="desktop"]')!;
+
   const select = (anchor: number, focus = anchor, editor = surface) => {
     if (editor === 'panel') {
       textArea.focus();
       textArea.setSelectionRange(Math.min(anchor, focus), Math.max(anchor, focus), anchor > focus ? 'backward' : anchor === focus ? 'none' : 'forward');
     } else {
-      nodes.desktop.focus();
-      const node = nodes.desktop.childNodes[0] ?? nodes.desktop;
-      selection.setBaseAndExtent(node, anchor, node, focus);
+      const node = pageNode();
+      node.focus();
+      const text = node.firstChild ?? node;
+      document.getSelection()!.setBaseAndExtent(text, anchor, text, focus);
     }
   };
-  const edit = (text: string, after: number, editor = surface) => {
-    const element = editor === 'panel' ? textArea : nodes.desktop;
-    const handlers = editor === 'panel' ? inputHandlers : documentHandlers;
-    handlers.beforeinput({ target: element, inputType: 'insertText' });
+  const edit = (text: string, after = text.length, editor = surface) => {
+    const element = editor === 'panel' ? textArea : pageNode();
+    element.dispatchEvent(new dom.InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText' }));
     if (editor === 'panel') textArea.value = text;
-    else nodes.desktop.textContent = text;
+    else element.textContent = text;
     select(after, after, editor);
-    handlers.input({ target: element });
+    element.dispatchEvent(new dom.InputEvent('input', { bubbles: true, inputType: 'insertText' }));
   };
-  const caret = (editor = surface) => editor === 'panel'
-    ? api.capturePanelSelection('desktop') : api.capturePageSelection(nodes.desktop, 'desktop');
-  return { env, api, history, nodes, type, positionHandlers, select, edit, caret, removed: () => removed };
+  const shortcut = async (redo: boolean) => {
+    const focused = document.activeElement ?? document.body;
+    focused.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: redo, bubbles: true, cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  const caret = (editor = surface) => {
+    if (editor === 'panel') return { anchor: textArea.selectionStart, focus: textArea.selectionEnd, direction: textArea.selectionDirection };
+    const selection = document.getSelection()!;
+    return { anchor: selection.anchorOffset, focus: selection.focusOffset };
+  };
+  return { win, dom, document, panel, textArea, target, pageNode, select, edit, caret, undo: () => shortcut(false), redo: () => shortcut(true) };
 }
 
 for (const surface of ['panel', 'page'] as const) {
   test(`${surface} caption typing records, coalesces and restores both views`, async () => {
-    const { history, nodes, env, type } = setup(surface);
-    type('one'); type('two');
-    expect(history.canUndo).toBe(true);
-    await history.undo();
-    expect(nodes.desktop.textContent).toBe('before');
-    expect(env.textArea.value).toBe('before');
-    expect(history.canUndo).toBe(false);
-    await history.undo();
-    expect(nodes.desktop.textContent).toBe('before');
-    await history.redo();
-    expect(nodes.desktop.textContent).toBe('two');
-    expect(env.textArea.value).toBe('two');
+    const h = setup(surface);
+    h.select(6);
+    h.edit('one');
+    h.edit('two');
+    await h.undo();
+    expect(h.pageNode().textContent).toBe('before');
+    expect(h.textArea.value).toBe('before');
+    await h.undo();
+    expect(h.pageNode().textContent).toBe('before');
+    await h.redo();
+    expect(h.pageNode().textContent).toBe('two');
+    expect(h.textArea.value).toBe('two');
   });
 }
 
 test('undo to an empty on-page caption retains its editable host', async () => {
-  const { history, nodes, type, removed } = setup('page', '');
-  type('new caption');
-  await history.undo();
-  expect(nodes.desktop.textContent).toBe('');
-  expect(removed()).toBe(false);
+  const h = setup('page', '');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const host = h.target.querySelector('[data-project-image-caption]');
+  expect(host).not.toBeNull();
+  h.select(0);
+  h.edit('new caption');
+  await h.undo();
+  expect(h.pageNode().textContent).toBe('');
+  expect(h.target.querySelector('[data-project-image-caption]')).toBe(host);
 });
 
 test('ordinary live caption painting preserves the active typing node', () => {
-  const { api, env, nodes } = setup('page');
-  nodes.desktop.textContent = 'caret text';
-  const state = api.captureDraft();
-  api.applyCaptionsToTarget(env.editTarget, state.captions, state.captionStyle, state.captionPosition, state.captionReveals);
-  expect(nodes.desktop.textContent).toBe('caret text');
+  const h = setup('page');
+  h.select(6);
+  h.pageNode().textContent = 'caret text';
+  const position = h.document.querySelector<HTMLSelectElement>('[data-caption-position]')!;
+  position.value = 'top-right';
+  position.dispatchEvent(new h.dom.Event('change', { bubbles: true }));
+  expect(h.target.querySelector<HTMLElement>('[data-project-image-caption]')!.dataset.captionPosition).toBe('top-right');
+  expect(h.pageNode().textContent).toBe('caret text');
 });
 
 test('closing the caption editor exits the session before restoring saved text', () => {
-  const start = source.indexOf("window.addEventListener('vcd:dev-edit-close'");
-  const end = source.indexOf('    const saveDraft =', start);
-  const closeScript = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end));
-  let listener: ((event: any) => void) | undefined;
-  let restoredWhileSession: boolean | undefined;
-  const env = {
-    captionSession: true,
-    revertToSaved: () => { restoredWhileSession = env.captionSession; },
-    window: { addEventListener: (_event: string, handler: (event: any) => void) => { listener = handler; } },
-  };
-  new Function('env', `with (env) { ${closeScript}; }`)(env);
-  const captionPanel = { dataset: { devPanelKey: 'caption' } };
-  listener?.({ detail: { panel: captionPanel } });
-  expect(env.captionSession).toBe(false);
-  expect(restoredWhileSession).toBe(false);
+  const h = setup('panel', '');
+  h.select(0);
+  h.edit('draft');
+  expect(h.target.querySelector('[data-project-image-caption]')).not.toBeNull();
+  h.win.dispatchEvent(new h.dom.CustomEvent('vcd:dev-edit-close', { detail: { panel: h.panel } }));
+  expect(h.target.querySelector('[data-project-image-caption]')).toBeNull();
 
-  env.captionSession = true;
-  restoredWhileSession = undefined;
-  listener?.({ detail: { panel: { dataset: { devPanelKey: 'grid' } } } });
-  expect(env.captionSession).toBe(true);
-  expect(restoredWhileSession).toBeUndefined();
+  const other = setup('panel');
+  other.select(6);
+  other.edit('kept');
+  other.win.dispatchEvent(new other.win.CustomEvent('vcd:dev-edit-close', { detail: { panel: { dataset: { devPanelKey: 'grid' } } } }));
+  expect(other.pageNode().textContent).toBe('kept');
 });
 
 test('position control records separately from text, while rendering adds no history', async () => {
-  const { env, api, history, type, positionHandlers } = setup('panel');
-  env.positionSelect.value = 'top-right';
-  positionHandlers.change();
-  type('updated');
-  await history.undo();
-  expect(env.draftCaptions.desktop).toBe('before');
-  expect(env.draftOverlayPosition).toBe('top-right');
-  await history.undo();
-  expect(env.draftOverlayPosition).toBe('bottom-left');
-  env.draftCaptions.desktop = 'render only';
-  api.renderFields();
-  await Promise.resolve();
-  expect(history.canUndo).toBe(false);
+  const h = setup('panel');
+  const position = h.document.querySelector<HTMLSelectElement>('[data-caption-position]')!;
+  position.value = 'top-right';
+  position.dispatchEvent(new h.dom.Event('change', { bubbles: true }));
+  h.select(6);
+  h.edit('updated');
+  await h.undo();
+  expect(h.textArea.value).toBe('before');
+  expect(position.value).toBe('top-right');
+  await h.undo();
+  expect(position.value).toBe('bottom-left');
+  h.document.querySelector<HTMLButtonElement>('[data-caption-viewport="tablet"]')!.click();
+  h.document.querySelector<HTMLButtonElement>('[data-caption-viewport="desktop"]')!.click();
+  h.textArea.focus();
+  await h.redo();
+  expect(position.value).toBe('top-right');
 });
-
 
 for (const surface of ['panel', 'page'] as const) {
   test(`${surface} undo restores the pre-edit caret and redo restores the post-edit caret`, async () => {
-    const { select, edit, caret, history } = setup(surface, 'abcdef');
-    select(3);
-    edit('abcXdef', 4);
-    edit('abcXYdef', 5);
-    await history.undo();
-    expect(caret()).toMatchObject({ anchor: 3, focus: 3 });
-    expect(history.canUndo).toBe(false);
-    await history.redo();
-    expect(caret()).toMatchObject({ anchor: 5, focus: 5 });
+    const h = setup(surface, 'abcdef');
+    h.select(3);
+    h.edit('abcXdef', 4);
+    h.edit('abcXYdef', 5);
+    await h.undo();
+    expect(h.caret()).toMatchObject({ anchor: 3, focus: 3 });
+    expect(h.pageNode().textContent).toBe('abcdef');
+    await h.undo();
+    expect(h.pageNode().textContent).toBe('abcdef');
+    await h.redo();
+    expect(h.caret()).toMatchObject({ anchor: 5, focus: 5 });
   });
 
   test(`${surface} undo restores a backwards replacement range`, async () => {
-    const { select, edit, caret, history } = setup(surface, 'abcdef');
-    select(5, 2);
-    edit('abXf', 3);
-    await history.undo();
-    expect(caret()).toMatchObject(surface === 'panel'
+    const h = setup(surface, 'abcdef');
+    h.select(5, 2);
+    h.edit('abXf', 3);
+    await h.undo();
+    expect(h.caret()).toMatchObject(surface === 'panel'
       ? { anchor: 2, focus: 5, direction: 'backward' } : { anchor: 5, focus: 2 });
-    await history.redo();
-    expect(caret()).toMatchObject({ anchor: 3, focus: 3 });
+    await h.redo();
+    expect(h.caret()).toMatchObject({ anchor: 3, focus: 3 });
   });
 
   test(`${surface} moving the caret starts a separate undo step`, async () => {
-    const { select, edit, caret, history, nodes } = setup(surface, 'abcdef');
-    select(3); edit('abcXdef', 4);
-    select(1); edit('aYbcXdef', 2);
-    await history.undo();
-    expect(nodes.desktop.textContent).toBe('abcXdef');
-    expect(caret()).toMatchObject({ anchor: 1, focus: 1 });
-    await history.undo();
-    expect(nodes.desktop.textContent).toBe('abcdef');
-    expect(caret()).toMatchObject({ anchor: 3, focus: 3 });
+    const h = setup(surface, 'abcdef');
+    h.select(3); h.edit('abcXdef', 4);
+    h.select(1); h.edit('aYbcXdef', 2);
+    await h.undo();
+    expect(h.pageNode().textContent).toBe('abcXdef');
+    expect(h.caret()).toMatchObject({ anchor: 1, focus: 1 });
+    await h.undo();
+    expect(h.pageNode().textContent).toBe('abcdef');
+    expect(h.caret()).toMatchObject({ anchor: 3, focus: 3 });
   });
 }
 
 test('switching between caption surfaces separates undo steps and restores focus', async () => {
-  const { select, edit, caret, history, env, nodes } = setup('panel', 'abcdef');
-  select(3); edit('abcXdef', 4);
-  select(4, 4, 'page'); edit('abcXYdef', 5, 'page');
-  await history.undo();
-  expect(env.document.activeElement).toBe(nodes.desktop);
-  expect(caret('page')).toMatchObject({ anchor: 4, focus: 4 });
-  await history.undo();
-  expect(env.document.activeElement).toBe(env.textArea);
-  expect(caret('panel')).toMatchObject({ anchor: 3, focus: 3 });
+  const h = setup('panel', 'abcdef');
+  h.select(3); h.edit('abcXdef', 4);
+  h.select(4, 4, 'page'); h.edit('abcXYdef', 5, 'page');
+  await h.undo();
+  expect(h.document.activeElement).toBe(h.pageNode());
+  expect(h.caret('page')).toMatchObject({ anchor: 4, focus: 4 });
+  await h.undo();
+  expect(h.document.activeElement).toBe(h.textArea);
+  expect(h.caret('panel')).toMatchObject({ anchor: 3, focus: 3 });
 });
 
 test('undoing the first character restores the empty caption caret', async () => {
-  const { select, edit, caret, history, removed } = setup('page', '');
-  select(0); edit('X', 1);
-  await history.undo();
-  expect(caret()).toMatchObject({ anchor: 0, focus: 0 });
-  expect(removed()).toBe(false);
+  const h = setup('page', '');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const host = h.target.querySelector('[data-project-image-caption]');
+  h.select(0);
+  h.edit('X', 1);
+  await h.undo();
+  expect(h.pageNode().textContent).toBe('');
+  expect(h.caret()).toMatchObject({ anchor: 0, focus: 0 });
+  expect(h.target.querySelector('[data-project-image-caption]')).toBe(host);
 });
