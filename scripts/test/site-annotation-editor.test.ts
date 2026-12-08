@@ -1,12 +1,11 @@
-import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { afterEach, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { createElement as reactElement } from 'react';
+import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Draw, PEN_BY_ID } from 'drawesome';
-import { siteAnnotationSvg, siteAnnotationHasFreeInk } from '../../src/lib/siteAnnotationSvg';
+import * as Drawesome from 'drawesome';
+import { siteAnnotationSvg } from '../../src/lib/siteAnnotationSvg';
 import { validateSiteAnnotations, type SiteAnnotation } from '../../src/lib/siteAnnotations';
-import { nextSiteDrawMode, sendSiteDrawEvent } from '../../src/lib/siteDrawMode';
+import { nextSiteDrawMode } from '../../src/lib/siteDrawMode';
 import { stampInsertedBlock } from '../../src/scripts/devSectionMount';
 import { createSectionCommands } from '../../src/scripts/devSectionCommands';
 import { createHistory } from '../../src/lib/devHistory';
@@ -19,13 +18,22 @@ const fixture: SiteAnnotation = {
   strokes: [{ id: 0, pen: 'pen', size: 4, opacity: 1, color: '#000000', points: [[10, 10, 0.5], [90, 10, 0.5]] }],
   mobile: 'show',
 };
-const editorSource = readFileSync(new URL('../../src/lib/siteAnnotationEditor.ts', import.meta.url), 'utf8');
-const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(editorSource
-  .replace(/^import .*;\n/gm, '')
-  .replace(/^if \(import\.meta\.hot\).*$/gm, '')
-  + '\nreturn { state, annotationsFor, pushPending, startDrawing, createLauncher, launcherPoint, nearestLauncherPosition, positionDrawingMenu, getLauncherPosition: () => launcherPosition };');
+let page = 0;
+let env: Record<string, any> = {};
+const restores: Array<() => void> = [];
+afterEach(() => { restores.splice(0).reverse().forEach((restore) => restore()); });
+const delegate = (name: string) => (...args: unknown[]) => env[name](...args);
+const reactElement = React.createElement;
+const { Draw } = Drawesome;
+mock.module('react', () => ({ ...React, createElement: delegate('createElement'), createRef: delegate('createRef') }));
+mock.module('react-dom/client', () => ({ createRoot: delegate('createRoot') }));
+mock.module('drawesome/styles.css', () => ({}));
+mock.module('../../src/scripts/siteAnnotationPosition', () => Object.fromEntries(
+  ['annotationRect', 'annotationBaseRect', 'annotationVisibleRect', 'rangeForOffsets', 'textPartRect', 'positionSiteAnnotations'].map((name) => [name, delegate(name)]),
+));
+mock.module('../../src/lib/siteAnnotationTextParts', () => ({ captureTextParts: delegate('captureTextParts'), editableTextStrokes: delegate('editableTextStrokes') }));
 
-const harness = (annotations: SiteAnnotation[] = [], storedPreferences?: unknown) => {
+const harness = async (annotations: SiteAnnotation[] = [], storedPreferences?: unknown) => {
   const window = new Window();
   if (storedPreferences) window.localStorage.setItem('vcd:drawesome-preferences:v1', JSON.stringify(storedPreferences));
   const document = window.document;
@@ -50,11 +58,8 @@ const harness = (annotations: SiteAnnotation[] = [], storedPreferences?: unknown
   let redoCount = 0;
   window.addEventListener('vcd:dev-pending-upsert', (event: any) => pending.set(event.detail.id, event.detail));
   window.addEventListener('vcd:dev-pending-remove', (event: any) => pending.delete(event.detail.id));
-  const env = {
-    window, document, Element: window.Element, DOMRect: window.DOMRect,
+  env = {
     crypto: window.crypto,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    AbortController: window.AbortController, CustomEvent: window.CustomEvent, Event: window.Event,
     createElement: (_: unknown, props: unknown) => props,
     createRef: () => ({ current: {
       getSize: () => ({ w: 1000, h: 800 }),
@@ -62,8 +67,7 @@ const harness = (annotations: SiteAnnotation[] = [], storedPreferences?: unknown
       redo: () => { redoCount += 1; },
     } }),
     createRoot: () => ({ render: (props: unknown) => { drawProps = props; }, unmount() {} }),
-    sendSiteDrawEvent: (event: Parameters<typeof sendSiteDrawEvent>[0]) => sendSiteDrawEvent(event, document.documentElement),
-    Draw: {}, PEN_BY_ID, siteAnnotationSvg, siteAnnotationHasFreeInk, positionSiteAnnotations() {},
+    positionSiteAnnotations() {},
     rangeForOffsets: (block: HTMLElement, start: number, end: number) => {
       const walker = document.createTreeWalker(block, 4);
       const nodes: Text[] = [];
@@ -91,7 +95,22 @@ const harness = (annotations: SiteAnnotation[] = [], storedPreferences?: unknown
     annotationBaseRect: (section: HTMLElement, annotation: SiteAnnotation) => annotation.anchor
       ? new window.DOMRect(120, 50, 200, 40) : section.getBoundingClientRect(),
   };
-  const api = new Function('env', `with (env) { ${script} }`)(env);
+  const values: Record<string, unknown> = {
+    window, document, Element: window.Element, HTMLElement: window.HTMLElement, HTMLImageElement: window.HTMLImageElement, HTMLButtonElement: window.HTMLButtonElement, Node: window.Node, Text: window.Text,
+    DOMRect: window.DOMRect, getComputedStyle: window.getComputedStyle.bind(window),
+    AbortController: window.AbortController, CustomEvent: window.CustomEvent, Event: window.Event,
+    requestAnimationFrame: window.requestAnimationFrame.bind(window), cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  };
+  const originals = Object.keys(values).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+  const originalCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  Object.entries(values).forEach(([name, value]) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value }));
+  Object.defineProperty(globalThis, 'crypto', { configurable: true, get: () => env.crypto });
+  restores.push(() => {
+    originals.forEach(([name, original]) => original ? Object.defineProperty(globalThis, name, original) : Reflect.deleteProperty(globalThis, name));
+    if (originalCrypto) Object.defineProperty(globalThis, 'crypto', originalCrypto);
+  });
+  const editor = await import(`../../src/lib/siteAnnotationEditor.ts?page=${++page}`);
+  const api = { ...editor, getLauncherPosition: editor.getLauncherPosition };
   const target = { section, documentKey: 'page', sectionId: 'block' };
   return {
     ...api, window, document, section, pending, target, env,
@@ -103,8 +122,8 @@ const harness = (annotations: SiteAnnotation[] = [], storedPreferences?: unknown
   };
 };
 
-test('delete and undo restore the unsaved drawing and its save payload', () => {
-  const h = harness();
+test('delete and undo restore the unsaved drawing and its save payload', async () => {
+  const h = await harness();
   h.annotationsFor(h.target).current = [structuredClone(fixture)];
   h.pushPending(h.target);
   h.section.remove();
@@ -116,8 +135,8 @@ test('delete and undo restore the unsaved drawing and its save payload', () => {
   expect([...h.pending.values()][0].prepare().annotations).toEqual([fixture]);
 });
 
-test('conversion rebinds pending edits and revert to the replacement root', () => {
-  const h = harness();
+test('conversion rebinds pending edits and revert to the replacement root', async () => {
+  const h = await harness();
   h.annotationsFor(h.target).current = [structuredClone(fixture)];
   h.pushPending(h.target);
   const replacement = h.document.createElement('div');
@@ -130,8 +149,8 @@ test('conversion rebinds pending edits and revert to the replacement root', () =
   expect(replacement.querySelectorAll('[data-site-annotation]')).toHaveLength(0);
 });
 
-test('client-inserted text, heading and quote blocks receive drawing metadata immediately', () => {
-  const h = harness();
+test('client-inserted text, heading and quote blocks receive drawing metadata immediately', async () => {
+  const h = await harness();
   for (const type of ['bodyText', 'sectionTitle', 'quote']) {
     const root = h.document.createElement('section');
     stampInsertedBlock(root as unknown as HTMLElement, type, `new-${type}`, 'page');
@@ -144,7 +163,7 @@ test('client-inserted text, heading and quote blocks receive drawing metadata im
 });
 
 test('insert ID remapping updates the captured Save object and annotation state', async () => {
-  const h = harness();
+  const h = await harness();
   h.annotationsFor(h.target).current = [structuredClone(fixture)];
   h.pushPending(h.target);
   const captured = [...h.pending.values()][0];
@@ -173,8 +192,8 @@ test('insert ID remapping updates the captured Save object and annotation state'
   expect(h.state.has('page:block')).toBe(false);
 });
 
-test('existing drawings open in viewport coordinates and save edited geometry', () => {
-  const h = harness([fixture]);
+test('existing drawings open in viewport coordinates and save edited geometry', async () => {
+  const h = await harness([fixture]);
   h.startDrawing(h.target, null, fixture);
   expect(h.props().board).toBeUndefined();
   expect(h.props().initialStrokes[0].points).toEqual([[140, 70, 0.5], [300, 70, 0.5]]);
@@ -190,8 +209,8 @@ test('existing drawings open in viewport coordinates and save edited geometry', 
   expect(50 + saved.box.y * 40 + saved.strokes[0].points[0][1]).toBe(70);
 });
 
-test('editing a partly offscreen drawing preserves the complete old and new ink bounds', () => {
-  const h = harness([fixture]);
+test('editing a partly offscreen drawing preserves the complete old and new ink bounds', async () => {
+  const h = await harness([fixture]);
   h.env.annotationRect = () => new h.window.DOMRect(-150, -100, 200, 40);
   h.startDrawing(h.target, null, fixture);
   h.props().onChange([...h.props().initialStrokes, {
@@ -208,8 +227,8 @@ test('editing a partly offscreen drawing preserves the complete old and new ink 
   expect(50 + saved.box.y * 40 + saved.strokes[0].points[0][1]).toBe(-40);
 });
 
-test('the open stage holds the page in drawing mode until it closes', () => {
-  const h = harness([fixture]);
+test('the open stage holds the page in drawing mode until it closes', async () => {
+  const h = await harness([fixture]);
   const root = h.document.documentElement;
   h.invokeClick(h.section.querySelector<HTMLButtonElement>('[data-site-draw-manage]')!);
   expect(root.getAttribute('data-site-draw-mode')).toBe('menu');
@@ -220,7 +239,7 @@ test('the open stage holds the page in drawing mode until it closes', () => {
   expect(root.hasAttribute('data-site-draw-mode')).toBe(false);
 });
 
-test('site draw mode ignores menu events while drawing', () => {
+test('site draw mode ignores menu events while drawing', async () => {
   expect(nextSiteDrawMode('idle', 'menu-open')).toBe('menu');
   expect(nextSiteDrawMode('menu', 'stage-open')).toBe('drawing');
   expect(nextSiteDrawMode('drawing', 'menu-close')).toBe('drawing');
@@ -229,8 +248,8 @@ test('site draw mode ignores menu events while drawing', () => {
   expect(nextSiteDrawMode('drawing', 'stage-close')).toBe('idle');
 });
 
-test('a changed layout keeps the drawing open until its original viewport is restored', () => {
-  const h = harness();
+test('a changed layout keeps the drawing open until its original viewport is restored', async () => {
+  const h = await harness();
   h.window.alert = () => {};
   h.startDrawing(h.target, null);
   h.props().onChange([fixture.strokes[0]]);
@@ -245,8 +264,8 @@ test('a changed layout keeps the drawing open until its original viewport is res
   expect(h.pending.size).toBe(1);
 });
 
-test('internal media frame movement is treated as a layout change', () => {
-  const h = harness();
+test('internal media frame movement is treated as a layout change', async () => {
+  const h = await harness();
   h.window.alert = () => {};
   const frame = h.document.createElement('div');
   frame.dataset.gridItemId = 'frame';
@@ -264,8 +283,8 @@ test('internal media frame movement is treated as a layout change', () => {
   expect(h.pending.size).toBe(1);
 });
 
-test('text line reflow is treated as a layout change even when the section size is fixed', () => {
-  const h = harness();
+test('text line reflow is treated as a layout change even when the section size is fixed', async () => {
+  const h = await harness();
   h.window.alert = () => {};
   let top = 50;
   Object.defineProperty(h.window.Range.prototype, 'getClientRects', {
@@ -283,8 +302,8 @@ test('text line reflow is treated as a layout change even when the section size 
   expect(h.pending.size).toBe(1);
 });
 
-test('Clear then Done queues deletion of the existing drawing', () => {
-  const h = harness([fixture]);
+test('Clear then Done queues deletion of the existing drawing', async () => {
+  const h = await harness([fixture]);
   h.startDrawing(h.target, null, fixture);
   h.props().onChange([]);
   h.done();
@@ -293,22 +312,22 @@ test('Clear then Done queues deletion of the existing drawing', () => {
   expect(change.expected).toEqual([fixture]);
 });
 
-test('unchanged text-part editing preserves the drawing group and erasers verbatim', () => {
+test('unchanged text-part editing preserves the drawing group and erasers verbatim', async () => {
   const grouped: SiteAnnotation = { ...fixture, kind: 'doodle',
     textParts: [{ strokeId: 0, anchor: fixture.anchor!, slices: [{ start: 0, end: 4,
       glyph: { x: 0, y: 0, w: 40, h: 20 }, clip: { x: 0, y: 0, w: 40, h: 20 } }] }],
     strokes: [{ ...fixture.strokes[0], pen: 'highlighter' }, { ...fixture.strokes[0], id: 1, erase: true }] };
-  const h = harness([grouped]);
+  const h = await harness([grouped]);
   h.startDrawing(h.target, null, grouped);
   h.done();
   expect(h.annotationsFor(h.target).current).toEqual([grouped]);
   expect(h.pending.size).toBe(0);
 });
 
-test('mapped text drawings do not offer the legacy anchor reattach action', () => {
+test('mapped text drawings do not offer the legacy anchor reattach action', async () => {
   const mapped: SiteAnnotation = { ...fixture, textParts: [{ strokeId: 0, anchor: fixture.anchor!,
     slices: [{ start: 0, end: 4, glyph: { x: 0, y: 0, w: 40, h: 20 }, clip: { x: 0, y: 0, w: 40, h: 20 } }] }] };
-  const h = harness([mapped]);
+  const h = await harness([mapped]);
   const range = h.document.createRange();
   const paragraph = h.section.querySelector('p')!;
   range.selectNodeContents(paragraph);
@@ -320,8 +339,8 @@ test('mapped text drawings do not offer the legacy anchor reattach action', () =
   expect(h.document.querySelector('.site-draw-menu')?.textContent).not.toContain('Reattach');
 });
 
-test('legacy text drawings retain the anchor reattach action', () => {
-  const h = harness([fixture]);
+test('legacy text drawings retain the anchor reattach action', async () => {
+  const h = await harness([fixture]);
   const range = h.document.createRange();
   const paragraph = h.section.querySelector('p')!;
   range.selectNodeContents(paragraph);
@@ -333,9 +352,9 @@ test('legacy text drawings retain the anchor reattach action', () => {
   expect(h.document.querySelector('.site-draw-menu')?.textContent).toContain('Reattach');
 });
 
-test('multiple drawings open as a list and support detail Back and Escape dismissal', () => {
+test('multiple drawings open as a list and support detail Back and Escape dismissal', async () => {
   const second = { ...fixture, id: 'second', kind: 'doodle' as const };
-  const h = harness([fixture, second]);
+  const h = await harness([fixture, second]);
   const manage = h.section.querySelector<HTMLButtonElement>('[data-site-draw-manage]')!;
   h.invokeClick(manage);
   const menu = h.document.querySelector('.site-draw-menu')!;
@@ -356,8 +375,8 @@ test('multiple drawings open as a list and support detail Back and Escape dismis
   expect(h.document.documentElement.hasAttribute('data-site-draw-mode')).toBe(false);
 });
 
-test('single drawing detail closes on outside pointerdown and Tab is not trapped', () => {
-  const h = harness([fixture]);
+test('single drawing detail closes on outside pointerdown and Tab is not trapped', async () => {
+  const h = await harness([fixture]);
   const manage = h.section.querySelector<HTMLButtonElement>('[data-site-draw-manage]')!;
   h.invokeClick(manage);
   const menu = h.document.querySelector('.site-draw-menu')!;
@@ -375,9 +394,9 @@ test('single drawing detail closes on outside pointerdown and Tab is not trapped
   expect(h.document.documentElement.hasAttribute('data-site-draw-mode')).toBe(false);
 });
 
-test('outside dismissal consumes only its associated click across menu levels', () => {
+test('outside dismissal consumes only its associated click across menu levels', async () => {
   const second = { ...fixture, id: 'second', kind: 'doodle' as const };
-  const h = harness([fixture, second]);
+  const h = await harness([fixture, second]);
   const manage = h.section.querySelector<HTMLButtonElement>('[data-site-draw-manage]')!;
   h.invokeClick(manage);
   const first = [...h.document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
@@ -400,9 +419,9 @@ test('outside dismissal consumes only its associated click across menu levels', 
   expect(clicks).toBe(1);
 });
 
-test('visibility stays in the detail menu and deletion uses the current annotation ID', () => {
+test('visibility stays in the detail menu and deletion uses the current annotation ID', async () => {
   const second = { ...fixture, id: 'second', kind: 'doodle' as const };
-  const h = harness([fixture, second]);
+  const h = await harness([fixture, second]);
   const manage = h.section.querySelector<HTMLButtonElement>('[data-site-draw-manage]')!;
   h.invokeClick(manage);
   const menu = h.document.querySelector('.site-draw-menu')!;
@@ -424,8 +443,8 @@ test('visibility stays in the detail menu and deletion uses the current annotati
   expect(h.annotationsFor(h.target).current.map((item: SiteAnnotation) => item.id)).toEqual(['drawing']);
 });
 
-test('hover preview restores saved image sources without changing pending state', () => {
-  const h = harness([fixture, { ...fixture, id: 'second', kind: 'doodle' as const }]);
+test('hover preview restores saved image sources without changing pending state', async () => {
+  const h = await harness([fixture, { ...fixture, id: 'second', kind: 'doodle' as const }]);
   h.document.documentElement.style.setProperty('--ref-palette-blue-500', '#2b7fff');
   h.pushPending(h.target);
   const image = h.section.querySelector<HTMLImageElement>('[data-site-annotation]')!;
@@ -444,8 +463,8 @@ test('hover preview restores saved image sources without changing pending state'
   expect(h.pending.size).toBe(0);
 });
 
-test('drawing menu chooses the least-overlapping position around visible ink', () => {
-  const h = harness([fixture]);
+test('drawing menu chooses the least-overlapping position around visible ink', async () => {
+  const h = await harness([fixture]);
   const button = h.section.querySelector<HTMLButtonElement>('[data-site-draw-manage]')!;
   button.getBoundingClientRect = () => new h.window.DOMRect(400, 400, 100, 40);
   const menu = h.document.createElement('div');
@@ -458,8 +477,8 @@ test('drawing menu chooses the least-overlapping position around visible ink', (
   expect(Number.parseFloat(menu.style.top)).toBeLessThan(400);
 });
 
-test('drawing menu moves below when ink occupies the preferred above position', () => {
-  const h = harness([fixture]);
+test('drawing menu moves below when ink occupies the preferred above position', async () => {
+  const h = await harness([fixture]);
   const button = h.section.querySelector<HTMLButtonElement>('[data-site-draw-manage]')!;
   button.getBoundingClientRect = () => new h.window.DOMRect(400, 400, 100, 40);
   const menu = h.document.createElement('div');
@@ -472,8 +491,8 @@ test('drawing menu moves below when ink occupies the preferred above position', 
   expect(Number.parseFloat(menu.style.top)).toBeGreaterThan(400);
 });
 
-test('drawing menu uses a side candidate when both vertical positions overlap ink', () => {
-  const h = harness([fixture]);
+test('drawing menu uses a side candidate when both vertical positions overlap ink', async () => {
+  const h = await harness([fixture]);
   const button = h.section.querySelector<HTMLButtonElement>('[data-site-draw-manage]')!;
   button.getBoundingClientRect = () => new h.window.DOMRect(400, 400, 100, 40);
   const menu = h.document.createElement('div');
@@ -490,8 +509,8 @@ test('drawing menu uses a side candidate when both vertical positions overlap in
   expect(Number.parseFloat(menu.style.top)).toBe(400);
 });
 
-test('drawing menu remains inside a constrained viewport', () => {
-  const h = harness([fixture]);
+test('drawing menu remains inside a constrained viewport', async () => {
+  const h = await harness([fixture]);
   Object.defineProperty(h.window, 'innerWidth', { configurable: true, value: 260 });
   Object.defineProperty(h.window, 'innerHeight', { configurable: true, value: 180 });
   const button = h.section.querySelector<HTMLButtonElement>('[data-site-draw-manage]')!;
@@ -510,8 +529,8 @@ test('drawing menu remains inside a constrained viewport', () => {
   expect(Number.parseFloat(menu.style.top)).toBeLessThanOrEqual(68);
 });
 
-test('drawing placement scores clipped carousel ink by its visible clip', () => {
-  const h = harness([fixture]);
+test('drawing placement scores clipped carousel ink by its visible clip', async () => {
+  const h = await harness([fixture]);
   const button = h.section.querySelector<HTMLButtonElement>('[data-site-draw-manage]')!;
   button.getBoundingClientRect = () => new h.window.DOMRect(400, 400, 100, 40);
   const menu = h.document.createElement('div');
@@ -529,16 +548,16 @@ test('drawing placement scores clipped carousel ink by its visible clip', () => 
   expect(Number.parseFloat(menu.style.top)).toBeLessThan(400);
 });
 
-test('unchanged edits preserve original strokes and geometry', () => {
-  const h = harness([fixture]);
+test('unchanged edits preserve original strokes and geometry', async () => {
+  const h = await harness([fixture]);
   h.startDrawing(h.target, null, fixture);
   h.done();
   expect(h.pending.size).toBe(0);
   expect(h.annotationsFor(h.target).current).toEqual([fixture]);
 });
 
-test('highlights can be hidden on phones through drawing controls or management without changing ink', () => {
-  const h = harness([fixture]);
+test('highlights can be hidden on phones through drawing controls or management without changing ink', async () => {
+  const h = await harness([fixture]);
   h.startDrawing(h.target, null, fixture);
   const label = h.document.querySelector<HTMLLabelElement>('.site-draw-stage__mobile')!;
   expect(label.hidden).toBe(false);
@@ -556,15 +575,15 @@ test('highlights can be hidden on phones through drawing controls or management 
   expect(saved).toEqual(fixture);
 });
 
-test('only highlight exports disable SVG aspect preservation', () => {
+test('only highlight exports disable SVG aspect preservation', async () => {
   expect(siteAnnotationSvg(fixture)).toContain('preserveAspectRatio="none"');
   expect(siteAnnotationSvg({ ...fixture, kind: 'doodle' })).not.toContain('preserveAspectRatio="none"');
   expect(siteAnnotationSvg({ ...fixture, kind: 'doodle', blockAnchor: { surface: 'media' } }))
     .toContain('preserveAspectRatio="none"');
 });
 
-test('a media block gets drawing controls and saves normalized frame geometry', () => {
-  const h = harness();
+test('a media block gets drawing controls and saves normalized frame geometry', async () => {
+  const h = await harness();
   h.section.querySelector('.project-body-text')!.remove();
   h.section.classList.add('project-image');
   const image = h.document.createElement('img');
@@ -579,8 +598,8 @@ test('a media block gets drawing controls and saves normalized frame geometry', 
   expect(validateSiteAnnotations([saved], new Set(['block']))).toBe(true);
 });
 
-test('new doodles use a secure-context-safe ID fallback when randomUUID is unavailable', () => {
-  const h = harness();
+test('new doodles use a secure-context-safe ID fallback when randomUUID is unavailable', async () => {
+  const h = await harness();
   h.env.crypto = {
     ...h.window.crypto,
     randomUUID: undefined,
@@ -601,16 +620,16 @@ test('new doodles use a secure-context-safe ID fallback when randomUUID is unava
   expect(validateSiteAnnotations(saved, new Set(['block']))).toBe(true);
 });
 
-test('Command Z and Command Shift Z control Drawesome history while its stage is open', () => {
-  const h = harness();
+test('Command Z and Command Shift Z control Drawesome history while its stage is open', async () => {
+  const h = await harness();
   h.startDrawing(h.target, null);
   h.window.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'z', metaKey: true }));
   h.window.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true }));
   expect(h.historyCalls()).toEqual({ undo: 1, redo: 1 });
 });
 
-test('Escape closes the drawing stage before the page editor can leave Edit mode', () => {
-  const h = harness();
+test('Escape closes the drawing stage before the page editor can leave Edit mode', async () => {
+  const h = await harness();
   h.document.documentElement.classList.add('is-dev-mode');
   h.startDrawing(h.target, null);
   let pageEscape = 0;
@@ -623,8 +642,8 @@ test('Escape closes the drawing stage before the page editor can leave Edit mode
   expect(pageEscape).toBe(0);
 });
 
-test('Option D shows and hides the Draw button in Edit mode but not while typing in a field', () => {
-  const h = harness();
+test('Option D shows and hides the Draw button in Edit mode but not while typing in a field', async () => {
+  const h = await harness();
   const optionD = (target: EventTarget = h.window) => {
     const event = new h.window.KeyboardEvent('keydown', { key: 'd', code: 'KeyD', altKey: true, bubbles: true, cancelable: true });
     target.dispatchEvent(event as unknown as Event);
@@ -649,8 +668,8 @@ test('Option D shows and hides the Draw button in Edit mode but not while typing
   expect(h.document.querySelector('.site-draw-stage')).toBeNull();
 });
 
-test('tapping Draw with a selected word opens an anchored highlight stage', () => {
-  const h = harness();
+test('tapping Draw with a selected word opens an anchored highlight stage', async () => {
+  const h = await harness();
   h.document.documentElement.classList.add('is-dev-mode');
   const paragraph = h.section.querySelector('p')!;
   const range = h.document.createRange();
@@ -672,8 +691,8 @@ const preferences = {
   ink: '#223344', chosen: true,
 };
 
-test('tool preferences survive Done and Cancel while each new doodle starts with no strokes', () => {
-  const h = harness();
+test('tool preferences survive Done and Cancel while each new doodle starts with no strokes', async () => {
+  const h = await harness();
   h.startDrawing(h.target, null);
   h.props().onPreferencesChange(preferences);
   h.props().onChange([fixture.strokes[0]]);
@@ -688,16 +707,16 @@ test('tool preferences survive Done and Cancel while each new doodle starts with
   expect(JSON.parse(h.window.localStorage.getItem('vcd:drawesome-preferences:v1')!)).toEqual(preferences);
 });
 
-test('a fresh editor restores browser preferences and ignores corrupt stored settings', () => {
-  const h = harness([], preferences);
+test('a fresh editor restores browser preferences and ignores corrupt stored settings', async () => {
+  const h = await harness([], preferences);
   h.startDrawing(h.target, null);
   expect(h.props().initialPreferences).toEqual(preferences);
-  const invalid = harness([], { ...preferences, tool: { ...preferences.tool, active: 'unknown', size: -1 } });
+  const invalid = await harness([], { ...preferences, tool: { ...preferences.tool, active: 'unknown', size: -1 } });
   invalid.startDrawing(invalid.target, null);
   expect(invalid.props().initialPreferences).toBeUndefined();
 });
 
-test('the patched Drawesome toolbar initializes with the saved active pen, width and opacity', () => {
+test('the patched Drawesome toolbar initializes with the saved active pen, width and opacity', async () => {
   const window = new Window();
   window.document.body.innerHTML = renderToStaticMarkup(reactElement(Draw, {
     initialPreferences: preferences, tooltips: false, motion: 'none',
@@ -708,8 +727,8 @@ test('the patched Drawesome toolbar initializes with the saved active pen, width
   expect(toolbar.textContent).toContain('40%');
 });
 
-test('the Draw launcher exposes exactly eight viewport snap points', () => {
-  const h = harness();
+test('the Draw launcher exposes exactly eight viewport snap points', async () => {
+  const h = await harness();
   const points = Array.from({ length: 8 }, (_, index) => h.launcherPoint(index, 0, 0));
   expect(new Set(points.map(({ x, y }) => `${x}:${y}`)).size).toBe(8);
   points.forEach((point, index) => expect(h.nearestLauncherPosition(point.x, point.y)).toBe(index));
@@ -720,8 +739,8 @@ test('the Draw launcher exposes exactly eight viewport snap points', () => {
   expect(h.getLauncherPosition()).toBe(4);
 });
 
-test('the Draw launcher restores its saved position and cancels a drag cleanly', () => {
-  const h = harness();
+test('the Draw launcher restores its saved position and cancels a drag cleanly', async () => {
+  const h = await harness();
   h.window.localStorage.setItem('vcd:draw-launcher-position:v1', '2');
   h.createLauncher();
   expect(h.getLauncherPosition()).toBe(2);
@@ -743,8 +762,8 @@ test('the Draw launcher restores its saved position and cancels a drag cleanly',
   expect(h.window.localStorage.getItem('vcd:draw-launcher-position:v1')).toBe('0');
 });
 
-test('tapping Draw with a phrase selection anchors the first word to the text block', () => {
-  const h = harness();
+test('tapping Draw with a phrase selection anchors the first word to the text block', async () => {
+  const h = await harness();
   h.document.documentElement.classList.add('is-dev-mode');
   const paragraph = h.section.querySelector('p')!;
   paragraph.innerHTML = '<span> tactile-first </span><strong>device </strong>for reflection';
@@ -785,8 +804,8 @@ test('tapping Draw with a phrase selection anchors the first word to the text bl
   expect(imageSection.querySelector('[data-site-draw-manage]')).toBeNull();
 });
 
-test('an unsupported long selection stays a text-block doodle instead of falling through to an image block', () => {
-  const h = harness();
+test('an unsupported long selection stays a text-block doodle instead of falling through to an image block', async () => {
+  const h = await harness();
   h.document.documentElement.classList.add('is-dev-mode');
   const imageSection = h.document.createElement('section');
   imageSection.dataset.siteAnnotationSectionId = 'image';
