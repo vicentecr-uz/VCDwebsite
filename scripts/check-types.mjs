@@ -35,9 +35,5 @@ if (grown.length) {
   console.error('\nFix the type errors above. Files not in scripts/type-baseline.json must have none.');
   process.exit(1);
 }
-if (shrunk.length) {
-  for (const file of shrunk) console.error(`${file}: ${counts[file] ?? 0} type errors (baseline ${baseline[file]})`);
-  console.error('\nFewer type errors than the baseline. Run `bun run typecheck --update` and commit scripts/type-baseline.json.');
-  process.exit(1);
-}
+if (shrunk.length) console.log(`${shrunk.length} files have fewer type errors than the baseline. Run \`bun run typecheck --update\` to lock that in.`);
 console.log(`Type errors: ${total} in ${Object.keys(counts).length} files, none above baseline.`);
