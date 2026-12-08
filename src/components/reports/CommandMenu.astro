@@ -37,7 +37,6 @@ const commands = contextual ? [
   <ul class="command__list" id={listId} role="listbox" aria-label="Commands" data-list>
     {commands.map(([group, label, keys, action], index) => (
       <li class="command__item dev-btn dev-btn--ghost dev-btn--align-start dev-btn--fill" role="option" id={`${listId}-${index}`} data-group={group} data-label={label} data-command-action={action}>
-        <span class="command__heading" aria-hidden="true">{group}<Hairline /></span>
         <span class="command__label">{label}</span>
         {keys && <span class="command__keys">{keys.split(' ').map((key) => <Keycap>{key}</Keycap>)}</span>}
       </li>
@@ -330,20 +329,27 @@ const commands = contextual ? [
   .command__item[data-heading] { margin-top: 26px; }
   .command__item[data-heading]:first-child { margin-top: 22px; }
 
-  .command__heading {
+  .command__item[data-heading]::after {
+    content: attr(data-group);
     position: absolute;
-    inset-inline: 10px;
+    left: 10px;
     bottom: calc(100% + 6px);
-    display: flex;
-    align-items: center;
-    gap: 8px;
     color: var(--sys-color-on-srf-subtle);
     font: var(--dev-text-status);
     pointer-events: none;
   }
 
-  .command__item:not([data-heading]) .command__heading { display: none; }
-  .command__heading :global(.dev-hairline) { flex: 1 1 0; width: auto; }
+  .command[data-contextual] .command__item[data-heading] { margin-top: 0; }
+  .command[data-contextual] .command__item[data-heading] ~ .command__item[data-heading] { margin-top: 5px; }
+  .command[data-contextual] .command__item[data-heading]::after { content: none; }
+
+  .command[data-contextual] .command__item[data-heading] ~ .command__item[data-heading]::after {
+    content: '';
+    inset-inline: -4px;
+    bottom: calc(100% + 4px);
+    height: 1px;
+    background: var(--sys-color-outline-subtle);
+  }
 
   .command__keys { display: inline-flex; gap: 3px; }
 
