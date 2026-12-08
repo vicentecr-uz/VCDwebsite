@@ -112,7 +112,7 @@ html.is-dev-mode .home-bio .home-bio__pane .home-bio__text {
 }
 
 .home-bio .home-bio__text :where(a) {
-  text-decoration-color: var(--sys-color-on-srf-faint);
+  text-decoration-color: var(--on-surface-faint);
 }
 
 .home-bio__line {
@@ -127,7 +127,7 @@ html.is-dev-mode .home-bio .home-bio__pane .home-bio__text {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--sys-color-on-srf-faint);
+  color: var(--on-surface-faint);
   font: inherit;
   letter-spacing: inherit;
   cursor: pointer;
@@ -155,14 +155,14 @@ html.is-dev-mode .home-bio .home-bio__pane .home-bio__text {
 }
 
 @keyframes home-bio-nudge {
-  0% { transform: none; color: var(--sys-color-on-srf-faint); }
+  0% { transform: none; color: var(--on-surface-faint); }
   12% { transform: translateY(-0.24em) rotate(-10deg); color: var(--sys-color-on-srf-subtle); }
   24% { transform: none; }
   36% { transform: translateY(-0.16em) rotate(8deg); }
   48% { transform: none; }
   60% { transform: translateY(-0.08em) rotate(-5deg); }
   72% { transform: none; color: var(--sys-color-on-srf-subtle); }
-  100% { transform: none; color: var(--sys-color-on-srf-faint); }
+  100% { transform: none; color: var(--on-surface-faint); }
 }
 
 .home-bio__toggle:focus-visible {
@@ -395,6 +395,7 @@ html:not(.is-dev-mode) [data-site-row][data-status='draft'] {
   aspect-ratio: auto;
   overflow: hidden;
   background-color: var(--sys-color-srf-container-low);
+  --on-surface-faint: var(--sys-color-on-srf-container-faint);
 }
 
 .home-stage__inner {

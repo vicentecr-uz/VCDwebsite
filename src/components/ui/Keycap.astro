@@ -22,6 +22,7 @@ const { class: className, ...rest } = Astro.props;
     border-radius: calc(5px * var(--continuous-corner-scale, 1));
     corner-shape: var(--squircle-shape);
     background: var(--sys-color-srf-container-low);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
     box-shadow: inset 0 -1px 0 var(--sys-color-outline-variant);
     color: var(--sys-color-on-srf-variant);
     font: 500 11px/1 var(--font-sans);
@@ -30,6 +31,7 @@ const { class: className, ...rest } = Astro.props;
 
   .dev-keycap[data-pressed] {
     background: var(--sys-color-srf-container-high);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
     box-shadow: none;
   }
 </style>
