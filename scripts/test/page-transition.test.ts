@@ -132,7 +132,7 @@ class ImageFixture extends Target {
   getBoundingClientRect() {
     return this.rect;
   }
-  closest() { return this.frame; }
+  closest(selector: string) { return selector.includes('.project-crop-clip') ? this.frame : null; }
   decode() { this.decodeCalls++; return this.decoded.promise; }
   load() { this.complete = true; this.naturalWidth = 300; this.emit('load'); }
   fail() { this.complete = true; this.naturalWidth = 0; this.emit('error'); }
@@ -1166,8 +1166,7 @@ for (const initialController of [false, true]) {
 }
 
 for (const initialController of [false, true]) {
-  // known limit: issue #375
-  (initialController ? test.failing : test)(`${initialController ? 'inline' : 'deferred'} readiness uses the owning crop frame for unloaded thumbnails`, async () => {
+  test(`${initialController ? 'inline' : 'deferred'} readiness uses the owning crop frame for unloaded thumbnails`, async () => {
     const visible = new ImageFixture();
     visible.rect = { top: 0, left: 0, bottom: 0, right: 100 };
     visible.frame = new ContainerFixture({ top: 0, left: 0, bottom: 160, right: 100 }, { overflow: 'hidden' });
