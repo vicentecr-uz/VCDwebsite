@@ -49,7 +49,7 @@ test('stable save targets survive stale section and item positions across save e
     const result = response();
     await batch(request({
       crops: [{ document: 'fixture', path: ['sections', 0, 'items', 0], target: { sectionId: 'gallery', itemId: 'photo-a' }, src: 'new.jpg', variants: { desktop: { aspect: 'original', cx: 0.5, cy: 0.5, w: 1 } } }],
-      captions: [{ document: 'fixture', path: ['sections', 0, 'items', 1], target: { sectionId: 'gallery', itemId: 'photo-a' }, captions: { desktop: 'Caption', tablet: 'Caption', mobile: 'Caption' }, captionStyle: 'white', captionPosition: 'bottom-left', captionReveal: 'hover' }],
+      captions: [{ document: 'fixture', path: ['sections', 0, 'items', 1], target: { sectionId: 'gallery', itemId: 'photo-a' }, captions: { desktop: 'Caption', tablet: 'Caption', mobile: 'Caption' }, captionStyle: 'tint', captionInk: 'dark', captionPosition: 'bottom-left', captionReveal: 'hover' }],
       text: [{ document: 'fixture', path: ['sections', 0, 'paragraphs', 0], target: { sectionId: 'copy' }, value: 'updated' }],
       spacing: [{ document: 'fixture', path: ['sections', 0, 'spacing'], target: { sectionId: 'copy' }, value: 'related' }],
     }), result, () => {});
@@ -58,6 +58,8 @@ test('stable save targets survive stale section and item positions across save e
     const saved = JSON.parse(await readFile(file, 'utf8'));
     assert.equal(saved.sections[1].items[0].src, 'new.jpg');
     assert.equal(saved.sections[1].items[0].caption, 'Caption');
+    assert.equal(saved.sections[1].items[0].captionStyle, 'tint');
+    assert.equal(saved.sections[1].items[0].captionInk, 'dark');
     assert.equal(saved.sections[2].paragraphs[0], 'updated');
     assert.equal(saved.sections[2].spacing, 'related');
     assert.equal(saved.sections[1].items[1].src, 'b.jpg');
