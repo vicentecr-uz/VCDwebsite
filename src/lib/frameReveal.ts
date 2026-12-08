@@ -17,7 +17,7 @@ export function frameRevealTuning(): FrameRevealTuning {
   }
 }
 
-export type ResourceSample = { transferSize: number; responseStart: number; responseEnd: number };
+export type ResourceSample = { transferSize: number; requestStart: number; responseStart: number; responseEnd: number };
 
 export function liftEarly(samples: ResourceSample[], pendingBytes: number, msLeft: number): boolean {
   const network = samples.filter((sample) => sample.transferSize > 0 && sample.responseEnd >= sample.responseStart);
@@ -32,7 +32,9 @@ export function liftEarly(samples: ResourceSample[], pendingBytes: number, msLef
     end = Math.max(end, to);
   }
   if (busy <= 0) return false;
-  return pendingBytes / (bytes / busy) > msLeft;
+  const waits = network.map((sample) => Math.max(0, sample.responseStart - sample.requestStart)).sort((a, b) => a - b);
+  const roundTrip = waits[Math.floor(waits.length / 2)];
+  return roundTrip + pendingBytes / (bytes / busy) > msLeft;
 }
 
 export function navigationSamples(since: number): ResourceSample[] {

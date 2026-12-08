@@ -13,7 +13,7 @@ Object.assign(globalThis, {
 const { FRAME_FADE_MS, holdFrame, liftEarly, stripLeadImages } = await import('../../src/lib/frameReveal');
 
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
-const sample = (transferSize: number, responseStart: number, responseEnd: number) => ({ transferSize, responseStart, responseEnd });
+const sample = (transferSize: number, responseStart: number, responseEnd: number, roundTrip = 0) => ({ transferSize, requestStart: responseStart - roundTrip, responseStart, responseEnd });
 
 test('a slow connection lifts early when the pending thumbs cannot make the deadline', () => {
   const slow = [sample(13000, 0, 260), sample(5000, 300, 400), sample(9000, 450, 630)];
@@ -36,6 +36,12 @@ test('cached responses count as fast and never lift early', () => {
 test('one noisy first sample is not trusted', () => {
   assert.equal(liftEarly([sample(20000, 0, 4000)], 48000, 700), false);
   assert.equal(liftEarly([sample(20000, 0, 4000), sample(400, 4000, 4002), sample(300, 4003, 4004)], 48000, 700), true);
+});
+
+test('a pending thumb still pays the measured round trip', () => {
+  const highLatency = [sample(13000, 0, 260, 400), sample(5000, 300, 400, 400), sample(9000, 450, 630, 400)];
+  assert.equal(liftEarly(highLatency, 8000, 500), true);
+  assert.equal(liftEarly(highLatency.map((s) => ({ ...s, requestStart: s.responseStart })), 8000, 500), false);
 });
 
 test('parallel downloads share one busy span instead of adding their durations', () => {
