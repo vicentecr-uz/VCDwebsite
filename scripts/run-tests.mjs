@@ -7,7 +7,6 @@ const QUARANTINED = [
 
   'dev-block-delete-history',
 
-  'header-resize',
 
 
   'surface-faint-ink',
