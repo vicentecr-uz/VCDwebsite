@@ -1,11 +1,7 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { IMAGE_VIEWPORTS } from '../../src/lib/responsiveImage';
-import * as captions from '../../src/lib/imageCaptions';
-import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
-import { createHistory, pageHistory, registerHistoryScope } from '../../src/lib/devHistory';
-import { devEditPendingId } from '../../src/scripts/devEditTarget';
+import { pageHistory } from '../../src/lib/devHistory';
+import { bindProjectImageCaptionTuners } from '../../src/scripts/projectImageCaptionTuner';
 
 test('caption selection, live text and Save survive repeated page replacements', async () => {
   const window = new Window({ url: 'http://localhost:4322/goodhome' });
@@ -39,13 +35,7 @@ test('caption selection, live text and Save survive repeated page replacements',
   let dispose: (() => void) | undefined;
   try {
     let tuner = render();
-    const source = readFileSync(new URL('../../src/components/project/ProjectImageCaptionTuner.astro', import.meta.url), 'utf8');
-    const script = source.slice(source.indexOf('<script>') + 8, source.indexOf('</script>'))
-      .replace(/import\s+[\s\S]*?from\s+['"][^'"]+['"];?/g, '')
-      .replace('import.meta.hot?.dispose(disposePage);', 'return disposePage;');
-    const env = { ...captions, IMAGE_VIEWPORTS, createPageScope, onPageLoad, createHistory, pageHistory, registerHistoryScope,
-      devEditPendingId, captionCornerConflictsWithChrome: () => false, refreshProjectCropCovers: () => {} };
-    dispose = new Function(...Object.keys(env), new Bun.Transpiler({ loader: 'ts' }).transformSync(script))(...Object.values(env));
+    dispose = bindProjectImageCaptionTuners();
     const stale: HTMLElement[] = [];
     for (let i = 0; i < 3; i++) {
       if (i) {

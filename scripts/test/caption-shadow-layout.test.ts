@@ -1,11 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-
-const source = readFileSync(new URL('../../src/components/project/ProjectCaptionShadow.astro', import.meta.url), 'utf8');
-const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-  source.split('<script>')[1].split('</script>')[0].replaceAll('import.meta.hot', 'hot'),
-);
+import { bindCaptionShadows } from '../../src/scripts/captionShadow';
 
 test('caption shadow follows moved text after frame changes and CSS updates', () => {
   const window = new Window();
@@ -19,38 +14,44 @@ test('caption shadow follows moved text after frame changes and CSS updates', ()
   caption.getBoundingClientRect = text.getBoundingClientRect = () => new window.DOMRect(inset, 400 - inset - 20, 100, 20);
   Object.defineProperty(caption, 'offsetParent', { get: () => parent });
   let pending: FrameRequestCallback | undefined;
-  const hotHandlers = new Map<string, () => void>();
   window.requestAnimationFrame = (callback) => { pending = callback; return 1; };
   window.cancelAnimationFrame = () => { pending = undefined; };
   const flush = () => { const callback = pending; pending = undefined; callback?.(0); };
-  new Function('env', `with (env) { ${script} }`)({
+  const globals = {
     window, document, HTMLElement: window.HTMLElement, Text: window.Text,
     Node: window.Node, DOMRect: window.DOMRect, MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    hot: { on: (event: string, callback: () => void) => hotHandlers.set(event, callback) },
-  });
-  window.dispatchEvent(new window.Event('load'));
-  const fill = caption.querySelector<HTMLElement>('.project-caption-shadow__fill')!;
-  expect(fill.style.width).toBe('258px');
-  expect(fill.style.height).toBe('98px');
+  };
+  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  Object.entries(globals).forEach(([key, value]) => Object.defineProperty(globalThis, key, { configurable: true, writable: true, value }));
+  try {
+    const afterUpdate = bindCaptionShadows();
+    window.dispatchEvent(new window.Event('load'));
+    flush();
+    const fill = caption.querySelector<HTMLElement>('.project-caption-shadow__fill')!;
+    expect(fill.style.width).toBe('258px');
+    expect(fill.style.height).toBe('98px');
 
-  inset = 32;
-  window.dispatchEvent(new window.Event('vcd:dev-frame-changed'));
-  flush();
-  expect(fill.style.width).toBe('298px');
-  expect(fill.style.height).toBe('138px');
+    inset = 32;
+    window.dispatchEvent(new window.Event('vcd:dev-frame-changed'));
+    flush();
+    expect(fill.style.width).toBe('298px');
+    expect(fill.style.height).toBe('138px');
 
-  inset = 48;
-  hotHandlers.get('vite:afterUpdate')?.();
-  flush();
-  expect(fill.style.width).toBe('330px');
-  expect(fill.style.height).toBe('170px');
+    inset = 48;
+    afterUpdate();
+    flush();
+    expect(fill.style.width).toBe('330px');
+    expect(fill.style.height).toBe('170px');
 
-  document.documentElement.style.setProperty('--caption-shadow-extension', '40px');
-  window.dispatchEvent(new window.Event('vcd:caption-shadow-change'));
-  flush();
-  expect(fill.style.width).toBe('362px');
-  expect(fill.style.height).toBe('202px');
-  expect(fill.style.borderRadius).toBe('0px 25px 0px 0px');
-  window.happyDOM.abort();
+    document.documentElement.style.setProperty('--caption-shadow-extension', '40px');
+    window.dispatchEvent(new window.Event('vcd:caption-shadow-change'));
+    flush();
+    expect(fill.style.width).toBe('362px');
+    expect(fill.style.height).toBe('202px');
+    expect(fill.style.borderRadius).toBe('0px 25px 0px 0px');
+  } finally {
+    previous.forEach((descriptor, key) => descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key));
+    window.happyDOM.abort();
+  }
 });
