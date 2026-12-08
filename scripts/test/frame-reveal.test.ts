@@ -9,6 +9,7 @@ Object.assign(globalThis, {
   document: window.document,
   CSS: { escape: (value: string) => value.replace(/["\\]/g, '\\$&') },
   requestAnimationFrame: (callback: FrameRequestCallback) => frames.push(callback),
+  getComputedStyle: window.getComputedStyle.bind(window),
 });
 const { FRAME_FADE_MS, holdFrame, liftEarly, stripLeadImages } = await import('../../src/lib/frameReveal');
 
@@ -118,6 +119,16 @@ test('the loading state covers a crop frame, not the transformed image inside it
   const spinner = window.document.querySelector('.frame-loading')! as unknown as HTMLElement;
   assert.deepEqual([spinner.style.left, spinner.style.top, spinner.style.width, spinner.style.height], ['0px', '0px', '300px', '200px']);
   assert.match(spinner.querySelector('svg')!.getAttribute('style')!, /width:48px/);
+});
+
+test('the loading state fills a positioned frame, so it follows the frame when it resizes', () => {
+  const img = pendingImage('<div class="project-image-grid__frame" style="position: relative"><img src="/f.thumb.webp"></div>');
+  (img.parentElement as any).getBoundingClientRect = () => rect(0, 0, 166, 124);
+  holdFrame(img, '<svg></svg>');
+  const spinner = window.document.querySelector('.frame-loading')! as unknown as HTMLElement;
+  assert.equal(spinner.parentElement, img.parentElement);
+  assert.equal(spinner.style.inset, '0');
+  assert.equal(spinner.style.width, '');
 });
 
 test('the loading state sits over an in-flow image whose parent is not positioned, and shrinks in small frames', () => {
