@@ -179,7 +179,8 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
   const frames = new Map<number, Function>();
   const animations: any[] = [];
   const overlay = Object.assign(new Target(), {
-    dataset: {},
+    dataset: {} as Record<string, string>,
+    hidden: false,
     style: { opacity: '1', animation: '', transition: '', removeProperty(name: string) { delete (this as any)[name]; } },
     getAnimations: () => animations.filter((animation) => animation.playState !== 'idle'),
     animate(keyframes: any, animationOptions: any) {
