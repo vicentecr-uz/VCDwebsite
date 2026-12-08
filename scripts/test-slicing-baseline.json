@@ -1,6 +1,5 @@
 [
   "scripts/test/dev-gallery-pages-layout.test.ts",
-  "scripts/test/dev-navigation-lifecycle.test.ts",
   "scripts/test/header-menu-editor.test.ts",
   "scripts/test/header-navigation.test.ts",
   "scripts/test/page-transition.test.ts",
