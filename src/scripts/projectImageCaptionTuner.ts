@@ -718,7 +718,7 @@ export function bindProjectImageCaptionTuners() {
         );
         draftCaptions = structuredClone(state.captions);
         draftStyle = state.captionStyle;
-        if (!isBelowImageCaptionStyle(draftStyle)) draftBacking = draftStyle;
+        draftBacking = isBelowImageCaptionStyle(draftStyle) ? 'blur' : draftStyle;
         draftInk = state.captionInk;
         draftOverlayPosition = drafts.overlay;
         draftBelowAlign = drafts.below;
