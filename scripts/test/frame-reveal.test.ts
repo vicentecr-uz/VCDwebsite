@@ -91,6 +91,46 @@ test('a frame that already has pixels gets no loading state, even before its arr
   assert.equal(window.document.querySelector('.frame-loading'), null);
 });
 
+const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} });
+const pendingImage = (markup: string) => {
+  window.document.body.innerHTML = markup;
+  const img = window.document.querySelector('img')! as unknown as HTMLImageElement;
+  Object.defineProperty(img, 'complete', { value: false, configurable: true });
+  return img;
+};
+const stubSpinnerOrigin = (left: number, top: number) => {
+  const create = window.document.createElement.bind(window.document);
+  window.document.createElement = ((name: string) => {
+    const element = create(name);
+    if (name === 'span') (element as any).getBoundingClientRect = () => rect(left, top, 0, 0);
+    return element;
+  }) as any;
+  return () => { window.document.createElement = create as any; };
+};
+
+test('the loading state covers a crop frame, not the transformed image inside it', () => {
+  const img = pendingImage('<div class="project-crop-clip"><img src="/d.thumb.webp"></div>');
+  (img.parentElement as any).getBoundingClientRect = () => rect(100, 50, 300, 200);
+  (img as any).getBoundingClientRect = () => rect(40, -20, 600, 400);
+  const restore = stubSpinnerOrigin(100, 50);
+  holdFrame(img, '<svg></svg>');
+  restore();
+  const spinner = window.document.querySelector('.frame-loading')! as unknown as HTMLElement;
+  assert.deepEqual([spinner.style.left, spinner.style.top, spinner.style.width, spinner.style.height], ['0px', '0px', '300px', '200px']);
+  assert.match(spinner.querySelector('svg')!.getAttribute('style')!, /width:48px/);
+});
+
+test('the loading state sits over an in-flow image whose parent is not positioned, and shrinks in small frames', () => {
+  const img = pendingImage('<p><img src="/e.thumb.webp"></p>');
+  (img as any).getBoundingClientRect = () => rect(130, 260, 40, 30);
+  const restore = stubSpinnerOrigin(10, 20);
+  holdFrame(img, '<svg></svg>');
+  restore();
+  const spinner = window.document.querySelector('.frame-loading')! as unknown as HTMLElement;
+  assert.deepEqual([spinner.style.left, spinner.style.top, spinner.style.width, spinner.style.height], ['120px', '240px', '40px', '30px']);
+  assert.match(spinner.querySelector('svg')!.getAttribute('style')!, /width:12px/);
+});
+
 test('strip leads are the first, second and last slide of each carousel section, skipping list sections', () => {
   window.document.body.innerHTML = `
     <section data-home-list="a"><div data-site-row="s1"></div><div data-site-row="s2"></div><div data-site-row="s3"></div><div data-site-row="s4"></div></section>

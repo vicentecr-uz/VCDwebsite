@@ -1312,28 +1312,44 @@ for (const initialController of [false, true]) {
   });
 }
 
-test('stalled media remains covered beyond four seconds and releases after readiness', async () => {
+test('navigation releases a stalled ordinary image at the grace deadline and holds its frame', async () => {
   const stalled = new ImageFixture();
   const f = fixture({ images: [stalled] });
   await f.paint();
-  await f.advance(4001);
-  assert.equal(f.tweens.length, 0);
-  await f.paint();
-  assert.equal(f.tweens.length, 0);
   assert.equal(stalled.count('load'), 1);
+  await f.advance(REVEAL_GRACE_MS - 1);
+  await f.paint();
   assert.equal(f.animations.length, 0);
   assert.equal(Number(f.overlay.style.opacity), 1);
-  stalled.load();
-  stalled.decoded.resolve();
-  await flush();
+  await f.advance(1);
   await f.paint();
   assert.equal(f.animations.length, 1);
-  await f.advance(250);
-  assert.equal(f.overlay.hidden, false);
+  assert.deepEqual(f.held, [stalled]);
   await f.finishReveal();
   assert.equal(Number(f.overlay.style.opacity), 0);
-  assert.equal(f.timers.size, 0);
 });
+
+for (const [page, frame] of [['case study crop frame', true], ['write-up in-flow image', false]] as const) {
+  test(`navigation to a ${page} with a stalled thumb releases at page-ready plus the grace window and holds that frame`, async () => {
+    const stalled = new ImageFixture();
+    stalled.loading = 'lazy';
+    if (frame) stalled.frame = new ContainerFixture({ top: 0, left: 0, bottom: 100, right: 100 }) as any;
+    const settled = new ImageFixture();
+    settled.complete = true;
+    settled.naturalWidth = 300;
+    settled.decoded.resolve();
+    const f = fixture({ images: [stalled, settled] });
+    await f.paint();
+    assert.equal(stalled.loading, 'eager');
+    await f.advance(REVEAL_GRACE_MS - 1);
+    await f.paint();
+    assert.equal(f.animations.length, 0);
+    await f.advance(1);
+    await f.paint();
+    assert.equal(f.animations.length, 1);
+    assert.deepEqual(f.held, [stalled]);
+  });
+}
 
 test('inline stalled media remains covered beyond four seconds', async () => {
   const stalled = new ImageFixture();
