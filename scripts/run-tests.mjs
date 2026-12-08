@@ -12,7 +12,6 @@ const QUARANTINED = [
   'crop-demo-panel',
   'crop-inheritance-editor',
 
-  'dev-block-delete-history',
 
   'header-current-page',
   'header-resize',
