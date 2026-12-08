@@ -2,10 +2,7 @@ import { availableParallelism } from 'node:os';
 
 // known limit: issue #375
 const QUARANTINED = [
-  'caption-lifecycle',
-  'caption-shadow-layout',
   'image-replacement-lifecycle',
-  'image-upload',
 
 
   'crop-demo-panel',

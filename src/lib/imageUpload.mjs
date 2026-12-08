@@ -36,3 +36,7 @@ export function uploadFilename(filename, mimeType = '') {
   const extension = imageExtension(value);
   return `${value.slice(0, -extension.length) || 'image'}.jpg`;
 }
+
+export function hoverDarkMeasureSource(file, uploadedUrl) {
+  return !file || isHeicUpload(file.name, file.type) ? uploadedUrl : file;
+}
