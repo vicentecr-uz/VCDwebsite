@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { suppressContentHmr } from './content-hmr-gate.mjs';
-import { normalizeAssetSrc, assetUrlFromSrc, readImageDimsFromSrc, readMediaDimsFromSrc } from './dev-assets.mjs';
+import { normalizeAssetSrc, assetUrlFromSrc, readImageDimsFromSrc, readMediaDimsFromSrc, withSingleListing } from './dev-assets.mjs';
 import { PLACEHOLDER_COVER, EMPTY_COVER_FILL, isPlaceholderCoverSrc } from '../src/lib/placeholderCover.mjs';
 import { normalizeOutline } from '../src/lib/projectOutline.ts';
 import { isHeicUpload, isAcceptedVideoFile, isVideoSrc, uploadFilename } from '../src/lib/imageUpload.mjs';
@@ -149,7 +149,6 @@ export function devAuthoringRequestQueue() {
 }
 
 const VALID_STATUSES = new Set(['published', 'draft', 'teaser']);
-const LISTING_GRIDS = ['home', 'play'];
 function validateStatus(status, fallback = 'draft') {
   const value = String(status || fallback);
   return VALID_STATUSES.has(value) ? value : fallback;
@@ -162,10 +161,13 @@ function invalidateAstroRouteCache(server) {
   }
 }
 
-export function listingCardForGrid(grid, listing, previous = {}) {
+const readProjectJson = async (file) => withSingleListing(file, JSON.parse(await readFile(file, 'utf8')));
+
+export function listingCard(listing, previous = {}) {
   const hoverImage = normalizeAssetSrc(String(listing.hoverImage ?? previous.hoverImage ?? ''));
   const base = {
     order: previous.order ?? 999,
+    date: String(listing.date || previous.date || ''),
     image: normalizeAssetSrc(String(listing.image || '')),
     bg: String(listing.bg || '#efefef'),
     dark: Boolean(listing.dark),
@@ -200,16 +202,7 @@ export function listingCardForGrid(grid, listing, previous = {}) {
   const srcHeight = Number(listing.srcHeight ?? previous.srcHeight);
   if (Number.isFinite(srcWidth) && srcWidth > 0) base.srcWidth = Math.round(srcWidth);
   if (Number.isFinite(srcHeight) && srcHeight > 0) base.srcHeight = Math.round(srcHeight);
-  if (grid === 'play') {
-    return {
-      ...base,
-      meta: String(listing.meta || listing.year || previous.meta || ''),
-    };
-  }
-  return {
-    ...base,
-    year: String(listing.year || listing.meta || previous.year || ''),
-  };
+  return base;
 }
 
 async function assertModernProject(slug) {
@@ -232,8 +225,10 @@ export const isRailView = (relativeFile) => typeof relativeFile === 'string' && 
 const documentFile = (relativeFile) => path.join(process.cwd(), isRailView(relativeFile) ? relativeFile.slice(0, -RAIL_VIEW_SUFFIX.length) : relativeFile);
 
 export async function readDevDocument(relativeFile) {
-  const data = JSON.parse(await readFile(documentFile(relativeFile), 'utf8'));
-  return isRailView(relativeFile) ? projectRailView(data) : data;
+  const file = documentFile(relativeFile);
+  const data = JSON.parse(await readFile(file, 'utf8'));
+  if (isRailView(relativeFile)) return projectRailView(data);
+  return relativeFile.startsWith('src/content/projects/') ? withSingleListing(file, data) : data;
 }
 
 export async function writeDevDocument(relativeFile, data) {
@@ -624,33 +619,20 @@ export async function buildImageCarouselSectionFromSrcs(srcs) {
   });
 }
 
-export function emptyModernProject(slug, title, grid, status = 'draft') {
-  const year = `'${new Date().getFullYear().toString().slice(-2)}`;
-  const listing = grid === 'play'
-    ? {
-        order: 999,
-        meta: '',
-        image: '',
-        bg: EMPTY_COVER_FILL,
-        dark: true,
-        full: false,
-      }
-    : {
-        order: 999,
-        year,
-        image: '',
-        bg: EMPTY_COVER_FILL,
-        dark: true,
-        full: false,
-      };
+export function emptyModernProject(slug, title, status = 'draft') {
   return {
     slug,
     title,
     description: '',
     status: validateStatus(status, 'draft'),
     stack: 'modern',
-    listings: {
-      [grid]: listing,
+    listing: {
+      order: 999,
+      date: `'${new Date().getFullYear().toString().slice(-2)}`,
+      image: '',
+      bg: EMPTY_COVER_FILL,
+      dark: true,
+      full: false,
     },
     outline: [],
     sections: [
@@ -969,11 +951,6 @@ export function projectCreateDevWriter() {
           for await (const chunk of req) chunks.push(chunk);
           const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
           const title = String(body.title || '').trim();
-          const grid = body.grid === undefined ? 'home' : String(body.grid);
-          if (!LISTING_GRIDS.includes(grid)) {
-            send(400, { error: 'That grid cannot be used for a new project.' });
-            return;
-          }
           const status = validateStatus(body.status, 'draft');
           const slug = String(body.slug || '').trim();
           if (!title || !/^[a-z0-9-]+$/.test(slug)) {
@@ -994,10 +971,10 @@ export function projectCreateDevWriter() {
             return;
           } catch {
           }
-          const project = emptyModernProject(slug, title, grid, status);
+          const project = emptyModernProject(slug, title, status);
           await writeProjectJson(file, project);
           invalidateAstroRouteCache(server);
-          send(200, { ok: true, slug, status, grid });
+          send(200, { ok: true, slug, status });
         } catch {
           send(400, { error: 'Could not create the project.' });
         }
@@ -1033,18 +1010,8 @@ export function projectSettingsDevWriter() {
               send(404, { error: 'Project not found.' });
               return;
             }
-            const data = JSON.parse(await readFile(path.join(process.cwd(), relativeFile), 'utf8'));
-            const grid = LISTING_GRIDS.find((key) => data.listings?.[key]) ?? 'home';
-            const listing = data.listings?.[grid] ?? {};
-            const resolvedListings = {};
-            for (const [key, value] of Object.entries(data.listings ?? {})) {
-              resolvedListings[key] = {
-                ...value,
-                image: value.image ? assetUrlFromSrc(value.image) : '',
-                ...(value.hoverImage ? { hoverImage: assetUrlFromSrc(value.hoverImage) } : {}),
-                ...(value.stage ? { stage: resolvedStage(value.stage) } : {}),
-              };
-            }
+            const data = await readProjectJson(path.join(process.cwd(), relativeFile));
+            const listing = data.listing ?? {};
             send(200, {
               slug,
               title: data.title,
@@ -1052,21 +1019,18 @@ export function projectSettingsDevWriter() {
               status: data.status ?? 'draft',
               stack: data.stack === 'legacy' ? 'legacy' : 'modern',
               // known limit: issue #277
-              layout: data.layout === 'standalone' ? 'standalone' : data.stack !== 'legacy' && (data.layout === 'writeup' || (data.layout !== 'case-study' && Boolean(data.listings?.play)))
+              layout: data.layout === 'standalone' ? 'standalone' : data.stack !== 'legacy' && data.layout === 'writeup'
                 ? 'writeup'
                 : 'case-study',
               page: data.page ?? '',
-              listings: resolvedListings,
-              listing: {
-                image: listing.image ? assetUrlFromSrc(listing.image) : '',
-                hoverImage: listing.hoverImage ? assetUrlFromSrc(listing.hoverImage) : '',
-                hoverDark: typeof listing.hoverDark === 'boolean' ? listing.hoverDark : undefined,
-                bg: listing.bg ?? '#efefef',
-                dark: Boolean(listing.dark),
-                full: Boolean(listing.full),
-                subtitle: listing.year ?? listing.meta ?? '',
-                ...(listing.stage ? { stage: resolvedStage(listing.stage) } : {}),
-              },
+              ...(data.listing ? {
+                listing: {
+                  ...listing,
+                  image: listing.image ? assetUrlFromSrc(listing.image) : '',
+                  ...(listing.hoverImage ? { hoverImage: assetUrlFromSrc(listing.hoverImage) } : {}),
+                  ...(listing.stage ? { stage: resolvedStage(listing.stage) } : {}),
+                },
+              } : {}),
               teaser: {
                 ...data.teaser,
                 coverImage: data.teaser?.coverImage ? assetUrlFromSrc(data.teaser.coverImage) : '',
@@ -1087,10 +1051,6 @@ export function projectSettingsDevWriter() {
           const chunks = [];
           for await (const chunk of req) chunks.push(chunk);
           const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-          if (body.grid !== undefined && !LISTING_GRIDS.includes(String(body.grid))) {
-            send(400, { error: 'That gallery cannot be updated.' });
-            return;
-          }
           const slug = String(body.slug || '').trim();
           const relativeFile = resolveEditableDocument(slug);
           if (!relativeFile) {
@@ -1098,12 +1058,7 @@ export function projectSettingsDevWriter() {
             return;
           }
           const file = path.join(process.cwd(), relativeFile);
-          const data = JSON.parse(await readFile(file, 'utf8'));
-          const submittedGrids = Object.keys(body.listings ?? {});
-          if (submittedGrids.some((grid) => !LISTING_GRIDS.includes(grid))) {
-            send(400, { error: 'That gallery cannot be updated.' });
-            return;
-          }
+          const data = await readProjectJson(file);
           data.title = String(body.title || data.title || '').trim();
           data.description = String(body.description || '').trim();
           data.status = validateStatus(body.status, validateStatus(data.status));
@@ -1119,13 +1074,7 @@ export function projectSettingsDevWriter() {
             data.layout = body.layout;
             delete data.page;
           }
-          const previousListings = data.listings ?? {};
-          data.listings = { ...previousListings };
-          for (const grid of LISTING_GRIDS) {
-            const listing = body.listings?.[grid];
-            if (!listing || !previousListings[grid]) continue;
-            data.listings[grid] = listingCardForGrid(grid, listing, previousListings[grid] ?? {});
-          }
+          if (body.listing && data.listing) data.listing = listingCard(body.listing, data.listing);
           data.teaser = {
             label: String(body.teaser?.label || ''),
             coverImage: normalizeAssetSrc(String(body.teaser?.coverImage || '')),
@@ -1222,73 +1171,54 @@ export function sectionOrderDevWriter() {
   };
 }
 
-function seedListingCard(grid, data, order) {
-  const previous = data.listings && typeof data.listings === 'object' ? data.listings : {};
-  const sibling = LISTING_GRIDS.map((key) => previous[key]).find(Boolean) ?? {};
-  const year = `'${new Date().getFullYear().toString().slice(-2)}`;
-  const image = String(
-    sibling.image
-    || data.teaser?.coverImage
-    || 'black-token.svg',
-  );
-  const base = {
-    order,
-    image,
-    bg: String(sibling.bg || '#efefef'),
-    dark: Boolean(sibling.dark),
-    full: false,
-  };
-  const hoverImage = String(sibling.hoverImage || '').trim();
-  if (hoverImage) base.hoverImage = hoverImage;
-  if (grid === 'play') {
-    return {
-      ...base,
-      meta: String(sibling.meta || sibling.year || ''),
-    };
-  }
+function seedListingCard(data, order) {
+  const image = String(data.teaser?.coverImage || 'black-token.svg');
   return {
-    ...base,
-    year: String(sibling.year || sibling.meta || year),
+    order,
+    date: `'${new Date().getFullYear().toString().slice(-2)}`,
+    image,
+    bg: '#efefef',
+    dark: false,
+    full: false,
   };
 }
 
-export async function seedProjectListings(grid, slugs) {
+async function readProjectDocs() {
   const projectsDir = path.join(process.cwd(), 'src/content/projects');
-  const files = readdirSync(projectsDir).filter((file) => file.endsWith('.json') && !file.endsWith('-old.json'));
   const docs = new Map();
-  let maxOrder = 0;
-  for (const file of files) {
-    try {
-      const data = JSON.parse(await readFile(path.join(projectsDir, file), 'utf8'));
-      docs.set(file.replace(/\.json$/, ''), { file: path.join(projectsDir, file), data });
-      const order = Number(data.listings?.[grid]?.order);
-      if (Number.isFinite(order) && order > maxOrder) maxOrder = order;
-    } catch {
-    }
+  for (const file of readdirSync(projectsDir).filter((name) => name.endsWith('.json') && !name.endsWith('-old.json'))) {
+    const absolute = path.join(projectsDir, file);
+    docs.set(file.replace(/\.json$/, ''), { file: absolute, data: await readProjectJson(absolute) });
   }
+  return docs;
+}
+
+const maxListingOrder = (docs) => Math.max(0, ...[...docs.values()]
+  .map(({ data }) => Number(data.listing?.order))
+  .filter(Number.isFinite));
+
+export async function seedProjectListings(slugs) {
+  const docs = await readProjectDocs();
+  let maxOrder = maxListingOrder(docs);
   for (const slug of slugs) {
     const doc = docs.get(slug);
-    if (!doc || doc.data.listings?.[grid]) continue;
-    if (!doc.data.listings || typeof doc.data.listings !== 'object' || Array.isArray(doc.data.listings)) doc.data.listings = {};
+    if (!doc || doc.data.listing) continue;
     maxOrder += 1;
-    doc.data.listings[grid] = seedListingCard(grid, doc.data, maxOrder);
+    doc.data.listing = seedListingCard(doc.data, maxOrder);
     await writeProjectJson(doc.file, doc.data);
   }
 }
 
-function coverForGalleryPage(data, grid) {
-  const listings = data.listings && typeof data.listings === 'object' ? data.listings : {};
-  const onGallery = Boolean(listings[grid]);
-  const listing = listings[grid]
-    ?? LISTING_GRIDS.map((key) => listings[key]).find(Boolean)
-    ?? {};
+function coverForGalleryPage(data) {
+  const onGallery = Boolean(data.listing);
+  const listing = data.listing ?? {};
   const isTeaser = data.status === 'teaser';
   const rawImage = isTeaser
     ? (data.teaser?.coverImage || listing.image || '')
     : (listing.image || data.teaser?.coverImage || '');
   const hasCover = !isPlaceholderCoverSrc(rawImage);
   const image = hasCover ? String(rawImage) : PLACEHOLDER_COVER;
-  const order = onGallery ? Number(listings[grid].order) : Number.POSITIVE_INFINITY;
+  const order = onGallery ? Number(listing.order) : Number.POSITIVE_INFINITY;
   const variants = listing.variants
     && typeof listing.variants === 'object'
     && !Array.isArray(listing.variants)
@@ -1303,7 +1233,7 @@ function coverForGalleryPage(data, grid) {
     bg: String(listing.bg || '#efefef'),
     dark: Boolean(listing.dark),
     full: Boolean(listing.full),
-    subtitle: String(grid === 'play' ? (listing.meta || listing.year || '') : (listing.year || listing.meta || '')),
+    subtitle: String(listing.date || ''),
     mobileInset: listing.mobileInset === true,
     ...(typeof listing.outline === 'boolean' ? { outline: listing.outline } : {}),
     ...(typeof listing.rounded === 'boolean' ? { rounded: listing.rounded } : {}),
@@ -1329,6 +1259,21 @@ function coverForGalleryPage(data, grid) {
   return cover;
 }
 
+async function applyListingOrder(items) {
+  for (const entry of Array.isArray(items) ? items : []) {
+    const order = Number(entry.order);
+    if (!Number.isInteger(order) || order < 1 || entry.type !== 'project') continue;
+    const relativeFile = resolveEditableDocument(String(entry.slug || '').trim());
+    if (!relativeFile) continue;
+    const file = path.join(process.cwd(), relativeFile);
+    const data = await readProjectJson(file);
+    if (!data.listing) continue;
+    data.listing.order = order;
+    if (typeof entry.full === 'boolean') data.listing.full = entry.full;
+    await writeProjectJson(file, data);
+  }
+}
+
 export function galleryMembershipDevWriter() {
   return {
     name: 'gallery-membership-dev-writer',
@@ -1343,12 +1288,6 @@ export function galleryMembershipDevWriter() {
 
         if (req.method === 'GET') {
           try {
-            const url = new URL(req.url ?? '/', 'http://localhost');
-            const grid = String(url.searchParams.get('grid') || '');
-            if (!LISTING_GRIDS.includes(grid)) {
-              send(400, { error: 'That gallery cannot be edited.' });
-              return;
-            }
             const projectsDir = path.join(process.cwd(), 'src/content/projects');
             const files = readdirSync(projectsDir)
               .filter((file) => file.endsWith('.json') && !file.endsWith('-old.json'));
@@ -1357,8 +1296,8 @@ export function galleryMembershipDevWriter() {
             for (const file of files) {
               const slug = file.replace(/\.json$/, '');
               try {
-                const data = JSON.parse(await readFile(path.join(projectsDir, file), 'utf8'));
-                const cover = coverForGalleryPage(data, grid);
+                const data = await readProjectJson(path.join(projectsDir, file));
+                const cover = coverForGalleryPage(data);
                 pages.push({
                   slug,
                   title: String(data.title || slug),
@@ -1394,7 +1333,7 @@ export function galleryMembershipDevWriter() {
               }
               return String(a.title).localeCompare(String(b.title));
             });
-            send(200, { grid, pages });
+            send(200, { pages });
           } catch {
             send(400, { error: 'Could not load gallery pages.' });
           }
@@ -1410,83 +1349,18 @@ export function galleryMembershipDevWriter() {
           const chunks = [];
           for await (const chunk of req) chunks.push(chunk);
           const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-          const grid = String(body.grid || '');
-          if (!LISTING_GRIDS.includes(grid)) {
-            send(400, { error: 'That gallery cannot be updated.' });
-            return;
+          const wanted = new Set(Array.isArray(body.slugs)
+            ? body.slugs.map((value) => String(value || '').trim()).filter(Boolean)
+            : []);
+          const docs = await readProjectDocs();
+          let nextOrder = maxListingOrder(docs);
+          for (const [slug, { file, data }] of docs) {
+            if (Boolean(data.listing) === wanted.has(slug)) continue;
+            if (data.listing) delete data.listing;
+            else data.listing = seedListingCard(data, nextOrder += 1);
+            await writeProjectJson(file, data);
           }
-          const wanted = Array.isArray(body.slugs)
-            ? [...new Set(body.slugs.map((value) => String(value || '').trim()).filter(Boolean))]
-            : [];
-          const wantedSet = new Set(wanted);
-          const projectsDir = path.join(process.cwd(), 'src/content/projects');
-          const files = readdirSync(projectsDir)
-            .filter((file) => file.endsWith('.json') && !file.endsWith('-old.json'));
-
-          let maxOrder = 0;
-          for (const file of files) {
-            try {
-              const data = JSON.parse(await readFile(path.join(projectsDir, file), 'utf8'));
-              const order = Number(data.listings?.[grid]?.order);
-              if (Number.isFinite(order) && order > maxOrder) maxOrder = order;
-            } catch {
-            }
-          }
-
-          if (grid === 'play') {
-            try {
-              const playDir = path.join(process.cwd(), 'src/content/play');
-              for (const file of readdirSync(playDir).filter((name) => name.endsWith('.json'))) {
-                const data = JSON.parse(await readFile(path.join(playDir, file), 'utf8'));
-                const order = Number(data.order);
-                if (Number.isFinite(order) && order > maxOrder) maxOrder = order;
-              }
-            } catch {
-            }
-          }
-
-          let nextOrder = maxOrder;
-          for (const file of files) {
-            const slug = file.replace(/\.json$/, '');
-            const filePath = path.join(projectsDir, file);
-            const data = JSON.parse(await readFile(filePath, 'utf8'));
-            if (!data.listings || typeof data.listings !== 'object' || Array.isArray(data.listings)) {
-              data.listings = {};
-            }
-            const hasListing = Boolean(data.listings[grid]);
-            const shouldHave = wantedSet.has(slug);
-            let changed = false;
-            if (hasListing && !shouldHave) {
-              delete data.listings[grid];
-              changed = true;
-            }
-            if (!hasListing && shouldHave) {
-              nextOrder += 1;
-              data.listings[grid] = seedListingCard(grid, data, nextOrder);
-              changed = true;
-            }
-            if (!Object.keys(data.listings).length) delete data.listings;
-            if (changed) await writeProjectJson(filePath, data);
-          }
-
-          const items = Array.isArray(body.items) ? body.items : [];
-          for (const entry of items) {
-            const order = Number(entry.order);
-            if (!Number.isInteger(order) || order < 1) continue;
-            if (entry.type === 'project') {
-              const slug = String(entry.slug || '').trim();
-              const relativeFile = resolveEditableDocument(slug);
-              if (!relativeFile) continue;
-              const file = path.join(process.cwd(), relativeFile);
-              const data = JSON.parse(await readFile(file, 'utf8'));
-              if (!data.listings?.[grid]) continue;
-              data.listings[grid].order = order;
-              if (typeof entry.full === 'boolean') {
-                data.listings[grid].full = entry.full;
-              }
-              await writeProjectJson(file, data);
-            }
-          }
+          await applyListingOrder(body.items);
 
           send(200, { ok: true });
         } catch {
@@ -1516,29 +1390,7 @@ export function listingOrderDevWriter() {
           const chunks = [];
           for await (const chunk of req) chunks.push(chunk);
           const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-          const grid = String(body.grid || '');
-          if (!LISTING_GRIDS.includes(grid)) {
-            send(400, { error: 'That grid cannot be updated.' });
-            return;
-          }
-          const items = Array.isArray(body.items) ? body.items : [];
-          for (const entry of items) {
-            const order = Number(entry.order);
-            if (!Number.isInteger(order) || order < 1) continue;
-            if (entry.type === 'project') {
-              const slug = String(entry.slug || '').trim();
-              const relativeFile = resolveEditableDocument(slug);
-              if (!relativeFile) continue;
-              const file = path.join(process.cwd(), relativeFile);
-              const data = JSON.parse(await readFile(file, 'utf8'));
-              if (!data.listings?.[grid]) continue;
-              data.listings[grid].order = order;
-              if (typeof entry.full === 'boolean') {
-                data.listings[grid].full = entry.full;
-              }
-              await writeProjectJson(file, data);
-            }
-          }
+          await applyListingOrder(body.items);
 
           send(200, { ok: true });
         } catch {

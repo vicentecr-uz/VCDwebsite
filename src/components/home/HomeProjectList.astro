@@ -1,6 +1,6 @@
 ---
 import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
-import { siteIndexListEntries, siteIndexPageEntries, type SiteIndexGrid } from '../../lib/siteIndex';
+import { siteIndexListEntries, siteIndexPageEntries } from '../../lib/siteIndex';
 import { loadPageDocument, type PageDocumentKey } from '../../lib/projects';
 import { isPlaceholderCoverSrc } from '../../lib/placeholderCover.mjs';
 import SiteAnnotationLayer from '../project/SiteAnnotationLayer.astro';
@@ -15,7 +15,6 @@ import '../../styles/home.css';
 
 interface Props {
   title: string;
-  grid: SiteIndexGrid;
   projects?: string[];
   display?: 'carousel' | 'list';
   documentKey?: string;
@@ -25,14 +24,14 @@ interface Props {
   annotations?: unknown;
 }
 
-const { title, grid, projects, display = 'carousel', documentKey, sectionPath, spacing = 'group', contentId, annotations } = Astro.props;
+const { title, projects, display = 'carousel', documentKey, sectionPath, spacing = 'group', contentId, annotations } = Astro.props;
 const editable = import.meta.env.DEV && documentKey && sectionPath;
-const entries = siteIndexListEntries({ grid, projects });
+const entries = siteIndexListEntries(projects);
 const stageSlug = documentKey
   ? siteIndexPageEntries(loadPageDocument(documentKey as PageDocumentKey).sections)
     .find((entry) => !isPlaceholderCoverSrc(entry.listing.image))?.slug
   : undefined;
-const headingId = `home-list-${contentId ?? grid}`;
+const headingId = `home-list-${contentId ?? 'projects'}`;
 const dev = import.meta.env.DEV;
 const hiddenEmpty = Boolean(projects) && !entries.length;
 if (hiddenEmpty && !dev) return;
@@ -44,12 +43,11 @@ const rows = dev
 
 <section
   class:list={['project-block', 'project-block--text', 'home-list', projectStackClass(spacing)]}
-  data-home-list={grid}
+  data-home-list
   data-home-list-display={display === 'list' ? 'list' : undefined}
   data-home-list-id={dev && editable && contentId ? contentId : undefined}
   data-dev-mode-only={hiddenEmpty ? '' : undefined}
   hidden={hiddenEmpty || undefined}
-  data-dev-listing-grid={dev ? grid : undefined}
   aria-labelledby={headingId}
   {...(spacingDevAttrs(documentKey, sectionPath, spacing, { contentId }) ?? {})}
   data-dev-section-deletable={editable ? 'projectList' : undefined}
@@ -79,7 +77,7 @@ const rows = dev
               <span
                 class="home-list__date"
                 data-dev-project-subtitle={dev ? '' : undefined}
-                data-placeholder={dev ? (grid === 'play' ? 'Meta' : 'Year') : undefined}
+                data-placeholder={dev ? 'Date' : undefined}
               >{entry.dateLabel}</span>
             </span>
           </a>

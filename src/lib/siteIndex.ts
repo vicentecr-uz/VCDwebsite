@@ -1,49 +1,39 @@
-import { getProjectGridListings, type ProjectGridListing } from './projects';
+import { getProjectGridListings, loadPageDocument, type ProjectGridListing } from './projects';
 
-export type SiteIndexGrid = 'home' | 'play';
 export type SiteIndexEntry = {
   slug: string;
   title: string;
   href: string;
   dateLabel: string;
-  grid: SiteIndexGrid;
   listing: ProjectGridListing;
 };
 
-const GRIDS: SiteIndexGrid[] = ['home', 'play'];
-
-export function siteIndexEntries(grid: SiteIndexGrid): SiteIndexEntry[] {
-  return getProjectGridListings(grid).flatMap((listing) => listing.href
-    ? [{ slug: listing.slug, title: listing.title, href: listing.href, dateLabel: listing.subtitle ?? '', grid, listing }]
+export function siteIndexEntries(): SiteIndexEntry[] {
+  return getProjectGridListings().flatMap((listing) => listing.href
+    ? [{ slug: listing.slug, title: listing.title, href: listing.href, dateLabel: listing.subtitle ?? '', listing }]
     : []);
 }
 
-export function siteIndexListEntries(list: { grid: SiteIndexGrid; projects?: string[] }): SiteIndexEntry[] {
-  if (!list.projects) return siteIndexEntries(list.grid);
-  const other = GRIDS.find((grid) => grid !== list.grid)!;
-  const own = new Map(siteIndexEntries(list.grid).map((entry) => [entry.slug, entry]));
-  const fallback = new Map(siteIndexEntries(other).map((entry) => [entry.slug, entry]));
-  return list.projects.flatMap((slug) => own.get(slug) ?? fallback.get(slug) ?? []);
+export function siteIndexListEntries(projects?: string[]): SiteIndexEntry[] {
+  const entries = siteIndexEntries();
+  if (!projects) return entries;
+  const bySlug = new Map(entries.map((entry) => [entry.slug, entry]));
+  return projects.flatMap((slug) => bySlug.get(slug) ?? []);
 }
 
-export function siteIndexPageEntries(sections: Array<{ type: string; grid?: unknown; projects?: unknown }>): SiteIndexEntry[] {
+export function siteIndexPageEntries(sections: Array<Record<string, unknown>>): SiteIndexEntry[] {
   return [...new Map(sections
     .filter((section) => section.type === 'projectList')
-    .flatMap((section) => siteIndexListEntries({
-      grid: section.grid === 'play' ? 'play' : 'home',
-      projects: Array.isArray(section.projects) ? section.projects : undefined,
-    }))
+    .flatMap((section) => siteIndexListEntries(Array.isArray(section.projects) ? section.projects : undefined))
     .map((entry) => [entry.slug, entry])).values()];
 }
 
 export function siteIndexPosition(slug: string): { entry: SiteIndexEntry; next?: SiteIndexEntry } | undefined {
-  for (const grid of GRIDS) {
-    const entries = siteIndexEntries(grid);
-    const index = entries.findIndex((entry) => entry.href === `/${slug}`);
-    if (index < 0) continue;
-    const next = [...entries.slice(index + 1), ...entries.slice(0, index)]
-      .find((entry) => entry.href === `/${entry.slug}`);
-    return { entry: entries[index], next };
-  }
-  return undefined;
+  const entries = siteIndexPageEntries(loadPageDocument('home-index').sections);
+  const entry = siteIndexEntries().find((candidate) => candidate.href === `/${slug}`);
+  if (!entry) return undefined;
+  const index = entries.findIndex((candidate) => candidate.slug === entry.slug);
+  const next = [...entries.slice(index + 1), ...entries.slice(0, Math.max(index, 0))]
+    .find((candidate) => candidate.slug !== entry.slug && candidate.href === `/${candidate.slug}`);
+  return { entry, next };
 }

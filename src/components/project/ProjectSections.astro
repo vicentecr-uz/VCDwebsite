@@ -397,7 +397,6 @@ const sectionSpacing = (
     return (
       <HomeProjectList
         title={String(section.title ?? '')}
-        grid={section.grid === 'play' ? 'play' : 'home'}
         projects={Array.isArray(section.projects) ? section.projects as string[] : undefined}
         display={section.display === 'list' ? 'list' : 'carousel'}
         documentKey={documentKey}
@@ -410,13 +409,7 @@ const sectionSpacing = (
   }
 
   if (type === 'projectGrid') {
-    const sectionVariant = section.variant;
-    const variant =
-      sectionVariant === 'home' || sectionVariant === 'play'
-        ? sectionVariant
-        : documentKey === 'home' || documentKey === 'play'
-          ? documentKey
-          : 'home';
+    const variant = section.variant === 'play' ? 'play' : 'home';
     return (
       <section
         class:list={['project-block', projectStackClass(spacing)]}
@@ -424,7 +417,7 @@ const sectionSpacing = (
         data-site-annotation-document={import.meta.env.DEV ? documentKey : undefined}
         {...(spacingDevAttrs(documentKey, path, spacing, { contentId: section.id as string | undefined }) ?? {})}
       >
-        <ProjectGrid variant={variant} items={getProjectGridListings(variant)} />
+        <ProjectGrid variant={variant} items={getProjectGridListings()} />
         {section.id && (import.meta.env.DEV || (Array.isArray(section.annotations) && section.annotations.length > 0)) && <SiteAnnotationLayer sectionId={section.id as string} annotations={section.annotations} />}
       </section>
     );

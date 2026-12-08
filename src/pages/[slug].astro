@@ -44,9 +44,7 @@ const details = (Array.isArray(detailRows) ? detailRows as Array<{ label?: strin
   .map((row, index) => ({ label: row?.label ?? '', value: row?.value ?? '', index }))
   .filter((row): row is { label: string; value: string; index: number } => Boolean(row.label && row.value));
 
-const listingCover = Object.values(project.listings ?? {})
-  .map((listing) => listing?.image)
-  .find((image): image is string => Boolean(image));
+const listingCover = project.listing?.image || undefined;
 const isWriteup = isWriteupProject(project);
 const coverPreview = listingCover ? projectImageTier(listingCover, 'preview') : undefined;
 const ogImage = isWriteup ? `/share-cards/${encodeURIComponent(slug)}.png` : coverPreview;

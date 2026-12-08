@@ -20,10 +20,10 @@ type StageMode = 'image' | 'video' | 'sequence';
 type StageDraft = { mode: StageMode; video: string; delay: number; delaySet: boolean; bg: string };
 type CropAction = 'commit' | 'revert' | 'undo' | 'redo' | 'dirty';
 type ListingStageApi = {
-  read(slug: string, grid: string): Promise<{ stage: unknown; bg: string }>;
-  write(slug: string, grid: string, stage: unknown, bg: string): Promise<void>;
+  read(slug: string): Promise<{ stage: unknown; bg: string }>;
+  write(slug: string, stage: unknown, bg: string): Promise<void>;
 };
-type ListingCoverApi = { replace(slug: string, grid: string, file: File | undefined, src?: string): Promise<void> };
+type ListingCoverApi = { replace(slug: string, file: File | undefined, src?: string): Promise<void> };
 
 const MAX_UPLOAD_BYTES = 37_000_000;
 
@@ -126,7 +126,6 @@ export function mountStageMediaEditor(panel: HTMLElement) {
 
   let session: {
     slug: string;
-    grid: string;
     slide: HTMLElement;
     cropTarget: HTMLElement | null;
     saved: StageDraft;
@@ -268,10 +267,9 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     const request = ++openRequest;
     stage.pin(slug);
     pinned = true;
-    const grid = slide.dataset.devListingGrid || 'home';
     let stored: Awaited<ReturnType<ListingStageApi['read']>>;
     try {
-      stored = await api.read(slug, grid);
+      stored = await api.read(slug);
     } catch (reason) {
       if (request === openRequest) {
         unpin();
@@ -283,7 +281,6 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     const saved = { ...stageDraft(stored.stage as Parameters<typeof stageDraft>[0]), bg: stored.bg } as StageDraft;
     session = {
       slug,
-      grid,
       slide,
       cropTarget: slide.querySelector<HTMLElement>('[data-dev-image-target]'),
       saved,
@@ -345,7 +342,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     if (!api) return;
     coverWell.setAttribute('aria-busy', 'true');
     try {
-      await api.replace(session.slug, session.grid, file, src);
+      await api.replace(session.slug, file, src);
     } catch {
       return;
     } finally {
@@ -364,7 +361,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
       const api = listingStageApi();
       if (!api) return false;
       try {
-        await api.write(current.slug, current.grid, stagePayload(current.draft), current.draft.bg);
+        await api.write(current.slug, stagePayload(current.draft), current.draft.bg);
       } catch (reason) {
         toast(reason instanceof Error ? reason.message : 'Could not stage the stage media.');
         return false;
@@ -427,7 +424,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     const api = listingStageApi();
     if (!api) return;
     const current = session;
-    void api.write(current.slug, current.grid, stagePayload(current.draft), current.draft.bg).then(() => {
+    void api.write(current.slug, stagePayload(current.draft), current.draft.bg).then(() => {
       if (session !== current) return;
       current.opening = structuredClone(current.draft);
       current.history.clear();

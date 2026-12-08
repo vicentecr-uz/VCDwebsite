@@ -12,7 +12,7 @@ test('real loaders validate fresh disk data, version and generic project routing
   const dir = await mkdtemp(path.join(tmpdir(), 'vcd-loaders-'));
   try {
     await mkdir(path.join(dir, 'src/lib'), { recursive: true });
-    for (const file of ['projects.ts', 'content-schema.ts', 'craftDemos.ts', 'placeholderCover.mjs', 'homeStageRatio.mjs', 'projectLists.mjs', 'projectRail.mjs', 'standalonePages.mjs', 'sabi-docs-pages.ts']) {
+    for (const file of ['projects.ts', 'content-schema.ts', 'craftDemos.ts', 'placeholderCover.mjs', 'homeStageRatio.mjs', 'projectLists.mjs', 'projectRail.mjs', 'singleListing.mjs', 'standalonePages.mjs', 'sabi-docs-pages.ts']) {
       await cp(path.join(root, 'src/lib', file), path.join(dir, 'src/lib', file));
     }
     await cp(path.join(root, 'scripts/test/fixtures/content/src/content'), path.join(dir, 'src/content'), { recursive: true });
@@ -27,6 +27,9 @@ test('real loaders validate fresh disk data, version and generic project routing
         const loaders = await server.environments.ssr.runner.import(process.cwd() + '/src/lib/projects.ts');
         assert.deepEqual(loaders.getProjectSlugsForBuild({ dev: false }).sort(), ['sample-legacy', 'sample-modern']);
         assert.ok(loaders.getEditableProjectDocuments().has('sample-legacy'));
+        const legacy = loaders.loadProjectBySlug('sample-legacy');
+        assert.deepEqual([legacy.listing.date, legacy.listing.order, 'listings' in legacy], ['26', 2, false]);
+        assert.deepEqual(loaders.getProjectGridListings().map((item) => [item.slug, item.subtitle]), [['sample-modern', 'Test'], ['sample-legacy', '26']]);
         const file = 'src/content/projects/sample-modern.json';
         const project = JSON.parse(readFileSync(file));
         project.title = 'Saved title';
@@ -38,13 +41,13 @@ test('real loaders validate fresh disk data, version and generic project routing
         writeFileSync(file, '{');
         assert.throws(() => loaders.loadProjectBySlug('sample-modern'), /sample-modern.json: invalid JSON/);
         writeFileSync('src/content/settings/schema.json', '{"schemaVersion":99}');
-        assert.throws(() => loaders.loadPageDocument('home'), /settings\\/schema.json: schemaVersion/);
+        assert.throws(() => loaders.loadPageDocument('about'), /settings\\/schema.json: schemaVersion/);
         unlinkSync('src/content/settings/schema.json');
-        assert.ok(loaders.loadPageDocument('home').sections.length);
-        writeFileSync('src/content/pages/home.json', '{"sections":[{"type":"unknown"}]}');
-        assert.throws(() => loaders.loadPageDocument('home'), /pages\\/home.json: sections\\[0\\].type/);
-        unlinkSync('src/content/pages/home.json');
-        assert.deepEqual(loaders.loadPageDocument('home'), { sections: [] });
+        assert.ok(loaders.loadPageDocument('about').sections.length);
+        writeFileSync('src/content/pages/about.json', '{"sections":[{"type":"unknown"}]}');
+        assert.throws(() => loaders.loadPageDocument('about'), /pages\\/about.json: sections\\[0\\].type/);
+        unlinkSync('src/content/pages/about.json');
+        assert.deepEqual(loaders.loadPageDocument('about'), { sections: [] });
       } finally { await server.close(); }
     `;
     const result = await promisify(execFile)(process.execPath, ['--eval', code], { cwd: dir, timeout: 20000 });

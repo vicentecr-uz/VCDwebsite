@@ -53,6 +53,7 @@ const RENDERING_PATHS = [
   'src/lib/siteIndex.ts',
   'src/lib/homeMotion.ts',
   'src/lib/listingStage.mjs',
+  'src/lib/singleListing.mjs',
   'src/styles/home.css',
   'src/styles/site.css',
   'src/pages/play.astro',

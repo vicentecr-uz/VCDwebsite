@@ -57,7 +57,7 @@ test('crop tuner: hosted commit stages the appearance payload without closing th
 });
 
 const RATIOS = '{"desktop":"4:3","tablet":"16:10","mobile":"16:10"}';
-const stageSlide = (doc: string, active: boolean) => `<div class="home-stage__slide" data-stage-ratio='${RATIOS}'${active ? ' data-active' : ''}><figure class="home-stage__media" data-dev-image-target data-dev-document="${doc}" data-dev-image-path='["listings","home"]' data-dev-listing-cover="home" data-dev-listing-default-aspects='${RATIOS}'><img src="/images/a.jpg"></figure></div>`;
+const stageSlide = (doc: string, active: boolean) => `<div class="home-stage__slide" data-stage-ratio='${RATIOS}'${active ? ' data-active' : ''}><figure class="home-stage__media" data-dev-image-target data-dev-document="${doc}" data-dev-image-path='["listing"]' data-dev-listing-cover="${doc}" data-dev-listing-default-aspects='${RATIOS}'><img src="/images/a.jpg"></figure></div>`;
 const stageFixture = () => `<div class="home-columns">${stageSlide('s', true)}${stageSlide('t', false)}</div>`;
 
 function openStage() {
@@ -82,7 +82,7 @@ test('crop tuner: stage aspect edits only this slide ratio and stages a listing 
   expect(h.slides[1].style.getPropertyValue(`--home-stage-ratio-${name}`)).toBe('');
   (h.document.querySelector('[data-crop-save]') as HTMLElement).click();
   const layout = h.pending.find((item) => item.kind === 'layout-field');
-  expect(layout.payload).toMatchObject({ document: 's', path: ['listings', 'home', 'stageRatio'] });
+  expect(layout.payload).toMatchObject({ document: 's', path: ['listing', 'stageRatio'] });
   expect(layout.payload.value[name]).toBe('16:9');
   expect(h.pending.filter((item) => item.kind === 'layout-field')).toHaveLength(1);
   const crop = h.pending.find((item) => item.kind === 'crop');

@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ImageVariants } from './responsiveImage';
-import { EMPTY_COVER_FILL } from './placeholderCover.mjs';
 import { standalonePageByKey } from './standalonePages.mjs';
 import { validateContentVersion, validatePageDocument, validateProjectDocument, type StylesExamples } from './content-schema';
+import { projectWithSingleListing } from './singleListing.mjs';
 import type { ProjectStackSpacing } from './projectStack';
 
 export type ProjectStatus = 'published' | 'draft' | 'teaser';
@@ -17,8 +17,7 @@ export type ProjectListingStage = {
 
 export type ProjectListingCard = {
   order?: number;
-  year?: string;
-  meta?: string;
+  date?: string;
   image: string;
   hoverImage?: string;
   hoverDark?: boolean;
@@ -50,7 +49,7 @@ export type ProjectDocument = {
   stack?: ProjectStack;
   layout?: 'case-study' | 'writeup' | 'standalone';
   page?: string;
-  listings?: Partial<Record<'home' | 'play', ProjectListingCard>>;
+  listing?: ProjectListingCard;
   teaser?: ProjectTeaserConfig;
   trailingSpacing?: ProjectStackSpacing;
   outline?: Array<Record<string, unknown>>;
@@ -88,14 +87,14 @@ export type ProjectGridListing = {
 };
 
 export const isWriteupProject = (project: ProjectDocument) =>
-  project.stack !== 'legacy' && (project.layout === 'writeup' || (project.layout !== 'case-study' && Boolean(project.listings?.play)));
+  project.stack !== 'legacy' && project.layout === 'writeup';
 
 const projectModules = import.meta.glob<{ default: ProjectDocument }>(
   '../content/projects/*.json',
   { eager: true },
 );
 
-export type PageDocumentKey = 'home' | 'home-index' | 'play' | 'about' | 'styles' | 'analytics' | 'sabi' | 'sabi-getting-started' | 'sabi-installation' | 'sabi-web-components' | 'sabi-react-nextjs' | 'sabi-vue-nuxt' | 'sabi-svelte-sveltekit' | 'sabi-astro' | 'sabi-api' | 'sabi-styling' | 'sabi-email-and-number-fields' | 'sabi-prefix-and-suffix';
+export type PageDocumentKey = 'home-index' | 'about' | 'styles' | 'analytics' | 'sabi' | 'sabi-getting-started' | 'sabi-installation' | 'sabi-web-components' | 'sabi-react-nextjs' | 'sabi-vue-nuxt' | 'sabi-svelte-sveltekit' | 'sabi-astro' | 'sabi-api' | 'sabi-styling' | 'sabi-email-and-number-fields' | 'sabi-prefix-and-suffix';
 
 export type PageDocument = {
   examples?: StylesExamples;
@@ -153,8 +152,9 @@ function projectPathToSlug(filePath: string): string {
   return filePath.replace('../content/projects/', '').replace('.json', '');
 }
 
-function normalizeProject(slug: string, doc: ProjectDocument): ProjectDocument {
-  validateProjectDocument(doc, `src/content/projects/${slug}.json`);
+function normalizeProject(slug: string, raw: ProjectDocument): ProjectDocument {
+  validateProjectDocument(raw, `src/content/projects/${slug}.json`);
+  const doc = projectWithSingleListing(slug, raw, loadPageDocument('home-index').sections) as ProjectDocument;
   return {
     ...doc,
     slug: doc.slug ?? slug,
@@ -226,11 +226,7 @@ export function getProjectSlugsForBuild(options: { dev?: boolean } = {}): string
     .map((project) => project.slug);
 }
 
-function listingCardForGrid(
-  project: ProjectDocument,
-  listing: ProjectListingCard,
-  grid: 'home' | 'play',
-): ProjectGridListing | undefined {
+function listingCard(project: ProjectDocument, listing: ProjectListingCard): ProjectGridListing | undefined {
   const dev = import.meta.env.DEV;
   const status = project.status ?? 'published';
 
@@ -249,7 +245,7 @@ function listingCardForGrid(
   return {
     slug: project.slug,
     title: project.title,
-    subtitle: grid === 'play' ? listing.meta : listing.year,
+    subtitle: listing.date,
     image,
     hoverImage: listing.hoverImage,
     hoverDark: listing.hoverDark,
@@ -275,66 +271,13 @@ function listingCardForGrid(
   };
 }
 
-export function getProjectGridListings(grid: 'home' | 'play'): ProjectGridListing[] {
-  const projects = loadAllProjects();
-  const listings: ProjectGridListing[] = [];
-
-  for (const project of projects) {
-    const listing = project.listings?.[grid];
-    if (!listing) continue;
-    const item = listingCardForGrid(project, listing, grid);
-    if (item) listings.push(item);
-  }
-
-  return listings.sort((a, b) => {
-    const projectA = projects.find((item) => item.slug === a.slug);
-    const projectB = projects.find((item) => item.slug === b.slug);
-    const orderA = projectA?.listings?.[grid]?.order ?? 999;
-    const orderB = projectB?.listings?.[grid]?.order ?? 999;
-    return orderA - orderB;
-  });
-}
-
-export function emptyModernProjectDocument(
-  slug: string,
-  title: string,
-  grid: 'home' | 'play',
-): ProjectDocument {
-  return {
-    slug,
-    title,
-    description: '',
-    status: 'draft',
-    stack: 'modern',
-    listings: {
-      [grid]: grid === 'play'
-        ? {
-            order: 999,
-            meta: '',
-            image: '',
-            bg: EMPTY_COVER_FILL,
-            dark: true,
-            full: false,
-          }
-        : {
-            order: 999,
-            year: new Date().getFullYear().toString().slice(-2).padStart(2, "'"),
-            image: '',
-            bg: EMPTY_COVER_FILL,
-            dark: true,
-            full: false,
-          },
-    },
-    outline: [],
-    sections: [
-      {
-        type: 'bodyText',
-        id: 'body-1',
-        spacing: 'none',
-        paragraphs: [''],
-      },
-    ],
-  };
+export function getProjectGridListings(): ProjectGridListing[] {
+  return loadAllProjects()
+    .flatMap((project) => {
+      const item = project.listing && listingCard(project, project.listing);
+      return item ? [item] : [];
+    })
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
 }
 
 export function getEditableProjectDocuments(): Map<string, string> {

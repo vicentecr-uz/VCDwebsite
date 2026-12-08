@@ -73,7 +73,7 @@ const modern: Record<string, z.ZodRawShape> = {
   homeBio: { summary: strings, paragraphs: strings },
   projectList: {
     title: text,
-    grid: z.enum(['home', 'play']),
+    grid: z.enum(['home', 'play']).optional(),
     projects: strings.refine((slugs) => !projectListError(slugs), 'A project can appear in a list only once.').optional(),
     display: z.enum(['carousel', 'list']).optional(),
   },
@@ -134,7 +134,7 @@ const stage = object.extend({
   video: text.optional(),
   delay: number.min(0.5).max(4.5).optional(),
 });
-const listing = object.extend({ image: text, bg: text, dark: z.boolean(), outline: z.boolean().optional(), rounded: z.boolean().optional(), stage: stage.optional(), stageRatio: stageRatios.optional() });
+const listing = object.extend({ date: text.optional(), image: text, bg: text, dark: z.boolean(), outline: z.boolean().optional(), rounded: z.boolean().optional(), stage: stage.optional(), stageRatio: stageRatios.optional() });
 const projectSchema = document.extend({
   title: text,
   slug: text.optional(),
@@ -142,6 +142,7 @@ const projectSchema = document.extend({
   layout: z.enum(['case-study', 'writeup', 'standalone']).optional(),
   page: z.enum(standalonePages.map(({ key }) => key) as [string, ...string[]]).optional(),
   status: z.enum(['published', 'draft', 'teaser']).optional(),
+  listing: listing.optional(),
   listings: z.record(text, listing).optional(),
   rail: z.array(sectionBase).optional(),
   railTrailingSpacing: responsive(text).optional(),

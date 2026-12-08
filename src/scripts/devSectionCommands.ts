@@ -806,7 +806,7 @@ export const createSectionCommands = ({
           sectionId,
           ...(type === 'sidenotes'
             ? { items: [{ paragraph: '', continuation: '', note: '' }] }
-            : type === 'divider' || isRailSectionType(type) ? {} : type === 'projectList' ? { title: 'Projects', grid: 'home', projects: [] } : { title: type === 'projectDetails' ? 'Project details & credits' : type === 'award' ? 'Award' : 'Section title' }),
+            : type === 'divider' || isRailSectionType(type) ? {} : type === 'projectList' ? { title: 'Projects', projects: [] } : { title: type === 'projectDetails' ? 'Project details & credits' : type === 'award' ? 'Award' : 'Section title' }),
         },
         ...(type === 'sectionTitle' ? { outlineEntries: [] } : {}),
       },

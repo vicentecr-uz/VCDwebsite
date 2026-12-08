@@ -274,7 +274,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
     const listKey = (list: HTMLElement | null | undefined) =>
       list?.dataset.homeListId ?? list?.dataset.devProjectGrid ?? list?.dataset.homeList ?? '';
     const gridOfList = (list: HTMLElement | null | undefined) =>
-      list?.dataset.devProjectGrid ?? list?.dataset.homeList ?? '';
+      list?.dataset.devProjectGrid ?? (list ? 'home' : '');
     const listByKey = (key: string) => allLists().find((list) => listKey(list) === key) ?? null;
     const gridOfKey = (key: string) => gridOfList(listByKey(key));
     const resolveKey = (value?: string) => {
@@ -683,7 +683,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       if (cover) {
         const isPlaceholder = !page.hasCover || isPlaceholderCoverSrc(page.image);
         cover.dataset.devCoverDrop = page.slug;
-        cover.dataset.devListingCover = grid;
+        cover.dataset.devListingCover = page.slug;
         if (isPlaceholder) cover.dataset.devCoverEmpty = 'true';
         else delete cover.dataset.devCoverEmpty;
 
@@ -698,7 +698,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
           cover.removeAttribute('style');
         }
 
-        const editAttrs = listingCoverDevEditAttrs(page.slug, grid, {
+        const editAttrs = listingCoverDevEditAttrs(page.slug, {
           image: page.image,
           hoverImage: page.hoverImage,
           variants,
@@ -706,7 +706,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
           srcWidth: page.srcWidth,
           srcHeight: page.srcHeight,
           mobileInset: page.mobileInset === true,
-        });
+        }, defaultAspects);
         for (const [key, value] of Object.entries(editAttrs)) {
           if (value === '') cover.removeAttribute(key);
           else cover.setAttribute(key, value);
@@ -900,8 +900,8 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
           id: pendingId,
           kind: 'gallery-membership',
           payload: list?.dataset.homeListId
-            ? { document: list.dataset.devSpacingDocument, sectionId: list.dataset.homeListId, grid: gridOfKey(grid), projects: slugs, slugs }
-            : { grid: activeGrid, slugs: [...selected], items: captureGridOrder() },
+            ? { document: list.dataset.devSpacingDocument, sectionId: list.dataset.homeListId, projects: slugs, slugs }
+            : { slugs: [...selected], items: captureGridOrder() },
           revert: () => {
             withGrid(grid, restoreMembershipPreview);
             renderGrid();
@@ -1103,7 +1103,7 @@ const ellipsisIconSvg = sizeIcon(ellipsisIcon, 16);
       setStatus('Loading…');
       const requestedGrid = activeGrid;
       loadPromise = (async () => {
-        const response = await pageFetch(`/api/gallery-membership?grid=${encodeURIComponent(gridOfKey(requestedGrid))}`);
+        const response = await pageFetch('/api/gallery-membership');
         const payload = await response.json();
       scope.signal.throwIfAborted();
         if (!response.ok) throw new Error(payload.error || 'Could not load gallery pages.');
