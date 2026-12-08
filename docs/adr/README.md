@@ -23,7 +23,7 @@ Each record names files and symbols, never line numbers, so `rg` finds the code.
 | [0015](0015-webkit-view-transition-workarounds.md) | WebKit needs blur on the snapshot pair, clipped live snapshots and no filtered inline spans |
 | [0016](0016-mobile-index-layouts.md) | Superseded by 0017. Mobile index: Snap, the strip prototypes and the layout poll |
 | [0017](0017-mobile-home-split-layout.md) | Mobile home: one looping Flow carousel per section; a word-by-word entrance that gates the load cover and removes itself |
-| [0018](0018-rasterised-page-ground.md) | The root paints the ground as a same-colour gradient so Chromium never draws flat-colour tiles that convert differently on external displays |
+| [0018](0018-rasterised-page-ground.md) | A fixed, overhanging, same-colour-gradient layer paints the ground so Chromium never draws it, or the bounce gap, as flat colour that converts differently on external displays |
 
 ## Template
 

@@ -12,7 +12,7 @@ type TraceObject = { layer_id?: number; draw_info?: { is_solid_color?: boolean }
 
 for (const colorScheme of ['dark', 'light'] as const) {
   for (const route of ['/', `/${caseStudy}/`]) {
-    test(`${colorScheme} ${route} rasterises the page ground instead of drawing flat colour tiles`, async ({ browser }) => {
+    test(`${colorScheme} ${route} paints the ground from a rasterised layer that covers the bounce area`, async ({ browser }) => {
       const context = await browser.newContext({ colorScheme, viewport: { width: 1440, height: 900 } });
       const page = await context.newPage();
       await browser.startTracing(page, { categories: ['disabled-by-default-cc.debug'] });
@@ -25,25 +25,24 @@ for (const colorScheme of ['dark', 'light'] as const) {
       }
       const trace = JSON.parse((await browser.stopTracing()).toString()) as { traceEvents: { args?: { snapshot?: unknown } }[] };
       const cdp = await context.newCDPSession(page);
-      const layers = await new Promise<{ layerId: string }[]>((resolve) => {
+      const layers = await new Promise<{ layerId: string; width: number; height: number }[]>((resolve) => {
         cdp.on('LayerTree.layerTreeDidChange', ({ layers }) => layers && resolve(layers));
         void cdp.send('LayerTree.enable');
       });
-      const reasons = await Promise.all(layers.map(({ layerId }) => cdp.send('LayerTree.compositingReasons', { layerId })));
-      const rootLayer = Number(layers[reasons.findIndex(({ compositingReasons }) => compositingReasons.some((reason) => reason.includes('rootScroller')))]?.layerId);
-      expect(rootLayer).toBeGreaterThan(0);
+      const groundLayer = Number(layers.find(({ width, height }) => width === 1440 && height === 1800)?.layerId);
+      expect(groundLayer).toBeGreaterThan(0);
 
-      const root: TraceObject[] = [];
+      const ground: TraceObject[] = [];
       const collect = (value: unknown) => {
         if (Array.isArray(value)) return value.forEach(collect);
         if (!value || typeof value !== 'object') return;
-        if ((value as TraceObject).layer_id === rootLayer) root.push(value as TraceObject);
+        if ((value as TraceObject).layer_id === groundLayer) ground.push(value as TraceObject);
         Object.values(value).forEach(collect);
       };
       trace.traceEvents.forEach((event) => collect(event.args?.snapshot));
-      expect(root.some((entry) => entry.can_have_tilings_state)).toBe(true);
-      expect(root.filter((entry) => entry.can_have_tilings_state?.raster_source_solid_color).length).toBe(0);
-      expect(root.filter((entry) => entry.draw_info?.is_solid_color).length).toBe(0);
+      expect(ground.some((entry) => entry.can_have_tilings_state)).toBe(true);
+      expect(ground.filter((entry) => entry.can_have_tilings_state?.raster_source_solid_color).length).toBe(0);
+      expect(ground.filter((entry) => entry.draw_info?.is_solid_color).length).toBe(0);
       await context.close();
     });
   }
