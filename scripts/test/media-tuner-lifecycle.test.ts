@@ -1,28 +1,8 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { createHistory, pageHistory, registerHistoryScope } from '../../src/lib/devHistory';
-import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
-import { devEditPendingId } from '../../src/scripts/devEditTarget';
-import { imageGridConstrainedStyle, resolveImageGridConstrained } from '../../src/lib/responsiveImage';
-import { createCropWheelPanGain } from '../../src/lib/cropWheelPan';
-import {
-  IMAGE_VIEWPORTS,
-  matchCarouselViewport,
-  resolveCarouselSettings,
-  serializeCarouselSettings,
-} from '../../src/lib/projectImageCarouselSettings';
-
-const componentScript = (path: string) => {
-  const source = readFileSync(path, 'utf8');
-  const script = source.slice(source.indexOf('<script>') + 8, source.indexOf('</script>'))
-    .replace(/import\s+[\s\S]*?from\s+['"][^'"]+['"];?/g, '')
-    .replace(/import\s+['"][^'"]+['"];?/g, '')
-    .replace(/import\.meta\.hot\?\.dispose\(disposePage\);/g, 'return disposePage;');
-  return new Bun.Transpiler({ loader: 'ts' }).transformSync(script);
-};
-
-const sourcePath = (file: string) => new URL(`../../src/components/project/${file}`, import.meta.url).pathname;
+import { pageHistory } from '../../src/lib/devHistory';
+import { mountProjectImageGridTuners } from '../../src/scripts/projectImageGridTuner';
+import { mountProjectImageCarouselTuners } from '../../src/scripts/projectImageCarouselTuner';
 
 const globalsFor = (window: Window) => ({
   window,
@@ -52,26 +32,6 @@ const withWindow = async (run: (window: Window) => Promise<void>) => {
       : Reflect.deleteProperty(globalThis, key));
     await window.happyDOM.close();
   }
-};
-
-const env = {
-  createHistory,
-  pageHistory,
-  registerHistoryScope,
-  createPageScope,
-  onPageLoad,
-  devEditPendingId,
-  plusIcon: '<svg></svg>',
-  imageGridConstrainedStyle,
-  resolveImageGridConstrained,
-  applyCarouselViewportSettings: () => {},
-  IMAGE_VIEWPORTS,
-  matchCarouselViewport,
-  resolveCarouselSettings,
-  serializeCarouselSettings,
-  createCropWheelPanGain,
-  sizeIcon: (value: string) => value,
-  refreshProjectCropCovers: () => {},
 };
 
 const mount = (window: Window, kind: 'grid' | 'carousel') => {
@@ -107,12 +67,12 @@ const mount = (window: Window, kind: 'grid' | 'carousel') => {
   };
 };
 
-const runTunerLifecycle = async (kind: 'grid' | 'carousel', path: string) => withWindow(async (window) => {
+const runTunerLifecycle = async (kind: 'grid' | 'carousel', mountTuners: () => () => void) => withWindow(async (window) => {
   window.document.documentElement.classList.add('is-dev-mode');
   const pending: any[] = [];
   window.addEventListener('vcd:dev-pending-upsert', (event: any) => pending.push(event.detail));
   let current = mount(window, kind);
-  const dispose = new Function(...Object.keys(env), componentScript(path))(...Object.values(env)) as () => void;
+  const dispose = mountTuners();
   const staleSaves: HTMLButtonElement[] = [];
   try {
     for (let page = 0; page < 3; page += 1) {
@@ -149,9 +109,9 @@ const runTunerLifecycle = async (kind: 'grid' | 'carousel', path: string) => wit
 });
 
 test('grid tuner survives repeated page replacements and detaches old Save handlers', async () => {
-  await runTunerLifecycle('grid', sourcePath('ProjectImageGridTuner.astro'));
+  await runTunerLifecycle('grid', mountProjectImageGridTuners);
 });
 
 test('carousel tuner survives repeated page replacements and detaches old Save handlers', async () => {
-  await runTunerLifecycle('carousel', sourcePath('ProjectImageCarouselTuner.astro'));
+  await runTunerLifecycle('carousel', mountProjectImageCarouselTuners);
 });
