@@ -2,8 +2,6 @@ name: Production build
 
 on:
   pull_request:
-    branches:
-      - main
   push:
     branches:
       - main
