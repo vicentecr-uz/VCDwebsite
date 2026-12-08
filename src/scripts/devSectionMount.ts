@@ -670,6 +670,19 @@ export function mountInsertedSection(
   return mountImageSection(section, documentKey, index);
 }
 
+export function stampInsertedBlock(root: HTMLElement, type: string, sectionId: string, documentKey: string, intro?: boolean) {
+  root.dataset.devContentId = sectionId;
+  if (type === 'projectList') root.dataset.homeListId = sectionId;
+  if (type === 'bodyText' && !intro) {
+    root.dataset.devInlineSidenotes = 'true';
+    root.dataset.inlineSidenoteBlock = 'true';
+  }
+  if (type === 'bodyText' || type === 'sectionTitle' || type === 'quote') {
+    root.dataset.siteAnnotationSectionId = sectionId;
+    root.dataset.siteAnnotationDocument = documentKey;
+  }
+}
+
 export function isDevContentEditing() {
   const root = document.documentElement;
   return root.classList.contains('is-dev-mode')
