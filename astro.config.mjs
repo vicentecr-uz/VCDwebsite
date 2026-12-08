@@ -1182,7 +1182,7 @@ const applyCaptionChange = (data, change) => {
   try { resolvedPath = resolveSavePath(data, change); } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'That image is not editable.' };
   }
-  const target = resolvePathTarget(data, resolvedPath);
+  const target = /** @type {Record<string, unknown> | null} */ (resolvePathTarget(data, resolvedPath));
   if (target === null || typeof target !== 'object' || Array.isArray(target)) {
     return { ok: false, error: 'That image path no longer exists.' };
   }
@@ -1191,12 +1191,14 @@ const applyCaptionChange = (data, change) => {
     delete target.caption;
     delete target.captions;
     delete target.captionStyle;
+    delete target.captionInk;
     delete target.captionPosition;
     delete target.captionReveal;
     return { ok: true };
   }
 
-  const CAPTION_STYLES = new Set(['white', 'black', 'below', 'default']);
+  const CAPTION_STYLES = new Set(['blur', 'tint', 'plain', 'below', 'white', 'black', 'default']);
+  const CAPTION_INKS = new Set(['auto', 'light', 'dark']);
   const CAPTION_POSITIONS = new Set([
     'left',
     'center',
@@ -1240,12 +1242,16 @@ const applyCaptionChange = (data, change) => {
     }
   };
   const CAPTION_REVEALS = new Set(['hover', 'always']);
-  const rawStyle = String(change.captionStyle || 'white');
+  const rawStyle = String(change.captionStyle || 'blur');
   let captionStyle = rawStyle;
   if (!CAPTION_STYLES.has(captionStyle)) {
     return { ok: false, error: 'Use a supported caption style.' };
   }
-  if (captionStyle === 'black' || captionStyle === 'default') captionStyle = 'white';
+  if (captionStyle === 'white' || captionStyle === 'black' || captionStyle === 'default') captionStyle = 'blur';
+  const captionInk = String(change.captionInk || 'auto');
+  if (!CAPTION_INKS.has(captionInk)) {
+    return { ok: false, error: 'Use a supported caption ink.' };
+  }
   const defaultRawPosition = captionStyle === 'below' ? 'left' : 'bottom-left';
   const rawCaptionPosition = String(change.captionPosition || defaultRawPosition);
   if (!CAPTION_POSITIONS.has(rawCaptionPosition)) {
@@ -1269,6 +1275,7 @@ const applyCaptionChange = (data, change) => {
     delete target.caption;
     delete target.captions;
     delete target.captionStyle;
+    delete target.captionInk;
     delete target.captionPosition;
     delete target.captionReveal;
     return { ok: true };
@@ -1301,10 +1308,15 @@ const applyCaptionChange = (data, change) => {
   // known limit: issue #275
   target.caption = captions.desktop;
   target.captionReveal = captionReveal;
-  if (captionStyle === 'white') {
+  if (captionStyle === 'blur') {
     delete target.captionStyle;
   } else {
     target.captionStyle = captionStyle;
+  }
+  if (captionInk === 'auto' || captionStyle === 'below') {
+    delete target.captionInk;
+  } else {
+    target.captionInk = captionInk;
   }
   const defaultPosition = captionStyle === 'below' ? 'left' : 'bottom-left';
   if (captionPosition === defaultPosition) {

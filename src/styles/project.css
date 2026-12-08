@@ -2275,12 +2275,7 @@ h3.project-section-title {
 
 /* ── Image captions ─────────────────────────────────────────── */
 :root {
-  --caption-shadow-extension: 24px;
-  --caption-shadow-x: -7px;
-  --caption-shadow-y: -7px;
-  --caption-shadow-radius: 25px;
-  --caption-shadow-alpha: 0.65;
-  --caption-shadow-blur: 50px;
+  --caption-inset: calc(var(--space-unit) * 1.5);
 }
 
 .project-caption {
@@ -2290,98 +2285,139 @@ h3.project-section-title {
   right: auto;
   top: auto;
   z-index: 1;
-  margin: 0 0 0.5em 0.5em;
-  max-width: 75%;
+  margin: 0;
+  max-width: calc(100% - 2 * var(--caption-inset));
   font-size: var(--text-caption-size);
   font-weight: var(--text-caption-weight);
   letter-spacing: var(--text-caption-tracking);
   line-height: var(--text-caption-leading);
   text-wrap: pretty;
   text-align: left;
-  color: #fff;
-  text-shadow: 0 1px 20px rgba(0, 0, 0, 0.31);
+  color: var(--sys-color-on-dark-media);
   pointer-events: none;
-  /* Keep the soft fill behind the glyphs, not behind the image. */
   isolation: isolate;
 }
 
-.project-caption:not(.project-caption--below)[data-caption-position='top-left'] {
-  top: 0;
-  left: 0;
-  bottom: auto;
-  right: auto;
-  margin: 0.5em 0 0 0.5em;
-  text-align: left;
+.project-caption:not(.project-caption--below) {
+  left: var(--caption-inset);
+  bottom: calc(var(--caption-inset) - var(--caption-trim-bottom, 0px));
 }
 
-.project-caption:not(.project-caption--below)[data-caption-position='top-right'] {
-  top: 0;
-  right: 0;
+.project-caption:not(.project-caption--below):is([data-caption-position='top-left'], [data-caption-position='top-right']) {
+  top: calc(var(--caption-inset) - var(--caption-trim-top, 0px));
   bottom: auto;
+}
+
+.project-caption:not(.project-caption--below):is([data-caption-position='top-right'], [data-caption-position='bottom-right']) {
+  right: var(--caption-inset);
   left: auto;
-  margin: 0.5em 0.5em 0 0;
   text-align: right;
 }
 
-.project-caption:not(.project-caption--below)[data-caption-position='bottom-right'] {
-  bottom: 0;
-  right: 0;
-  top: auto;
-  left: auto;
-  margin: 0 0.5em 0.5em 0;
-  text-align: right;
+.project-caption:not(.project-caption--below):is(
+  [data-caption-style='plain'][data-media-ground='light'],
+  [data-caption-style='tint'][data-tint-ground='light']
+):not([data-caption-ink='light'], [data-caption-ink='dark']),
+.project-caption:not(.project-caption--below)[data-caption-ink='dark'] {
+  color: var(--sys-color-on-light-media);
 }
 
-/* White (default): base .project-caption — text shadow + soft image fill. */
+.project-caption:not(.project-caption--below)[data-caption-ink='light'] {
+  color: var(--sys-color-on-dark-media);
+}
 
-/*
-  Soft darkening under white captions. The shadow host is sized to the
-  image (via JS) so blur can bloom across the frame; overflow clips it
-  to the image bounds. Fill centre is pinned to the caption’s image
-  corner; the opposite caption corner + X/Y offsets set the fill extent.
-*/
-.project-caption-shadow {
+.project-caption--black {
+  color: var(--sys-color-on-srf);
+}
+
+.project-caption-edge {
   position: absolute;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
 }
 
-.project-caption-shadow__fill {
+.project-caption-edge[data-edge='top'] {
+  transform: scaleY(-1);
+}
+
+[data-image-rounded='true'] .project-caption-edge {
+  border-radius: var(--radius-card-smooth);
+}
+
+.project-caption-edge > span {
   position: absolute;
-  /* Size/radius set in JS: round the fill corner opposite the caption corner. */
-  border-radius: 0 var(--caption-shadow-radius) 0 0;
-  background: rgb(0 0 0 / var(--caption-shadow-alpha));
-  filter: blur(var(--caption-shadow-blur));
-  pointer-events: none;
+  inset: 0;
 }
 
-.project-caption--dark {
-  text-shadow: 0 1px 20px rgba(0, 0, 0, 0.5);
+.project-caption-edge__blur {
+  -webkit-backdrop-filter: blur(var(--edge-blur));
+  backdrop-filter: blur(var(--edge-blur));
+  --edge-span: calc(var(--edge-to) - var(--edge-from));
+  mask-image: linear-gradient(
+    to top,
+    black var(--edge-from),
+    rgb(0 0 0 / 0.85) calc(var(--edge-from) + var(--edge-span) * 0.25),
+    rgb(0 0 0 / 0.5) calc(var(--edge-from) + var(--edge-span) * 0.5),
+    rgb(0 0 0 / 0.15) calc(var(--edge-from) + var(--edge-span) * 0.75),
+    transparent var(--edge-to)
+  );
 }
 
-/* Black: dark type, no text shadow, no soft image fill. */
-.project-caption--black {
-  color: var(--sys-color-on-srf);
-  text-shadow: none;
+.project-caption-edge__blur:nth-child(1) { --edge-blur: 1px; --edge-from: 75%; --edge-to: 100%; }
+.project-caption-edge__blur:nth-child(2) { --edge-blur: 2px; --edge-from: 60%; --edge-to: 87.5%; }
+.project-caption-edge__blur:nth-child(3) { --edge-blur: 4px; --edge-from: 45%; --edge-to: 75%; }
+.project-caption-edge__blur:nth-child(4) { --edge-blur: 8px; --edge-from: 30%; --edge-to: 62.5%; }
+.project-caption-edge__blur:nth-child(5) { --edge-blur: 16px; --edge-from: 15%; --edge-to: 50%; }
+.project-caption-edge__blur:nth-child(6) { --edge-blur: 32px; --edge-from: 0%; --edge-to: 37.5%; }
+
+.project-caption-edge__scrim {
+  --edge-scrim: 0 0 0;
+  --edge-alpha: 0.5;
+  background: linear-gradient(
+    to top,
+    rgb(var(--edge-scrim) / var(--edge-alpha)) 0%,
+    rgb(var(--edge-scrim) / calc(var(--edge-alpha) * 0.91)) 19%,
+    rgb(var(--edge-scrim) / calc(var(--edge-alpha) * 0.71)) 37%,
+    rgb(var(--edge-scrim) / calc(var(--edge-alpha) * 0.48)) 54%,
+    rgb(var(--edge-scrim) / calc(var(--edge-alpha) * 0.26)) 70%,
+    rgb(var(--edge-scrim) / calc(var(--edge-alpha) * 0.09)) 85%,
+    rgb(var(--edge-scrim) / 0) 100%
+  );
 }
 
-.project-caption--black .project-caption-shadow {
+[data-caption-ink='dark'] > .project-caption-edge .project-caption-edge__scrim {
+  --edge-scrim: 255 255 255;
+  --edge-alpha: 0.6;
+}
+
+[data-caption-style='tint'] > .project-caption-edge .project-caption-edge__blur {
   display: none;
 }
 
-.project-caption:not(.project-caption--below)[data-media-ground='light'] {
-  color: var(--sys-color-on-light-media);
-  text-shadow: none;
+[data-caption-style='tint'] > .project-caption-edge .project-caption-edge__scrim {
+  --edge-tint: var(--caption-tint, 0 0 0);
+  background: linear-gradient(
+    to top,
+    rgb(var(--edge-tint)) 0%,
+    rgb(var(--edge-tint)) 38%,
+    rgb(var(--edge-tint) / 0.91) 50%,
+    rgb(var(--edge-tint) / 0.71) 61%,
+    rgb(var(--edge-tint) / 0.48) 72%,
+    rgb(var(--edge-tint) / 0.26) 82%,
+    rgb(var(--edge-tint) / 0.09) 91%,
+    rgb(var(--edge-tint) / 0) 100%
+  );
 }
 
-.project-caption:not(.project-caption--below)[data-media-ground='dark'] {
-  color: var(--sys-color-on-dark-media);
-  text-shadow: 0 1px 20px rgba(0, 0, 0, 0.31);
-}
+@media (prefers-reduced-transparency: reduce) {
+  .project-caption-edge__blur {
+    display: none;
+  }
 
-.project-caption:not(.project-caption--below)[data-media-ground='light'] .project-caption-shadow {
-  display: none;
+  .project-caption-edge__scrim {
+    --edge-alpha: 0.72;
+  }
 }
 
 /*
@@ -2406,7 +2442,6 @@ h3.project-section-title {
   line-height: 1.5;
   text-align: left;
   color: var(--sys-color-on-srf-variant);
-  text-shadow: none;
   opacity: 1;
   pointer-events: none;
   isolation: auto;
@@ -2419,10 +2454,6 @@ h3.project-section-title {
 
 .project-caption--below[data-caption-position='right'] {
   text-align: right;
-}
-
-.project-caption--below .project-caption-shadow {
-  display: none;
 }
 
 /* Single image / media: grow the block; keep crop aspect on the clip. */
@@ -2487,8 +2518,7 @@ h3.project-section-title {
   :is(.project-media, .project-image)[data-mobile-bleed-eligible='true']:not([data-mobile-inset='true']) > .project-caption:not(.project-caption--below),
   .project-image-grid__item[data-mobile-bleed-eligible='true']:not([data-mobile-inset='true']) .project-caption:not(.project-caption--below),
   .project-image-carousel__slide[data-mobile-bleed-eligible='true']:not([data-mobile-inset='true']) .project-caption:not(.project-caption--below) {
-    margin: var(--page-gutter);
-    max-width: min(75%, calc(100% - 2 * var(--page-gutter)));
+    --caption-inset: var(--page-gutter);
   }
 
   .project-image-carousel__slide[data-mobile-bleed-eligible='true']:not([data-mobile-inset='true']) .project-image-carousel__award-badge {

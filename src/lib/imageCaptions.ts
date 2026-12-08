@@ -2,9 +2,25 @@ import type { ImageViewport } from './responsiveImage';
 import { IMAGE_VIEWPORTS } from './responsiveImage';
 
 export const IMAGE_CAPTION_STYLES = [
-  { id: 'white', label: 'On image' },
+  { id: 'blur', label: 'Edge blur' },
+  { id: 'tint', label: 'Artwork tint' },
+  { id: 'plain', label: 'None' },
   { id: 'below', label: 'Below' },
 ] as const;
+
+export const IMAGE_CAPTION_BACKINGS = IMAGE_CAPTION_STYLES.filter((style) => style.id !== 'below');
+
+export const IMAGE_CAPTION_INKS = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+] as const;
+
+export type ImageCaptionInk = (typeof IMAGE_CAPTION_INKS)[number]['id'];
+
+export function resolveImageCaptionInk(value: unknown): ImageCaptionInk {
+  return IMAGE_CAPTION_INKS.some((ink) => ink.id === value) ? value as ImageCaptionInk : 'auto';
+}
 
 export type ImageCaptionStyleId = (typeof IMAGE_CAPTION_STYLES)[number]['id'];
 
@@ -72,11 +88,8 @@ export function isImageCaptionStyleId(value: unknown): value is ImageCaptionStyl
   return IMAGE_CAPTION_STYLES.some((style) => style.id === value);
 }
 
-// known limit: issue #275
 export function resolveImageCaptionStyle(value: unknown): ImageCaptionStyleId {
-  if (value === 'below') return 'below';
-  if (value === 'default' || value === 'black') return 'white';
-  return isImageCaptionStyleId(value) ? value : 'white';
+  return isImageCaptionStyleId(value) ? value : 'blur';
 }
 
 export function isImageCaptionPositionId(value: unknown): value is ImageCaptionPositionId {
@@ -90,7 +103,7 @@ export function resolveImageCaptionPosition(
   value: unknown,
   style?: ImageCaptionStyleId,
 ): ImageCaptionPositionId {
-  const resolvedStyle = style ?? 'white';
+  const resolvedStyle = style ?? 'blur';
   if (resolvedStyle === 'below') {
     switch (value) {
       case 'left':

@@ -22,8 +22,8 @@ test('caption selection, live text and Save survive repeated page replacements',
       </div>
       <div data-dev-panel-key="caption" hidden><div data-project-image-caption-tuner>
         <button data-caption-viewport="desktop"></button><button data-caption-viewport="tablet"></button><button data-caption-viewport="mobile"></button>
-        <button data-caption-style="white"></button><button data-caption-style="below"></button>
-        <select data-caption-position></select><select data-caption-reveal><option value="hover">On hover</option><option value="always">Always visible</option></select>
+        <button data-caption-style="blur"></button><button data-caption-style="below"></button>
+        <select data-caption-position></select><select data-caption-backing><option value="blur">Edge blur</option><option value="tint">Artwork tint</option><option value="plain">None</option></select><select data-caption-ink><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select><select data-caption-reveal><option value="hover">On hover</option><option value="always">Always visible</option></select>
         <textarea data-caption-text></textarea><p data-caption-status></p>
         <button data-caption-save></button><button data-caption-cancel></button><button data-caption-revert></button><button data-caption-clear></button>
       </div></div></main>`;
@@ -48,16 +48,31 @@ test('caption selection, live text and Save survive repeated page replacements',
       const panel = tuner.parentElement!;
       const target = window.document.querySelector<HTMLElement>('[data-dev-image-target]')!;
       window.dispatchEvent(new window.CustomEvent('vcd:dev-edit-open', { detail: { panel, trigger: target.querySelector('button') } }));
-      const selected = tuner.querySelector<HTMLElement>('[data-caption-style="white"]')!;
+      const selected = tuner.querySelector<HTMLElement>('[data-caption-style="blur"]')!;
       expect(selected.getAttribute('aria-pressed')).toBe('true');
       expect(selected.classList.contains('is-selected')).toBe(true);
       const text = tuner.querySelector<HTMLTextAreaElement>('textarea')!;
       text.value = `caption ${i}`;
       text.dispatchEvent(new window.Event('input', { bubbles: true }));
       expect(target.querySelector('[data-caption-bp="desktop"]')?.textContent).toBe(`caption ${i}`);
+      const backing = tuner.querySelector<HTMLSelectElement>('[data-caption-backing]')!;
+      backing.value = 'tint';
+      backing.dispatchEvent(new window.Event('change'));
+      const ink = tuner.querySelector<HTMLSelectElement>('[data-caption-ink]')!;
+      ink.value = 'dark';
+      ink.dispatchEvent(new window.Event('change'));
+      const host = target.querySelector<HTMLElement>('[data-project-image-caption]')!;
+      expect(host.dataset.captionStyle).toBe('tint');
+      expect(host.dataset.captionInk).toBe('dark');
+      expect(selected.getAttribute('aria-pressed')).toBe('true');
+      tuner.querySelector<HTMLButtonElement>('[data-caption-style="below"]')!.click();
+      tuner.querySelector<HTMLButtonElement>('[data-caption-style="blur"]')!.click();
+      expect(host.dataset.captionStyle).toBe('tint');
       tuner.querySelector<HTMLButtonElement>('[data-caption-save]')!.click();
       expect(pending.length).toBe(i + 1);
       expect(pending.at(-1).payload.captions.desktop).toBe(`caption ${i}`);
+      expect(pending.at(-1).payload.captionStyle).toBe('tint');
+      expect(pending.at(-1).payload.captionInk).toBe('dark');
       expect(target.dataset.devCaptions).toContain(`caption ${i}`);
       expect(panel.hidden).toBe(true);
       stale.forEach(old => old.querySelector<HTMLButtonElement>('[data-caption-save]')!.click());

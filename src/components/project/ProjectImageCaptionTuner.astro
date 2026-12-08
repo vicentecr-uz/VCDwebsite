@@ -8,6 +8,8 @@ import SegmentedControl from '../ui/SegmentedControl.astro';
 import PanelActions from '../ui/PanelActions.astro';
 import Button from '../ui/Button.astro';
 import {
+  IMAGE_CAPTION_BACKINGS,
+  IMAGE_CAPTION_INKS,
   IMAGE_CAPTION_OVERLAY_POSITIONS,
   IMAGE_CAPTION_REVEALS,
 } from '../../lib/imageCaptions';
@@ -26,7 +28,7 @@ import {
     <div class="project-caption-tuner__pair">
       <Field label="Location">
         <SegmentedControl label="Location" data-caption-location>
-          <Button emphasis="ghost" width="fill" label="On image" data-caption-style="white" />
+          <Button emphasis="ghost" width="fill" label="On image" data-caption-style="blur" />
           <Button emphasis="ghost" width="fill" label="Below" data-caption-style="below" />
         </SegmentedControl>
       </Field>
@@ -35,6 +37,20 @@ import {
         label="Position"
         data-caption-position
         options={IMAGE_CAPTION_OVERLAY_POSITIONS.map((p) => ({ value: p.id, label: p.label }))}
+      />
+    </div>
+
+    <div class="project-caption-tuner__pair" data-caption-overlay-only>
+      <SelectField
+        label="Backing"
+        data-caption-backing
+        options={IMAGE_CAPTION_BACKINGS.map((b) => ({ value: b.id, label: b.label }))}
+      />
+
+      <SelectField
+        label="Ink"
+        data-caption-ink
+        options={IMAGE_CAPTION_INKS.map((i) => ({ value: i.id, label: i.label }))}
       />
     </div>
 
@@ -75,6 +91,10 @@ import {
     display: flex;
     gap: 0.7em;
     align-items: start;
+  }
+
+  .project-caption-tuner__pair[hidden] {
+    display: none;
   }
 
   .project-caption-tuner__pair > :global(.dev-field) {

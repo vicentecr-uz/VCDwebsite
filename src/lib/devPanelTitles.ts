@@ -15,7 +15,6 @@ export const DEV_PANEL_TITLES = {
   'section-nav': 'Outline marker',
   'style-color-token': 'Edit colour token',
   'header-surface': 'Header surface',
-  'caption-shadow': 'Caption shadow',
   'award-badge-size': 'Award badge size',
   'award-block-size': 'Award block size',
 } as const;
