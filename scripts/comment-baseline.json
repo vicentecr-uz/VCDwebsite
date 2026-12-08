@@ -53,7 +53,7 @@
   "src/components/project/codeBlockResize.ts": 11,
   "src/components/project/codeBlockScroll.ts": 1,
   "src/components/project/demos/BarChartDemo.astro": 18,
-  "src/components/project/demos/CropFrameDemo.astro": 4,
+  "src/components/project/demos/CropFrameDemo.astro": 3,
   "src/components/project/demos/GapSpacingDemo.astro": 1,
   "src/components/project/demos/ProgressiveImageDemo.astro": 5,
   "src/components/project/demos/SabiStage.tsx": 13,
