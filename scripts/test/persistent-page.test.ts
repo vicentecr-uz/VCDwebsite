@@ -3,6 +3,7 @@ import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 import { persistentPageParts, sitePageKind, swapPageContent, supportsPersistentPage } from '../../src/lib/persistentPageSwap';
 import { afterSiteTransition, createPageScope, onPageLoad, pageSetupPending } from '../../src/lib/pageLifecycle';
+import { mountImageLightboxes } from '../../src/scripts/bindImageLightbox';
 
 const windows: Window[] = [];
 const globals = ['window', 'document', 'Element', 'Node', 'HTMLElement', 'HTMLDetailsElement', 'HTMLInputElement', 'HTMLFormElement', 'Event', 'CustomEvent', 'AbortController', 'MutationObserver', 'ResizeObserver', 'requestAnimationFrame', 'cancelAnimationFrame', 'matchMedia', 'getComputedStyle'];
@@ -202,12 +203,7 @@ test('lightbox document handlers dispose before page replacement and rebind exac
   const add = doc.addEventListener.bind(doc), remove = doc.removeEventListener.bind(doc);
   doc.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: any) => { if (type === 'click') clicks.add(listener); add(type, listener as any, options); }) as any;
   doc.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: any) => { if (type === 'click') clicks.delete(listener); remove(type, listener as any, options); }) as any;
-  new Function('onPageLoad', 'IMAGE_LIGHTBOX_MAX_SCALE', 'gsap', 'CustomEase', componentScript('ImageLightbox'))(
-    onPageLoad,
-    8,
-    { registerPlugin() {}, parseEase: () => () => {} },
-    { create: () => () => {} },
-  );
+  mountImageLightboxes();
   expect(clicks.size).toBe(1);
   doc.dispatchEvent(new win.Event('astro:page-load')); expect(clicks.size).toBe(1);
   doc.dispatchEvent(new win.Event('astro:before-swap')); expect(clicks.size).toBe(0);
