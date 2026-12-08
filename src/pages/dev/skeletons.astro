@@ -1,0 +1,94 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import ThemeSwitcher from '../../components/site/ThemeSwitcher.astro';
+
+if (!import.meta.env.DEV) {
+  return Astro.redirect('/404');
+}
+
+const styles = [
+  { id: 'sweep', label: 'Sweep' },
+  { id: 'breathe', label: 'Breathe' },
+  { id: 'drift', label: 'Drift' },
+  { id: 'ground', label: 'Ground' },
+];
+const frames = [
+  { id: 'stage', label: 'Stage' },
+  { id: 'grid', label: 'Frame' },
+  { id: 'logo', label: 'Logo' },
+];
+---
+
+<Layout title="Skeletons" noindex skeletonPicker={false}>
+  <main class="skeletons">
+    <ThemeSwitcher />
+    <div class="skeletons__grid">
+      <span></span>
+      {styles.map(({ label }) => <h2 class="skeletons__label">{label}</h2>)}
+      {frames.map((frame) => (
+        <>
+          <h2 class="skeletons__label">{frame.label}</h2>
+          {styles.map(({ id }) => (
+            <div class="skeletons__cell" data-frame-skeleton={id}>
+              <div class:list={['skeletons__frame', `skeletons__frame--${frame.id}`]}>
+                <span class="frame-skeleton" aria-hidden="true" style={`inset: 0;${frame.id === 'logo' ? '' : ' --frame-ground: var(--project-image-background, var(--sys-color-srf-container-low));'}`}></span>
+              </div>
+            </div>
+          ))}
+        </>
+      ))}
+    </div>
+  </main>
+</Layout>
+
+<style>
+  .skeletons {
+    display: grid;
+    gap: calc(var(--space-unit) * 2);
+    padding: calc(var(--space-unit) * 2);
+    background: var(--sys-color-srf);
+    color: var(--sys-color-on-srf);
+    min-height: 100vh;
+  }
+
+  .skeletons__grid {
+    display: grid;
+    grid-template-columns: auto repeat(4, minmax(0, 1fr));
+    gap: var(--space-unit);
+    align-items: center;
+  }
+
+  .skeletons__label {
+    margin: 0;
+    font: inherit;
+    color: var(--sys-color-on-srf-variant);
+  }
+
+  .skeletons__cell {
+    display: grid;
+    place-items: center;
+  }
+
+  .skeletons__frame {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+  }
+
+  .skeletons__frame--stage {
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-card-smooth);
+    background: var(--project-image-background, var(--sys-color-srf-container-low));
+  }
+
+  .skeletons__frame--grid {
+    width: 70%;
+    aspect-ratio: 4 / 3;
+    background: var(--project-image-background, var(--sys-color-srf-container-low));
+  }
+
+  .skeletons__frame--logo {
+    width: min(100%, 14em);
+    height: 3em;
+  }
+</style>
