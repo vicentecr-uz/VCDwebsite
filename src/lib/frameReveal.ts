@@ -1,4 +1,4 @@
-export const REVEAL_GRACE_MS = 1000;
+export const REVEAL_GRACE_MS = 3000;
 export const FRAME_FADE_MS = 500;
 export const THUMB_BYTES_ESTIMATE = 8000;
 export const MIN_THROUGHPUT_SAMPLES = 3;

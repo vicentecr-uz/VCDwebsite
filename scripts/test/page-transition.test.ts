@@ -1197,7 +1197,7 @@ const stalledStage = () => {
   stage.loading = 'lazy';
   return stage;
 };
-const slow = Array.from({ length: 4 }, (_, i) => ({ transferSize: 10000, requestStart: i * 1000 - 400, responseStart: i * 1000, responseEnd: i * 1000 + 1000 }));
+const slow = Array.from({ length: 4 }, (_, i) => ({ transferSize: 10000, requestStart: i * 1000 - 400, responseStart: i * 1000, responseEnd: i * 1000 + REVEAL_GRACE_MS }));
 const fast = Array.from({ length: 4 }, (_, i) => ({ transferSize: 10000, requestStart: i * 10 - 2, responseStart: i * 10, responseEnd: i * 10 + 5 }));
 
 test('navigation releases at page-ready plus the grace window when a stage thumb stalls, and holds that frame', async () => {
