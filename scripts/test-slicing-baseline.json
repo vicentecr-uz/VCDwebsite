@@ -1,10 +1,8 @@
 [
   "scripts/test/dev-gallery-pages-layout.test.ts",
   "scripts/test/dev-navigation-lifecycle.test.ts",
-  "scripts/test/header-kerning.test.ts",
   "scripts/test/header-menu-editor.test.ts",
   "scripts/test/header-navigation.test.ts",
-  "scripts/test/header-title-transition.test.ts",
   "scripts/test/page-transition.test.ts",
   "scripts/test/persistent-page.test.ts",
   "scripts/test/project-intro.test.mjs",
