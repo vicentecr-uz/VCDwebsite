@@ -10,6 +10,8 @@ Object.assign(globalThis, {
   CSS: { escape: (value: string) => value.replace(/["\\]/g, '\\$&') },
   requestAnimationFrame: (callback: FrameRequestCallback) => frames.push(callback),
   getComputedStyle: window.getComputedStyle.bind(window),
+  Event: window.Event,
+  HTMLImageElement: window.HTMLImageElement,
 });
 const { FRAME_FADE_MS, holdFrame, liftEarly, stripLeadImages } = await import('../../src/lib/frameReveal');
 
@@ -51,47 +53,6 @@ test('parallel downloads share one busy span instead of adding their durations',
   assert.equal(liftEarly(parallel, 30000, 700), true);
 });
 
-test('a stalled frame shows the loading state, then the arriving thumb fades in and replaces it', async () => {
-  window.document.body.innerHTML = '<div class="frame"><img src="/a.thumb.webp"></div>';
-  const img = window.document.querySelector('img')! as unknown as HTMLImageElement;
-  Object.defineProperty(img, 'complete', { value: false, configurable: true });
-  holdFrame(img, '<svg class="loading-spinner"></svg>');
-  const spinner = window.document.querySelector('.frame .frame-loading')!;
-  assert.equal(spinner.getAttribute('role'), 'status');
-  assert.ok(spinner.querySelector('svg.loading-spinner'));
-  assert.equal(img.getAttribute('data-frame-pending'), '');
-
-  Object.defineProperty(img, 'complete', { value: true, configurable: true });
-  img.dispatchEvent(new window.Event('load') as unknown as Event);
-  await flush();
-  frames.splice(0).forEach((callback) => callback(0));
-  assert.equal(img.getAttribute('data-frame-pending'), 'arrived');
-  assert.ok(spinner.hasAttribute('data-leaving'));
-
-  await new Promise((resolve) => setTimeout(resolve, FRAME_FADE_MS + 20));
-  assert.equal(window.document.querySelector('.frame-loading'), null);
-  assert.equal(img.hasAttribute('data-frame-pending'), false);
-});
-
-test('a frame whose thumb already arrived gets no loading state', async () => {
-  window.document.body.innerHTML = '<div class="frame"><img src="/b.thumb.webp"></div>';
-  const img = window.document.querySelector('img')! as unknown as HTMLImageElement;
-  Object.defineProperty(img, 'complete', { value: true, configurable: true });
-  const { frameArrival } = await import('../../src/lib/frameReveal');
-  await frameArrival(img);
-  holdFrame(img, '<svg></svg>');
-  assert.equal(window.document.querySelector('.frame-loading'), null);
-});
-
-test('a frame that already has pixels gets no loading state, even before its arrival settles', () => {
-  window.document.body.innerHTML = '<div class="frame"><img src="/c.thumb.webp"></div>';
-  const img = window.document.querySelector('img')! as unknown as HTMLImageElement;
-  Object.defineProperty(img, 'complete', { value: true, configurable: true });
-  Object.defineProperty(img, 'naturalWidth', { value: 640, configurable: true });
-  holdFrame(img, '<svg></svg>');
-  assert.equal(window.document.querySelector('.frame-loading'), null);
-});
-
 const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} });
 const pendingImage = (markup: string) => {
   window.document.body.innerHTML = markup;
@@ -99,7 +60,7 @@ const pendingImage = (markup: string) => {
   Object.defineProperty(img, 'complete', { value: false, configurable: true });
   return img;
 };
-const stubSpinnerOrigin = (left: number, top: number) => {
+const stubSkeletonOrigin = (left: number, top: number) => {
   const create = window.document.createElement.bind(window.document);
   window.document.createElement = ((name: string) => {
     const element = create(name);
@@ -109,37 +70,68 @@ const stubSpinnerOrigin = (left: number, top: number) => {
   return () => { window.document.createElement = create as any; };
 };
 
-test('the loading state covers a crop frame, not the transformed image inside it', () => {
+test('a stalled frame shows a skeleton, and the arriving image replaces it once decoded', async () => {
+  const img = pendingImage('<div class="frame"><img src="/a.thumb.webp"></div>');
+  let decode!: () => void;
+  (img as any).decode = () => new Promise<void>((resolve) => { decode = resolve; });
+  holdFrame(img);
+  const skeleton = window.document.querySelector('.frame .frame-skeleton')!;
+  assert.equal(skeleton.getAttribute('aria-hidden'), 'true');
+  Object.defineProperty(img, 'complete', { value: true, configurable: true });
+  Object.defineProperty(img, 'naturalWidth', { value: 640, configurable: true });
+  img.dispatchEvent(new window.Event('load') as unknown as Event);
+  await flush();
+  assert.equal(img.hasAttribute('data-frame-ready'), false);
+  assert.equal(skeleton.hasAttribute('data-leaving'), false);
+  decode();
+  await flush();
+  assert.equal(img.hasAttribute('data-frame-ready'), true);
+  assert.ok(skeleton.hasAttribute('data-leaving'));
+  await new Promise((resolve) => setTimeout(resolve, FRAME_FADE_MS + 20));
+  assert.equal(window.document.querySelector('.frame-skeleton'), null);
+});
+
+test('a frame that is already ready gets no skeleton', () => {
+  const img = pendingImage('<div class="frame"><img src="/b.thumb.webp" data-frame-ready></div>');
+  holdFrame(img);
+  assert.equal(window.document.querySelector('.frame-skeleton'), null);
+});
+
+test('the skeleton covers a crop frame, not the transformed image inside it', () => {
   const img = pendingImage('<div class="project-crop-clip"><img src="/d.thumb.webp"></div>');
   (img.parentElement as any).getBoundingClientRect = () => rect(100, 50, 300, 200);
   (img as any).getBoundingClientRect = () => rect(40, -20, 600, 400);
-  const restore = stubSpinnerOrigin(100, 50);
-  holdFrame(img, '<svg></svg>');
+  const restore = stubSkeletonOrigin(100, 50);
+  holdFrame(img);
   restore();
-  const spinner = window.document.querySelector('.frame-loading')! as unknown as HTMLElement;
-  assert.deepEqual([spinner.style.left, spinner.style.top, spinner.style.width, spinner.style.height], ['0px', '0px', '300px', '200px']);
-  assert.match(spinner.querySelector('svg')!.getAttribute('style')!, /width:48px/);
+  const skeleton = window.document.querySelector('.frame-skeleton')! as unknown as HTMLElement;
+  assert.deepEqual([skeleton.style.left, skeleton.style.top, skeleton.style.width, skeleton.style.height], ['0px', '0px', '300px', '200px']);
 });
 
-test('the loading state fills a positioned frame, so it follows the frame when it resizes', () => {
+test('the skeleton fills a positioned frame, so it follows the frame when it resizes', () => {
   const img = pendingImage('<div class="project-image-grid__frame" style="position: relative"><img src="/f.thumb.webp"></div>');
-  (img.parentElement as any).getBoundingClientRect = () => rect(0, 0, 166, 124);
-  holdFrame(img, '<svg></svg>');
-  const spinner = window.document.querySelector('.frame-loading')! as unknown as HTMLElement;
-  assert.equal(spinner.parentElement, img.parentElement);
-  assert.equal(spinner.style.inset, '0');
-  assert.equal(spinner.style.width, '');
+  holdFrame(img);
+  const skeleton = window.document.querySelector('.frame-skeleton')! as unknown as HTMLElement;
+  assert.equal(skeleton.parentElement, img.parentElement);
+  assert.equal(skeleton.style.inset, '0');
+  assert.equal(skeleton.style.width, '');
 });
 
-test('the loading state sits over an in-flow image whose parent is not positioned, and shrinks in small frames', () => {
+test('the skeleton sits over an in-flow image whose parent is not positioned', () => {
   const img = pendingImage('<p><img src="/e.thumb.webp"></p>');
   (img as any).getBoundingClientRect = () => rect(130, 260, 40, 30);
-  const restore = stubSpinnerOrigin(10, 20);
-  holdFrame(img, '<svg></svg>');
+  const restore = stubSkeletonOrigin(10, 20);
+  holdFrame(img);
   restore();
-  const spinner = window.document.querySelector('.frame-loading')! as unknown as HTMLElement;
-  assert.deepEqual([spinner.style.left, spinner.style.top, spinner.style.width, spinner.style.height], ['120px', '240px', '40px', '30px']);
-  assert.match(spinner.querySelector('svg')!.getAttribute('style')!, /width:12px/);
+  const skeleton = window.document.querySelector('.frame-skeleton')! as unknown as HTMLElement;
+  assert.deepEqual([skeleton.style.left, skeleton.style.top, skeleton.style.width, skeleton.style.height], ['120px', '240px', '40px', '30px']);
+});
+
+test(`the skeleton takes the frame's own background colour when it has one`, () => {
+  const img = pendingImage('<div class="project-image-grid__frame" style="position: relative; background-color: rgb(10, 20, 30)"><img src="/g.thumb.webp"></div>');
+  holdFrame(img);
+  const skeleton = window.document.querySelector('.frame-skeleton')! as unknown as HTMLElement;
+  assert.equal(skeleton.style.getPropertyValue('--frame-ground'), 'rgb(10, 20, 30)');
 });
 
 test('strip leads are the first, second and last slide of each carousel section, skipping list sections', () => {

@@ -48,10 +48,10 @@ test('cold loads cover with an inline veil before bundled CSS', () => {
   assert.match(critical, /html\s*\{\s*position:\s*relative/);
   assert.match(critical, /#transition-overlay\s*\{[^}]*position:\s*absolute;\s*inset:\s*0/);
   assert.match(critical, /#transition-overlay\s*\{[^}]*opacity:\s*1/);
-  assert.match(layout, /<a href="#main-content"[\s\S]*?<div id="transition-overlay" data-loading="true">/);
+  assert.match(layout, /<a href="#main-content"[\s\S]*?<div id="transition-overlay" data-loading="true"[^>]*>/);
 });
 test('cold loads include an accessible delayed activity indicator in the veil', () => {
-  assert.match(layout, /<div id="transition-overlay" data-loading="true">\s*<div class="page-loading-indicator" role="status" aria-label="Loading page">\s*<Fragment set:html=\{spinnerMarkup\} \/>/);
+  assert.match(layout, /<div id="transition-overlay" data-loading="true"[^>]*>\s*<div class="page-loading-indicator" role="status" aria-label="Loading page">\s*<Fragment set:html=\{spinnerMarkup\} \/>/);
   assert.match(spinnerMarkup, /^<svg[^>]*class="loading-spinner"[^>]*aria-hidden="true"/);
 });
 const script = [...layout.matchAll(/<script>([\s\S]*?)<\/script>/g)]
@@ -187,7 +187,7 @@ function fixture(options: { samples?: ResourceSample[]; images?: ImageFixture[];
   const frames = new Map<number, Function>();
   const animations: any[] = [];
   const overlay = Object.assign(new Target(), {
-    dataset: {} as Record<string, string>,
+    dataset: { revealGrace: String(REVEAL_GRACE_MS) } as Record<string, string>,
     hidden: false,
     style: { opacity: '1', animation: '', transition: '', removeProperty(name: string) { delete (this as any)[name]; } },
     getAnimations: () => animations.filter((animation) => animation.playState !== 'idle'),
@@ -248,6 +248,7 @@ function fixture(options: { samples?: ResourceSample[]; images?: ImageFixture[];
         ...(options.layoutPending || options.intro ? {} : { introLayoutReady: 'true' }),
       },
       removeAttribute(name: string) { if (name === 'data-header-navigation') delete (this.dataset as any).headerNavigation; },
+      hasAttribute: () => false,
     },
     getElementById: () => (options.noOverlay ? null : overlay),
     querySelector: (selector: string) => selector === '.project-block--intro' && options.intro ? {} : null,
@@ -319,7 +320,7 @@ function fixture(options: { samples?: ResourceSample[]; images?: ImageFixture[];
     Event: class { constructor(public type: string) {} }, innerHeight: 800, innerWidth: 1200,
     setTimeout, clearTimeout, requestAnimationFrame, cancelAnimationFrame,
     installPersistentNavigation(hooks: any) { persistentHooks = hooks; }, resetImagePreviewUpgrade() {},
-    frameArrival, frameArrived, frameRevealTuning, liftEarly, THUMB_BYTES_ESTIMATE, frameSpinnerMarkup: '<svg></svg>',
+    frameArrival, frameArrived, frameRevealTuning, liftEarly, THUMB_BYTES_ESTIMATE, watchFrames: () => () => {}, markFrameReady() {},
     navigationSamples: () => options.samples ?? [],
     holdFrame(img: ImageFixture) { if (!frameArrived(img as any)) held.push(img); },
     gsap: fakeGsap, bindSafeVh() {}, bindExternalLinks() {}, bindImagePreviewUpgrade() { bound++; },
@@ -1351,18 +1352,57 @@ for (const [page, frame] of [['case study crop frame', true], ['write-up in-flow
   });
 }
 
-test('inline stalled media remains covered beyond four seconds', async () => {
+test('first load of a page other than home releases a stalled thumb at page-ready plus the grace window', async () => {
   const stalled = new ImageFixture();
   const f = fixture({ initialController: true, images: [stalled] });
   await f.paint();
-  await f.advance(4001);
+  assert.ok(Number(f.overlay.dataset.vcdGraceDeadline) > 0);
+  await f.advance(REVEAL_GRACE_MS - 1);
   await f.paint();
-  await f.paint();
-  assert.equal(Number(f.overlay.style.opacity), 1);
   assert.equal(f.marks.some((mark) => mark.name === 'vcd:initial-fade-start'), false);
+  assert.equal(Number(f.overlay.style.opacity), 1);
+  await f.advance(1);
+  await f.paint();
+  await f.paint();
+  await f.finishReveal();
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
+});
+
+test('first load releases as soon as the early lift fires', async () => {
+  const stalled = new ImageFixture();
+  const f = fixture({ initialController: true, images: [stalled] });
+  await f.paint();
+  f.window.emit('vcd:reveal-early');
+  await flush();
+  await f.paint();
+  await f.paint();
+  await f.finishReveal();
+  assert.ok(f.marks.some((mark) => mark.name === 'vcd:initial-early-lift'));
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
+});
+
+test('first load lifts early when measured throughput says the thumbs cannot make the grace deadline', async () => {
+  const f = fixture({ initialController: true, images: [new ImageFixture(), new ImageFixture(), new ImageFixture()], samples: slow });
+  await f.paint();
+  await f.advance(100);
+  await flush();
+  await f.paint();
+  await f.paint();
+  await f.finishReveal();
+  assert.ok(f.marks.some((mark) => mark.name === 'vcd:initial-early-lift'));
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
+});
+
+test('first load still waits for an opted-in readiness root past the grace window', async () => {
+  const root = new ReadinessRoot();
+  root.dataset.pageRevealReady = 'false';
+  const f = fixture({ initialController: true, readinessRoots: [root] });
+  await f.paint();
+  await f.advance(REVEAL_GRACE_MS * 2);
+  await f.paint();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'running');
-  stalled.load();
-  stalled.decoded.resolve();
+  root.dataset.pageRevealReady = 'true';
+  root.emit('vcd:page-reveal-ready');
   await flush();
   await f.paint();
   await f.paint();
