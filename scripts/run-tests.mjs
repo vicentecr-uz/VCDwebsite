@@ -21,7 +21,6 @@ const QUARANTINED = [
   'header-settings-ssr',
   'section-nav-lifecycle',
 
-  'project-details-editor',
 
   'surface-faint-ink',
 ];

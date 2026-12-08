@@ -4,7 +4,7 @@
   "src/components/DevGalleryPages.astro": 30,
   "src/components/DevGalleryReorder.astro": 46,
   "src/components/DevImageDrop.astro": 9,
-  "src/components/DevLogIssue.astro": 26,
+  "src/components/DevLogIssue.astro": 5,
   "src/components/DevModeController.astro": 21,
   "src/components/DevPanel.astro": 29,
   "src/components/DevProjectGridEditor.astro": 74,

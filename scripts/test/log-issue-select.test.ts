@@ -1,14 +1,8 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-
-const source = readFileSync(new URL('../../src/components/DevLogIssue.astro', import.meta.url), 'utf8');
-const script = source
-  .slice(source.indexOf('<script>') + '<script>'.length, source.indexOf('</script>'))
-  .replace(/import\s+[\s\S]*?from\s+['"][^'"]+['"];?/g, '')
-  .replace('import.meta.hot?.dispose(dispose);', '')
-  .replace('    scope.add(stopPickMode);\n  };\n\n  initDevLogIssue();', '    scope.add(stopPickMode);\n    return { submitIssue };\n  };\n\n  return initDevLogIssue();');
+import { onPageLoad } from '../../src/lib/pageLifecycle';
+import { mountDevLogIssue } from '../../src/scripts/devLogIssue';
 
 const fixture = () => `
   <main id="main-content">
@@ -29,47 +23,44 @@ const fixture = () => `
   <div data-log-pick-outline hidden></div>
 `;
 
+const GLOBALS = ['window', 'document', 'Element', 'HTMLElement', 'FileReader', 'CustomEvent', 'Option', 'fetch', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle'] as const;
+
 const makeFixture = () => {
   const window = new Window();
   const { document } = window;
   document.body.innerHTML = fixture();
-  const listeners = new AbortController();
-  let controller: { submitIssue: () => Promise<void> };
-  const createPageScope = () => ({
-    signal: listeners.signal,
-    add() {},
-    listen(target: EventTarget | null | undefined, type: string, listener: EventListener, options: AddEventListenerOptions | boolean = {}) {
-      target?.addEventListener(type, listener, { ...(typeof options === 'boolean' ? { capture: options } : options), signal: listeners.signal });
-    },
-    frame(callback: FrameRequestCallback) { callback(0); return 0; },
-    timeout(callback: () => void, delay = 0) { return window.setTimeout(callback, delay); },
-    destroy() {},
-  });
   let fetches = 0;
   const env = {
-    document,
     window,
+    document,
     Element: window.Element,
     HTMLElement: window.HTMLElement,
     FileReader: window.FileReader,
     CustomEvent: window.CustomEvent,
     Option: window.Option,
     fetch: async () => { fetches += 1; return new window.Response('{}', { status: 500 }); },
-    onPageLoad: (mount: () => unknown) => { controller = mount() as typeof controller; return () => {}; },
     requestAnimationFrame: (callback: FrameRequestCallback) => { callback(0); return 0; },
     cancelAnimationFrame: () => {},
-    createPageScope,
-    getLastPointerPosition: () => ({ x: 0, y: 0 }),
+    getComputedStyle: window.getComputedStyle.bind(window),
   };
-  window.matchMedia = () => ({ matches: true, media: '', onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } });
-  new Function(...Object.keys(env), new Bun.Transpiler({ loader: 'ts' }).transformSync(script))(...Object.values(env));
+  window.matchMedia = () => ({ matches: true, media: '', onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } }) as any;
+  const originals = GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+  for (const name of GLOBALS) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: env[name] });
+  const dispose = onPageLoad(mountDevLogIssue);
   return {
     window,
     document,
-    controller,
+    async submit() {
+      document.querySelector<HTMLButtonElement>('[data-log-submit]')!.click();
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+    },
     get fetches() { return fetches; },
     async cleanup() {
-      listeners.abort();
+      dispose();
+      for (const [name, descriptor] of originals) {
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else delete (globalThis as any)[name];
+      }
       await window.happyDOM.close();
     },
   };
@@ -87,14 +78,14 @@ test('missing issue selects focus their visible Base UI triggers without submitt
     title.value = 'A title';
     body.value = 'A description';
     milestone.value = 'v1';
-    await h.controller.submitIssue();
+    await h.submit();
     assert.equal(h.document.activeElement?.id, 'log-label-trigger');
     assert.equal(labelField.hasAttribute('data-log-validation-focus'), true);
     assert.equal(h.fetches, 0);
 
     label.value = 'bug';
     milestone.value = '';
-    await h.controller.submitIssue();
+    await h.submit();
     assert.equal(h.document.activeElement?.id, 'log-milestone-trigger');
     assert.equal(labelField.hasAttribute('data-log-validation-focus'), false);
     assert.equal(milestoneField.hasAttribute('data-log-validation-focus'), true);
@@ -107,8 +98,7 @@ test('missing issue selects focus their visible Base UI triggers without submitt
   }
 });
 
-// known limit: issue #375
-test.failing('issue panel Escape leaves Base UI popup dismissal to the popup and cancels otherwise', async () => {
+test('issue panel Escape leaves Base UI popup dismissal to the popup and cancels otherwise', async () => {
   const h = makeFixture();
   try {
     const panel = h.document.querySelector<HTMLElement>('[data-dev-overlay]')!;
