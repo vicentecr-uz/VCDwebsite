@@ -2,6 +2,7 @@ import { swapFunctions } from 'astro:transitions/client';
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from 'astro:transitions/client';
 import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../lib/persistentPageSwap';
 import { setIntroFoldOffsets } from '../lib/safeVh';
+import { stripLeadImages } from '../lib/frameReveal';
 import { prepareSiteTransition, siteMotionEnabled } from './siteTransitions';
 
 type Hooks = {
@@ -89,6 +90,9 @@ export function installPersistentNavigation(hooks: Hooks) {
       try {
         await loader();
         if (event.signal.aborted) return;
+        if (sitePageKind(event.newDocument) === 'home' && window.matchMedia('(max-width: 55.999em)').matches) {
+          stripLeadImages(event.newDocument).forEach((img) => { img.loading = 'eager'; img.fetchPriority = 'low'; });
+        }
         const redirected = route(event.to) !== requested;
         if (redirected) event.preventDefault();
         const fullDocument = redirected || (event.newDocument !== document && !event.newDocument.querySelector('[name="astro-view-transitions-enabled"]'));

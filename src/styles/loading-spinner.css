@@ -51,3 +51,29 @@ svg.loading-spinner > g > rect {
   0%, 100% { opacity: 0.15; }
   8% { opacity: 1; }
 }
+
+img[data-frame-pending] {
+  opacity: 0 !important;
+  transition: opacity var(--frame-reveal-fade, 500ms) cubic-bezier(0, 0, 0.2, 1) !important;
+}
+
+img[data-frame-pending='arrived'] {
+  opacity: 1 !important;
+}
+
+.frame-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: opacity var(--frame-reveal-fade, 500ms) cubic-bezier(0, 0, 0.2, 1);
+}
+
+.frame-loading[data-leaving] {
+  opacity: 0;
+}
+
+.frame-loading.page-loading-indicator > svg.loading-spinner {
+  --spinner-wait: 0ms;
+}

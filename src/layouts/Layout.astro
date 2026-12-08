@@ -520,6 +520,8 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
       import { installPersistentNavigation } from '../scripts/persistentNavigation';
       import { resetImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
       import { bindExternalLinks } from '../lib/externalLinks';
+      import { frameArrival, frameArrived, frameRevealTuning, holdFrame, liftEarly, navigationSamples, THUMB_BYTES_ESTIMATE } from '../lib/frameReveal';
+      import frameSpinnerMarkup from '../components/ui/LoadingSpinner.svg?raw';
       import { bindImagePreviewUpgrade, openImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 
       bindExternalLinks();
@@ -597,6 +599,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
       let navigationWatchdog: ReturnType<typeof setTimeout> | null = null;
       let destinationLocked = false;
       let suspended = false;
+      let navigationStartedAt = 0;
 
       const invalidate = () => {
         if (overlay?.dataset.vcdInitialReveal === 'running') {
@@ -646,6 +649,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
           cleanups.push(() => window.removeEventListener('vcd:intro-layout-ready', ready));
         });
         let thumbIndex = 0;
+        const deferredImages: HTMLImageElement[] = [];
         void layoutReady.then(() => {
           if (signal.aborted || settled) return;
           document.body?.getBoundingClientRect();
@@ -662,6 +666,11 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
           for (const img of readinessImages) {
             img.loading = 'eager';
             const currentThumbIndex = thumbIndex++;
+            if (img.closest('[data-page-reveal-defer]')) {
+              deferredImages.push(img);
+              void frameArrival(img).then(() => emitTransitionMilestone('thumb-ready', { index: currentThumbIndex + 1 }));
+              continue;
+            }
             waits.push((async () => {
               if (!img.complete) {
                 await new Promise<void>((resolve) => {
@@ -712,9 +721,30 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
               done();
             }));
           }
-          Promise.all(waits).then(() => settle('resources'), () => settle('resources'));
+          const graceOver = () => new Promise<void>((resolve) => {
+            if (signal.aborted || settled) { resolve(); return; }
+            emitTransitionMilestone('page-ready');
+            const deadline = performance.now() + frameRevealTuning().grace;
+            let timer: ReturnType<typeof setTimeout> | null = null;
+            const check = () => {
+              timer = null;
+              const pending = deferredImages.filter((img) => !frameArrived(img));
+              const left = deadline - performance.now();
+              if (signal.aborted || settled || !pending.length || left <= 0) { resolve(); return; }
+              if (liftEarly(navigationSamples(navigationStartedAt), pending.length * THUMB_BYTES_ESTIMATE, left)) {
+                emitTransitionMilestone('early-lift', { pending: pending.length });
+                resolve();
+                return;
+              }
+              timer = setTimeout(check, Math.min(100, left));
+            };
+            cleanups.push(() => { if (timer !== null) clearTimeout(timer); });
+            void Promise.all(deferredImages.map(frameArrival)).then(() => { if (timer !== null) { clearTimeout(timer); check(); } });
+            check();
+          });
+          Promise.all(waits).then(graceOver, graceOver).then(() => settle('resources'));
         });
-        return { ready, cleanup: settle, get releaseReason() { return releaseReason; } };
+        return { ready, cleanup: settle, deferredImages, get releaseReason() { return releaseReason; } };
       };
 
       const waitForPaint = (signal: AbortSignal) =>
@@ -765,6 +795,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
             incomingAnimation.pause();
             incomingAnimation.currentTime = 0;
           }
+          wait.deferredImages.forEach((img) => holdFrame(img, frameSpinnerMarkup));
           await waitForPaint(controller.signal);
           if (current !== generation || suspended) return;
           emitTransitionMilestone('opaque-paint');
@@ -852,6 +883,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
 
       installPersistentNavigation({
         cover: () => {
+          navigationStartedAt = performance.now();
           const startOpacity = overlay.hidden ? 0 : Number(getComputedStyle(overlay).opacity);
           invalidate();
           delete overlay.dataset.loading;
