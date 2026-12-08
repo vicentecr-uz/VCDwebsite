@@ -441,7 +441,7 @@ export async function readMediaDimsFromSrc(src) {
   const value = String(src || '').trim();
   if (value === 'placeholder.svg') {
     try {
-      const { width, height } = await sharp(path.join(process.cwd(), 'media', value)).metadata();
+      const { width, height } = await sharp(path.join(process.cwd(), 'public/demo-fixtures', value)).metadata();
       return width && height ? { srcWidth: width, srcHeight: height } : null;
     } catch {
       return null;
