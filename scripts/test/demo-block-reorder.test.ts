@@ -1,6 +1,8 @@
-import { test, expect, spyOn } from 'bun:test';
+import { afterEach, test, expect, mock, spyOn } from 'bun:test';
 import { Window } from 'happy-dom';
 import { createDemoBlockReorder } from '../../src/lib/demoBlockReorder';
+
+afterEach(() => mock.restore());
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -130,7 +132,7 @@ test('re-lifts a block while its drop is settling', async () => {
     cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
   });
   let now = performance.now();
-  const clock = spyOn(performance, 'now').mockImplementation(() => now);
+  spyOn(performance, 'now').mockImplementation(() => now);
   const running = new Set<{ end: number; finish: () => void }>();
   const frame = () => new Promise<void>((resolve) => { win.requestAnimationFrame(() => resolve()); });
   const advance = async (ms: number) => {
@@ -229,5 +231,4 @@ test('re-lifts a block while its drop is settling', async () => {
   handles[0].dispatchEvent(pointer('pointerdown', 6));
   reorder.destroy();
   expect(document.documentElement.classList.contains('is-section-reorder-holding')).toBe(false);
-  clock.mockRestore();
 });
