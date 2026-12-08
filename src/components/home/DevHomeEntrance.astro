@@ -32,7 +32,7 @@ import tuning from '../../lib/homeEntrance.json';
   const toast = (message: string, icon: 'success' | 'warning' | 'info', action?: { label: string; run: () => void }) =>
     window.dispatchEvent(new CustomEvent('vcd:edit-toast', { detail: { message, icon, action } }));
   const isDismissed = () => { try { return localStorage.getItem(DISMISSED) === '1'; } catch { return false; } };
-  const setDismissed = (on: boolean) => { try { on ? localStorage.setItem(DISMISSED, '1') : localStorage.removeItem(DISMISSED); } catch {} };
+  const setDismissed = (on: boolean) => { try { if (on) localStorage.setItem(DISMISSED, '1'); else localStorage.removeItem(DISMISSED); } catch {} };
 
   const persist = async (values: Tuning) => {
     const response = await fetch('/api/dev-panel-state', {
