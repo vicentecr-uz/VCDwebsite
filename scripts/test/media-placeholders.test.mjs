@@ -11,7 +11,8 @@ import {
   PLACEHOLDER_IMAGE_VARIANTS,
 } from '../dev-api-plugins.mjs';
 
-const editor = await readFile(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
+const editor = await readFile(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8')
+  + await readFile(new URL('../../src/scripts/devTextEditor.ts', import.meta.url), 'utf8');
 const picker = await readFile(new URL('../../src/components/DevImageDrop.astro', import.meta.url), 'utf8')
   + await readFile(new URL('../../src/scripts/devImageDrop.ts', import.meta.url), 'utf8');
 const config = await readFile(new URL('../../astro.config.mjs', import.meta.url), 'utf8');
