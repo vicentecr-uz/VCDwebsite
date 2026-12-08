@@ -1,10 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 
-const authoringComponents = new Set([
+export const authoringComponents = new Set([
   'DevAssetManager.astro',
+  'DevAwardBadgeSize.astro',
   'DevAwardBlockSize.astro',
   'DevVideoEditor.astro',
+  'DevVideoPoster.astro',
   'DevViewportPreview.astro',
   'dev/DevCarouselDragTool.astro',
   'DevGalleryPages.astro',
