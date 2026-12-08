@@ -5,7 +5,6 @@ const QUARANTINED = [
   'image-replacement-lifecycle',
 
 
-  'crop-demo-panel',
   'crop-inheritance-editor',
 
   'dev-block-delete-history',
