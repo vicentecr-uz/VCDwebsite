@@ -16,9 +16,6 @@ const QUARANTINED = [
   'header-settings-ssr',
   'section-nav-lifecycle',
 
-  'project-details-editor',
-  'reddit-board-height-history',
-  'select-open-highlight',
 
   'surface-faint-ink',
 ];
