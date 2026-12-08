@@ -14,6 +14,7 @@ const commands = contextual ? [
   ['Image', 'Edit image', '', 'image'],
   ['Image', 'Caption', '', 'caption'],
   ['Image', 'Make carousel', '', 'carousel'],
+  ['Outline', 'Edit sections', '', 'sections'],
   ['Block', 'Duplicate', '', 'duplicate'],
   ['Block', 'Delete', '', 'delete'],
 ] : [
@@ -151,6 +152,12 @@ const commands = contextual ? [
           const key = item.dataset.commandAction!;
           if (key === 'delete') {
             if (block) actions.set(key, () => window.dispatchEvent(new CustomEvent('vcd:dev-section-delete-request', { detail: block })));
+            continue;
+          }
+          if (key === 'sections') {
+            if (block?.dataset.railBlock === 'projectOutline' && document.querySelector('[data-section-nav-editor]')) {
+              actions.set(key, () => window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-request', { detail: { active: true } })));
+            }
             continue;
           }
           if (key === 'duplicate') {
