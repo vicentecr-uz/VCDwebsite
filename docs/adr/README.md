@@ -29,6 +29,7 @@ Each record names files and symbols, never line numbers, so `rg` finds the code.
 | [0021](0021-header-wordmark-kerning.md) | Split wordmark letters get their kerning back from an unsplit probe |
 | [0022](0022-rasterised-page-ground.md) | A fixed, overhanging, same-colour-gradient layer paints the ground so Chromium never draws it, or the bounce gap, as flat colour that converts differently on external displays |
 | [0023](0023-caption-backing-and-optical-inset.md) | Image captions inset optically from the cap line and baseline, and choose a backing (edge blur, artwork tint or none) and an ink (auto, light or dark) |
+| [0023](0023-navigation-veil-loading-frames.md) | Navigation shows the page after a grace window and puts loading states in frames, instead of holding the veil for images |
 
 ## Template
 
