@@ -60,6 +60,7 @@ interface Props {
   ogImageDetails?: { alt: string; width: number; height: number };
   canonicalUrl?: string;
   noindex?: boolean;
+  skeletonPicker?: boolean;
 }
 
 const {
@@ -74,6 +75,7 @@ const {
   favicon,
   canonicalUrl,
   noindex = false,
+  skeletonPicker = true,
 } = Astro.props;
 
 const canonical = canonicalUrl ? new URL(canonicalUrl) : new URL(Astro.url.pathname, Astro.site);
@@ -485,7 +487,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
     {showDevTools && <DevProjectGridEditor />}
     {showDevTools && <DevGalleryReorder />}
     {showDevTools && <DevAwardBadgeSize />}
-    {showDevTools && (
+    {showDevTools && skeletonPicker && (
       <DevVariantPicker
         label="Skeleton"
         target="html"
@@ -550,11 +552,10 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
       import { installPersistentNavigation } from '../scripts/persistentNavigation';
       import { resetImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
       import { bindExternalLinks } from '../lib/externalLinks';
-      import { frameArrival, frameArrived, frameRevealTuning, holdFrame, liftEarly, markFrameReady, navigationSamples, THUMB_BYTES_ESTIMATE, watchFrames } from '../lib/frameReveal';
+      import { frameArrival, frameArrived, frameRevealTuning, holdFrame, liftEarly, markFrameReady, navigationSamples, THUMB_BYTES_ESTIMATE } from '../lib/frameReveal';
       import { bindImagePreviewUpgrade, openImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 
       bindExternalLinks();
-      watchFrames();
 
       const overlay = document.getElementById('transition-overlay');
       const visibleTransition = document.documentElement.dataset.devTransition === 'visible';

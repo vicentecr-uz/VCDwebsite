@@ -71,11 +71,8 @@ export function frameArrival(img: HTMLImageElement): Promise<void> {
 
 export const frameArrived = (img: HTMLImageElement) => arrived.has(img);
 
-const FRAME_SELECTOR = '.project-crop-clip, .project-image-grid__frame';
-const skeletons = new WeakSet<HTMLImageElement>();
-
 declare global {
-  interface Window { vcdFrameReady?: { show(img: HTMLImageElement, fade: boolean): void; settle(img: HTMLImageElement): void } }
+  interface Window { vcdFrameReady?: { show(img: HTMLImageElement, fade: boolean): void; settle(img: HTMLImageElement): void; hold(img: HTMLImageElement, instant?: boolean): void } }
 }
 
 export const frameReady = (img: HTMLImageElement) => img.hasAttribute('data-frame-ready');
@@ -88,56 +85,9 @@ export function markFrameReady(img: HTMLImageElement, fade = true): void {
 }
 
 export function holdFrame(img: HTMLImageElement): void {
-  const framed = img.closest<HTMLElement>(FRAME_SELECTOR);
-  const container = framed ?? img.parentElement;
-  if (!container || frameReady(img) || skeletons.has(img)) return;
-  skeletons.add(img);
-  const skeleton = document.createElement('span');
-  skeleton.className = 'frame-skeleton';
-  skeleton.setAttribute('aria-hidden', 'true');
-  container.append(skeleton);
-  if (framed && !['', 'static'].includes(getComputedStyle(framed).position)) {
-    skeleton.style.inset = '0';
-  } else {
-    const box = (framed ?? img).getBoundingClientRect();
-    const origin = skeleton.getBoundingClientRect();
-    Object.assign(skeleton.style, { left: `${box.left - origin.left}px`, top: `${box.top - origin.top}px`, width: `${box.width}px`, height: `${box.height}px`, borderRadius: getComputedStyle(img).borderRadius });
-  }
-  const ground = getComputedStyle(container).backgroundColor;
-  if (ground && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(ground)) skeleton.style.setProperty('--frame-ground', ground);
-  const leave = () => {
-    skeleton.setAttribute('data-leaving', '');
-    setTimeout(() => { skeleton.remove(); skeletons.delete(img); }, frameRevealTuning().fade);
-  };
-  img.addEventListener('vcd:frame-ready', leave, { once: true });
+  if (frameReady(img)) return;
+  window.vcdFrameReady?.hold(img, true);
   void frameArrival(img).then(() => markFrameReady(img));
-}
-
-const contentImage = (node: Node): node is HTMLImageElement => node instanceof HTMLImageElement
-  && Boolean(node.closest('#site-wrapper')) && !node.hasAttribute('data-preview-thumb') && !node.hasAttribute('data-preview-reveal');
-
-export function watchFrames(): () => void {
-  const near = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      near.unobserve(entry.target);
-      holdFrame(entry.target as HTMLImageElement);
-    }
-  }, { rootMargin: '200px' });
-  const consider = (img: HTMLImageElement) => {
-    if (!contentImage(img) || frameReady(img)) return;
-    if (img.complete) window.vcdFrameReady?.settle(img);
-    near.observe(img);
-  };
-  const added = new MutationObserver((records) => {
-    for (const record of records) for (const node of record.addedNodes) {
-      if (contentImage(node)) consider(node);
-      else if (node instanceof Element) node.querySelectorAll('img').forEach(consider);
-    }
-  });
-  added.observe(document.body, { childList: true, subtree: true });
-  document.querySelectorAll<HTMLImageElement>('#site-wrapper img').forEach(consider);
-  return () => { near.disconnect(); added.disconnect(); };
 }
 
 export function stripLeadImages(root: ParentNode): HTMLImageElement[] {

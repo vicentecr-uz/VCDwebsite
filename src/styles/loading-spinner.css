@@ -71,6 +71,10 @@ svg.loading-spinner > g > rect {
   .frame-skeleton { opacity: 0; }
 }
 
+.frame-skeleton[data-instant]:not([data-leaving]) {
+  transition: none;
+}
+
 .frame-skeleton[data-leaving] {
   opacity: 0;
   transition-duration: var(--frame-reveal-fade, 500ms);
@@ -90,7 +94,7 @@ svg.loading-spinner > g > rect {
   to { transform: translateX(100%); }
 }
 
-html[data-frame-skeleton='breathe'] .frame-skeleton::after {
+[data-frame-skeleton='breathe'] .frame-skeleton::after {
   background: color-mix(in srgb, var(--skeleton-tone) 6%, transparent);
   transform: none;
   animation: frame-skeleton-breathe 1800ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
@@ -101,16 +105,16 @@ html[data-frame-skeleton='breathe'] .frame-skeleton::after {
   to { opacity: 1; }
 }
 
-html[data-frame-skeleton='drift'] .frame-skeleton {
+[data-frame-skeleton='drift'] .frame-skeleton {
   --skeleton-peak: 5%;
   --skeleton-cycle: 3200ms;
 }
 
-html[data-frame-skeleton='drift'] .frame-skeleton::after {
+[data-frame-skeleton='drift'] .frame-skeleton::after {
   inset: 0 -60%;
 }
 
-html[data-frame-skeleton='ground'] .frame-skeleton {
+[data-frame-skeleton='ground'] .frame-skeleton {
   --skeleton-tone: var(--sys-color-srf, #fff);
   --skeleton-peak: 35%;
   background: var(--frame-ground, color-mix(in srgb, var(--sys-color-on-srf, #000) 7%, transparent));
@@ -118,7 +122,7 @@ html[data-frame-skeleton='ground'] .frame-skeleton {
 
 @media (prefers-reduced-motion: reduce) {
   .frame-skeleton::after,
-  html[data-frame-skeleton] .frame-skeleton::after {
+  [data-frame-skeleton] .frame-skeleton::after {
     animation: none;
     opacity: 0;
   }
