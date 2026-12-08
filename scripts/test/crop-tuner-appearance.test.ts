@@ -7,7 +7,7 @@ import { imageGridConstrainedStyle, imageHasWidthConstraint, resolveImageGridCon
 import { projectImage } from '../../src/lib/images';
 import { homeStageRatioVars } from '../../src/lib/homeStageRatio.mjs';
 import { syncLightboxImage } from '../../src/lib/imageLightbox';
-import { setImageVariantSetting, resetImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload } from '../../src/lib/imageVariantInheritance';
+import { createCropAuthorship, setImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload } from '../../src/lib/imageVariantInheritance';
 import { normalizeImageBackground } from '../../src/lib/imageBackground.mjs';
 import { applyImageAppearance, IMAGE_APPEARANCE_DEFAULTS, readImageAppearance } from '../../src/lib/imageAppearance.mjs';
 import { isAcceptedImageFile } from '../../src/lib/imageUpload.mjs';
@@ -69,7 +69,7 @@ function setup(target: string, hosted = false) {
     getComputedStyle: win.getComputedStyle.bind(win), localStorage: win.localStorage, fetch: async () => ({ ok: true, json: async () => ({}) }),
     bindImageReplaceControls, devEditPendingId, withDevEditTarget, canConvertCarouselToImage, canConvertImageToCarousel,
     imageGridConstrainedStyle, imageHasWidthConstraint, resolveImageGridConstrained, normalizeImageVariants, coverWidthFraction,
-    projectImage, homeStageRatioVars, syncLightboxImage, setImageVariantSetting, resetImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload,
+    projectImage, homeStageRatioVars, syncLightboxImage, createCropAuthorship, setImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload,
     normalizeImageBackground, applyImageAppearance, IMAGE_APPEARANCE_DEFAULTS, readImageAppearance, isAcceptedImageFile,
     isPlaceholderSrc, syncImageSourceDims, syncPlaceholderState, cancelImagePreviewUpgrade, bindFitPlaceholderLabel,
     pageHistory, registerHistoryScope, createImageCropStage: (options: any) => createImageCropStage({ ...options, document }), cropResizeHeight, createCropWheelPanGain, createCropWheelZoomGain,
