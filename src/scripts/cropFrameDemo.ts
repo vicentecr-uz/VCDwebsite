@@ -10,7 +10,6 @@ class CropFrameDemo extends HTMLElement {
   private dispose?: () => void;
   private cancelBoot?: () => void;
   private sideQuery(layout: HTMLElement) {
-    // Side placement needs the panel (20rem), its gap and a matching outer margin beside a centred full-width layout.
     const sideSpaceRem = 20 + 4;
     return window.matchMedia(`(min-width: calc(${parseFloat(window.getComputedStyle(layout).maxWidth)}px + ${2 * sideSpaceRem}rem))`);
   }
