@@ -72,8 +72,9 @@ export function frameArrival(img: HTMLImageElement): Promise<void> {
 export const frameArrived = (img: HTMLImageElement) => arrived.has(img);
 
 export function holdFrame(img: HTMLImageElement, spinnerMarkup: string): void {
-  const frame = img.parentElement;
-  if (!frame || frameArrived(img) || img.hasAttribute('data-frame-pending')) return;
+  const framed = img.closest<HTMLElement>('.project-crop-clip, .project-image-grid__frame');
+  const container = framed ?? img.parentElement;
+  if (!container || frameArrived(img) || img.hasAttribute('data-frame-pending')) return;
   if (img.complete && img.naturalWidth > 0 && !frameRevealTuning().stall) return;
   const spinner = document.createElement('span');
   spinner.className = 'frame-loading page-loading-indicator';
@@ -81,10 +82,14 @@ export function holdFrame(img: HTMLImageElement, spinnerMarkup: string): void {
   spinner.setAttribute('aria-label', 'Loading image');
   spinner.innerHTML = spinnerMarkup;
   img.setAttribute('data-frame-pending', '');
-  frame.append(spinner);
-  const box = (img.closest('.project-crop-clip, .project-image-grid__frame') ?? img).getBoundingClientRect();
-  const origin = spinner.getBoundingClientRect();
-  Object.assign(spinner.style, { left: `${box.left - origin.left}px`, top: `${box.top - origin.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+  container.append(spinner);
+  const box = (framed ?? img).getBoundingClientRect();
+  if (framed && !['', 'static'].includes(getComputedStyle(framed).position)) {
+    spinner.style.inset = '0';
+  } else {
+    const origin = spinner.getBoundingClientRect();
+    Object.assign(spinner.style, { left: `${box.left - origin.left}px`, top: `${box.top - origin.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+  }
   const size = `${Math.round(Math.min(48, Math.max(12, Math.min(box.width, box.height) * 0.4)))}px`;
   spinner.querySelector('svg')?.setAttribute('style', `width:${size};height:${size}`);
   void frameArrival(img).then(() => {
