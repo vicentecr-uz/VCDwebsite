@@ -16,7 +16,6 @@ const QUARANTINED = [
   'dev-text-editing',
   'dev-text-format-placement',
 
-  'header-resize',
 
 
   'surface-faint-ink',
