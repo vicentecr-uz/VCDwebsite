@@ -1,9 +1,9 @@
 {
-  "angle": 270,
+  "angle": 315,
   "frequency": 1,
-  "cycle": 4300,
-  "gap": 85,
-  "band": 60,
+  "cycle": 1750,
+  "gap": 100,
+  "band": 170,
   "sweepOpacity": 100,
   "groundOpacity": 100
 }
