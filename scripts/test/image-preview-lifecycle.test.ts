@@ -45,12 +45,13 @@ class TestImage extends EventTarget {
   cloneDecode?: () => Promise<void>;
   animations: FakeAnimation[] = [];
   top = 20;
+  width = 0;
   constructor() { super(); images.push(this); }
   getAttribute(name: string) { return this.attributes.get(name) ?? null; }
   setAttribute(name: string, value: string) { this.attributes.set(name, value); }
   removeAttribute(name: string) { this.attributes.delete(name); }
   hasAttribute(name: string) { return this.attributes.has(name); }
-  getBoundingClientRect() { return { top: this.top, left: 20, bottom: this.top + 200, right: 320 }; }
+  getBoundingClientRect() { return { top: this.top, left: 20, bottom: this.top + 200, right: 320, width: this.width }; }
   cloneNode() { const clone = new TestImage(); clone.attributes = new Map(this.attributes); if (this.cloneDecode) clone.decode = () => clone.hasAttribute('data-preview-reveal') ? this.cloneDecode!() : Promise.resolve(); return clone; }
   insertAdjacentElement(_where: string, clone: TestImage) { this.clone = clone; }
   append(...nodes: TestImage[]) { this.children.push(...nodes); }
@@ -554,6 +555,35 @@ try {
   runTimer(200);
   assert.equal(decoding.image.clone!.classes.has('is-revealing'), true, 'deferred clone starts when the swipe settles');
   decodingUpgrade.destroy();
+
+  const sized = (name: string, width: number, compact = true) => {
+    const { image, root } = fixture(`/${name}.preview.webp`);
+    if (compact) image.setAttribute('data-image-compact', `/${name}.compact.webp`);
+    image.width = width;
+    return { image, root };
+  };
+  const upgradedSource = async ({ image, root }: ReturnType<typeof sized>) => {
+    const upgrade = createImagePreviewUpgrade();
+    upgrade.bind(root);
+    images.at(-1)!.onload!();
+    await flush();
+    upgrade.open();
+    images.findLast((candidate) => candidate !== image && candidate.src === image.getAttribute('data-image-preview'))!.onload!();
+    await flush();
+    runFrames();
+    runTimer(600);
+    upgrade.destroy();
+    return image.src;
+  };
+  assert.equal(await upgradedSource(sized('phone', 390)), '/phone.compact.webp', 'an image drawn at 1280 device pixels or fewer upgrades to the compact tier');
+  assert.equal(await upgradedSource(sized('edge', 1280)), '/edge.compact.webp', 'the compact tier covers exactly 1280 device pixels');
+  assert.equal(await upgradedSource(sized('desktop', 1600)), '/desktop.preview.webp', 'a wider image keeps the full preview');
+  assert.equal(await upgradedSource(sized('unmeasured', 0)), '/unmeasured.preview.webp', 'an image with no layout width keeps the full preview');
+  assert.equal(await upgradedSource(sized('plain', 390, false)), '/plain.preview.webp', 'an image without a compact tier is unchanged');
+  Object.defineProperty(globalThis, 'devicePixelRatio', { configurable: true, value: 3 });
+  assert.equal(await upgradedSource(sized('dense', 390)), '/dense.compact.webp', 'a 390pt image on a 3x screen fits the compact tier');
+  assert.equal(await upgradedSource(sized('dense-wide', 430)), '/dense-wide.preview.webp', 'pixel density counts toward the 1280 limit');
+  Reflect.deleteProperty(globalThis, 'devicePixelRatio');
 
   await flush();
   assert.equal(timers.size, 0);

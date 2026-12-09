@@ -161,6 +161,7 @@ await withFixture('derivative refs generate webp from the original', async ({ di
     [
       '<img src="/images/hero.preview.webp" alt="">',
       '<img src="/images/hero.thumb.webp" alt="">',
+      '<img src="/images/hero.thumb.webp" data-image-compact="/images/hero.compact.webp" alt="">',
     ].join('\n'),
   );
   await writeTestJpeg(media, 'hero.jpg');
@@ -176,6 +177,7 @@ await withFixture('derivative refs generate webp from the original', async ({ di
   const jpegBytes = await readFile(path.join(media, 'hero.jpg'));
   check('preview is webp', isWebpBytes(previewBytes));
   check('thumb is webp', isWebpBytes(thumbBytes));
+  check('compact is webp', isWebpBytes(await readFile(path.join(dist, 'images', 'hero.compact.webp'))));
   check('preview is not a jpeg copy', !previewBytes.equals(jpegBytes));
   check('thumb is not a jpeg copy', !thumbBytes.equals(jpegBytes));
 });
@@ -261,7 +263,7 @@ await withFixture('image metadata and generation survive the Vite config runner 
     process.chdir(previousCwd);
   }
 
-  for (const kind of ['thumb', 'preview']) {
+  for (const kind of ['thumb', 'compact', 'preview']) {
     const buffer = await generate(path.join(media, 'hero.jpg'), kind);
     check(`${kind} remains available after runner shutdown`, isWebpBytes(buffer));
   }

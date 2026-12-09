@@ -92,6 +92,7 @@ const initial = slides.find((slide) => slide.cover) ?? slides[0];
                   class:list={[!slide.cropped && 'home-stage__img']}
                   src={projectImageTier(slide.image, 'thumb')}
                   data-image-preview={projectImageTier(slide.image, 'preview')}
+                  data-image-compact={projectImageTier(slide.image, 'compact')}
                   alt=""
                   loading={slide === initial ? 'eager' : 'lazy'}
                   decoding="async"

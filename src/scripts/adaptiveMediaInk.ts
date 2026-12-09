@@ -150,7 +150,7 @@ async function decodeLumaSource(src: string): Promise<CanvasImageSource | null> 
 export async function lumaGridFor(src: string): Promise<CanvasImageSource | null> {
   let pending = decodeCache.get(src);
   if (!pending) {
-    const thumb = src.replace(/\.preview\.webp(?=$|[?#])/, '.thumb.webp');
+    const thumb = src.replace(/\.(?:preview|compact)\.webp(?=$|[?#])/, '.thumb.webp');
     pending = (async () => (thumb !== src ? await decodeLumaSource(thumb) : null) ?? decodeLumaSource(src))();
     decodeCache.set(src, pending);
   }

@@ -1,5 +1,12 @@
 export const loadedPreviews = new Set<string>();
 
+export function preferCompactPreview(img: HTMLImageElement): void {
+  const compact = img.getAttribute('data-image-compact');
+  if (!compact) return;
+  const width = img.getBoundingClientRect().width * (globalThis.devicePixelRatio || 1);
+  if (width > 0 && width <= 1280) img.setAttribute('data-image-preview', compact);
+}
+
 export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImageElement) => void } = {}) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -708,6 +715,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
     ensureCarouselPauseListeners();
     root.querySelectorAll<HTMLImageElement>('img[data-image-preview]').forEach((img) => {
       if (img.dataset.imagePreviewBound === 'true') return;
+      preferCompactPreview(img);
 
       const preview = img.getAttribute('data-image-preview');
       if (!preview || previewMatchesCurrent(preview, img)) {

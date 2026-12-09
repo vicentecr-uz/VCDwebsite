@@ -147,9 +147,11 @@ if (typeof document !== 'undefined') {
 
 const useLoadedPreviews = (doc: Document) => {
   for (const image of doc.querySelectorAll<HTMLImageElement>('img[data-image-preview]')) {
-    const preview = new URL(image.dataset.imagePreview!, document.baseURI).href;
-    if (!loadedPreviews.has(preview)) continue;
-    image.src = preview;
+    const loaded = [image.dataset.imageCompact, image.dataset.imagePreview]
+      .map((url) => url && new URL(url, document.baseURI).href)
+      .find((url) => url && loadedPreviews.has(url));
+    if (!loaded) continue;
+    image.src = loaded;
     image.removeAttribute('data-image-preview');
   }
 };

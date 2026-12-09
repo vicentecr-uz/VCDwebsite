@@ -337,6 +337,7 @@ const blockStyle = [
                 /> : <img
                   src={projectImageTier(item.src, 'thumb')}
                   data-image-preview={isPlaceholder ? undefined : projectImageTier(item.src, 'preview')}
+                  data-image-compact={isPlaceholder ? undefined : projectImageTier(item.src, 'compact')}
                   data-image-original={isPlaceholder ? undefined : projectImage(item.src)}
                   alt={item.alt ?? ''}
                   role={isPlaceholder ? undefined : 'button'}
