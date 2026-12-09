@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 
 const window = new Window({ url: 'http://localhost/' });
+let frameClock = 0;
 const observers: Array<{ callback: (entries: unknown[]) => void; targets: Set<unknown> }> = [];
 Object.assign(globalThis, {
   window,
@@ -14,7 +15,7 @@ Object.assign(globalThis, {
   Element: window.Element,
   MutationObserver: window.MutationObserver,
   matchMedia: () => ({ matches: false }),
-  requestAnimationFrame: () => 0,
+  requestAnimationFrame: (callback: (now: number) => void) => { queueMicrotask(() => callback(frameClock += 16)); return 0; },
   innerWidth: 1200,
   innerHeight: 800,
   IntersectionObserver: class {
@@ -28,7 +29,7 @@ window.document.documentElement.dataset.frameFade = '500';
 const frameReadyPath = '../../src/scripts/frameReady.js';
 await import(frameReadyPath);
 
-const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const image = (markup = '<img src="/a.thumb.webp">') => {
   window.document.body.innerHTML = `<div id="transition-overlay" hidden></div><div id="site-wrapper">${markup}</div><img id="outside" src="/x.webp">`;
   const img = window.document.querySelector('#site-wrapper img')! as unknown as HTMLImageElement;
