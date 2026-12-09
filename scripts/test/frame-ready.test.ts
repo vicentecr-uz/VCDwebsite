@@ -166,3 +166,15 @@ test('a frame that is already ready gets no skeleton', () => {
   assert.equal(window.document.querySelector('.frame-skeleton'), null);
 });
 
+
+test('a skeleton whose image becomes ready under the opaque veil leaves at once, so it cannot ghost through the veil fade', async () => {
+  window.document.body.innerHTML = '<div id="transition-overlay" style="opacity: 1"></div><div id="site-wrapper"><div class="project-image-grid__frame" style="position: relative"><img src="/v.thumb.webp"></div></div>';
+  const img = window.document.querySelector('#site-wrapper img')!;
+  pending(img);
+  hold(img);
+  assert.ok(window.document.querySelector('.frame-skeleton'));
+  Object.defineProperty(img, 'complete', { value: true, configurable: true });
+  load(img);
+  await flush();
+  assert.equal(window.document.querySelector('.frame-skeleton'), null);
+});

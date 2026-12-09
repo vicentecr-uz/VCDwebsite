@@ -58,6 +58,7 @@
     const ground = getComputedStyle(container).backgroundColor;
     if (ground && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(ground)) skeleton.style.setProperty('--frame-ground', ground);
     img.addEventListener('vcd:frame-ready', () => {
+      if (covered()) { skeleton.remove(); held.delete(img); return; }
       skeleton.setAttribute('data-leaving', '');
       setTimeout(() => { skeleton.remove(); held.delete(img); }, fadeMs());
     }, { once: true });
