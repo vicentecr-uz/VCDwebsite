@@ -35,6 +35,27 @@ function browserGlobals(window: Window, extra: Record<string, unknown> = {}) {
   });
 }
 
+function gridEditorGlobals(window: Window) {
+  window.__vcdPageHistory = { replaying: false, push() {} };
+  window.__vcdRegisterHistoryScope = () => () => {};
+  window.__vcdResolveDevPanelTitle = () => 'Project settings';
+  window.__vcdCreateHistory = () => ({ replaying: false, push() {} });
+  window.__vcdProjectGridPageScope = createPageScope;
+  return browserGlobals(window, {
+    HTMLAnchorElement: window.HTMLAnchorElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLFormElement: window.HTMLFormElement,
+    HTMLImageElement: window.HTMLImageElement,
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLSelectElement: window.HTMLSelectElement,
+    File: window.File,
+    URL: window.URL,
+    DOMException: window.DOMException,
+    AbortController: window.AbortController,
+    fetch: async () => ({ ok: true, json: async () => ({}) }),
+  });
+}
+
 test('real Edit controller survives repeated page swaps with one heartbeat and no old handlers', async () => {
   const window = new Window({ url: 'http://localhost:4322/' });
   const posts: boolean[] = [];
@@ -121,30 +142,12 @@ test('real Edit controller survives repeated page swaps with one heartbeat and n
 test('real gallery editor reruns after Astro deduplicates an identical page script', async () => {
   const pageScript = await componentScript('DevProjectGridEditor', 'define:vars');
   const window = new Window({ url: 'http://localhost:4322/', settings: { enableJavaScriptEvaluation: true } } as ConstructorParameters<typeof Window>[0]);
-  const restoreGlobals = browserGlobals(window, {
-    HTMLAnchorElement: window.HTMLAnchorElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLFormElement: window.HTMLFormElement,
-    HTMLImageElement: window.HTMLImageElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLSelectElement: window.HTMLSelectElement,
-    File: window.File,
-    URL: window.URL,
-    DOMException: window.DOMException,
-    AbortController: window.AbortController,
-    fetch: async () => ({ ok: true, json: async () => ({}) }),
-  });
+  const restoreGlobals = gridEditorGlobals(window);
   const inline = pageScript?.children.map((child) => ('value' in child ? child.value : '')).join('');
   const rerunAttribute = pageScript?.attributes.some((attribute) => attribute.name === 'data-astro-rerun')
     ? ' data-astro-rerun'
     : '';
   expect(inline).toBeTruthy();
-  const history = { replaying: false, push() {} };
-  window.__vcdPageHistory = history;
-  window.__vcdRegisterHistoryScope = () => () => {};
-  window.__vcdResolveDevPanelTitle = () => 'Project settings';
-  window.__vcdCreateHistory = () => ({ replaying: false, push() {} });
-  window.__vcdProjectGridPageScope = createPageScope;
 
   const renderPage = (scriptSource: string) => {
     window.document.body.innerHTML = `
@@ -256,4 +259,40 @@ test('real text preparation guard preserves clean navigation and routes dirty or
   h.unmount();
   expect(guarded('astro:before-preparation')).toBe(false);
   expect(guarded('beforeunload')).toBe(false);
+});
+
+test('a press on a row\'s editable text keeps its link from starting a drag, a press elsewhere on the row keeps it draggable', async () => {
+  const pageScript = await componentScript('DevProjectGridEditor', 'define:vars');
+  const window = new Window({ url: 'http://localhost:4322/', settings: { enableJavaScriptEvaluation: true } } as ConstructorParameters<typeof Window>[0]);
+  const restoreGlobals = gridEditorGlobals(window);
+  try {
+    window.document.body.innerHTML = `
+      <main id="main-content">
+        <section data-home-list="home"><ul class="home-list__rows">
+          <li data-dev-project-slug="first" data-dev-status="published">
+            <a class="home-list__link" href="/first"><span class="home-list__row">
+              <span class="home-list__title" data-dev-project-title contenteditable="true">First</span>
+              <span class="home-list__date" data-dev-project-subtitle contenteditable="true">11/26</span>
+            </span></a>
+          </li>
+        </ul></section>
+        <div data-dev-panel-key="project-settings" hidden><div data-dev-project-settings-root></div></div>
+      </main>`;
+    const script = window.document.createElement('script');
+    script.textContent = pageScript!.children.map((child) => ('value' in child ? child.value : '')).join('');
+    window.document.body.append(script);
+    const link = window.document.querySelector('a')!;
+    const press = (selector: string) => window.document.querySelector(selector)!.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+
+    for (const field of ['[data-dev-project-title]', '[data-dev-project-subtitle]']) {
+      press(field);
+      expect(link.getAttribute('draggable')).toBe('false');
+      press('.home-list__row');
+      expect(link.hasAttribute('draggable')).toBe(false);
+    }
+  } finally {
+    (window as unknown as { __vcdProjectGridCleanup?: () => void }).__vcdProjectGridCleanup?.();
+    restoreGlobals();
+    await window.happyDOM.close();
+  }
 });
