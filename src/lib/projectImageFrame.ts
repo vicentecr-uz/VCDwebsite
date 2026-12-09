@@ -13,10 +13,12 @@ import {
   IMAGE_VIEWPORTS,
 } from './responsiveImage';
 import {
+  resolveImageCaptionInk,
   resolveImageCaptionPosition,
   resolveImageCaptionReveals,
   resolveImageCaptionStyle,
   resolveImageCaptions,
+  type ImageCaptionInk,
   type ImageCaptionPositionId,
   type ImageCaptionReveal,
   type ImageCaptionReveals,
@@ -195,6 +197,7 @@ export interface ImageDevEditContext {
   captions?: Partial<ImageCaptions> | string;
   caption?: string;
   captionStyle?: ImageCaptionStyleId;
+  captionInk?: ImageCaptionInk;
   captionPosition?: ImageCaptionPositionId;
   captionReveal?: ImageCaptionReveal | Partial<ImageCaptionReveals>;
   gridDefaultAspect?: string;
@@ -295,6 +298,7 @@ export function imageDevEditAttrs(
     'data-dev-image-variants-authored': JSON.stringify(context.authoredVariants ?? context.variants ?? {}),
     'data-dev-captions': JSON.stringify(captions),
     'data-dev-caption-style': captionStyle,
+    'data-dev-caption-ink': resolveImageCaptionInk(context.captionInk),
     'data-dev-caption-position': captionPosition,
     'data-dev-caption-reveals': JSON.stringify(captionReveals),
     'data-dev-image-background': normalizeImageBackground(context.background) ?? 'transparent',

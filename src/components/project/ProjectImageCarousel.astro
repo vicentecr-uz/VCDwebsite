@@ -18,11 +18,13 @@ import {
   BELOW_IMAGE_CAPTION_REVEALS,
   resolveImageCaptionPosition,
   resolveImageCaptionReveals,
+  resolveImageCaptionInk,
   resolveImageCaptionStyle,
   resolveImageCaptions,
   type ImageCaptionPositionId,
   type ImageCaptionReveal,
   type ImageCaptionReveals,
+  type ImageCaptionInk,
   type ImageCaptionStyleId,
   type ImageCaptions,
 } from '../../lib/imageCaptions';
@@ -59,6 +61,7 @@ interface Item {
   caption?: string;
   captions?: Partial<ImageCaptions> | string;
   captionStyle?: ImageCaptionStyleId;
+  captionInk?: ImageCaptionInk;
   captionPosition?: ImageCaptionPositionId;
   captionReveal?: ImageCaptionReveal | Partial<ImageCaptionReveals>;
   variants?: ImageVariants;
@@ -281,6 +284,7 @@ const blockStyle = [
               caption: item.caption,
               captions: item.captions,
               captionStyle: item.captionStyle,
+              captionInk: item.captionInk,
               captionPosition: item.captionPosition,
               captionReveal: item.captionReveal,
               gridDefaultAspect: defaultAspectRatio,
@@ -370,6 +374,8 @@ const blockStyle = [
                     ]}
                     data-project-image-caption
                     data-caption-style={captionStyle}
+                    data-page-reveal-ready={captionStyle === 'blur' || captionStyle === 'tint' ? 'false' : undefined}
+                    data-caption-ink={resolveImageCaptionInk(item.captionInk)}
                     data-caption-position={captionPosition}
                     data-caption-reveal-desktop={captionReveals.desktop}
                     data-caption-reveal-tablet={captionReveals.tablet}

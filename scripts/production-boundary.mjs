@@ -33,7 +33,6 @@ export const authoringComponents = new Set([
   'project/ProjectImageCropTuner.astro',
   'project/ProjectImageGridTuner.astro',
   'project/ProjectSectionNavEditor.astro',
-  'project/archive/ProjectCaptionShadowTuner.astro',
 ].map((file) => fileURLToPath(new URL(`../src/components/${file}`, import.meta.url))));
 const canvasShellPage = fileURLToPath(new URL('../src/pages/dev/canvas-shell.astro', import.meta.url));
 const canvasChrome = fileURLToPath(new URL('../src/lib/canvasChrome.ts', import.meta.url));
