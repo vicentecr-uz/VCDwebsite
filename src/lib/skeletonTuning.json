@@ -3,7 +3,7 @@
   "frequency": 1,
   "cycle": 1750,
   "gap": 100,
-  "band": 170,
+  "band": 200,
   "sweepOpacity": 100,
   "groundOpacity": 100
 }
