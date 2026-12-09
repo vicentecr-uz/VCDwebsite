@@ -5,6 +5,8 @@
     "scripts/test/fixtures/**",
     "functions/**/*.{js,ts}",
     "e2e/**/*.ts",
+    "e2e-dev/**/*.ts",
+    "playwright.dev.config.ts",
     ".agents/skills/*/scripts/*.mjs",
     "src/components/reports/*.astro",
     "src/lib/{agentationDev,lapseDev,siteAnnotationEditor}.ts",

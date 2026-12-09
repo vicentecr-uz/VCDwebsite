@@ -92,6 +92,8 @@ jobs:
         run: ./node_modules/.bin/playwright install --only-shell chromium
       - name: Smoke test built site
         run: bun run test:smoke:run
+      - name: Test editor layout on the dev server
+        run: bun run test:dev-e2e
       - name: Test engine with fixtures
         run: |
           bun run test:publish
