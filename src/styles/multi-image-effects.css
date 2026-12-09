@@ -1,0 +1,115 @@
+@property --multi-image-fx-d {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes multi-image-fx-d {
+  from { --multi-image-fx-d: 3; }
+  to { --multi-image-fx-d: -3; }
+}
+
+@keyframes multi-image-fx-pin {
+  from { translate: calc(-3 * var(--multi-image-fx-pitch)) 0; }
+  to { translate: calc(3 * var(--multi-image-fx-pitch)) 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .project-image-carousel.project-multi-image[data-orientation='horizontal']:is([data-effect='fade'], [data-effect^='shift'], [data-effect^='flow']) {
+    --multi-image-fx-gap: round(var(--space-unit), 1px);
+    --multi-image-fx-pitch: calc(100cqw + var(--multi-image-fx-gap));
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal']:is([data-effect^='shift'], [data-effect^='flow']) .project-image-carousel__slide {
+    container-type: inline-size;
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal']:is([data-effect^='shift'], [data-effect^='flow'])[data-multi-image-fx-fading] .project-image-carousel__clip {
+    mask-image: linear-gradient(
+      #000 calc(100% - var(--multi-image-fx-fade, 0px)),
+      rgb(0 0 0 / 0.85) calc(100% - var(--multi-image-fx-fade, 0px) * 0.75),
+      rgb(0 0 0 / 0.5) calc(100% - var(--multi-image-fx-fade, 0px) * 0.5),
+      rgb(0 0 0 / 0.15) calc(100% - var(--multi-image-fx-fade, 0px) * 0.25),
+      transparent
+    );
+  }
+
+  @supports (view-timeline: --multi-image-fx inline) {
+    .project-image-carousel.project-multi-image[data-orientation='horizontal']:is([data-effect='fade'], [data-effect^='shift'], [data-effect^='flow']) .project-image-carousel__slide {
+      view-timeline: --multi-image-fx inline;
+      view-timeline-inset: calc(-200% - 3 * var(--multi-image-fx-gap));
+      animation: multi-image-fx-d linear both;
+      animation-timeline: --multi-image-fx;
+    }
+
+    .project-image-carousel.project-multi-image[data-orientation='horizontal']:is([data-effect^='shift'], [data-effect^='flow']) .project-image-carousel__slide > .project-image-carousel__surface {
+      animation: multi-image-fx-pin linear both;
+      animation-timeline: --multi-image-fx;
+    }
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect='fade'] .project-image-carousel__slide {
+    opacity: calc(1 - 0.65 * min(1, abs(var(--multi-image-fx-d))));
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect='shift'] {
+    --multi-image-fx-blur: 14px;
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect='shift-light'] {
+    --multi-image-fx-blur: 6px;
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect^='shift'] .project-image-carousel__slide {
+    z-index: calc(10 - abs(var(--multi-image-fx-i, 0) - var(--multi-image-fx-rest, 0)));
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect^='shift'] .project-image-carousel__slide > .project-image-carousel__surface {
+    --multi-image-fx-f: clamp(-1, var(--multi-image-fx-d), 1);
+    transform: translateX(calc(var(--multi-image-fx-f) * 20cqw));
+    opacity: clamp(0, 1.08 - abs(var(--multi-image-fx-d)) * 1.2, 1);
+    filter: blur(calc(max(0, var(--multi-image-fx-f) * var(--multi-image-fx-f) - 0.006) * var(--multi-image-fx-blur)));
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect^='shift'][data-dots-placement='hidden'] .project-image-carousel__dots:not([hidden]) {
+    display: flex;
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect^='flow'] {
+    --multi-image-fx-tilt: -27deg;
+    --multi-image-fx-inset: 1;
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect='flow-flat'] {
+    --multi-image-fx-tilt: 0deg;
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect='flow-inset'] {
+    --multi-image-fx-inset: 0.8;
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect^='flow'] .project-image-carousel__slide {
+    z-index: calc(100 - round(abs(var(--multi-image-fx-d)) * 10));
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect^='flow'] .project-image-carousel__slide > .project-image-carousel__surface {
+    --multi-image-fx-r: var(--multi-image-fx-d);
+    --multi-image-fx-depth: calc(290 * (sqrt(1 + var(--multi-image-fx-r) * var(--multi-image-fx-r)) - 1));
+    --multi-image-fx-side: calc(var(--multi-image-fx-r) / sqrt(1 + var(--multi-image-fx-r) * var(--multi-image-fx-r) * 1.31));
+    --multi-image-fx-turn: calc(var(--multi-image-fx-r) / sqrt(0.16 + var(--multi-image-fx-r) * var(--multi-image-fx-r)) * var(--multi-image-fx-tilt));
+    --multi-image-fx-far: clamp(0, abs(var(--multi-image-fx-r)) - 1, 1);
+    transform:
+      scale(var(--multi-image-fx-inset))
+      perspective(900px)
+      translateX(calc(var(--multi-image-fx-side) * (900 + var(--multi-image-fx-depth)) / 900 * var(--multi-image-fx-pitch)))
+      translateZ(calc(var(--multi-image-fx-depth) * -1px))
+      rotateY(var(--multi-image-fx-turn));
+    filter: blur(calc(var(--multi-image-fx-depth) * 1px / 30));
+    opacity: calc(1 - var(--multi-image-fx-far) * var(--multi-image-fx-far) * var(--multi-image-fx-far) * var(--multi-image-fx-far)
+      * (35 + var(--multi-image-fx-far) * (var(--multi-image-fx-far) * (70 - 20 * var(--multi-image-fx-far)) - 84)));
+  }
+
+  .project-image-carousel.project-multi-image[data-orientation='horizontal'][data-effect^='flow'] .project-image-carousel__slide .project-caption:not(.project-caption--below) {
+    opacity: clamp(0, (0.25 - abs(var(--multi-image-fx-d))) / 0.13, 1);
+  }
+}

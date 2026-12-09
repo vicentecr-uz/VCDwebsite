@@ -1,0 +1,11 @@
+---
+import DevMultiImageEffectsLab from '../../../components/dev/DevMultiImageEffectsLab.astro';
+
+export function getStaticPaths() {
+  return import.meta.env.DEV ? [{ params: { view: undefined } }] : [];
+}
+
+if (!import.meta.env.DEV) return Astro.redirect('/404');
+---
+
+<DevMultiImageEffectsLab />

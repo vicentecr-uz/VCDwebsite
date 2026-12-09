@@ -1,0 +1,67 @@
+---
+import ProjectLayout from '../ProjectLayout.astro';
+import ProjectMultiImage from '../project/ProjectMultiImage.astro';
+import DevVariantPicker from '../DevVariantPicker.astro';
+import { loadProjectBySlug } from '../../lib/projects';
+import '../../styles/multi-image-effects.css';
+
+type Section = { id?: string; items?: Record<string, unknown>[]; maxHeightVh?: number; defaultAspectRatio?: string };
+
+const section = (slug: string, id: string) => (loadProjectBySlug(slug)?.sections.find((entry) => entry.id === id) ?? {}) as Section;
+const items = (source: Section) => (source.items ?? []) as never[];
+
+const knifeGrid = section('new-classic-utility-knife', 'placeholder-grid-mtx91tjy-6p832');
+const knifeHero = section('new-classic-utility-knife', 'placeholder-carousel-mu2x2vi3-4jfv5');
+const tapicoSketches = section('tapico-in-depth', 'carousel-mtfs4v0q');
+const tapicoDetails = section('tapico', 'carousel-mu1u3rsu');
+const belowCaptions = ['Hidden power button', 'SD card slot', '40% mechanical keyboard with a longer caption that wraps onto a second line on phones', 'Pomera DM30', 'Light Phone II'];
+const belowItems = (tapicoSketches.items ?? []).map((item, index) => ({
+  ...item,
+  caption: belowCaptions[index],
+  captions: undefined,
+  captionStyle: 'below',
+})) as never[];
+
+const effects = [
+  { id: 'none', label: 'None' },
+  { id: 'fade', label: 'Fade' },
+  { id: 'shift', label: 'Shift' },
+  { id: 'shift-light', label: 'Soft' },
+  { id: 'flow', label: 'Flow' },
+  { id: 'flow-flat', label: 'Flat' },
+  { id: 'flow-inset', label: 'Inset' },
+];
+---
+
+<ProjectLayout title="Carousel effects" description="Carousel effects prototype">
+  <div data-multi-image-fx-lab data-effect="none">
+    <ProjectMultiImage type="imageCarousel" items={items(knifeGrid)} dotsPlacement="over" defaultAspectRatio={knifeGrid.defaultAspectRatio ?? '4:3'} />
+    <ProjectMultiImage type="imageCarousel" items={belowItems} dotsPlacement="outside" heightMode="dynamic" maxHeightVh={tapicoSketches.maxHeightVh} />
+    <ProjectMultiImage type="imageCarousel" items={items(knifeHero)} dotsPlacement="over" heightMode="dynamic" />
+    <ProjectMultiImage type="imageCarousel" items={items(tapicoDetails)} dotsPlacement="hidden" />
+  </div>
+  <DevVariantPicker label="Effect" target="[data-multi-image-fx-lab]" attribute="effect" param="fx" position="top" variants={effects} />
+</ProjectLayout>
+
+<script>
+  import { onPageLoad } from '../../lib/pageLifecycle';
+  import { bindMultiImageEffects } from '../../lib/multiImageEffects';
+
+  const dispose = onPageLoad(() => {
+    const lab = document.querySelector<HTMLElement>('[data-multi-image-fx-lab]');
+    if (!lab) return;
+    const mirror = () => lab.querySelectorAll<HTMLElement>('[data-project-image-carousel]').forEach((block) => {
+      block.dataset.effect = lab.dataset.effect || 'none';
+    });
+    mirror();
+    const observer = new MutationObserver(mirror);
+    observer.observe(lab, { attributes: true, attributeFilter: ['data-effect'] });
+    const keys = (event: KeyboardEvent) => {
+      if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && (event.target as HTMLElement).closest('[data-carousel-track]')) event.stopPropagation();
+    };
+    lab.addEventListener('keydown', keys);
+    const unbind = bindMultiImageEffects(lab);
+    return () => { observer.disconnect(); lab.removeEventListener('keydown', keys); unbind(); };
+  });
+  import.meta.hot?.dispose(dispose);
+</script>

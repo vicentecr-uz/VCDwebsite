@@ -10,6 +10,7 @@ export const authoringComponents = new Set([
   'DevVideoPoster.astro',
   'DevViewportPreview.astro',
   'dev/DevCarouselDragTool.astro',
+  'dev/DevMultiImageEffectsLab.astro',
   'DevGalleryPages.astro',
   'DevGalleryReorder.astro',
   'DevImageDrop.astro',
