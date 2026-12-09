@@ -1,6 +1,7 @@
 import { expect, test, afterEach } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { mountTextEditor, unmountTextEditors } from './lib/textEditor';
+import { renderAstro } from './lib/astroComponents.mjs';
 
 afterEach(unmountTextEditors);
 import { createHistory, pageHistory } from '../../src/lib/devHistory';
@@ -81,14 +82,25 @@ test('drag reorder undoes and redoes section order and responsive spacing in one
   expect(classes()).toEqual(reordered);
 });
 
+const renderBlock = (name: string, props: Record<string, unknown>) =>
+  renderAstro(new URL(`../../src/components/project/${name}.astro`, import.meta.url), { props });
+
 const responsiveStack = async () => {
-  const values = [{ desktop: 'none', tablet: 'group', mobile: 'related' }, { desktop: 'section', tablet: 'group', mobile: 'related' }, { desktop: 'related', tablet: 'major', mobile: 'section' }];
-  const block = (index: number) => `<section id="s${index}" class="project-stack" data-dev-section-deletable="bodyText" data-dev-spacing-document="sabi" data-dev-spacing-path='["sections",${index},"spacing"]' data-dev-spacing-value="${values[index].desktop}" data-dev-spacing-values='${JSON.stringify(values[index])}'><p>Block ${index}</p></section>`;
-  const h = await mountTextEditor(`<main data-dev-project-drop-zone data-page-document="sabi">${[0, 1, 2].map(block).join('')}</main>`);
+  const dev = process.env.DEV;
+  process.env.DEV = 'true';
+  const markup = await Promise.all([
+    renderBlock('ProjectBodyText', { paragraphs: ['First'], documentKey: 'knife', pathPrefix: ['sections', 0, 'paragraphs'], spacing: { desktop: 'none', tablet: 'group', mobile: 'related' }, contentId: 's0' }),
+    renderBlock('ProjectSectionTitle', { title: 'Second', document: 'knife', sectionPath: ['sections', 1], spacing: { desktop: 'section', tablet: 'group', mobile: 'related' }, contentId: 's1' }),
+    renderBlock('ProjectDivider', { documentKey: 'knife', sectionPath: ['sections', 2], spacing: { desktop: 'related', tablet: 'major', mobile: 'section' }, contentId: 's2' }),
+  ]).finally(() => { if (dev === undefined) delete process.env.DEV; else process.env.DEV = dev; });
+  const h = await mountTextEditor(`<main data-dev-project-drop-zone data-page-document="knife">${markup.join('')}</main>`);
   const zone = h.document.querySelector<HTMLElement>('[data-dev-project-drop-zone]')!;
-  const blocks = [0, 1, 2].map((index) => h.document.getElementById(`s${index}`)!);
+  const stack = () => [...zone.querySelectorAll<HTMLElement>(':scope > [data-dev-spacing-document]')];
+  const blocks = stack();
+  blocks.forEach((element, index) => { element.id = `s${index}`; });
+  expect(blocks.map((element) => element.dataset.devSectionDeletable)).toEqual(['bodyText', 'sectionTitle', 'divider']);
   const classes = () => blocks.map((element) => element.className);
-  const order = () => [...zone.children].map((element) => element.id);
+  const order = () => stack().map((element) => element.id);
   return { h, zone, blocks, classes, order, initial: classes() };
 };
 
@@ -99,7 +111,7 @@ test('undoing a drag restores the first block\'s tablet and mobile spacing exact
   const place = (sequence: HTMLElement[]) => sequence.forEach((element) => zone.append(element));
   place(after);
   h.win.dispatchEvent(new h.win.CustomEvent('vcd:dev-section-reordered', { detail: {
-    document: 'sabi', before: blocks, after, moved: blocks[0], destinationSide: 'after',
+    document: 'knife', before: blocks, after, moved: blocks[0], destinationSide: 'after',
     restoreOrder: (direction: string) => place(direction === 'before' ? blocks : after),
   } }));
   const reordered = classes();
@@ -114,10 +126,10 @@ test('undoing a drag restores the first block\'s tablet and mobile spacing exact
 });
 
 test('undoing a block added above the first block restores its tablet and mobile spacing exactly', async () => {
-  const { h, zone, classes, order, initial } = await responsiveStack();
+  const { h, classes, order, initial } = await responsiveStack();
   h.document.querySelector<HTMLButtonElement>('#s0 > [data-dev-spacing-control] [data-dev-section-type="bodyText"]:not([data-dev-section-intro])')!.click();
   await h.settle(150);
-  expect(zone.children).toHaveLength(4);
+  expect(order()).toHaveLength(4);
   await pageHistory.undo();
   await h.settle();
   expect(order()).toEqual(['s0', 's1', 's2']);
