@@ -7,8 +7,11 @@ const LOCAL_ONLY = {
 };
 
 const skipped = new Set([...GIT_INTEGRATION, ...(process.argv.includes('--unit') ? BUILD_OUTPUT : []), ...(process.env.CI ? Object.keys(LOCAL_ONLY) : [])]);
+const filterIndex = process.argv.indexOf('--filter');
+const filter = filterIndex !== -1 ? process.argv[filterIndex + 1] : null;
 const files = [...new Bun.Glob('scripts/test/*.{test,spec}.{ts,tsx,mjs,js}').scanSync()]
   .filter((file) => !skipped.has(file.slice('scripts/test/'.length).replace(/\.(test|spec)\.\w+$/, '')))
+  .filter((file) => !filter || file.includes(filter))
   .sort();
 
 const failed = [];
