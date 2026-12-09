@@ -1,0 +1,48 @@
+---
+import DevPanel from './DevPanel.astro';
+import RangeField from './ui/RangeField.astro';
+import Button from './ui/Button.astro';
+import PanelActions from './ui/PanelActions.astro';
+import { FRAME_REVEAL_DEFAULTS } from '../lib/frameReveal';
+---
+
+<DevPanel storageKey="frame-reveal" panelKey="frame-reveal" defaultHidden>
+  <div class="frame-reveal-tuning" data-frame-reveal-tuning>
+    <RangeField label="Grace" id="frame-reveal-grace" min="0" max="4000" step="50" unit="ms" value={FRAME_REVEAL_DEFAULTS.grace} data-frame-reveal="grace" />
+    <RangeField label="Fade" id="frame-reveal-fade" min="0" max="2000" step="10" unit="ms" value={FRAME_REVEAL_DEFAULTS.fade} data-frame-reveal="fade" />
+    <RangeField label="Stall" id="frame-reveal-stall" min="0" max="10000" step="100" unit="ms" value={FRAME_REVEAL_DEFAULTS.stall} data-frame-reveal="stall" />
+    <PanelActions><Button emphasis="ghost" label="Reset" data-frame-reveal-reset /></PanelActions>
+  </div>
+</DevPanel>
+
+<style>
+  .frame-reveal-tuning { display: grid; gap: var(--dev-panel-content-gap); }
+</style>
+
+<script>
+  import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+  import { FRAME_REVEAL_DEFAULTS, FRAME_REVEAL_TUNING_KEY, frameRevealTuning, type FrameRevealTuning } from '../lib/frameReveal';
+
+  const dispose = onPageLoad(() => {
+    const scope = createPageScope();
+    const panel = document.querySelector<HTMLElement>('[data-frame-reveal-tuning]');
+    if (!panel) return scope.destroy;
+    const inputs = [...panel.querySelectorAll<HTMLInputElement>('input[data-frame-reveal]')];
+    const show = (values: FrameRevealTuning) => inputs.forEach((input) => {
+      input.value = String(values[input.dataset.frameReveal as keyof FrameRevealTuning]);
+      input.dispatchEvent(new Event('vcd:range-refresh'));
+    });
+    const save = () => {
+      const values = Object.fromEntries(inputs.map((input) => [input.dataset.frameReveal, Number(input.value)]));
+      try { localStorage.setItem(FRAME_REVEAL_TUNING_KEY, JSON.stringify(values)); } catch {}
+    };
+    show(frameRevealTuning());
+    inputs.forEach((input) => scope.listen(input, 'input', save));
+    scope.listen(panel.querySelector('[data-frame-reveal-reset]'), 'click', () => {
+      try { localStorage.removeItem(FRAME_REVEAL_TUNING_KEY); } catch {}
+      show(FRAME_REVEAL_DEFAULTS);
+    });
+    return scope.destroy;
+  });
+  import.meta.hot?.dispose(dispose);
+</script>

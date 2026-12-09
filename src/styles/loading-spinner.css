@@ -51,3 +51,74 @@ svg.loading-spinner > g > rect {
   0%, 100% { opacity: 0.15; }
   8% { opacity: 1; }
 }
+
+.frame-skeleton {
+  --skeleton-angle: 315deg;
+  --skeleton-frequency: 1;
+  --skeleton-cycle: 1750ms;
+  --skeleton-band: 200;
+  --skeleton-gap: 100;
+  --skeleton-period: calc(var(--skeleton-band) + var(--skeleton-gap));
+  --skeleton-travel: calc(var(--skeleton-period) * var(--skeleton-frequency));
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+  background: var(--frame-ground, color-mix(in srgb, var(--sys-color-on-srf, #000) 7%, transparent));
+  opacity: 1;
+  transition: opacity 240ms cubic-bezier(0, 0, 0.2, 1) 150ms;
+}
+
+@starting-style {
+  .frame-skeleton { opacity: 0; }
+}
+
+.frame-skeleton[data-instant]:not([data-leaving]) {
+  transition: none;
+}
+
+.frame-skeleton[data-leaving] {
+  opacity: 0;
+  transition-duration: var(--frame-reveal-fade, 500ms);
+  transition-delay: 0ms;
+}
+
+.frame-skeleton::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc((var(--skeleton-travel) + 150) * 1cqmax);
+  height: 150cqmax;
+  translate: -50% -50%;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--sys-color-srf, #fff) 0%, transparent) calc(var(--skeleton-band) * 0cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 3.81%, transparent) calc(var(--skeleton-band) * 0.0625cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 14.64%, transparent) calc(var(--skeleton-band) * 0.125cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 30.87%, transparent) calc(var(--skeleton-band) * 0.1875cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 50%, transparent) calc(var(--skeleton-band) * 0.25cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 69.13%, transparent) calc(var(--skeleton-band) * 0.3125cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 85.36%, transparent) calc(var(--skeleton-band) * 0.375cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 96.19%, transparent) calc(var(--skeleton-band) * 0.4375cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 100%, transparent) calc(var(--skeleton-band) * 0.5cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 96.19%, transparent) calc(var(--skeleton-band) * 0.5625cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 85.36%, transparent) calc(var(--skeleton-band) * 0.625cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 69.13%, transparent) calc(var(--skeleton-band) * 0.6875cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 50%, transparent) calc(var(--skeleton-band) * 0.75cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 30.87%, transparent) calc(var(--skeleton-band) * 0.8125cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 14.64%, transparent) calc(var(--skeleton-band) * 0.875cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 3.81%, transparent) calc(var(--skeleton-band) * 0.9375cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 0%, transparent) calc(var(--skeleton-band) * 1cqmax), transparent calc(var(--skeleton-period) * 1cqmax));
+  animation: frame-skeleton-band var(--skeleton-cycle) linear infinite;
+}
+
+@keyframes frame-skeleton-band {
+  from { transform: rotate(var(--skeleton-angle)) translateX(calc(var(--skeleton-travel) / (var(--skeleton-travel) + 150) * -50%)); }
+  to { transform: rotate(var(--skeleton-angle)) translateX(calc(var(--skeleton-travel) / (var(--skeleton-travel) + 150) * 50%)); }
+}
+
+.frame-skeleton::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='d' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='1' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3' intercept='-1'/%3E%3CfeFuncG type='linear' slope='3' intercept='-1'/%3E%3CfeFuncB type='linear' slope='3' intercept='-1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23d)'/%3E%3C/svg%3E") 0 0 / 128px;
+  mix-blend-mode: soft-light;
+  opacity: 0.08;
+}
+
+:root[data-theme='dark'] .frame-skeleton::before {
+  opacity: 0.05;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame-skeleton::after {
+    animation: none;
+    opacity: 0;
+  }
+}

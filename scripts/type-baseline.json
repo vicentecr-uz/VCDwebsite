@@ -114,7 +114,7 @@
   "scripts/test/media-tuner-lifecycle.test.ts": 11,
   "scripts/test/mobile-gallery-reveal.test.ts": 24,
   "scripts/test/not-found-spinner.test.ts": 1,
-  "scripts/test/page-transition.test.ts": 67,
+  "scripts/test/page-transition.test.ts": 5,
   "scripts/test/persistent-page.test.ts": 30,
   "scripts/test/playground-proxy.test.ts": 1,
   "scripts/test/press-quote-ticker-loop.test.ts": 7,

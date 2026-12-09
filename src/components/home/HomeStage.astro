@@ -64,7 +64,7 @@ const initial = slides.find((slide) => slide.cover) ?? slides[0];
 ---
 
 <div class="home-stage" data-home-stage data-page-reveal-defer>
-  <div class:list={['home-stage__frame', import.meta.env.DEV && 'dev-block-edit-target']} data-site-stage>
+  <div class:list={['home-stage__frame', import.meta.env.DEV && 'dev-block-edit-target dev-grid-edit-target']} data-site-stage>
     <div class="home-stage__stack" aria-hidden="true">
       {slides.map((slide) => (
         <div
@@ -109,6 +109,9 @@ const initial = slides.find((slide) => slide.cover) ?? slides[0];
         </div>
       ))}
     </div>
+    {import.meta.env.DEV && (
+      <button type="button" class="dev-grid-edit-trigger" data-dev-edit-trigger="frame-reveal" data-dev-corner="top-left" data-dev-mode-only hidden>Loading</button>
+    )}
     {import.meta.env.DEV && (
       <button
         type="button"

@@ -6,7 +6,7 @@ Read when building or changing a dev panel. The `design-system-first` skill walk
 
 A floating panel is `DevPanel` (`src/components/DevPanel.astro`, rendering `ui/DevPanelFrame.astro`); an in-flow card is `DevCard`. Give a `DevPanel` a `panelKey` whose title comes from `src/lib/devPanelTitles`, put header buttons in `slot="head-actions"`, and put one content root in the default slot, assembled from `Field`, `RangeField`, `TextField`, `TextArea`, `EditorSelectField`, `ToggleRow`, `SegmentedControl`/`ViewportSelector`, `Button`, `Hairline` and `PanelActions`.
 
-A temporary or diagnostic panel (toggles for isolating a bug, a tuning prototype) floats, so it is a `DevPanel` too: its traffic lights work (minimize morphs it to its header and the yellow light turns into the green expand light; the red light hides it). `DevCard` has no header controls and never floats.
+A temporary or diagnostic panel (toggles for isolating a bug, a tuning prototype) floats, so it is a `DevPanel` too: its traffic lights work (minimize morphs it to its header and the yellow light turns into the green expand light; the red light hides it). `DevCard` has no header controls and never floats. On a dev-only prototype page, pass `outsideEdit` so the panel is open on load and stays visible outside Edit mode, with its normal drag, lights and remembered position.
 
 When a panel's controls are short (toggles, small fields) and two fit across with room to breathe, lay them in two columns rather than one long stack.
 

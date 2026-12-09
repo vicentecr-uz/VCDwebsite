@@ -309,7 +309,7 @@ test('navigation to Home completes the persistent swap and records the page bein
   Object.defineProperty(header, 'getBoundingClientRect', { value: () => ({ width: 100, height: 48, top: 10, bottom: 58 }) });
   const incoming = new win.DOMParser().parseFromString(html('Home'), 'text/html');
   const reveals: number[] = [];
-  installNavigation(doc, win, { cover: () => Promise.resolve(), reveal: () => reveals.push(1), cancel() {}, beforeSwap() {} });
+  installNavigation(doc, win, { cover: () => Promise.resolve(), reveal: () => reveals.push(1), cancel() {}, beforeSwap() {}, holdFrames() {} });
   const preparation = new win.Event('astro:before-preparation', { cancelable: true }) as any;
   Object.assign(preparation, {
     to: new URL('https://vcd.test/'), newDocument: incoming, signal: new AbortController().signal,
@@ -339,7 +339,7 @@ function navigationVisibilityFixture({ rect = { width: 100, height: 48, top: 10,
   wrapper.style.opacity = ancestorOpacity;
   const starts: Array<{ animateTitle?: boolean }> = [];
   doc.addEventListener('header:navigation-start', (event) => starts.push((event as CustomEvent).detail));
-  installNavigation(doc, win, { cover: () => cover(doc), reveal() {}, cancel() {}, beforeSwap() {} });
+  installNavigation(doc, win, { cover: () => cover(doc), reveal() {}, cancel() {}, beforeSwap() {}, holdFrames() {} });
   const prepare = (path: string, sourceTitle?: string, load = async (_event: any) => {}) => {
     const event = new win.Event('astro:before-preparation', { cancelable: true }) as any;
     Object.assign(event, {
@@ -436,7 +436,7 @@ function docsNavigationFixture(outgoing = docsHtml('Getting started')) {
   doc.head.insertAdjacentHTML('beforeend', '<meta name="astro-view-transitions-enabled" content="true">');
   const covers: number[] = [], reveals: boolean[] = [], cancels: boolean[] = [], titles: string[] = [];
   for (const type of ['header:navigation-start', 'header:navigation-commit']) doc.addEventListener(type, () => titles.push(type));
-  const hooks = { cover: () => { covers.push(1); return Promise.resolve(); }, reveal: (skip: boolean) => reveals.push(skip), cancel: (skip: boolean) => cancels.push(skip), beforeSwap() {} };
+  const hooks = { cover: () => { covers.push(1); return Promise.resolve(); }, reveal: (skip: boolean) => reveals.push(skip), cancel: (skip: boolean) => cancels.push(skip), beforeSwap() {}, holdFrames() {} };
   installNavigation(doc, win, hooks, {
     swapFunctions: { deselectScripts() {}, swapRootAttributes() {}, swapHeadElements(incoming: Document) { doc.head.innerHTML = incoming.head.innerHTML; } },
   });
@@ -614,7 +614,7 @@ function sitePageNavigation(motion: boolean) {
   (doc as any).startViewTransition = () => {};
   const incoming = new win.DOMParser().parseFromString(html('About').replace('<div data-page-shell class="About"', '<div data-page-shell data-site-page="writeup" class="About"').replace('<body>', '<head><meta name="astro-view-transitions-enabled" content="true"></head><body>'), 'text/html');
   const log: string[] = [];
-  const hooks = { cover: () => { log.push('cover'); return Promise.resolve(); }, reveal: (skip: boolean) => log.push(`reveal:${skip}`), cancel: (skip: boolean) => log.push(`cancel:${skip}`), beforeSwap() {} };
+  const hooks = { cover: () => { log.push('cover'); return Promise.resolve(); }, reveal: (skip: boolean) => log.push(`reveal:${skip}`), cancel: (skip: boolean) => log.push(`cancel:${skip}`), beforeSwap() {}, holdFrames() {} };
   installNavigation(doc, win, hooks, { siteMotionEnabled: () => motion, prepareSiteTransition: async () => { log.push('prepare'); return { arrive() {}, finish() {} }; } });
   const preparation = new win.Event('astro:before-preparation', { cancelable: true }) as any;
   const controller = new AbortController();

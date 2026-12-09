@@ -220,7 +220,7 @@ export const mountDevModeController = () => {
         if (was === next) return;
         if (next) {
           removeLauncher();
-          devPanels().filter((panel) => panel.dataset.devPanelKey !== 'section-nav').forEach((panel) => {
+          devPanels().filter((panel) => panel.dataset.devPanelKey !== 'section-nav' && !panel.hasAttribute('data-dev-panel-outside-edit')).forEach((panel) => {
             if (panel.hidden) return;
             panel.hidden = true;
             window.dispatchEvent(new CustomEvent('vcd:dev-edit-close', { detail: { panel } }));
@@ -257,7 +257,7 @@ export const mountDevModeController = () => {
 
         if (!active) {
           setSectionEditor(false);
-          devPanels().forEach((panel) => {
+          devPanels().filter((panel) => !panel.hasAttribute('data-dev-panel-outside-edit')).forEach((panel) => {
             panel.hidden = true;
           });
           imageTargets().forEach((target) => {

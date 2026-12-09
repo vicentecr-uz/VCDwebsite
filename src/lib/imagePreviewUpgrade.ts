@@ -313,10 +313,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
 
     const pair = revealPairs.get(img);
     if (pair) {
-      await Promise.race([
-        decodeImage(img, preview),
-        new Promise<void>((resolve) => later(resolve, 2000)),
-      ]);
+      await decodeImage(img, preview);
       await afterNextPaint();
       const cleanup = () => {
         if (signal.aborted || revealPairs.get(img) !== pair) return;
@@ -526,7 +523,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
     img.classList.add('image-preview-reveal--fade-only');
     freezeInFlowBox(img);
     img.src = preview;
-    nextFrame(() => {
+    void decodeImage(img, preview).then(() => nextFrame(() => {
       nextFrame(() => {
         const startReveal = () => {
           if (!current(img, preview)) return;
@@ -536,7 +533,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
         if (carouselPaused) deferredRevealStarts.set(img, startReveal);
         else startReveal();
       });
-    });
+    }));
   }
 
   function revealWithClone(img: HTMLImageElement, preview: string): void {
