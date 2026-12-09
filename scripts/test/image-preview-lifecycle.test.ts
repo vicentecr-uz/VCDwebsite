@@ -429,6 +429,8 @@ try {
   };
   const handoff = await startReveal('/handoff.webp');
   const pair = handoff.image.clone!;
+  assert.equal(handoff.image.classes.has('image-preview-pair-covered'), false, 'the original stays painted until the pair has had time to paint over it');
+  runTimer(150);
   assert.equal(handoff.image.classes.has('image-preview-pair-covered'), true, 'the original is hidden during the paired reveal');
   assert.equal(pair.children[0].hasAttribute('data-preview-thumb'), true);
   assert.equal(pair.children[1].hasAttribute('data-preview-reveal'), true);
@@ -441,10 +443,13 @@ try {
   finishHandoff();
   await flush();
   assert.equal(pair.isConnected, true, 'decoded source must paint before removing the pair');
+  assert.equal(handoff.image.classes.has('image-preview-pair-covered'), false, 'the original is uncovered beneath the pair before the pair leaves');
+  runTimer(150);
+  await flush();
+  assert.equal(pair.isConnected, true, 'the pair stays until the uncovered original has painted');
   runFrames();
   await flush();
   assert.equal(pair.isConnected, false, 'handoff removes the entire pair after painting');
-  assert.equal(handoff.image.classes.has('image-preview-pair-covered'), false, 'handoff restores the original atomically');
   handoff.upgrade.destroy();
 
   const touch = (type: string, track: TestTrack, identifier = 1) =>

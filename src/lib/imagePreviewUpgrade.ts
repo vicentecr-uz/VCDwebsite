@@ -55,6 +55,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
 
   const SWAP_MARGIN_PX = 200;
   const REVEAL_DURATION_MS = 500;
+  const HANDOVER_MS = 150;
   const THUMB_TIMEOUT_MS = 4000;
   const PREVIEW_TIMEOUT_MS = 15000;
   const MAX_PREVIEW_ATTEMPTS = 3;
@@ -317,6 +318,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
       await decodeImage(img, preview);
       if (signal.aborted || revealPairs.get(img) !== pair) return;
       img.classList.remove('image-preview-pair-covered');
+      await new Promise<void>((resolve) => { later(resolve, HANDOVER_MS); signal.addEventListener('abort', () => resolve(), { once: true }); });
       await afterNextPaint();
       const cleanup = () => {
         if (signal.aborted || revealPairs.get(img) !== pair) return;
@@ -606,7 +608,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
           if (!current(img, preview) || revealPairs.get(img)?.high !== high) return;
           const startReveal = () => {
             if (!current(img, preview) || revealPairs.get(img)?.high !== high) return;
-            img.classList.add('image-preview-pair-covered');
+            later(() => { if (revealPairs.get(img)?.high === high && !img.dataset.imageUpgraded) img.classList.add('image-preview-pair-covered'); }, HANDOVER_MS);
             pair.classList.add('is-revealing');
             thumb.classList.add('is-revealing');
             high.classList.add('is-revealing');
