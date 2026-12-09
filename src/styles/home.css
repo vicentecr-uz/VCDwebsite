@@ -1,10 +1,5 @@
 .home-shell {
   --home-dim: 0.42;
-  --home-stage-enter-filter: blur(12px) brightness(1.18) contrast(0.86);
-}
-
-[data-theme='dark'] .home-shell {
-  --home-stage-enter-filter: blur(12px) brightness(0.74) contrast(1.22);
 }
 
 .home-frame {

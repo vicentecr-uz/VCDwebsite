@@ -27,6 +27,14 @@
   color: var(--sys-color-on-srf-variant);
 }
 
+:root {
+  --media-enter-filter: blur(12px) brightness(1.18) contrast(0.86);
+}
+
+[data-theme='dark'] {
+  --media-enter-filter: blur(12px) brightness(0.74) contrast(1.22);
+}
+
 [data-theme='dark'] .site-shell {
   --site-hairline: oklch(1 0 0 / 0.08);
   --site-image-outline: oklch(1 0 0 / 0.1);

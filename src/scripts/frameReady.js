@@ -14,13 +14,22 @@
   const ready = (img) => img.hasAttribute('data-frame-ready');
 
   const captionHost = (img) => img.closest('.project-image-grid__item, .project-media, .project-image, .project-image-carousel__slide');
+  const unitOf = (img) => {
+    const host = captionHost(img);
+    if (!host?.querySelector('.project-caption:not(.project-caption--below)')) return img;
+    return host.matches('.project-image-carousel__slide') ? img.closest('.project-image-grid__frame') ?? img : host;
+  };
   const show = (img, fade) => {
     if (ready(img)) return;
     img.setAttribute('data-frame-ready', '');
     const duration = fadeMs();
-    const host = captionHost(img);
-    const unit = host?.querySelector('.project-caption:not(.project-caption--below)') ? host : img;
-    if (fade && duration > 0 && !covered() && !held.has(img)) unit.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(0, 0, 0.2, 1)' });
+    if (fade && duration > 0 && !covered()) {
+      const unit = unitOf(img);
+      const filter = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : getComputedStyle(unit).getPropertyValue('--media-enter-filter').trim();
+      unit.animate?.(filter
+        ? [{ opacity: 0, filter }, { opacity: 1, filter: 'blur(0px) brightness(1) contrast(1)' }]
+        : [{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    }
     img.dispatchEvent(new Event('vcd:frame-ready'));
   };
   const captionsLaidOut = (img) => Promise.all(Array.from(
@@ -48,23 +57,26 @@
   const held = new WeakSet();
   const hold = (img, instant = false) => {
     const box = frameBox(img);
-    const container = box === img ? img.parentElement : box;
+    const unit = unitOf(img);
+    const ground = box === img ? img.parentElement : box;
+    const container = unit === img ? ground : unit.parentElement;
     if (!box || !container || ready(img) || held.has(img)) return;
     held.add(img);
     const skeleton = document.createElement('span');
     skeleton.className = 'frame-skeleton';
     skeleton.setAttribute('aria-hidden', 'true');
     if (instant) skeleton.setAttribute('data-instant', '');
-    container.append(skeleton);
-    if (box !== img && !['', 'static'].includes(getComputedStyle(box).position)) {
+    if (unit === img) container.prepend(skeleton);
+    else unit.before(skeleton);
+    if (container === box && !['', 'static'].includes(getComputedStyle(box).position)) {
       skeleton.style.inset = '0';
     } else {
       const rect = box.getBoundingClientRect();
       const origin = skeleton.getBoundingClientRect();
       Object.assign(skeleton.style, { left: `${rect.left - origin.left}px`, top: `${rect.top - origin.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, borderRadius: getComputedStyle(box).borderRadius });
     }
-    const ground = getComputedStyle(container).backgroundColor;
-    if (ground && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(ground)) skeleton.style.setProperty('--frame-ground', ground);
+    const groundColor = getComputedStyle(ground).backgroundColor;
+    if (groundColor && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(groundColor)) skeleton.style.setProperty('--frame-ground', groundColor);
     img.addEventListener('vcd:frame-ready', () => {
       if (covered()) { skeleton.remove(); held.delete(img); return; }
       skeleton.setAttribute('data-leaving', '');
