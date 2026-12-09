@@ -23,7 +23,7 @@ export function projectVideoPoster(filename: string): string | undefined {
   return `${projectImage(`${clean}.poster.webp`)}${suffix}`;
 }
 
-export type ImageDisplayTier = 'original' | 'thumb' | 'preview';
+export type ImageDisplayTier = 'original' | 'thumb' | 'compact' | 'preview';
 
 function isRasterImage(filename: string): boolean {
   const lower = filename.toLowerCase();

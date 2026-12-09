@@ -8,9 +8,11 @@ import ffmpeg from '@ffmpeg-installer/ffmpeg';
 import { isVideoSrc } from '../src/lib/imageUpload.mjs';
 
 export const THUMB_SIZE = 640;
+export const COMPACT_SIZE = 1280;
 export const PREVIEW_SIZE = 2560;
 
 const THUMB_SUFFIX = '.thumb.webp';
+const COMPACT_SUFFIX = '.compact.webp';
 const PREVIEW_SUFFIX = '.preview.webp';
 const POSTER_SUFFIX = '.poster.webp';
 const execFileAsync = promisify(execFile);
@@ -18,14 +20,15 @@ const execFileAsync = promisify(execFile);
 /** @param {string} token */
 export function isDerivativeToken(token) {
   const base = path.basename(token);
-  return base.endsWith(THUMB_SUFFIX) || base.endsWith(PREVIEW_SUFFIX)
+  return base.endsWith(THUMB_SUFFIX) || base.endsWith(COMPACT_SUFFIX) || base.endsWith(PREVIEW_SUFFIX)
     || (base.endsWith(POSTER_SUFFIX) && isVideoSrc(derivativeStem(token) ?? ''));
 }
 
-/** @param {string} token @returns {'thumb' | 'preview' | 'poster' | null} */
+/** @param {string} token @returns {'thumb' | 'compact' | 'preview' | 'poster' | null} */
 export function derivativeKind(token) {
   const base = path.basename(token);
   if (base.endsWith(THUMB_SUFFIX)) return 'thumb';
+  if (base.endsWith(COMPACT_SUFFIX)) return 'compact';
   if (base.endsWith(PREVIEW_SUFFIX)) return 'preview';
   if (base.endsWith(POSTER_SUFFIX) && isVideoSrc(derivativeStem(token) ?? '')) return 'poster';
   return null;
@@ -35,6 +38,7 @@ export function derivativeKind(token) {
 function derivativeStem(token) {
   const base = path.basename(token);
   if (base.endsWith(THUMB_SUFFIX)) return base.slice(0, -THUMB_SUFFIX.length);
+  if (base.endsWith(COMPACT_SUFFIX)) return base.slice(0, -COMPACT_SUFFIX.length);
   if (base.endsWith(PREVIEW_SUFFIX)) return base.slice(0, -PREVIEW_SUFFIX.length);
   if (base.endsWith(POSTER_SUFFIX)) return base.slice(0, -POSTER_SUFFIX.length);
   return null;
@@ -72,12 +76,12 @@ export async function findOriginal(mediaDir, token) {
 
 /**
  * @param {string} originalPath
- * @param {'thumb' | 'preview' | 'poster'} kind
+ * @param {'thumb' | 'compact' | 'preview' | 'poster'} kind
  * @returns {Promise<Buffer>}
  */
 export async function generateDerivativeBuffer(originalPath, kind) {
   if (kind === 'poster') return generatePosterBuffer(originalPath);
-  const size = kind === 'thumb' ? THUMB_SIZE : PREVIEW_SIZE;
+  const size = { thumb: THUMB_SIZE, compact: COMPACT_SIZE, preview: PREVIEW_SIZE }[kind];
   return sharp(originalPath)
     .rotate()
     .resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })

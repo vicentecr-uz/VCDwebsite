@@ -148,9 +148,13 @@ if (typeof document !== 'undefined') {
 const useLoadedPreviews = (doc: Document) => {
   for (const image of doc.querySelectorAll<HTMLImageElement>('img[data-image-preview]')) {
     const preview = new URL(image.dataset.imagePreview!, document.baseURI).href;
-    if (!loadedPreviews.has(preview)) continue;
-    image.src = preview;
-    image.removeAttribute('data-image-preview');
+    const compact = image.dataset.imageCompact && new URL(image.dataset.imageCompact, document.baseURI).href;
+    if (loadedPreviews.has(preview)) {
+      image.src = preview;
+      image.removeAttribute('data-image-preview');
+    } else if (compact && loadedPreviews.has(compact)) {
+      image.src = compact;
+    }
   }
 };
 
