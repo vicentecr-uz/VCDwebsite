@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 
 const window = new Window({ url: 'http://localhost/' });
+let frameClock = 0;
 const observers: Array<{ callback: (entries: unknown[]) => void; targets: Set<unknown> }> = [];
 Object.assign(globalThis, {
   window,
@@ -13,6 +14,8 @@ Object.assign(globalThis, {
   HTMLImageElement: window.HTMLImageElement,
   Element: window.Element,
   MutationObserver: window.MutationObserver,
+  matchMedia: () => ({ matches: false }),
+  requestAnimationFrame: (callback: (now: number) => void) => { queueMicrotask(() => callback(frameClock += 16)); return 0; },
   innerWidth: 1200,
   innerHeight: 800,
   IntersectionObserver: class {
@@ -26,7 +29,7 @@ window.document.documentElement.dataset.frameFade = '500';
 const frameReadyPath = '../../src/scripts/frameReady.js';
 await import(frameReadyPath);
 
-const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const image = (markup = '<img src="/a.thumb.webp">') => {
   window.document.body.innerHTML = `<div id="transition-overlay" hidden></div><div id="site-wrapper">${markup}</div><img id="outside" src="/x.webp">`;
   const img = window.document.querySelector('#site-wrapper img')! as unknown as HTMLImageElement;
@@ -177,4 +180,47 @@ test('a skeleton whose image becomes ready under the opaque veil leaves at once,
   load(img);
   await flush();
   assert.equal(window.document.querySelector('.frame-skeleton'), null);
+});
+
+const captioned = () => {
+  window.document.body.innerHTML = '<div id="transition-overlay" hidden></div><div id="site-wrapper"><div class="project-block" style="position: relative">'
+    + '<figure class="project-media" style="position: relative"><div class="project-crop-clip"><img src="/c.thumb.webp" style="--media-enter-filter: blur(12px)"></div>'
+    + '<span class="project-caption" data-page-reveal-ready="false">Internals</span></figure></div></div>';
+  const img = window.document.querySelector('img')! as unknown as HTMLImageElement;
+  const figure = window.document.querySelector('figure')! as unknown as HTMLElement;
+  const caption = window.document.querySelector('.project-caption')! as unknown as HTMLElement;
+  const fades: unknown[][] = [];
+  const blurs: unknown[][] = [];
+  Object.assign(figure, { animate: (...args: unknown[]) => { fades.push(args); } });
+  Object.assign(img, { animate: (...args: unknown[]) => { blurs.push(args); }, decode: () => Promise.resolve() });
+  Object.defineProperty(img, 'naturalWidth', { value: 640, configurable: true });
+  return { img, figure, caption, fades, blurs };
+};
+
+test('a captioned image stays unready until its caption backing is laid out', async () => {
+  const { img, caption } = captioned();
+  Object.defineProperty(img, 'complete', { value: true, configurable: true });
+  load(img);
+  await flush();
+  assert.equal(img.hasAttribute('data-frame-ready'), false);
+  caption.dataset.pageRevealReady = 'true';
+  caption.dispatchEvent(new window.Event('vcd:page-reveal-ready') as unknown as Event);
+  await flush();
+  assert.equal(img.hasAttribute('data-frame-ready'), true);
+});
+
+test('a captioned image fades in as one unit while the image inside it sharpens, over a skeleton beneath', async () => {
+  const { img, figure, caption, fades, blurs } = captioned();
+  pending(img);
+  hold(img);
+  const skeleton = window.document.querySelector('.frame-skeleton')!;
+  assert.equal(skeleton.nextElementSibling, figure);
+  caption.dataset.pageRevealReady = 'true';
+  Object.defineProperty(img, 'complete', { value: true, configurable: true });
+  load(img);
+  await flush();
+  assert.equal(fades.length, 1);
+  assert.deepEqual((fades[0] as [Array<Record<string, unknown>>])[0][0], { opacity: 0 });
+  assert.equal(blurs.length, 1);
+  assert.deepEqual((blurs[0] as [Array<Record<string, unknown>>])[0][0], { filter: 'blur(12px)' });
 });

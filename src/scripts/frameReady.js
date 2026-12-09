@@ -13,13 +13,61 @@
   const content = (img) => img instanceof HTMLImageElement && img.closest('#site-wrapper') && !img.hasAttribute('data-preview-thumb') && !img.hasAttribute('data-preview-reveal');
   const ready = (img) => img.hasAttribute('data-frame-ready');
 
+  const captionHost = (img) => img.closest('.project-image-grid__item, .project-media, .project-image, .project-image-carousel__slide');
+  const unitOf = (img) => {
+    const host = captionHost(img);
+    if (!host?.querySelector('.project-caption:not(.project-caption--below)')) return img;
+    return host.matches('.project-image-carousel__slide') ? img.closest('.project-image-grid__frame') ?? img : host;
+  };
+  const whenSmooth = (run) => {
+    let last = 0;
+    let calm = 0;
+    let frames = 0;
+    const step = (now) => {
+      calm = last && now - last < 34 ? calm + 1 : 0;
+      last = now;
+      if (calm >= 2 || ++frames > 60) run();
+      else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
   const show = (img, fade) => {
     if (ready(img)) return;
+    img.decoding = 'sync';
     img.setAttribute('data-frame-ready', '');
     const duration = fadeMs();
-    if (fade && duration > 0 && !covered()) img.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(0, 0, 0.2, 1)' });
+    if (fade && duration > 0 && !covered()) {
+      const filter = matchMedia('(prefers-reduced-motion: reduce)').matches ? '' : getComputedStyle(img).getPropertyValue('--media-enter-filter').trim();
+      const entering = [
+        unitOf(img).animate?.([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(0, 0, 0.2, 1)', fill: 'backwards' }),
+        filter && img.animate?.([{ filter }, { filter: 'blur(0px) brightness(1) contrast(1)' }], { duration, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }),
+      ].filter(Boolean);
+      entering.forEach((animation) => animation.pause());
+      if (entering.length) {
+        img.setAttribute('data-frame-entering', '');
+        whenSmooth(() => {
+          entering.forEach((animation) => {
+            animation.play();
+            animation.ready.then(() => { animation.startTime = document.timeline.currentTime; }, () => undefined);
+          });
+          img.dispatchEvent(new Event('vcd:frame-enter'));
+          Promise.allSettled(entering.map((animation) => animation.finished)).then(() => {
+            img.removeAttribute('data-frame-entering');
+            img.dispatchEvent(new Event('vcd:frame-entered'));
+          });
+        });
+        img.dispatchEvent(new Event('vcd:frame-ready'));
+        return;
+      }
+    }
     img.dispatchEvent(new Event('vcd:frame-ready'));
+    img.dispatchEvent(new Event('vcd:frame-enter'));
+    img.dispatchEvent(new Event('vcd:frame-entered'));
   };
+  const captionsLaidOut = (img) => Promise.all(Array.from(
+    captionHost(img)?.querySelectorAll('.project-caption[data-page-reveal-ready="false"]') ?? [],
+    (caption) => new Promise((resolve) => caption.addEventListener('vcd:page-reveal-ready', resolve, { once: true })),
+  ));
   const settle = (img) => {
     if (!content(img) || ready(img)) return;
     let decoded = Promise.resolve();
@@ -27,6 +75,7 @@
     const stall = Number(tuning().stall) || 0;
     decoded.catch(() => undefined)
       .then(() => (stall > 0 ? new Promise((resolve) => setTimeout(resolve, stall)) : undefined))
+      .then(() => captionsLaidOut(img))
       .then(() => { if (img.complete) show(img, true); });
   };
 
@@ -40,24 +89,27 @@
   const held = new WeakSet();
   const hold = (img, instant = false) => {
     const box = frameBox(img);
-    const container = box === img ? img.parentElement : box;
+    const unit = unitOf(img);
+    const ground = box === img ? img.parentElement : box;
+    const container = unit === img ? ground : unit.parentElement;
     if (!box || !container || ready(img) || held.has(img)) return;
     held.add(img);
     const skeleton = document.createElement('span');
     skeleton.className = 'frame-skeleton';
     skeleton.setAttribute('aria-hidden', 'true');
     if (instant) skeleton.setAttribute('data-instant', '');
-    container.append(skeleton);
-    if (box !== img && !['', 'static'].includes(getComputedStyle(box).position)) {
+    if (unit === img) container.prepend(skeleton);
+    else unit.before(skeleton);
+    if (container === box && !['', 'static'].includes(getComputedStyle(box).position)) {
       skeleton.style.inset = '0';
     } else {
       const rect = box.getBoundingClientRect();
       const origin = skeleton.getBoundingClientRect();
       Object.assign(skeleton.style, { left: `${rect.left - origin.left}px`, top: `${rect.top - origin.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, borderRadius: getComputedStyle(box).borderRadius });
     }
-    const ground = getComputedStyle(container).backgroundColor;
-    if (ground && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(ground)) skeleton.style.setProperty('--frame-ground', ground);
-    img.addEventListener('vcd:frame-ready', () => {
+    const groundColor = getComputedStyle(ground).backgroundColor;
+    if (groundColor && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(groundColor)) skeleton.style.setProperty('--frame-ground', groundColor);
+    img.addEventListener('vcd:frame-enter', () => {
       if (covered()) { skeleton.remove(); held.delete(img); return; }
       skeleton.setAttribute('data-leaving', '');
       setTimeout(() => { skeleton.remove(); held.delete(img); }, fadeMs());

@@ -272,7 +272,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const entering = [fade];
     const targetInner = reduced ? null : innerOf(target);
     if (targetInner) {
-      const enterFilter = getComputedStyle(target).getPropertyValue('--home-stage-enter-filter').trim() || ENTER_FILTER;
+      const enterFilter = getComputedStyle(target).getPropertyValue('--media-enter-filter').trim() || ENTER_FILTER;
       entering.push(targetInner.animate(
         [
           { transform: 'scale(1.03)', filter: enterFilter },

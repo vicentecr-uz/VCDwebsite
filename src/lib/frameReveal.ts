@@ -82,6 +82,7 @@ export function markFrameReady(img: HTMLImageElement, fade = true): void {
   if (frameReady(img)) return;
   img.setAttribute('data-frame-ready', '');
   img.dispatchEvent(new Event('vcd:frame-ready'));
+  img.dispatchEvent(new Event('vcd:frame-entered'));
 }
 
 export function holdFrame(img: HTMLImageElement): void {

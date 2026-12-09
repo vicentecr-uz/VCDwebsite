@@ -30,6 +30,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
   const candidates = new Set<HTMLImageElement>();
   const thumbPreloaded = new WeakSet<HTMLImageElement>();
   const thumbReady = new WeakSet<HTMLImageElement>();
+  const awaitingEntrance = new WeakSet<HTMLImageElement>();
   const previewLoaded = new WeakMap<HTMLImageElement, string>();
   const previewStates = new WeakMap<HTMLImageElement, {
     source: string;
@@ -54,6 +55,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
 
   const SWAP_MARGIN_PX = 200;
   const REVEAL_DURATION_MS = 500;
+  const HANDOVER_MS = 150;
   const THUMB_TIMEOUT_MS = 4000;
   const PREVIEW_TIMEOUT_MS = 15000;
   const MAX_PREVIEW_ATTEMPTS = 3;
@@ -252,7 +254,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
     });
   }
 
-  async function decodeImage(img: HTMLImageElement, expectedSrc?: string): Promise<void> {
+  async function decodeImage(img: HTMLImageElement, expectedSrc?: string, decode = true): Promise<void> {
     if (signal.aborted) return;
     const ready = () =>
       img.complete &&
@@ -273,7 +275,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
         if (ready()) done();
       });
     }
-    if (!signal.aborted && typeof img.decode === 'function' && img.naturalWidth > 0) {
+    if (decode && !signal.aborted && typeof img.decode === 'function' && img.naturalWidth > 0) {
       try {
         await img.decode();
       } catch {
@@ -313,7 +315,10 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
 
     const pair = revealPairs.get(img);
     if (pair) {
-      await decodeImage(img, preview);
+      await decodeImage(img, preview, false);
+      if (signal.aborted || revealPairs.get(img) !== pair) return;
+      img.classList.remove('image-preview-pair-covered');
+      await new Promise<void>((resolve) => { later(resolve, HANDOVER_MS); signal.addEventListener('abort', () => resolve(), { once: true }); });
       await afterNextPaint();
       const cleanup = () => {
         if (signal.aborted || revealPairs.get(img) !== pair) return;
@@ -603,7 +608,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
           if (!current(img, preview) || revealPairs.get(img)?.high !== high) return;
           const startReveal = () => {
             if (!current(img, preview) || revealPairs.get(img)?.high !== high) return;
-            img.classList.add('image-preview-pair-covered');
+            later(() => { if (revealPairs.get(img)?.high === high && !img.dataset.imageUpgraded) img.classList.add('image-preview-pair-covered'); }, HANDOVER_MS);
             pair.classList.add('is-revealing');
             thumb.classList.add('is-revealing');
             high.classList.add('is-revealing');
@@ -624,6 +629,15 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
     }
 
     if (img.dataset.imagePreviewRevealing === 'true') return;
+    if (img.closest('#site-wrapper') && (!img.hasAttribute('data-frame-ready') || img.hasAttribute('data-frame-entering'))) {
+      if (awaitingEntrance.has(img)) return;
+      awaitingEntrance.add(img);
+      img.addEventListener('vcd:frame-entered', () => {
+        awaitingEntrance.delete(img);
+        trySwap(img);
+      }, { once: true, signal });
+      return;
+    }
     img.dataset.imagePreviewRevealing = 'true';
 
     swapObserver?.unobserve(img);

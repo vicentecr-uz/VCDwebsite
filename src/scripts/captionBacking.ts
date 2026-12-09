@@ -243,6 +243,9 @@ export function bindCaptionBacking() {
   }
   void document.fonts?.ready.then(scheduleLayout);
   window.addEventListener('load', scheduleLayout);
+  document.addEventListener('load', (event) => {
+    if (event.target instanceof HTMLImageElement && event.target.matches(MIRROR_SOURCE) && event.target.hasAttribute('data-frame-ready')) scheduleLayout();
+  }, true);
   window.addEventListener('resize', scheduleLayout);
   window.addEventListener('vcd:dev-frame-changed', scheduleLayout);
 

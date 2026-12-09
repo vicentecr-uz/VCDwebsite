@@ -2656,6 +2656,10 @@ h3.project-section-title {
   }
 }
 
+#site-wrapper :is(.project-image-grid__item, .project-media, .project-image, .project-image-carousel__slide .project-image-grid__frame):has(.project-caption:not(.project-caption--below)):has(img:not([data-frame-ready], [data-preview-thumb], [data-preview-reveal])) {
+  opacity: 0;
+}
+
 /* Dev Mode: captions stay visible + clickable for the caption tuner. */
 .is-dev-mode .project-image-grid__caption.project-caption {
   display: block;
