@@ -1692,6 +1692,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     }
   }, true);
 
+  let disarmedLink = null;
   scope.listen(document, 'mousedown', (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -1699,9 +1700,9 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     if (target.closest('.project-grid__chips, [data-dev-status-menu]')) {
       event.stopPropagation();
     }
-    const link = target.closest('a[href]');
-    if (link && target instanceof HTMLElement && target.isContentEditable) link.setAttribute('draggable', 'false');
-    else link?.removeAttribute('draggable');
+    disarmedLink?.removeAttribute('draggable');
+    disarmedLink = target instanceof HTMLElement && target.isContentEditable ? target.closest('a[href]') : null;
+    disarmedLink?.setAttribute('draggable', 'false');
   }, true);
 
   scope.listen(document, 'click', (event) => {
