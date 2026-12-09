@@ -41,7 +41,7 @@ const imageFields = { src: text, alt: text.optional() };
 const shared = {
   heroImage: imageFields,
   image: imageFields,
-  imageGrid: { items: gridItems, columns: responsive(number).optional() },
+  imageGrid: { items: gridItems, columns: responsive(number).optional(), gap: z.record(text, z.enum(['half', 'full'])).optional() },
   bodyText: { paragraphs: strings },
   sectionTitle: { title: text, level: number.optional() },
   video: { src: text, title: text.optional() },

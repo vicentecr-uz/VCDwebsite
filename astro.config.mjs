@@ -85,6 +85,7 @@ import { normalizeImageBackground } from './src/lib/imageBackground.mjs';
 import { imageAppearanceChangeError } from './src/lib/imageAppearance.mjs';
 import { isVideoSrc } from './src/lib/imageUpload.mjs';
 import { isPlaceholderSrc } from './src/lib/projectImageFrame';
+import { normalizeImageGridGap } from './src/lib/responsiveImage';
 import { imageDescriptionsDevWriter } from './scripts/dev-image-descriptions.mjs';
 import { devInspectors, lapseInstalled } from './scripts/dev-inspectors.mjs';
 
@@ -282,6 +283,12 @@ function imageGridDevWriter() {
             columns[viewport] = Math.round(count);
           }
 
+          const gap = normalizeImageGridGap(body.gap);
+          if (gap === null) {
+            send(400, { error: 'Use a half or full gap for each display width.' });
+            return;
+          }
+
           const requestedConstrained = body.constrained && typeof body.constrained === 'object'
             ? body.constrained
             : {};
@@ -352,6 +359,11 @@ function imageGridDevWriter() {
           }
 
           node.columns = columns;
+          if (Object.keys(gap).length) {
+            node.gap = gap;
+          } else {
+            delete node.gap;
+          }
           node.constrained = constrained;
           node.defaultAspectRatio = defaultAspectRatio;
           if (body.matchHeight === true) {
@@ -375,6 +387,7 @@ function imageGridDevWriter() {
             ok: true,
             document: documentKey,
             columns,
+            gap,
             constrained,
             defaultAspectRatio,
             matchHeight: body.matchHeight === true,
@@ -921,7 +934,7 @@ export const applyCropChange = (data, change) => {
 };
 
 /** @returns {{ ok: true } | { ok: false, error: string }} */
-const applyGridChange = (data, change) => {
+export const applyGridChange = (data, change) => {
   const fieldPath = change.path;
   if (!isSafeContentPath(fieldPath) || !fieldPath.length) {
     return { ok: false, error: 'That grid is not editable.' };
@@ -946,6 +959,11 @@ const applyGridChange = (data, change) => {
       return { ok: false, error: 'Use 1–6 columns for each display width.' };
     }
     columns[viewport] = Math.round(count);
+  }
+
+  const gap = normalizeImageGridGap(change.gap);
+  if (gap === null) {
+    return { ok: false, error: 'Use a half or full gap for each display width.' };
   }
 
   const requestedConstrained = change.constrained && typeof change.constrained === 'object'
@@ -990,6 +1008,11 @@ const applyGridChange = (data, change) => {
   }
 
   target.columns = columns;
+  if (Object.keys(gap).length) {
+    Object.assign(target, { gap });
+  } else {
+    Reflect.deleteProperty(target, 'gap');
+  }
   target.constrained = constrained;
   target.defaultAspectRatio = defaultAspectRatio;
   if (change.matchHeight === true) {

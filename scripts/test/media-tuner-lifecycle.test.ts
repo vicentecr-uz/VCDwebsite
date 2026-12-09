@@ -42,6 +42,7 @@ const mount = (window: Window, kind: 'grid' | 'carousel') => {
     : `data-dev-carousel-items='[]' data-dev-carousel-settings='{"orientation":"horizontal","visible":[]}' data-dev-document='projects/goodhome' data-dev-carousel-path='["sections",1]'`;
   const controls = kind === 'grid'
     ? `<select data-grid-columns><option value="2">2</option><option value="3">3</option></select>
+      <button data-grid-gap="half"></button><button data-grid-gap="full"></button>
       <select data-grid-constrained><option value="100">100</option></select>
       <select data-grid-aspect-ratio><option value="4:3">4:3</option></select>
       <input data-grid-match-height type="checkbox">
@@ -90,6 +91,16 @@ const runTunerLifecycle = async (kind: 'grid' | 'carousel', mountTuners: () => (
         columns.value = '3';
         columns.dispatchEvent(new window.Event('change', { bubbles: true }));
         expect(JSON.parse(current.target.dataset.devGridColumns!).desktop).toBe(3);
+        const { tuner, target }: { tuner: any; target: any } = current;
+        const half = tuner.querySelector('[data-grid-gap="half"]');
+        const full = tuner.querySelector('[data-grid-gap="full"]');
+        expect(full.getAttribute('aria-pressed')).toBe('true');
+        half.click();
+        expect(half.getAttribute('aria-pressed')).toBe('true');
+        expect(full.getAttribute('aria-pressed')).toBe('false');
+        expect(target.style.getPropertyValue('--project-image-grid-gap-desktop')).toBe('calc(var(--space-unit) * 0.5)');
+        expect(target.style.getPropertyValue('--project-image-grid-gap-mobile')).toBe('calc(var(--space-unit) * 0.5)');
+        expect(target.style.getPropertyValue('--project-image-grid-gap-tablet')).toBe('var(--space-unit)');
       } else {
         current.tuner.querySelector<HTMLButtonElement>('[data-carousel-orientation="vertical"]')!.click();
         expect(JSON.parse(current.target.dataset.devCarouselSettings!).orientation).toBe('vertical');
@@ -98,7 +109,10 @@ const runTunerLifecycle = async (kind: 'grid' | 'carousel', mountTuners: () => (
       expect(pending).toHaveLength(page + 1);
       expect(pending.at(-1).payload.document).toBe('projects/goodhome');
       expect(pending.at(-1).payload.path).toEqual(['sections', kind === 'grid' ? 0 : 1]);
-      if (kind === 'grid') expect(pending.at(-1).payload.columns.desktop).toBe(3);
+      if (kind === 'grid') {
+        expect(pending.at(-1).payload.columns.desktop).toBe(3);
+        expect(pending.at(-1).payload.gap).toEqual({ desktop: 'half', tablet: 'full', mobile: 'half' });
+      }
       else expect(pending.at(-1).payload.orientation).toBe('vertical');
       staleSaves.forEach((button) => button.click());
       expect(pending).toHaveLength(page + 1);

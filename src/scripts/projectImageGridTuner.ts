@@ -4,8 +4,11 @@ import { sizeIcon } from '../lib/icons';
 import { refreshProjectCropCovers } from '../lib/projectCropCover';
 import {
   imageGridConstrainedStyle,
+  imageGridGapCss,
   resolveImageGridConstrained,
+  resolveImageGridGap,
   type ImageGridConstrainPercent,
+  type ImageGridGap,
 } from '../lib/responsiveImage';
 import { createHistory, pageHistory, registerHistoryScope } from '../lib/devHistory';
 import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
@@ -33,6 +36,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       ...tuner.querySelectorAll<HTMLButtonElement>('[data-grid-viewport]'),
     ];
     const columnsSelect = tuner.querySelector<HTMLSelectElement>('[data-grid-columns]');
+    const gapButtons = [...tuner.querySelectorAll<HTMLButtonElement>('[data-grid-gap]')];
     const constrainedSelect = tuner.querySelector<HTMLSelectElement>('[data-grid-constrained]');
     const aspectSelect = tuner.querySelector<HTMLSelectElement>('[data-grid-aspect-ratio]');
     const matchHeightInput = tuner.querySelector<HTMLInputElement>('[data-grid-match-height]');
@@ -56,6 +60,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
     if (
       !viewportButtons.length ||
       !columnsSelect ||
+      !gapButtons.length ||
       !constrainedSelect ||
       !aspectSelect ||
       !matchHeightInput ||
@@ -85,6 +90,14 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
         };
       } catch {
         return { desktop: 2, tablet: 2, mobile: 2 };
+      }
+    };
+
+    const readGap = (target: HTMLElement): Record<ImageViewport, ImageGridGap> => {
+      try {
+        return resolveImageGridGap(JSON.parse(target.dataset.devGridGap || '{}'));
+      } catch {
+        return resolveImageGridGap(undefined);
       }
     };
 
@@ -170,6 +183,8 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
     let selectedViewport = viewportForWidth();
     let savedColumns = readColumns(editTarget);
     let draftColumns = { ...savedColumns };
+    let savedGap = readGap(editTarget);
+    let draftGap = { ...savedGap };
     let savedConstrained = readConstrained(editTarget);
     let draftConstrained = { ...savedConstrained };
     let savedAspect = editTarget.dataset.devGridDefaultAspect || '1:1';
@@ -188,6 +203,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
     let dragItemId: string | null = null;
     type GridBaseline = {
       columns: Record<ImageViewport, number>;
+      gap: Record<ImageViewport, ImageGridGap>;
       constrained: Record<ImageViewport, ImageGridConstrainPercent>;
       aspect: string;
       matchHeight: boolean;
@@ -209,6 +225,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
 
     const snapshotBaseline = (target: HTMLElement): GridBaseline => ({
       columns: readColumns(target),
+      gap: readGap(target),
       constrained: readConstrained(target),
       aspect: target.dataset.devGridDefaultAspect || '1:1',
       matchHeight: target.dataset.devGridMatchHeight === 'true'
@@ -222,11 +239,13 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       editTarget = target;
       liveApply = true;
       draftColumns = { ...baseline.columns };
+      draftGap = { ...baseline.gap };
       draftConstrained = { ...baseline.constrained };
       draftAspect = baseline.aspect;
       draftMatchHeight = baseline.matchHeight;
       draftLayouts = cloneLayouts(baseline.layouts);
       applyColumnsLive();
+      applyGapLive();
       applyConstrainedLive();
       applyAspectLive();
       applyLayoutsLive();
@@ -285,6 +304,17 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       });
       editTarget.dataset.devGridColumns = JSON.stringify(draftColumns);
       applyMobileBleedEligibility();
+    };
+
+    const applyGapLive = () => {
+      if (!liveApply) return;
+      VIEWPORTS.forEach((viewport) => {
+        editTarget.style.setProperty(
+          `--project-image-grid-gap-${viewport}`,
+          imageGridGapCss(draftGap[viewport]),
+        );
+      });
+      editTarget.dataset.devGridGap = JSON.stringify(draftGap);
     };
 
     const applyConstrainedLive = () => {
@@ -362,12 +392,12 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
     };
 
     const snapshotDraft = () => ({
-      columns: { ...draftColumns }, constrained: { ...draftConstrained }, aspect: draftAspect,
+      columns: { ...draftColumns }, gap: { ...draftGap }, constrained: { ...draftConstrained }, aspect: draftAspect,
       matchHeight: draftMatchHeight, layouts: cloneLayouts(draftLayouts), viewport: selectedViewport,
     });
     const restoreDraftSnapshot = (snapshot: GridBaseline & { viewport: ImageViewport }) => {
       selectedViewport = snapshot.viewport;
-      draftColumns = { ...snapshot.columns }; draftConstrained = { ...snapshot.constrained };
+      draftColumns = { ...snapshot.columns }; draftGap = { ...snapshot.gap }; draftConstrained = { ...snapshot.constrained };
       draftAspect = snapshot.aspect; draftMatchHeight = snapshot.matchHeight;
       draftLayouts = cloneLayouts(snapshot.layouts);
       lastHistorySnapshot = structuredClone(snapshot);
@@ -384,7 +414,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       gridPath: Array<string | number>,
       pendingId: string,
       baseline: GridBaseline,
-      state: GridBaseline = { columns: savedColumns, constrained: savedConstrained, aspect: savedAspect, matchHeight: savedMatchHeight, layouts: savedLayouts },
+      state: GridBaseline = { columns: savedColumns, gap: savedGap, constrained: savedConstrained, aspect: savedAspect, matchHeight: savedMatchHeight, layouts: savedLayouts },
     ) => {
       window.dispatchEvent(new CustomEvent('vcd:dev-pending-upsert', {
         detail: {
@@ -394,6 +424,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
             document: documentKey,
             path: gridPath,
             columns: { ...state.columns },
+            gap: { ...state.gap },
             constrained: { ...state.constrained },
             defaultAspectRatio: state.aspect,
             matchHeight: state.matchHeight,
@@ -404,6 +435,8 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
             if (editTarget === target) {
               savedColumns = { ...baseline.columns };
               draftColumns = { ...baseline.columns };
+              savedGap = { ...baseline.gap };
+              draftGap = { ...baseline.gap };
               savedConstrained = { ...baseline.constrained };
               draftConstrained = { ...baseline.constrained };
               savedAspect = baseline.aspect;
@@ -421,6 +454,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
 
     const gridStateMatchesBaseline = (baseline: GridBaseline) => (
       JSON.stringify(savedColumns) === JSON.stringify(baseline.columns)
+      && JSON.stringify(savedGap) === JSON.stringify(baseline.gap)
       && JSON.stringify(savedConstrained) === JSON.stringify(baseline.constrained)
       && savedAspect === baseline.aspect
       && savedMatchHeight === baseline.matchHeight
@@ -686,12 +720,18 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
           button.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
         columnsSelect.value = String(draftColumns[selectedViewport]);
+        gapButtons.forEach((button) => {
+          const selected = button.dataset.gridGap === draftGap[selectedViewport];
+          button.classList.toggle('is-selected', selected);
+          button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        });
         constrainedSelect.value = String(draftConstrained[selectedViewport]);
         aspectSelect.value = draftAspect;
         matchHeightInput.checked = draftMatchHeight;
         renderBoard();
       }
       applyColumnsLive();
+      applyGapLive();
       applyConstrainedLive();
       applyAspectLive();
       applyLayoutsLive();
@@ -720,6 +760,8 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       }
       savedColumns = readColumns(editTarget);
       draftColumns = { ...savedColumns };
+      savedGap = readGap(editTarget);
+      draftGap = { ...savedGap };
       savedConstrained = readConstrained(editTarget);
       draftConstrained = { ...savedConstrained };
       savedAspect = editTarget.dataset.devGridDefaultAspect || '1:1';
@@ -758,6 +800,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       if (!diskBaselines.has(pendingId)) {
         diskBaselines.set(pendingId, {
           columns: { ...savedColumns },
+          gap: { ...savedGap },
           constrained: { ...savedConstrained },
           aspect: savedAspect,
           matchHeight: savedMatchHeight,
@@ -769,12 +812,14 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
 
       liveApply = true;
       applyColumnsLive();
+      applyGapLive();
       applyConstrainedLive();
       applyAspectLive();
       applyLayoutsLive();
       applyMatchHeightLive();
 
       savedColumns = { ...draftColumns };
+      savedGap = { ...draftGap };
       savedConstrained = { ...draftConstrained };
       savedAspect = draftAspect;
       savedMatchHeight = draftMatchHeight;
@@ -791,7 +836,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
           applyBaselineToTarget(target, snapshot);
           if (editTarget === target) {
             restoreDraftSnapshot(snapshot);
-            savedColumns = { ...snapshot.columns }; savedConstrained = { ...snapshot.constrained };
+            savedColumns = { ...snapshot.columns }; savedGap = { ...snapshot.gap }; savedConstrained = { ...snapshot.constrained };
             savedAspect = snapshot.aspect; savedMatchHeight = snapshot.matchHeight;
             savedLayouts = cloneLayouts(snapshot.layouts);
           }
@@ -823,6 +868,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
 
     const revertToSaved = (repaint = true) => {
       draftColumns = { ...savedColumns };
+      draftGap = { ...savedGap };
       draftConstrained = { ...savedConstrained };
       draftAspect = savedAspect;
       draftMatchHeight = savedMatchHeight;
@@ -861,6 +907,16 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       draftColumns[selectedViewport] = Number(columnsSelect.value) || 1;
       renderDraft();
       status.textContent = 'Column count changed — unsaved changes.';
+    });
+
+    gapButtons.forEach((button) => {
+      pageScope.listen(button, 'click', () => {
+        const gap = button.dataset.gridGap;
+        if ((gap !== 'half' && gap !== 'full') || gap === draftGap[selectedViewport]) return;
+        draftGap[selectedViewport] = gap;
+        renderDraft();
+        status.textContent = 'Gap changed — unsaved changes.';
+      });
     });
 
     pageScope.listen(constrainedSelect, 'change', () => {
