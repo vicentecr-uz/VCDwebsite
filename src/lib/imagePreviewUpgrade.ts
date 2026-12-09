@@ -30,6 +30,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
   const candidates = new Set<HTMLImageElement>();
   const thumbPreloaded = new WeakSet<HTMLImageElement>();
   const thumbReady = new WeakSet<HTMLImageElement>();
+  const awaitingEntrance = new WeakSet<HTMLImageElement>();
   const previewLoaded = new WeakMap<HTMLImageElement, string>();
   const previewStates = new WeakMap<HTMLImageElement, {
     source: string;
@@ -314,6 +315,8 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
     const pair = revealPairs.get(img);
     if (pair) {
       await decodeImage(img, preview);
+      if (signal.aborted || revealPairs.get(img) !== pair) return;
+      img.classList.remove('image-preview-pair-covered');
       await afterNextPaint();
       const cleanup = () => {
         if (signal.aborted || revealPairs.get(img) !== pair) return;
@@ -624,6 +627,15 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
     }
 
     if (img.dataset.imagePreviewRevealing === 'true') return;
+    if (img.closest('#site-wrapper') && (!img.hasAttribute('data-frame-ready') || img.hasAttribute('data-frame-entering'))) {
+      if (awaitingEntrance.has(img)) return;
+      awaitingEntrance.add(img);
+      img.addEventListener('vcd:frame-entered', () => {
+        awaitingEntrance.delete(img);
+        trySwap(img);
+      }, { once: true, signal });
+      return;
+    }
     img.dataset.imagePreviewRevealing = 'true';
 
     swapObserver?.unobserve(img);

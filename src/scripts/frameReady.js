@@ -33,6 +33,7 @@
   };
   const show = (img, fade) => {
     if (ready(img)) return;
+    img.decoding = 'sync';
     img.setAttribute('data-frame-ready', '');
     const duration = fadeMs();
     if (fade && duration > 0 && !covered()) {
@@ -43,9 +44,14 @@
       ].filter(Boolean);
       entering.forEach((animation) => animation.pause());
       if (entering.length) {
+        img.setAttribute('data-frame-entering', '');
         whenSmooth(() => {
           entering.forEach((animation) => animation.play());
           img.dispatchEvent(new Event('vcd:frame-enter'));
+          Promise.allSettled(entering.map((animation) => animation.finished)).then(() => {
+            img.removeAttribute('data-frame-entering');
+            img.dispatchEvent(new Event('vcd:frame-entered'));
+          });
         });
         img.dispatchEvent(new Event('vcd:frame-ready'));
         return;
@@ -53,6 +59,7 @@
     }
     img.dispatchEvent(new Event('vcd:frame-ready'));
     img.dispatchEvent(new Event('vcd:frame-enter'));
+    img.dispatchEvent(new Event('vcd:frame-entered'));
   };
   const captionsLaidOut = (img) => Promise.all(Array.from(
     captionHost(img)?.querySelectorAll('.project-caption[data-page-reveal-ready="false"]') ?? [],
