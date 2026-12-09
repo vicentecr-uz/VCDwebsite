@@ -7,7 +7,7 @@ import postcss from 'postcss';
 
 const BASELINE_PATH = 'scripts/comment-baseline.json';
 const SOURCE = /\.(astro|ts|tsx|js|mjs|css|sh)$/;
-const EXCLUDED = /^(src\/content\/|media\/|src\/vendor\/|src\/lib\/stageshow\/|patches\/)/;
+const EXCLUDED = /^(src\/content\/|media\/|src\/lib\/stageshow\/|patches\/)/;
 const MARKER = /^(known limit: issue|good-enough:) #\d+$/;
 const DIRECTIVE = /^[*\s]*(@ts-|eslint|prettier-ignore|@vite-ignore|webpackIgnore|@jsx|[#@]__PURE__|@license|@preserve|shellcheck|!)|^\/\s*<reference|^[*\s]*@(type|typedef|param|returns?|callback|property|satisfies)\b[^\n]*\{|^[*\s]*@template\b|^[*\s]*@deprecated[*\s]*$/;
 
