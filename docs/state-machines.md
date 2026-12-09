@@ -78,7 +78,7 @@ Lifecycle, one token per navigation (`active`):
 
 ## Header menu
 
-Each `.header-trigger` in `src/components/Header.astro` has a menu with two state carriers:
+Each `.header-trigger` (`mountHeaderMenus` in `src/scripts/headerMenus.ts`) has a menu with two state carriers:
 
 - **Logical:** `data-menu-open` (`isOpen()`).
 - **Layout:** `.is-menu-open`, which keeps the closing menu laid out under the pointer. It is also what the scroll machine reads.
@@ -103,7 +103,7 @@ Uses `mode ∈ flow | docked | riding` in Header.astro.
 
 ## Header wordmark and title swap
 
-Every run takes a `wordmarkRunToken`. `data-header-title-pending` is the lock `openMenu` respects. It is set on `navigation-start` and released when the commit's bridge finishes, on cancel, or on force-close.
+`mountHeaderWordmark` in `src/scripts/headerWordmark.ts`. Every run takes a `wordmarkRunToken`. `data-header-title-pending` is the lock `openMenu` respects. It is set on `navigation-start` and released when the commit's bridge finishes, on cancel, or on force-close.
 
 **Open edge:** if a bridge animation is cancelled externally (`finish(false)`), the lock stays until the next navigation. No public path does this today.
 
