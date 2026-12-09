@@ -581,8 +581,8 @@ try {
   assert.equal(await upgradedSource(sized('unmeasured', 0)), '/unmeasured.preview.webp', 'an image with no layout width keeps the full preview');
   assert.equal(await upgradedSource(sized('plain', 390, false)), '/plain.preview.webp', 'an image without a compact tier is unchanged');
   Object.defineProperty(globalThis, 'devicePixelRatio', { configurable: true, value: 3 });
-  assert.equal(await upgradedSource(sized('dense', 390)), '/dense.compact.webp', 'a 390pt image on a 3x screen fits the compact tier');
-  assert.equal(await upgradedSource(sized('dense-wide', 430)), '/dense-wide.preview.webp', 'pixel density counts toward the 1280 limit');
+  assert.equal(await upgradedSource(sized('dense', 548)), '/dense.compact.webp', 'a 3x screen is budgeted at 2x, so a 548pt image fits the compact tier');
+  assert.equal(await upgradedSource(sized('dense-wide', 700)), '/dense-wide.preview.webp', 'pixel density counts toward the 1280 limit');
   Reflect.deleteProperty(globalThis, 'devicePixelRatio');
 
   await flush();
