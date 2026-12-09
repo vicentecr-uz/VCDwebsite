@@ -175,6 +175,33 @@ const labelId = `${id}-label`;
     };
     scope.listen(input, 'pointerup', release);
     scope.listen(input, 'pointercancel', release);
+
+    let wheel: { raw: number; at: number; changed: boolean; settle: number } | undefined;
+    const settleWheel = () => {
+      if (!wheel) return;
+      clearTimeout(wheel.settle);
+      if (wheel.changed) emit('change');
+      wheel = undefined;
+    };
+    scope.add(settleWheel);
+    scope.listen(input, 'wheel', (event) => {
+      const live = wheel !== undefined && event.timeStamp - wheel.at <= 200;
+      if (input.disabled || event.ctrlKey || (!live && Math.abs(event.deltaX) <= Math.abs(event.deltaY))) return;
+      event.preventDefault();
+      if (coast) { stopCoast(); emit('change'); }
+      const { min, max, step } = limits();
+      const value = Number(input.value);
+      const fresh = !live || Math.abs(wheel!.raw - value) > step;
+      if (wheel) clearTimeout(wheel.settle);
+      const dt = fresh ? 16 : Math.min(50, Math.max(4, event.timeStamp - wheel!.at));
+      wheel = fresh ? { raw: value, at: event.timeStamp, changed: false, settle: 0 } : wheel!;
+      const px = event.deltaX * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? input.getBoundingClientRect().width : 1);
+      const gain = Math.min(4, Math.max(0.25, Math.abs(px) / dt / 0.75)) * (event.shiftKey ? 10 : event.altKey ? 0.1 : 1);
+      wheel.raw = Math.min(max, Math.max(min, wheel.raw - px * gain * perPixel()));
+      wheel.at = event.timeStamp;
+      if (place(wheel.raw)) wheel.changed = true;
+      wheel.settle = window.setTimeout(settleWheel, 160);
+    }, { passive: false });
   };
 
   // Click the value to type one: Enter or clicking away commits, Escape puts the old value back.
@@ -279,7 +306,7 @@ const labelId = `${id}-label`;
     scope.listen(window, 'blur', release);
 
     scope.listen(window, 'wheel', (event) => {
-      if (!held) return;
+      if (!held || event.defaultPrevented) return;
       event.preventDefault();
       const grip = grips.get(held.input)!;
       const delta = event.deltaY || event.deltaX;
