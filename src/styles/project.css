@@ -3423,8 +3423,3 @@ img.area-photo.image-preview-reveal--fade-only.is-revealing {
 .project-image-grid > .project-image-grid__item > .project-image-carousel {
   --project-full-media-width: 100%;
 }
-
-.project-page__main > :nth-child(n + 3):not([id], [data-page-reveal-ready], :has(.project-image-carousel, [data-page-reveal-ready], [id])) {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 800px;
-}

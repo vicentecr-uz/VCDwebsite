@@ -61,12 +61,7 @@ test('destinationReady reuses the warm decoded image instead of decoding a secon
   expect(decoded).toEqual(['https://vcd.test/hero-reuse.webp']);
 });
 
-test('below-fold blocks skip rendering except anchors, carousels, reveal gates, and the rail sits outside the rule', () => {
-  const css = readFileSync('src/styles/project.css', 'utf8');
-  const rule = css.match(/(\.project-page__main > :nth-child\(n \+ 3\):not\([^{]*\))\s*\{([^}]*)\}/);
-  expect(rule).not.toBeNull();
-  expect(rule![2]).toContain('content-visibility: auto');
-  for (const excluded of ['[id]', '[data-page-reveal-ready]', '.project-image-carousel']) expect(rule![1]).toContain(excluded);
-  expect(rule![1]).not.toContain('rail');
+test('below-fold blocks stay painted so a fast scroll never reveals an empty section', () => {
+  expect(readFileSync('src/styles/project.css', 'utf8')).not.toContain('content-visibility');
   expect(readFileSync('public/_headers', 'utf8')).toContain('max-age=60, stale-while-revalidate=600');
 });
