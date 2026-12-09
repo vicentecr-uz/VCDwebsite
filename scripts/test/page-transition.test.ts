@@ -298,7 +298,11 @@ function fixture(options: { samples?: ResourceSample[]; images?: ImageFixture[];
       const element = typeof target === 'string' ? overlay : target;
       const tween = {
         vars, element, startOpacity: Number(element.style.opacity), killed: false, completed: false,
-        kill() { this.killed = true; },
+        kill() {
+          if (this.killed || this.completed) return;
+          this.killed = true;
+          vars.onInterrupt?.();
+        },
         finish() {
           if (this.killed || this.completed) return;
           this.completed = true;
@@ -767,6 +771,43 @@ test('persistent cover starts from a hidden retained veil without snapping', asy
   f.tweens.at(-1)!.finish();
   await covering;
   assert.equal(Number(f.overlay.style.opacity), 1);
+});
+
+test('a fast fetch waiting on the cover is released when a newer navigation kills that cover', async () => {
+  const f = fixture();
+  let firstSettled = false;
+  const first = f.persistentHooks.cover().then(() => { firstSettled = true; });
+  await flush();
+  assert.equal(firstSettled, false);
+  const second = f.persistentHooks.cover();
+  await first;
+  assert.equal(firstSettled, true);
+  assert.equal(f.overlay.dataset.loading, undefined);
+  f.tweens.at(-1)!.finish();
+  await second;
+  assert.equal(f.overlay.dataset.loading, 'true');
+});
+
+test('silent reveal invalidates old work and opens preview upgrades without raising the veil', async () => {
+  const image = new ImageFixture();
+  const f = fixture({ images: [image] });
+  let completions = 0;
+  f.window.addEventListener('vcd:initial-reveal-complete', () => { completions++; });
+  const bound = f.bound;
+  f.persistentHooks.reveal(true);
+  assert.equal(f.overlay.hidden, true);
+  assert.equal(Number(f.overlay.style.opacity), 0);
+  assert.equal(f.overlay.dataset.loading, undefined);
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
+  assert.equal(f.bound, bound + 1);
+  assert.equal(f.upgrades, 1);
+  assert.equal(completions, 1);
+  image.load(); image.decoded.resolve();
+  await f.paint();
+  assert.equal(f.animations.length, 0);
+  assert.equal(f.upgrades, 1);
+  assert.equal(completions, 1);
+  assert.equal(f.overlay.hidden, true);
 });
 
 test('persistent cover preserves a partially visible veil opacity', async () => {

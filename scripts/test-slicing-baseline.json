@@ -1,6 +1,4 @@
 [
   "scripts/test/page-transition.test.ts",
-  "scripts/test/persistent-page.test.ts",
-  "scripts/test/section-history-integration.test.ts",
-  "scripts/test/site-transitions.test.ts"
+  "scripts/test/section-history-integration.test.ts"
 ]
