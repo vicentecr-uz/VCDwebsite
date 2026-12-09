@@ -2,6 +2,7 @@ import gsap from 'gsap';
 import { installPersistentNavigation } from './persistentNavigation';
 import { resetImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 import { bindExternalLinks } from '../lib/externalLinks';
+import { releaseSpinnerTug, tugSpinner } from '../lib/spinnerTug';
 import { frameArrival, frameArrived, frameRevealTuning, holdFrame, liftEarly, markFrameReady, navigationSamples, THUMB_BYTES_ESTIMATE } from '../lib/frameReveal';
 import { bindImagePreviewUpgrade, openImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 
@@ -9,6 +10,21 @@ export function mountPageVeil() {
   bindExternalLinks();
 
   const overlay = document.getElementById('transition-overlay');
+  const spinner = overlay?.nextElementSibling?.querySelector<SVGSVGElement>('.loading-spinner');
+  if (overlay && spinner) {
+    let loading = overlay.dataset.loading === 'true';
+    new MutationObserver(() => {
+      if (loading === (overlay.dataset.loading === 'true')) return;
+      loading = !loading;
+      if (loading) {
+        releaseSpinnerTug(spinner);
+        spinner.querySelectorAll('rect').forEach((spoke) => spoke.getAnimations().forEach((animation) => { animation.currentTime = 0; }));
+        return;
+      }
+      const name = document.querySelector('#site-wrapper > [data-site-page="home"] .site-masthead__name');
+      if (name) tugSpinner(spinner, name.querySelector('.home-enter-word') ?? name);
+    }).observe(overlay, { attributeFilter: ['data-loading'] });
+  }
   const visibleTransition = document.documentElement.dataset.devTransition === 'visible';
   const initialRevealState = overlay?.dataset.vcdInitialReveal;
   bindImagePreviewUpgrade();

@@ -57,8 +57,8 @@ test('cold loads cover with an inline veil before bundled CSS', () => {
   assert.match(critical, /#transition-overlay\s*\{[^}]*opacity:\s*1/);
   assert.match(layout, /<a href="#main-content"[\s\S]*?<div id="transition-overlay" data-loading="true"[^>]*>/);
 });
-test('cold loads include an accessible delayed activity indicator in the veil', () => {
-  assert.match(layout, /<div id="transition-overlay" data-loading="true"[^>]*>\s*<div class="page-loading-indicator" role="status" aria-label="Loading page">\s*<Fragment set:html=\{spinnerMarkup\} \/>/);
+test('cold loads include an accessible delayed activity indicator beside the veil', () => {
+  assert.match(layout, /<div id="transition-overlay" data-loading="true"[^>]*><\/div>\s*<div class="page-loading-indicator" role="status" aria-label="Loading page">\s*<Fragment set:html=\{spinnerMarkup\} \/>/);
   assert.match(spinnerMarkup, /^<svg[^>]*class="loading-spinner"[^>]*aria-hidden="true"/);
 });
 
@@ -350,6 +350,7 @@ function fixture(options: { samples?: ResourceSample[]; images?: ImageFixture[];
   };
   restores.push(installGlobals({
     document, window, location, innerHeight: 800, innerWidth: 1200,
+    MutationObserver: class { observe() {} },
     CustomEvent: class { constructor(public type: string, public init: any = {}) {} get detail() { return this.init.detail; } },
     performance: { now: () => now, mark: (name: string, markOptions?: any) => { marks.push({ name, options: markOptions }); } },
     Event: class { constructor(public type: string) {} },
