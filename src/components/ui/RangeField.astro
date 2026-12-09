@@ -185,12 +185,13 @@ const labelId = `${id}-label`;
     };
     scope.add(settleWheel);
     scope.listen(input, 'wheel', (event) => {
-      if (input.disabled || event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      const live = wheel !== undefined && event.timeStamp - wheel.at <= 200;
+      if (input.disabled || event.ctrlKey || (!live && Math.abs(event.deltaX) <= Math.abs(event.deltaY))) return;
       event.preventDefault();
       if (coast) { stopCoast(); emit('change'); }
       const { min, max, step } = limits();
       const value = Number(input.value);
-      const fresh = !wheel || event.timeStamp - wheel.at > 200 || Math.abs(wheel.raw - value) > step;
+      const fresh = !live || Math.abs(wheel!.raw - value) > step;
       if (wheel) clearTimeout(wheel.settle);
       const dt = fresh ? 16 : Math.min(50, Math.max(4, event.timeStamp - wheel!.at));
       wheel = fresh ? { raw: value, at: event.timeStamp, changed: false, settle: 0 } : wheel!;
