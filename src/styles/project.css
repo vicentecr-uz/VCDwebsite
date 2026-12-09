@@ -2424,6 +2424,33 @@ h3.project-section-title {
   );
 }
 
+[data-caption-mirror] {
+  clip-path: var(--caption-mirror-clip);
+}
+
+.project-caption-mirror {
+  position: absolute;
+  pointer-events: none;
+}
+
+.project-caption-mirror > span {
+  position: absolute;
+  overflow: hidden;
+}
+
+.project-caption-mirror > span > span {
+  position: absolute;
+  background-repeat: no-repeat;
+}
+
+:is([data-caption-mirror]:has(:focus-visible), .is-dev-mode [data-caption-mirror]) {
+  clip-path: none;
+}
+
+:is([data-caption-mirror]:has(:focus-visible), .is-dev-mode [data-caption-mirror]) > .project-caption-mirror {
+  display: none;
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .project-caption-edge__blur {
     display: none;

@@ -23,7 +23,7 @@
   "scripts/test/browser-theme.test.ts": 3,
   "scripts/test/build-tokens.test.mjs": 2,
   "scripts/test/canvas-chrome.test.ts": 11,
-  "scripts/test/caption-backing.test.ts": 8,
+  "scripts/test/caption-backing.test.ts": 11,
   "scripts/test/caption-history.test.ts": 2,
   "scripts/test/caption-lifecycle.test.ts": 17,
   "scripts/test/carousel-drag-tuning-curve.test.ts": 1,
