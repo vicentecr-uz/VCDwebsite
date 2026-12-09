@@ -77,6 +77,9 @@ export function swapPageContent(current: Document, incoming: Document) {
   for (const [property, value] of timing) if (value) old.wrapper.style.setProperty(property, value);
   copyAttributes(old.page, next.page);
   const bodyRetained = new Map<Element, Element>([[old.wrapper, next.wrapper], [old.overlay, next.overlay]]);
+  const oldLoader = old.overlay.nextElementSibling;
+  const nextLoader = next.overlay.nextElementSibling;
+  if (oldLoader?.matches('[role="status"]') && nextLoader?.matches('[role="status"]')) bodyRetained.set(oldLoader, nextLoader);
   replaceAround(current.body, incoming.body, bodyRetained);
   replaceAround(old.wrapper, next.wrapper, new Map([[old.page, next.page]]));
   const pageRetained = new Map<Element, Element>();

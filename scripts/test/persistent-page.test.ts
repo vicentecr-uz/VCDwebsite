@@ -33,13 +33,13 @@ afterEach(async () => {
   }
 });
 
-const html = (name: string) => `<body><div id="transition-overlay"></div><dialog data-image-lightbox>${name}</dialog><div id="site-wrapper" style="--page-header-width: ${name === 'Home' ? 40 : 50}em"><div data-page-shell class="${name}" ${name === 'Home' ? 'data-site-page="home"' : ''}><div class="header-menu-backdrop"></div><div class="site-header-slot"><header><span class="live-letter" style="animation: title-in 1s both">${name}</span></header></div><main id="main-content">${name}</main><footer>${name}</footer></div></div><script data-page-script>${name}</script></body>`;
+const html = (name: string) => `<body><div id="transition-overlay"></div><div class="page-loading-indicator" role="status"></div><dialog data-image-lightbox>${name}</dialog><div id="site-wrapper" style="--page-header-width: ${name === 'Home' ? 40 : 50}em"><div data-page-shell class="${name}" ${name === 'Home' ? 'data-site-page="home"' : ''}><div class="header-menu-backdrop"></div><div class="site-header-slot"><header><span class="live-letter" style="animation: title-in 1s both">${name}</span></header></div><main id="main-content">${name}</main><footer>${name}</footer></div></div><script data-page-script>${name}</script></body>`;
 
 test('swaps page and body siblings while header, letters and every ancestor remain continuously attached', () => {
   const win = fixture(); const doc = win.document;
   doc.write(html('About'));
   const incoming = new win.DOMParser().parseFromString(html('Home'), 'text/html');
-  const stable = [doc.body, doc.getElementById('site-wrapper'), doc.querySelector('[data-page-shell]'), doc.querySelector('.site-header-slot'), doc.querySelector('header'), doc.querySelector('.live-letter'), doc.querySelector('.header-menu-backdrop'), doc.getElementById('transition-overlay')];
+  const stable = [doc.body, doc.getElementById('site-wrapper'), doc.querySelector('[data-page-shell]'), doc.querySelector('.site-header-slot'), doc.querySelector('header'), doc.querySelector('.live-letter'), doc.querySelector('.header-menu-backdrop'), doc.getElementById('transition-overlay'), doc.querySelector('.page-loading-indicator')];
   const oldMain = doc.getElementById('main-content');
   const observer = new win.MutationObserver(() => {});
   observer.observe(doc.documentElement, { subtree: true, childList: true });
