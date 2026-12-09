@@ -916,5 +916,15 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     .is-dev-mode [data-dev-spacing-document].is-dev-spacing-dirty::before {
       width: min(var(--page-max-width), calc(100vw - 4rem));
     }
+
+    .dev-gap-toolbar__add,
+    .dev-gap-toolbar .dev-spacing-control__btn {
+      width: auto;
+      min-width: var(--dev-control-height);
+    }
+
+    .dev-gap-toolbar .dev-spacing-control__mark {
+      display: none;
+    }
   }
 </style>
