@@ -1591,7 +1591,6 @@ html:not(.is-dev-mode) .dev-crop-stage:not([data-crop-demo] *) {
   right: 0.75em;
   z-index: 2;
   border: 0;
-  /* Plain radius keeps this compact control out of Hyperellipse layer mode. */
   border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1));
   corner-shape: var(--squircle-shape);
   padding: 0.45em 0.65em;

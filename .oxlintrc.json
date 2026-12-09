@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": ["src/vendor/**", "src/lib/stageshow/**"],
+  "ignorePatterns": ["src/lib/stageshow/**"],
   "rules": {
     "unicorn/no-useless-spread": "off",
     "no-unused-vars": ["warn", { "ignoreRestSiblings": true, "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrorsIgnorePattern": "^_" }]
