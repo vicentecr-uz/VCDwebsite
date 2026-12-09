@@ -56,8 +56,8 @@ svg.loading-spinner > g > rect {
   --skeleton-angle: 315deg;
   --skeleton-frequency: 1;
   --skeleton-cycle: 1750ms;
-  --skeleton-band: 200cqmax;
-  --skeleton-gap: 100cqmax;
+  --skeleton-band: 200;
+  --skeleton-gap: 100;
   --skeleton-period: calc(var(--skeleton-band) + var(--skeleton-gap));
   --skeleton-travel: calc(var(--skeleton-period) * var(--skeleton-frequency));
   position: absolute;
@@ -90,16 +90,16 @@ svg.loading-spinner > g > rect {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: calc(var(--skeleton-travel) + 150cqmax);
+  width: calc((var(--skeleton-travel) + 150) * 1cqmax);
   height: 150cqmax;
   translate: -50% -50%;
-  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--sys-color-srf, #fff) 0%, transparent) calc(var(--skeleton-band) * 0), color-mix(in srgb, var(--sys-color-srf, #fff) 3.81%, transparent) calc(var(--skeleton-band) * 0.0625), color-mix(in srgb, var(--sys-color-srf, #fff) 14.64%, transparent) calc(var(--skeleton-band) * 0.125), color-mix(in srgb, var(--sys-color-srf, #fff) 30.87%, transparent) calc(var(--skeleton-band) * 0.1875), color-mix(in srgb, var(--sys-color-srf, #fff) 50%, transparent) calc(var(--skeleton-band) * 0.25), color-mix(in srgb, var(--sys-color-srf, #fff) 69.13%, transparent) calc(var(--skeleton-band) * 0.3125), color-mix(in srgb, var(--sys-color-srf, #fff) 85.36%, transparent) calc(var(--skeleton-band) * 0.375), color-mix(in srgb, var(--sys-color-srf, #fff) 96.19%, transparent) calc(var(--skeleton-band) * 0.4375), color-mix(in srgb, var(--sys-color-srf, #fff) 100%, transparent) calc(var(--skeleton-band) * 0.5), color-mix(in srgb, var(--sys-color-srf, #fff) 96.19%, transparent) calc(var(--skeleton-band) * 0.5625), color-mix(in srgb, var(--sys-color-srf, #fff) 85.36%, transparent) calc(var(--skeleton-band) * 0.625), color-mix(in srgb, var(--sys-color-srf, #fff) 69.13%, transparent) calc(var(--skeleton-band) * 0.6875), color-mix(in srgb, var(--sys-color-srf, #fff) 50%, transparent) calc(var(--skeleton-band) * 0.75), color-mix(in srgb, var(--sys-color-srf, #fff) 30.87%, transparent) calc(var(--skeleton-band) * 0.8125), color-mix(in srgb, var(--sys-color-srf, #fff) 14.64%, transparent) calc(var(--skeleton-band) * 0.875), color-mix(in srgb, var(--sys-color-srf, #fff) 3.81%, transparent) calc(var(--skeleton-band) * 0.9375), color-mix(in srgb, var(--sys-color-srf, #fff) 0%, transparent) calc(var(--skeleton-band) * 1), transparent var(--skeleton-period));
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--sys-color-srf, #fff) 0%, transparent) calc(var(--skeleton-band) * 0cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 3.81%, transparent) calc(var(--skeleton-band) * 0.0625cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 14.64%, transparent) calc(var(--skeleton-band) * 0.125cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 30.87%, transparent) calc(var(--skeleton-band) * 0.1875cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 50%, transparent) calc(var(--skeleton-band) * 0.25cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 69.13%, transparent) calc(var(--skeleton-band) * 0.3125cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 85.36%, transparent) calc(var(--skeleton-band) * 0.375cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 96.19%, transparent) calc(var(--skeleton-band) * 0.4375cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 100%, transparent) calc(var(--skeleton-band) * 0.5cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 96.19%, transparent) calc(var(--skeleton-band) * 0.5625cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 85.36%, transparent) calc(var(--skeleton-band) * 0.625cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 69.13%, transparent) calc(var(--skeleton-band) * 0.6875cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 50%, transparent) calc(var(--skeleton-band) * 0.75cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 30.87%, transparent) calc(var(--skeleton-band) * 0.8125cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 14.64%, transparent) calc(var(--skeleton-band) * 0.875cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 3.81%, transparent) calc(var(--skeleton-band) * 0.9375cqmax), color-mix(in srgb, var(--sys-color-srf, #fff) 0%, transparent) calc(var(--skeleton-band) * 1cqmax), transparent calc(var(--skeleton-period) * 1cqmax));
   animation: frame-skeleton-band var(--skeleton-cycle) linear infinite;
 }
 
 @keyframes frame-skeleton-band {
-  from { transform: rotate(var(--skeleton-angle)) translateX(calc(var(--skeleton-travel) / -2)); }
-  to { transform: rotate(var(--skeleton-angle)) translateX(calc(var(--skeleton-travel) / 2)); }
+  from { transform: rotate(var(--skeleton-angle)) translateX(calc(var(--skeleton-travel) / (var(--skeleton-travel) + 150) * -50%)); }
+  to { transform: rotate(var(--skeleton-angle)) translateX(calc(var(--skeleton-travel) / (var(--skeleton-travel) + 150) * 50%)); }
 }
 
 .frame-skeleton::before {
