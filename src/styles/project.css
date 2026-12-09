@@ -2274,6 +2274,12 @@ h3.project-section-title {
 }
 
 /* ── Image captions ─────────────────────────────────────────── */
+@property --caption-shown {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
 :root {
   --caption-inset: calc(var(--space-unit) * 1.5);
 }
@@ -2326,6 +2332,11 @@ h3.project-section-title {
   color: var(--sys-color-on-dark-media);
 }
 
+.project-caption:not(.project-caption--below) > [data-caption-bp],
+.project-caption-edge__scrim {
+  opacity: var(--caption-shown);
+}
+
 .project-caption--black {
   color: var(--sys-color-on-srf);
 }
@@ -2351,8 +2362,8 @@ h3.project-section-title {
 }
 
 .project-caption-edge__blur {
-  -webkit-backdrop-filter: blur(var(--edge-blur));
-  backdrop-filter: blur(var(--edge-blur));
+  -webkit-backdrop-filter: blur(calc(var(--edge-blur) * var(--caption-shown)));
+  backdrop-filter: blur(calc(var(--edge-blur) * var(--caption-shown)));
   --edge-span: calc(var(--edge-to) - var(--edge-from));
   mask-image: linear-gradient(
     to top,
@@ -2565,24 +2576,24 @@ h3.project-section-title {
 /* Caption reveal: hover (default) vs always — per breakpoint via data attrs.
    Shared by grid cells and single ProjectImage frames. */
 .project-image-grid__caption:not(.project-caption--below) {
-  opacity: 0;
-  transition: opacity 0.2s ease;
+  --caption-shown: 0;
+  transition: --caption-shown 0.35s cubic-bezier(0.33, 1, 0.68, 1);
 }
 
 :is(.project-image-grid__item, .project-image-grid__frame, .project-media, .project-image):hover .project-image-grid__caption:not(.project-caption--below),
 :is(.project-image-grid__item, .project-image-grid__frame, .project-media, .project-image):focus-within .project-image-grid__caption:not(.project-caption--below) {
-  opacity: 1;
+  --caption-shown: 1;
 }
 
 @media (min-width: 992px) {
   .project-image-grid__caption:not(.project-caption--below)[data-caption-reveal-desktop='always'] {
-    opacity: 1;
+    --caption-shown: 1;
   }
 }
 
 @media (max-width: 991px) and (min-width: 768px) {
   .project-image-grid__caption:not(.project-caption--below)[data-caption-reveal-tablet='always'] {
-    opacity: 1;
+    --caption-shown: 1;
   }
 
   /* No cursor: hover mode can’t work — hide unless set to always. */
@@ -2597,7 +2608,7 @@ h3.project-section-title {
   /* Override the global .project-caption mobile hide when always-visible. */
   .project-image-grid__caption.project-caption:not(.project-caption--below)[data-caption-reveal-mobile='always'] {
     display: block;
-    opacity: 1;
+    --caption-shown: 1;
   }
 
   .project-image-grid__caption:not(.project-caption--below)[data-caption-reveal-mobile='hover'] {
@@ -2621,6 +2632,7 @@ h3.project-section-title {
 .is-dev-mode .project-image-grid__caption.project-caption {
   display: block;
   opacity: 1;
+  --caption-shown: 1;
   pointer-events: auto;
   cursor: text;
 }
