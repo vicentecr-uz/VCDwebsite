@@ -284,7 +284,10 @@ const renderStill = async ({ image, atTop, width, height, bandTop, box, fit, pos
     Object.assign(canvas, { width: outWidth, height: outHeight });
     ctx.putImageData(new ImageData(still, outWidth, outHeight), 0, 0);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9));
-    return blob ? URL.createObjectURL(blob) : null;
+    if (!blob) return null;
+    const url = URL.createObjectURL(blob);
+    await Object.assign(new Image(), { src: url }).decode().catch(() => undefined);
+    return url;
   } catch {
     return null;
   }
@@ -304,8 +307,11 @@ const applyStill = ({ edge, frame, key }: StillJob, url: string | null) => {
     edge.lastElementChild!.before(still);
   }
   still.style.backgroundImage = `url("${url}")`;
-  edge.dataset.still = '';
-  removeMirror(frame);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (stills.get(edge)?.url !== url || !edge.isConnected) return;
+    edge.dataset.still = '';
+    removeMirror(frame);
+  }));
 };
 
 let metricsCanvas: HTMLCanvasElement | undefined;
