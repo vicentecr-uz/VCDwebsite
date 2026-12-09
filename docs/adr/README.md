@@ -30,6 +30,7 @@ Each record names files and symbols, never line numbers, so `rg` finds the code.
 | [0022](0022-rasterised-page-ground.md) | A fixed, overhanging, same-colour-gradient layer paints the ground so Chromium never draws it, or the bounce gap, as flat colour that converts differently on external displays |
 | [0023](0023-caption-backing-and-optical-inset.md) | Image captions inset optically from the cap line and baseline, and choose a backing (edge blur, artwork tint or none) and an ink (auto, light or dark) |
 | [0024](0024-navigation-veil-loading-frames.md) | Arrivals show the page after a grace window with skeletons in pending frames; images appear only once decoded, as a whole |
+| [0025](0025-header-menu-and-wordmark.md) | Header menus open on hover or tap, close through one release path, and reset instantly on pagehide and mode switches |
 
 ## Template
 

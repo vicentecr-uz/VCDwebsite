@@ -1,5 +1,4 @@
 [
-  "scripts/test/header-navigation.test.ts",
   "scripts/test/page-transition.test.ts",
   "scripts/test/persistent-page.test.ts",
   "scripts/test/section-history-integration.test.ts",

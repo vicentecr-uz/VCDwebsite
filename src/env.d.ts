@@ -16,7 +16,7 @@ interface Window {
   __vcdEnableCardEditing?: unknown;
   __vcdFontRevealPrototype?: unknown;
   __vcdGalleryPages?: unknown;
-  __vcdHeaderTitleTransition?: unknown;
+  __vcdHeaderTitleTransition?: (pending: Record<string, unknown>) => { finished?: Promise<boolean>; cleanup: () => void } | null | undefined;
   __vcdIsAcceptedImageFile?: unknown;
   __vcdIsHeicUpload?: unknown;
   __vcdListingCover?: unknown;
