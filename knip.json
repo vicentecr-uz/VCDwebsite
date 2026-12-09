@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "scripts/**/*.{mjs,js,ts,tsx}",
+    "scripts/test/fixtures/**",
+    "functions/**/*.{js,ts}",
+    "e2e/**/*.ts",
+    ".agents/skills/*/scripts/*.mjs",
+    "src/components/reports/*.astro",
+    "src/lib/{agentationDev,lapseDev,siteAnnotationEditor}.ts",
+    "src/components/DevVariantPicker.astro",
+    "src/components/StyleColorTokenEditor.astro"
+  ],
+  "ignore": ["public/**"]
+}
