@@ -13,6 +13,7 @@ Object.assign(globalThis, {
   HTMLImageElement: window.HTMLImageElement,
   Element: window.Element,
   MutationObserver: window.MutationObserver,
+  matchMedia: () => ({ matches: false }),
   innerWidth: 1200,
   innerHeight: 800,
   IntersectionObserver: class {
@@ -177,4 +178,45 @@ test('a skeleton whose image becomes ready under the opaque veil leaves at once,
   load(img);
   await flush();
   assert.equal(window.document.querySelector('.frame-skeleton'), null);
+});
+
+const captioned = () => {
+  window.document.body.innerHTML = '<div id="transition-overlay" hidden></div><div id="site-wrapper"><div class="project-block" style="position: relative">'
+    + '<figure class="project-media" style="position: relative; --media-enter-filter: blur(12px)"><div class="project-crop-clip"><img src="/c.thumb.webp"></div>'
+    + '<span class="project-caption" data-page-reveal-ready="false">Internals</span></figure></div></div>';
+  const img = window.document.querySelector('img')! as unknown as HTMLImageElement;
+  const figure = window.document.querySelector('figure')! as unknown as HTMLElement;
+  const caption = window.document.querySelector('.project-caption')! as unknown as HTMLElement;
+  const fades: unknown[][] = [];
+  Object.assign(figure, { animate: (...args: unknown[]) => { fades.push(args); } });
+  Object.assign(img, { animate: () => assert.fail('the bare image must not fade apart from its caption'), decode: () => Promise.resolve() });
+  Object.defineProperty(img, 'naturalWidth', { value: 640, configurable: true });
+  return { img, figure, caption, fades };
+};
+
+test('a captioned image stays unready until its caption backing is laid out', async () => {
+  const { img, caption } = captioned();
+  Object.defineProperty(img, 'complete', { value: true, configurable: true });
+  load(img);
+  await flush();
+  assert.equal(img.hasAttribute('data-frame-ready'), false);
+  caption.dataset.pageRevealReady = 'true';
+  caption.dispatchEvent(new window.Event('vcd:page-reveal-ready') as unknown as Event);
+  await flush();
+  assert.equal(img.hasAttribute('data-frame-ready'), true);
+});
+
+test('a captioned image blur-fades in as one unit over a skeleton that sits beneath it', async () => {
+  const { img, figure, caption, fades } = captioned();
+  pending(img);
+  hold(img);
+  const skeleton = window.document.querySelector('.frame-skeleton')!;
+  assert.equal(skeleton.nextElementSibling, figure);
+  caption.dataset.pageRevealReady = 'true';
+  Object.defineProperty(img, 'complete', { value: true, configurable: true });
+  load(img);
+  await flush();
+  assert.equal(fades.length, 1);
+  const [keyframes] = fades[0] as [Array<Record<string, unknown>>];
+  assert.deepEqual(keyframes[0], { opacity: 0, filter: 'blur(12px)' });
 });
