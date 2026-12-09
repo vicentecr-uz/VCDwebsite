@@ -3,6 +3,7 @@ import { IMAGE_VIEWPORTS } from './responsiveImage';
 
 export const IMAGE_CAPTION_STYLES = [
   { id: 'blur', label: 'Edge blur' },
+  { id: 'scrim', label: 'Scrim' },
   { id: 'tint', label: 'Artwork tint' },
   { id: 'plain', label: 'None' },
   { id: 'below', label: 'Below' },
