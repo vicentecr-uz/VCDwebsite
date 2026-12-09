@@ -234,83 +234,10 @@ export const mountProjectImageCarouselTuners = () => onPageLoad(() => {
       target.dataset.devCarouselSettings = json;
     };
 
-    const applyLayoutLive = (target: HTMLElement, visible: string[]) => {
-      const visibleSet = new Set(visible);
-      const track = target.querySelector<HTMLElement>('[data-carousel-track]');
-      const strip = target.querySelector<HTMLElement>('[data-carousel-dot-strip]');
-      const captionSlot = target.querySelector<HTMLElement>('[data-carousel-caption-slot]');
-      if (!track) return;
-
-      const slidesById = new Map(
-        [...target.querySelectorAll<HTMLElement>('[data-carousel-slide][data-grid-item-id]')]
-          .map((slide) => [slide.dataset.gridItemId || '', slide]),
-      );
-      const dotsById = new Map(
-        [...target.querySelectorAll<HTMLElement>('[data-carousel-dot][data-carousel-item-id]')]
-          .map((dot) => [dot.dataset.carouselItemId || '', dot]),
-      );
-      const captionsById = new Map(
-        [...target.querySelectorAll<HTMLElement>('[data-carousel-caption][data-carousel-item-id]')]
-          .map((caption) => [caption.dataset.carouselItemId || '', caption]),
-      );
-
-      const order = [
-        ...visible,
-        ...itemIds.filter((id) => !visibleSet.has(id)),
-      ];
-
-      order.forEach((id) => {
-        const parked = !visibleSet.has(id);
-        const slide = slidesById.get(id);
-        if (slide) {
-          if (parked) slide.dataset.carouselParked = 'true';
-          else delete slide.dataset.carouselParked;
-          track.append(slide);
-        }
-        const dot = dotsById.get(id);
-        if (dot && strip) {
-          if (parked) {
-            dot.dataset.carouselParked = 'true';
-            dot.setAttribute('aria-hidden', 'true');
-            dot.tabIndex = -1;
-          } else {
-            delete dot.dataset.carouselParked;
-            dot.removeAttribute('aria-hidden');
-            dot.tabIndex = 0;
-          }
-          strip.append(dot);
-        }
-        const caption = captionsById.get(id);
-        if (caption && captionSlot) {
-          if (parked) caption.dataset.carouselParked = 'true';
-          else delete caption.dataset.carouselParked;
-          captionSlot.append(caption);
-        }
-      });
-
-      target.dataset.devCarouselVisible = JSON.stringify(visible);
-    };
-
     const applyToTarget = (target: HTMLElement, next: Draft, viewport: ImageViewport) => {
-      const live = next.byViewport[viewport];
       writeSettingsJson(target, next);
       target.dataset.carouselTunerPreview = 'true';
-      target.dataset.orientation = next.orientation;
-      target.dataset.heightMode = live.heightMode;
-      target.dataset.scrollPinned = live.scrollPinned ? 'true' : 'false';
-      target.dataset.dotsPlacement = live.dotsPlacement;
-      target.dataset.devCarouselDotsPlacement = live.dotsPlacement;
-      target.dataset.devCarouselOrientation = next.orientation;
-      target.dataset.devCarouselHeightMode = live.heightMode;
-      target.dataset.devCarouselScrollPinned = live.scrollPinned ? 'true' : 'false';
-      if (live.maxHeightVh) {
-        target.style.setProperty('--project-carousel-max-vh', String(live.maxHeightVh));
-        target.dataset.devCarouselMaxVh = String(live.maxHeightVh);
-      } else {
-        target.style.removeProperty('--project-carousel-max-vh');
-        target.dataset.devCarouselMaxVh = '';
-      }
-      applyLayoutLive(target, live.visible);
+      applyCarouselViewportSettings(target, viewport);
       window.dispatchEvent(new CustomEvent('vcd:carousel-refresh', { detail: { block: target } }));
     };
 

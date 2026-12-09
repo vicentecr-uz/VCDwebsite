@@ -1,5 +1,6 @@
 
 import { bindImagePreviewUpgrade } from './imagePreviewUpgrade';
+import { multiImageBelowSlot, multiImageItemFrame, multiImageItems } from './multiImage';
 
 let refreshQueued = false;
 let refreshing = false;
@@ -34,7 +35,7 @@ function gridItemFrame(item: HTMLElement): HTMLElement {
     const slide = slides[Number(carousel.dataset.activeIndex) || 0];
     return slide?.querySelector<HTMLElement>('.project-image-carousel__surface') ?? slide ?? item;
   }
-  return item.querySelector<HTMLElement>(':scope > .project-image-grid__frame') ?? item;
+  return multiImageItemFrame(item) ?? item;
 }
 
 function clearBelowSlotMinHeights(grid: HTMLElement): void {
@@ -44,7 +45,7 @@ function clearBelowSlotMinHeights(grid: HTMLElement): void {
 }
 
 function clearMatchHeightItemSizing(grid: HTMLElement): void {
-  grid.querySelectorAll<HTMLElement>(':scope > .project-image-grid__item').forEach((item) => {
+  multiImageItems(grid).forEach((item) => {
     item.style.removeProperty('width');
     item.style.removeProperty('flex');
   });
@@ -80,7 +81,7 @@ export function layoutMatchHeightGrids(root: ParentNode = document): void {
     const totalWidth = grid.clientWidth;
     if (!totalWidth) return;
 
-    const items = [...grid.querySelectorAll<HTMLElement>(':scope > .project-image-grid__item')]
+    const items = multiImageItems(grid)
       .filter((item) => getComputedStyle(item).display !== 'none')
       .sort((a, b) => {
         const orderA = Number.parseFloat(getComputedStyle(a).order) || 0;
@@ -105,12 +106,12 @@ export function layoutMatchHeightGrids(root: ParentNode = document): void {
       });
 
       row.forEach((item) => {
-        const slot = item.querySelector<HTMLElement>(':scope > .project-image-grid__below-slot');
+        const slot = multiImageBelowSlot(item);
         slot?.style.removeProperty('min-height');
       });
       const maxCaptionHeight = Math.max(0, ...row.map((item) => measureBelowCaptionHeight(item)));
       row.forEach((item) => {
-        const slot = item.querySelector<HTMLElement>(':scope > .project-image-grid__below-slot');
+        const slot = multiImageBelowSlot(item);
         if (!slot) return;
         if (maxCaptionHeight > 0) {
           slot.style.minHeight = `${maxCaptionHeight}px`;

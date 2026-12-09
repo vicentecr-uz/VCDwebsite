@@ -3,7 +3,7 @@
  * Legacy Webflow-migration section renderer — used only by old case-study routes.
  * Signed-off case studies (e.g. Tapico) render sections in their own page file.
  */
-import ProjectImageGrid from '../ProjectImageGrid.astro';
+import ProjectMultiImage from '../ProjectMultiImage.astro';
 import ProjectBodyText from '../ProjectBodyText.astro';
 import ProjectSectionTitle from '../ProjectSectionTitle.astro';
 import ProjectImage from '../ProjectImage.astro';
@@ -59,7 +59,8 @@ const { sections, documentKey } = Astro.props;
     )}
 
     {section.type === 'imageGrid' && (
-      <ProjectImageGrid
+      <ProjectMultiImage
+        type="imageGrid"
         items={section.items}
         columns={section.columns ?? 2}
         gap={section.gap}
