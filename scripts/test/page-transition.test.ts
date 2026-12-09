@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
-import { test } from 'bun:test';
+import { createRequire } from 'node:module';
+import { afterEach, mock, test } from 'bun:test';
 import gsap from 'gsap';
-import { frameArrival, frameArrived, frameRevealTuning, liftEarly, REVEAL_GRACE_MS, THUMB_BYTES_ESTIMATE, type ResourceSample } from '../../src/lib/frameReveal';
+import * as frameRevealModule from '../../src/lib/frameReveal';
+import { frameArrived, REVEAL_GRACE_MS, type ResourceSample } from '../../src/lib/frameReveal';
+import { installGlobals } from './lib/globals';
 
-const layout = readFileSync(process.env.LAYOUT_TEST_SOURCE ?? new URL('../../src/layouts/Layout.astro', import.meta.url), 'utf8');
+const layout = readFileSync(new URL('../../src/layouts/Layout.astro', import.meta.url), 'utf8');
+const layoutInitializerSource = readFileSync(new URL('../../src/scripts/layoutInitializer.ts', import.meta.url), 'utf8');
+const pageVeilSource = readFileSync(new URL('../../src/scripts/pageVeil.ts', import.meta.url), 'utf8');
 const spinnerMarkup = readFileSync(new URL('../../src/components/ui/LoadingSpinner.svg', import.meta.url), 'utf8');
-const layoutInitializer = [...layout.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-  .map((match) => match[1]).find((source) => source.includes("from '../lib/safeVh'")) ?? '';
 const criticalStyle = [...layout.matchAll(/<style is:inline>[\s\S]*?<\/style>/g)]
   .map((match) => match[0]).find((source) => source.includes('#transition-overlay {')) ?? '';
 test('scrub transition UI and source instrumentation are removed', () => {
@@ -17,19 +19,24 @@ test('scrub transition UI and source instrumentation are removed', () => {
   assert.doesNotMatch(layout, /transitionMode === 'scrub'/);
 });
 test('layout readiness has an independent early initializer', () => {
-  const headInitializer = layoutInitializer;
-  assert.match(headInitializer, /import \{ bindSafeVh \} from ['"]\.\.\/lib\/safeVh['"]/);
-  assert.match(headInitializer, /bindSafeVh\(\);/);
-  assert.match(headInitializer, /pathname\.endsWith\('\.css'\)/);
-  assert.match(headInitializer, /searchParams\.get\('type'\) === 'style'/);
-  assert.match(headInitializer, /import\(\/\* @vite-ignore \*\/ script\.src\)/);
-  assert.doesNotMatch(headInitializer, /gsap|persistentNavigation|imagePreviewUpgrade|pageLifecycle/);
-  assert.doesNotMatch(script ?? '', /bindSafeVh/);
+  assert.match(layoutInitializerSource, /import \{ bindSafeVh \} from ['"]\.\.\/lib\/safeVh['"]/);
+  assert.match(layoutInitializerSource, /bindSafeVh\(\);/);
+  assert.match(layoutInitializerSource, /pathname\.endsWith\('\.css'\)/);
+  assert.match(layoutInitializerSource, /searchParams\.get\('type'\) === 'style'/);
+  assert.match(layoutInitializerSource, /import\(\/\* @vite-ignore \*\/ src\)/);
+  assert.doesNotMatch(layoutInitializerSource, /gsap|persistentNavigation|imagePreviewUpgrade|pageLifecycle/);
+  assert.doesNotMatch(pageVeilSource, /bindSafeVh/);
+  assert.match(layout, /<script>\s*import \{ runLayoutInitializer \} from '\.\.\/scripts\/layoutInitializer';\s*runLayoutInitializer\(\);\s*<\/script>/);
+  assert.ok(layout.indexOf('runLayoutInitializer();') < layout.indexOf('</head>'));
   assert.match(layout, /<link rel="stylesheet" href="\/fonts\/hanken-grotesk\/hanken\.css"/);
   assert.match(layout, /<link rel="preload" href="\/fonts\/hanken-grotesk\/normal-latin\.woff2"/);
   assert.doesNotMatch(layout, /fonts\.googleapis\.com|fonts\.gstatic\.com|media="print"/);
 });
-
+test('layout runs the veil controller and the inline reveal controller from their modules', () => {
+  assert.match(layout, /<script>\s*import \{ mountPageVeil \} from '\.\.\/scripts\/pageVeil';\s*mountPageVeil\(\);\s*<\/script>/);
+  assert.match(layout, /import initialRevealScript from '\.\.\/scripts\/initialReveal\.js\?raw';/);
+  assert.match(layout, /<div id="site-wrapper">[\s\S]*?<\/div>\s*<script is:inline set:html=\{initialRevealScript\}><\/script>/);
+});
 test('production visible diagnostic is limited to loopback hosts and the veil', () => {
   const productionParser = layout.match(/\{!showDevTools && \(\s*<script is:inline>([\s\S]*?)<\/script>/)?.[1] ?? '';
   const productionStyle = layout.match(/\{!showDevTools && \(\s*<style is:inline>([\s\S]*?)<\/style>/)?.[1] ?? '';
@@ -54,13 +61,37 @@ test('cold loads include an accessible delayed activity indicator in the veil', 
   assert.match(layout, /<div id="transition-overlay" data-loading="true"[^>]*>\s*<div class="page-loading-indicator" role="status" aria-label="Loading page">\s*<Fragment set:html=\{spinnerMarkup\} \/>/);
   assert.match(spinnerMarkup, /^<svg[^>]*class="loading-spinner"[^>]*aria-hidden="true"/);
 });
-const script = [...layout.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-  .map((match) => match[1]).find((source) => source.includes("import gsap from 'gsap'"));
-assert.ok(script, 'Exercise the actual Layout transition script');
-const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(script.replace(/^\s*import .*?;\s*$/gm, ''));
-const earlyScript = layout.match(/<script is:inline>\s*((?:\(\(\) => \{)[\s\S]*?\}\)\(\);)\s*<\/script>/)?.[1];
-assert.ok(earlyScript, 'Exercise the actual initial reveal controller');
-const earlyCompiled = new Bun.Transpiler({ loader: 'js' }).transformSync(earlyScript);
+
+const parseEase = gsap.parseEase;
+const realFrameReveal = { ...frameRevealModule };
+const live = {
+  gsap: undefined as any,
+  install: (_hooks: unknown) => {},
+  bindPreview: () => {},
+  openPreview: () => {},
+  holdFrame: (_img: unknown) => {},
+  samples: (): ResourceSample[] => [],
+  bindSafeVh: () => {},
+};
+mock.module('gsap', () => ({ default: { fromTo: (...args: any[]) => live.gsap.fromTo(...args) } }));
+mock.module('sabi-input/core', () => ({ define() {} }));
+mock.module('../../src/scripts/persistentNavigation', () => ({ installPersistentNavigation: (hooks: unknown) => live.install(hooks) }));
+mock.module('../../src/lib/imagePreviewUpgrade', () => ({ resetImagePreviewUpgrade() {}, bindImagePreviewUpgrade: () => live.bindPreview(), openImagePreviewUpgrade: () => live.openPreview() }));
+mock.module('../../src/lib/externalLinks', () => ({ bindExternalLinks() {} }));
+mock.module('../../src/lib/frameReveal', () => ({ ...realFrameReveal, markFrameReady() {}, holdFrame: (img: unknown) => live.holdFrame(img), navigationSamples: () => live.samples() }));
+mock.module('../../src/lib/safeVh', () => ({ bindSafeVh: () => live.bindSafeVh() }));
+const { mountPageVeil } = await import('../../src/scripts/pageVeil');
+const { runLayoutInitializer } = await import('../../src/scripts/layoutInitializer');
+
+const restores: Array<() => void> = [];
+afterEach(() => { restores.splice(0).reverse().forEach((restore) => restore()); });
+const inDev = <T>(run: () => T): T => {
+  const previous = process.env.DEV;
+  process.env.DEV = 'true';
+  try { return run(); } finally { if (previous === undefined) delete process.env.DEV; else process.env.DEV = previous; }
+};
+const loader = createRequire(import.meta.url);
+const initialRevealPath = loader.resolve('../../src/scripts/initialReveal.js');
 
 class Target {
   listeners = new Map<string, Map<Function, { once?: boolean; signal?: AbortSignal; abort?: () => void }>>();
@@ -317,28 +348,32 @@ function fixture(options: { samples?: ResourceSample[]; images?: ImageFixture[];
     fromTo(target: any, from: any, vars: any) { Object.assign(target.style, from); return this.to(target, vars); },
     set(target: any, values: any) { Object.assign(target.style, values); },
   };
-  const context = {
-    document, window, location, URL, AbortController, Promise,
+  restores.push(installGlobals({
+    document, window, location, innerHeight: 800, innerWidth: 1200,
     CustomEvent: class { constructor(public type: string, public init: any = {}) {} get detail() { return this.init.detail; } },
     performance: { now: () => now, mark: (name: string, markOptions?: any) => { marks.push({ name, options: markOptions }); } },
-    Event: class { constructor(public type: string) {} }, innerHeight: 800, innerWidth: 1200,
+    Event: class { constructor(public type: string) {} },
     setTimeout, clearTimeout, requestAnimationFrame, cancelAnimationFrame,
-    installPersistentNavigation(hooks: any) { persistentHooks = hooks; }, resetImagePreviewUpgrade() {},
-    frameArrival, frameArrived, frameRevealTuning, liftEarly, THUMB_BYTES_ESTIMATE, markFrameReady() {},
-    navigationSamples: () => options.samples ?? [],
-    holdFrame(img: ImageFixture) { if (!frameArrived(img as any)) held.push(img); },
-    gsap: fakeGsap, bindSafeVh() {}, bindExternalLinks() {}, bindImagePreviewUpgrade() { bound++; },
-    openImagePreviewUpgrade() { if (options.failUpgrade) throw new Error('upgrade unavailable'); upgrades++; },
     getComputedStyle: (element: any) => ({
       opacity: element.style?.opacity ?? overlay.style.opacity,
       display: element.style?.display ?? '', visibility: element.style?.visibility ?? '',
       overflow: element.style?.overflow ?? '', overflowX: element.style?.overflowX ?? '',
       overflowY: element.style?.overflowY ?? '',
     }),
-    console: { warn() {}, error() {}, log() {} },
-  };
-  if ((options as any).initialController) runInNewContext(earlyCompiled, context);
-  if (!options.deferNavigationModule) runInNewContext(compiled, context);
+  }));
+  Object.assign(live, {
+    gsap: fakeGsap,
+    install(hooks: any) { persistentHooks = hooks; },
+    bindPreview() { bound++; },
+    openPreview() { if (options.failUpgrade) throw new Error('upgrade unavailable'); upgrades++; },
+    holdFrame(img: ImageFixture) { if (!frameArrived(img as any)) held.push(img); },
+    samples: () => options.samples ?? [],
+  });
+  if (options.initialController) {
+    delete loader.cache[initialRevealPath];
+    loader(initialRevealPath);
+  }
+  if (!options.deferNavigationModule) mountPageVeil();
   return {
     overlay, anchors, window, document, destinations, tweens, animations, frames, timers, marks, readinessRoots: options.readinessRoots ?? [],
     get persistentHooks() { return persistentHooks; },
@@ -383,13 +418,6 @@ test('initial reveal waits for styles and thumbnails without waiting for editing
   const query = f.document.querySelectorAll;
   f.document.querySelectorAll = (selector: string) => selector === 'script[type="module"][src]'
     ? [globalStyle, componentStyle, editor] as any : query(selector);
-  const source = layoutInitializer;
-  const bootstrap = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-    source
-      .replace(/^\s*import .*?;\s*$/gm, '')
-      .replace('import(/* @vite-ignore */ script.src)', '__testImport(script.src)')
-      .replace(/import\.meta\.env\.DEV/g, 'true'),
-  );
   const requested: string[] = [];
   const globalReady = deferred();
   const componentReady = deferred();
@@ -400,14 +428,12 @@ test('initial reveal waits for styles and thumbnails without waiting for editing
     if (src === componentStyle.src) return componentReady.promise;
     return Promise.resolve();
   };
-  runInNewContext(bootstrap, {
-    document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule, define() {},
-    bindSafeVh() {
-      initialized = true;
-      f.document.documentElement.dataset.introLayoutReady = 'true';
-      f.window.emit('vcd:intro-layout-ready');
-    },
-  });
+  live.bindSafeVh = () => {
+    initialized = true;
+    f.document.documentElement.dataset.introLayoutReady = 'true';
+    f.window.emit('vcd:intro-layout-ready');
+  };
+  inDev(() => runLayoutInitializer(importModule));
   await f.paint();
   assert.equal(initialized, false);
   assert.equal(Number(f.overlay.style.opacity), 1);
@@ -438,13 +464,6 @@ for (const mode of ['evaluated', 'pending', 'rejected'] as const) {
     const query = f.document.querySelectorAll;
     f.document.querySelectorAll = (selector: string) => selector === 'script[type="module"][src]'
       ? [globalStyle, componentStyle] as any : query(selector);
-    const source = layoutInitializer;
-    const bootstrap = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-      source
-        .replace(/^\s*import .*?;\s*$/gm, '')
-        .replace('import(/* @vite-ignore */ script.src)', '__testImport(script.src)')
-        .replace(/import\.meta\.env\.DEV/g, 'true'),
-    );
     const pending = mode === 'pending' ? deferred() : undefined;
     let initialized = false;
     const importModule = (src: string) => {
@@ -452,14 +471,12 @@ for (const mode of ['evaluated', 'pending', 'rejected'] as const) {
       if (pending && src === globalStyle.src) return pending.promise;
       return Promise.resolve();
     };
-    runInNewContext(bootstrap, {
-      document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule, define() {},
-      bindSafeVh() {
-        initialized = true;
-        f.document.documentElement.dataset.introLayoutReady = 'true';
-        f.window.emit('vcd:intro-layout-ready');
-      },
-    });
+    live.bindSafeVh = () => {
+      initialized = true;
+      f.document.documentElement.dataset.introLayoutReady = 'true';
+      f.window.emit('vcd:intro-layout-ready');
+    };
+    inDev(() => runLayoutInitializer(importModule));
     await flush();
     assert.equal(initialized, mode !== 'pending');
     if (pending) {
@@ -543,7 +560,7 @@ test('cached content uses the native incoming fade and approved GSAP outgoing co
   for (const tween of f.tweens) {
     assert.equal(tween.vars.duration, 0.25);
     assert.equal(tween.vars.ease, 'power1.out');
-    assert.equal(typeof gsap.parseEase(tween.vars.ease), 'function');
+    assert.equal(typeof parseEase(tween.vars.ease), 'function');
   }
   assert.equal(f.tweens[0].vars.opacity, 1);
 });
