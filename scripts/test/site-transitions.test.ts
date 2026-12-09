@@ -1,10 +1,13 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
-import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../../src/lib/persistentPageSwap';
+import { sitePageKind, supportsPersistentPage, swapPageContent } from '../../src/lib/persistentPageSwap';
 import railReveal from '../../src/lib/railReveal.json';
 import { getRailTiming, playRailLines, setRailDuration, setRailStagger } from '../../src/scripts/railLines';
-import { prepareSiteTransition, siteMotionEnabled } from '../../src/scripts/siteTransitions';
+import { prepareSiteTransition } from '../../src/scripts/siteTransitions';
+import { loadPersistentNavigation } from './lib/persistentNavigation';
+
+const installPersistentNavigation = await loadPersistentNavigation(mock.module);
 
 const savedTiming = getRailTiming();
 beforeEach(() => { setRailStagger(35); setRailDuration(400); });
@@ -486,30 +489,18 @@ test('destination fonts are requested for the styles the incoming page uses', as
   expect(requested).toContain('1em Mono|code');
 });
 
-function installNavigation(win: Window, hooks: Record<string, unknown>, overrides: Record<string, unknown> = {}) {
-  const source = readFileSync(new URL('../../src/scripts/persistentNavigation.ts', import.meta.url), 'utf8');
-  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.replace(/^import .*;$/gm, '').replace('export function', 'function'));
-  const scope: Record<string, unknown> = {
-    document: win.document, sessionStorage: { getItem: () => 'true' }, CustomEvent: win.CustomEvent,
-    persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent,
-    swapFunctions: { deselectScripts() {}, swapRootAttributes() {}, swapHeadElements() {} },
-    setIntroFoldOffsets() {}, prepareSiteTransition, siteMotionEnabled, hooks, ...overrides,
-  };
-  new Function(...Object.keys(scope), `${script}; installPersistentNavigation(hooks);`)(...Object.values(scope));
-}
-
-function navigationFixture(outgoing: string, options: { viewTransitions?: boolean; overrides?: Record<string, unknown> } = {}) {
+function navigationFixture(outgoing: string, options: { viewTransitions?: boolean } = {}) {
   const win = fixture(outgoing); const doc = win.document as any;
   if (options.viewTransitions !== false) doc.startViewTransition = () => {};
   const log: string[] = [];
   const hooks = {
     cover: () => { log.push('cover'); return Promise.resolve(); },
-    reveal: (silent: boolean) => log.push(silent ? 'reveal:silent' : 'reveal'),
-    cancel: (silent: boolean) => log.push(silent ? 'cancel:silent' : 'cancel'),
+    reveal: (silent?: boolean) => { log.push(silent ? 'reveal:silent' : 'reveal'); },
+    cancel: (silent?: boolean) => { log.push(silent ? 'cancel:silent' : 'cancel'); },
     beforeSwap: () => log.push('before-swap'),
     holdFrames: () => log.push('hold-frames'),
   };
-  installNavigation(win, hooks, options.overrides);
+  installPersistentNavigation(hooks);
   const navigate = (from: string, to: string, markup: string, load: (event: any) => void = () => {}) => {
     const incoming = parse(win, markup);
     const controller = new AbortController();
@@ -676,11 +667,7 @@ test('pages with unsupported markup fall back to a covered full-document navigat
 });
 
 test('the visible-transition diagnostic survives the root attribute swap', async () => {
-  const f = navigationFixture(home(), { overrides: {
-    swapFunctions: { deselectScripts() {}, swapHeadElements() {}, swapRootAttributes() {
-      for (const { name } of [...f.doc.documentElement.attributes]) f.doc.documentElement.removeAttribute(name);
-    } },
-  } });
+  const f = navigationFixture(home());
   f.doc.documentElement.dataset.devTransition = 'visible';
   const nav = f.navigate('/', '/tapico', caseStudy());
   expect(nav.preparation.to.searchParams.get('dev-transition')).toBe('visible');
