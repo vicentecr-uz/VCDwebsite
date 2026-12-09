@@ -28,6 +28,7 @@ import {
 import { PLACEHOLDER_IMAGE_VARIANTS } from './projectImageDefaults';
 import { normalizeImageBackground } from './imageBackground.mjs';
 import type { VideoAudioSetting } from './videoAudio';
+import { multiImageItemFrame } from './multiImage';
 
 export function isPlaceholderSrc(src: string): boolean {
   return src === 'placeholder.svg' || src.endsWith('/placeholder.svg');
@@ -60,7 +61,7 @@ export function syncImageSourceDims(
   target: HTMLElement,
   dims?: { srcWidth?: number; srcHeight?: number },
 ): void {
-  const frame = target.querySelector<HTMLElement>(':scope > .project-image-grid__frame');
+  const frame = multiImageItemFrame(target);
   for (const element of frame ? [target, frame] : [target]) {
     delete element.dataset.originalRatioLocked;
     if (dims?.srcWidth && dims?.srcHeight) {

@@ -34,7 +34,7 @@ Signed-off Tapico/future case-study primitives:
 
 - `ProjectLayout`
 - `ProjectImage`
-- `ProjectImageGrid`
+- `ProjectMultiImage`
 - `ProjectBodyText`
 - `ProjectSectionTitle`
 - `ProjectPressQuoteTicker`

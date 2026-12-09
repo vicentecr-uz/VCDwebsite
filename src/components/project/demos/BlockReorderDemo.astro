@@ -5,7 +5,7 @@ import '../../../styles/sectionReorderChrome.css';
 import '../../../styles/project.css';
 import ProjectBodyText from '../ProjectBodyText.astro';
 import ProjectImage from '../ProjectImage.astro';
-import ProjectImageGrid from '../ProjectImageGrid.astro';
+import ProjectMultiImage from '../ProjectMultiImage.astro';
 import ProjectSectionTitle from '../ProjectSectionTitle.astro';
 
 ---
@@ -31,7 +31,8 @@ import ProjectSectionTitle from '../ProjectSectionTitle.astro';
       <article class="reorder-demo__block reorder-demo__block--grid" data-reorder-demo-block data-dev-section-reorderable data-title="Small details">
         <div class="dev-section-lift-backdrop" aria-hidden="true"></div>
         <Fragment set:html={sectionReorderHandleMarkup({ label: 'Drag to reorder Small details', tabIndex: 0, demo: true, pressed: false })} />
-        <ProjectImageGrid
+        <ProjectMultiImage
+          type="imageGrid"
           columns={2}
           defaultAspectRatio="2:1"
           spacing="none"

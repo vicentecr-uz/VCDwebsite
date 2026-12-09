@@ -19,10 +19,10 @@ import {
   joinMediaStyles,
   maxVhStyle,
   resolveGridItemCrop,
-  resolveGridItemLayout,
   resolveInlineImageCrop,
   resolveMaxVh,
 } from '../lib/projectImageFrame';
+import { resolveMultiImagePlacement, type MultiImageLayout } from '../lib/multiImage';
 import { bindProjectCropCovers } from '../lib/projectCropCover';
 import {
   appendPlaceholderLabel,
@@ -203,177 +203,29 @@ export function mountImageGridSection(
   documentKey: string,
   index: number,
 ): HTMLElement {
+  return mountMultiImageSection({ ...section, type: 'imageGrid' }, documentKey, ['sections', index]);
+}
+
+function mountMultiImageSection(
+  section: MountedSection,
+  documentKey: string,
+  sectionPath: Array<string | number>,
+  nested = false,
+  nestedBleedEligible = true,
+): HTMLElement {
+  const isGridType = section.type === 'imageGrid';
+  const layout: MultiImageLayout = isGridType ? 'grid' : 'carousel';
+  const isGrid = layout === 'grid';
   const spacing = (section.spacing ?? 'group') as ProjectStackSpacing;
-  const sectionPath = ['sections', index];
   const items = Array.isArray(section.items) ? section.items as MountedSection[] : [];
   const columns = resolveImageGridColumns(section.columns as never);
   const gap = resolveImageGridGap(section.gap);
   const constrained = resolveImageGridConstrained(section.constrained as never);
-  const defaultAspectRatio = String(section.defaultAspectRatio ?? '4:3');
-  const matchHeight = section.matchHeight === true;
-  const layouts = (section.layouts && typeof section.layouts === 'object')
+  const defaultAspectRatio = String(section.defaultAspectRatio ?? (isGridType ? '4:3' : 'original'));
+  const matchHeight = isGridType && section.matchHeight === true;
+  const layouts = (isGridType && section.layouts && typeof section.layouts === 'object')
     ? section.layouts as Record<string, { visible?: string[] }>
     : {};
-  const itemIds = items.map((item, itemIndex) => String(item.id ?? `item-${itemIndex}`));
-  const resolvedLayouts = resolveGridItemLayout(itemIds, layouts);
-  const editorItems = items.map((item, itemIndex) => ({
-    id: itemIds[itemIndex],
-    src: projectImage(String(item.src ?? (item.items as MountedSection[] | undefined)?.[0]?.src ?? '')),
-    alt: String(item.alt ?? ''),
-    background: normalizeImageBackground(item.background) ?? 'transparent',
-    audio: item.audio,
-  }));
-
-  const grid = document.createElement('div');
-  grid.className = [
-    'project-image-grid',
-    matchHeight && 'project-image-grid--match-height',
-    projectStackClass(spacing),
-    'dev-grid-edit-target',
-  ].filter(Boolean).join(' ');
-  grid.style.cssText = `${[imageGridColumnsStyle(columns), imageGridGapStyle(gap), imageGridConstrainedStyle(constrained)].filter(Boolean).join(';')};`;
-  grid.setAttribute('data-match-height', matchHeight ? 'true' : 'false');
-  grid.setAttribute('data-dev-grid-target', 'grid');
-  grid.setAttribute('data-dev-document', documentKey);
-  grid.setAttribute('data-dev-grid-path', JSON.stringify(sectionPath));
-  grid.setAttribute('data-dev-grid-columns', JSON.stringify(columns));
-  grid.setAttribute('data-dev-grid-gap', JSON.stringify(gap));
-  grid.setAttribute('data-dev-grid-constrained', JSON.stringify(constrained));
-  grid.setAttribute('data-dev-grid-default-aspect', defaultAspectRatio);
-  grid.setAttribute('data-dev-grid-match-height', matchHeight ? 'true' : 'false');
-  grid.setAttribute('data-dev-grid-layouts', JSON.stringify(layouts));
-  grid.setAttribute('data-dev-grid-items', JSON.stringify(editorItems));
-  applyDataAttrs(grid, spacingDevAttrs(documentKey, sectionPath, spacing, { contentId: String(section.id ?? '') }));
-  grid.setAttribute('data-dev-section-deletable', 'imageGrid');
-
-  const gridEdit = document.createElement('button');
-  gridEdit.type = 'button';
-  gridEdit.className = 'dev-grid-edit-trigger';
-  gridEdit.setAttribute('data-dev-edit-trigger', 'grid');
-  gridEdit.setAttribute('data-dev-corner', 'top-left');
-  gridEdit.setAttribute('data-dev-mode-only', '');
-  gridEdit.hidden = true;
-  gridEdit.textContent = 'Edit grid';
-  grid.append(gridEdit);
-
-  items.forEach((item, itemIndex) => {
-    const itemId = itemIds[itemIndex];
-    const mobileVisibleIndex = resolvedLayouts.mobile.visible.indexOf(itemId);
-    const mobileBleedEligible = constrained.mobile === 100 && (
-      columns.mobile === 1
-      || (matchHeight && columns.mobile > 1
-        && resolvedLayouts.mobile.visible.length % columns.mobile === 1
-        && mobileVisibleIndex === resolvedLayouts.mobile.visible.length - 1)
-    );
-    if (item.type === 'imageCarousel' && Array.isArray(item.items)) {
-      const cell = document.createElement('div');
-      cell.className = 'project-image-grid__item';
-      cell.style.cssText = gridItemLayoutStyle(itemId, resolvedLayouts);
-      cell.setAttribute('data-grid-item-id', itemId);
-      cell.dataset.devItemPath = JSON.stringify([...sectionPath, 'items', itemIndex]);
-      cell.dataset.mobileInset = item.mobileInset === true ? 'true' : 'false';
-      cell.setAttribute('data-grid-hidden-desktop', resolvedLayouts.desktop.hidden.includes(itemId) ? 'true' : 'false');
-      cell.setAttribute('data-grid-hidden-tablet', resolvedLayouts.tablet.hidden.includes(itemId) ? 'true' : 'false');
-      cell.setAttribute('data-grid-hidden-mobile', resolvedLayouts.mobile.hidden.includes(itemId) ? 'true' : 'false');
-      cell.dataset.mobileBleedEligible = mobileBleedEligible ? 'true' : 'false';
-      cell.append(mountImageCarouselSection(item, documentKey, [...sectionPath, 'items', itemIndex], true, mobileBleedEligible));
-      grid.append(cell);
-      return;
-    }
-    const { hasOwnVariants, variants, style: variantStyle } = resolveGridItemCrop(
-      {
-        src: String(item.src ?? ''),
-        variants: item.variants as ImageVariants | undefined,
-        srcWidth: item.srcWidth,
-        srcHeight: item.srcHeight,
-      },
-      defaultAspectRatio,
-    );
-    const layoutStyle = gridItemLayoutStyle(itemId, resolvedLayouts);
-    const placeholder = isPlaceholderSrc(String(item.src ?? ''));
-    const video = isVideoSrc(String(item.src ?? ''));
-    const editAttrs = imageDevEditAttrs(true, {
-      ...item,
-      documentKey,
-      path: [...sectionPath, 'items', itemIndex],
-      cropId: itemId,
-      variants,
-      authoredVariants: item.variants as ImageVariants ?? {},
-      src: String(item.src ?? ''),
-      srcWidth: Number(item.srcWidth),
-      srcHeight: Number(item.srcHeight),
-      gridDefaultAspect: defaultAspectRatio,
-      hasOwnVariants,
-      mobileInset: item.mobileInset === true,
-      background: normalizeImageBackground(item.background) ?? 'transparent',
-      videoAudio: item.audio as never,
-    });
-
-    const figure = document.createElement('figure');
-    figure.className = [
-      'project-image-grid__item',
-      'project-responsive-image',
-      'dev-block-edit-target',
-      placeholder && 'project-media--placeholder',
-    ].filter(Boolean).join(' ');
-    figure.style.cssText = joinMediaStyles(variantStyle, layoutStyle, imageBackgroundStyle(item.background)) ?? '';
-    figure.setAttribute('data-grid-item-id', itemId);
-    figure.setAttribute('data-grid-hidden-desktop', resolvedLayouts.desktop.hidden.includes(itemId) ? 'true' : 'false');
-    figure.setAttribute('data-grid-hidden-tablet', resolvedLayouts.tablet.hidden.includes(itemId) ? 'true' : 'false');
-    figure.setAttribute('data-grid-hidden-mobile', resolvedLayouts.mobile.hidden.includes(itemId) ? 'true' : 'false');
-    if (item.audio !== undefined) figure.dataset.videoAudio = JSON.stringify(item.audio);
-    applyDataAttrs(figure, editAttrs);
-    figure.dataset.mobileInset = item.mobileInset === true ? 'true' : 'false';
-    applyDataAttrs(figure, imageAppearanceAttrs(item, 'project', video));
-    figure.dataset.mobileBleedEligible = mobileBleedEligible ? 'true' : 'false';
-
-    const img = video
-      ? createInlineVideo(projectImage(String(item.src ?? '')), String(item.alt ?? ''))
-      : document.createElement('img');
-    if (!video) img.src = projectImage(String(item.src ?? ''));
-    img.className = 'project-image-grid__image';
-    if (video) {
-      img.classList.add('project-inline-video');
-    } else {
-      (img as HTMLImageElement).alt = String(item.alt ?? '');
-      (img as HTMLImageElement).loading = 'lazy';
-      syncLightboxImage(img as HTMLImageElement, img.src);
-    }
-
-    const frame = document.createElement('div');
-    frame.className = 'project-image-grid__frame';
-    frame.append(img);
-    if (placeholder) {
-      appendPlaceholderLabel(frame, {
-        alt: String(item.alt ?? ''),
-        documentKey,
-        path: [...sectionPath, 'items', itemIndex],
-      });
-    }
-
-    const belowSlot = document.createElement('div');
-    belowSlot.className = 'project-image-grid__below-slot';
-
-    figure.append(frame, belowSlot);
-    appendEditTriggers(figure);
-    grid.append(figure);
-  });
-
-  return grid;
-}
-
-function mountImageCarouselSection(
-  section: MountedSection,
-  documentKey: string,
-  indexOrPath: number | Array<string | number>,
-  nested = false,
-  mobileBleedEligible = true,
-): HTMLElement {
-  const spacing = (section.spacing ?? 'group') as ProjectStackSpacing;
-  const sectionPath = Array.isArray(indexOrPath) ? indexOrPath : ['sections', indexOrPath];
-  const items = Array.isArray(section.items) ? section.items as MountedSection[] : [];
-  const constrained = resolveImageGridConstrained(section.constrained as never);
-  const defaultAspectRatio = String(section.defaultAspectRatio ?? 'original');
   const itemIds = items.map((item, itemIndex) => String(item.id ?? `item-${itemIndex}`));
   const settingsSource: CarouselSettingsSource = {
     orientation: section.orientation === 'vertical' ? 'vertical' : 'horizontal',
@@ -396,71 +248,94 @@ function mountImageCarouselSection(
       ? section.breakpoints as CarouselSettingsSource['breakpoints']
       : undefined,
   };
+  const placement = resolveMultiImagePlacement(
+    itemIds,
+    isGridType ? { layouts } : { visible: settingsSource.visible, breakpoints: settingsSource.breakpoints },
+  );
   const resolved = resolveCarouselSettings(settingsSource, itemIds);
   const live = resolved.byViewport.desktop;
-  const settingsJson = serializeCarouselSettings(
-    resolved.orientation,
-    resolved.byViewport,
-    itemIds,
-  );
-  const visibleIds = live.visible;
-  const parkedIds = itemIds.filter((id) => !visibleIds.includes(id));
-  const orderedIds = [...visibleIds, ...parkedIds];
+  const settingsJson = serializeCarouselSettings(resolved.orientation, resolved.byViewport, itemIds);
+  const visibleIds = placement.desktop.visible;
   const visibleCount = visibleIds.length;
+  const mobileVisible = placement.mobile.visible;
   const dotGeometry = carouselDotGeometry(0, visibleCount);
-
-  const editorItems = items.map((item, itemIndex) => ({
-    id: itemIds[itemIndex],
-    src: projectImage(String(item.src ?? '')),
-    alt: String(item.alt ?? ''),
-  }));
+  const editorItems = items.map((item, itemIndex) => (isGridType
+    ? {
+        id: itemIds[itemIndex],
+        src: projectImage(String(item.src ?? (item.items as MountedSection[] | undefined)?.[0]?.src ?? '')),
+        alt: String(item.alt ?? ''),
+        background: normalizeImageBackground(item.background) ?? 'transparent',
+        audio: item.audio,
+      }
+    : {
+        id: itemIds[itemIndex],
+        src: projectImage(String(item.src ?? '')),
+        alt: String(item.alt ?? ''),
+      }));
 
   const block = document.createElement('div');
   block.className = [
-    'project-image-carousel',
+    'project-multi-image',
+    isGrid ? 'project-image-grid' : 'project-image-carousel',
+    matchHeight && 'project-image-grid--match-height',
     !nested && projectStackClass(spacing),
-    'dev-carousel-edit-target',
+    isGridType ? 'dev-grid-edit-target' : 'dev-carousel-edit-target',
   ].filter(Boolean).join(' ');
-  block.style.cssText = [
-    imageGridConstrainedStyle(constrained),
-    live.maxHeightVh ? `--project-carousel-max-vh:${live.maxHeightVh}` : '',
-  ].filter(Boolean).join(';');
-  block.setAttribute('data-project-image-carousel', '');
-  block.setAttribute('data-carousel-settings', JSON.stringify(settingsJson));
-  block.setAttribute('data-orientation', resolved.orientation);
-  block.setAttribute('data-height-mode', live.heightMode);
-  block.setAttribute('data-scroll-pinned', live.scrollPinned ? 'true' : 'false');
-  block.setAttribute('data-dots-placement', live.dotsPlacement);
-  block.setAttribute('data-dev-carousel-target', 'carousel');
+  block.style.cssText = isGridType
+    ? `${[imageGridColumnsStyle(columns), imageGridGapStyle(gap), imageGridConstrainedStyle(constrained)].filter(Boolean).join(';')};`
+    : [imageGridConstrainedStyle(constrained), live.maxHeightVh ? `--project-carousel-max-vh:${live.maxHeightVh}` : '']
+      .filter(Boolean)
+      .join(';');
+  block.setAttribute('data-multi-image', '');
   block.setAttribute('data-dev-document', documentKey);
-  block.setAttribute('data-dev-carousel-path', JSON.stringify(sectionPath));
-  block.setAttribute('data-dev-carousel-orientation', resolved.orientation);
-  block.setAttribute('data-dev-carousel-height-mode', live.heightMode);
-  block.setAttribute('data-dev-carousel-max-vh', String(live.maxHeightVh ?? ''));
-  block.setAttribute('data-dev-carousel-scroll-pinned', live.scrollPinned ? 'true' : 'false');
-  block.setAttribute('data-dev-carousel-dots-placement', live.dotsPlacement);
-  block.setAttribute('data-dev-carousel-constrained', JSON.stringify(constrained));
-  block.setAttribute('data-dev-carousel-default-aspect', defaultAspectRatio);
-  block.setAttribute('data-dev-carousel-items', JSON.stringify(editorItems));
-  block.setAttribute('data-dev-carousel-visible', JSON.stringify(visibleIds));
-  block.setAttribute('data-dev-carousel-settings', JSON.stringify(settingsJson));
+  if (isGridType) {
+    block.setAttribute('data-match-height', matchHeight ? 'true' : 'false');
+    block.setAttribute('data-dev-grid-target', 'grid');
+    block.setAttribute('data-dev-grid-path', JSON.stringify(sectionPath));
+    block.setAttribute('data-dev-grid-columns', JSON.stringify(columns));
+    block.setAttribute('data-dev-grid-gap', JSON.stringify(gap));
+    block.setAttribute('data-dev-grid-constrained', JSON.stringify(constrained));
+    block.setAttribute('data-dev-grid-default-aspect', defaultAspectRatio);
+    block.setAttribute('data-dev-grid-match-height', matchHeight ? 'true' : 'false');
+    block.setAttribute('data-dev-grid-layouts', JSON.stringify(layouts));
+    block.setAttribute('data-dev-grid-items', JSON.stringify(editorItems));
+  } else {
+    block.setAttribute('data-project-image-carousel', '');
+    block.setAttribute('data-carousel-settings', JSON.stringify(settingsJson));
+    block.setAttribute('data-orientation', resolved.orientation);
+    block.setAttribute('data-height-mode', live.heightMode);
+    block.setAttribute('data-scroll-pinned', live.scrollPinned ? 'true' : 'false');
+    block.setAttribute('data-dots-placement', live.dotsPlacement);
+    block.setAttribute('data-dev-carousel-target', 'carousel');
+    block.setAttribute('data-dev-carousel-path', JSON.stringify(sectionPath));
+    block.setAttribute('data-dev-carousel-orientation', resolved.orientation);
+    block.setAttribute('data-dev-carousel-height-mode', live.heightMode);
+    block.setAttribute('data-dev-carousel-max-vh', String(live.maxHeightVh ?? ''));
+    block.setAttribute('data-dev-carousel-scroll-pinned', live.scrollPinned ? 'true' : 'false');
+    block.setAttribute('data-dev-carousel-dots-placement', live.dotsPlacement);
+    block.setAttribute('data-dev-carousel-constrained', JSON.stringify(constrained));
+    block.setAttribute('data-dev-carousel-default-aspect', defaultAspectRatio);
+    block.setAttribute('data-dev-carousel-items', JSON.stringify(editorItems));
+    block.setAttribute('data-dev-carousel-visible', JSON.stringify(visibleIds));
+    block.setAttribute('data-dev-carousel-settings', JSON.stringify(settingsJson));
+  }
   if (!nested) {
     if (typeof section.sectionId === 'string' && section.sectionId) {
       block.id = section.sectionId;
       block.classList.add('section-block');
     }
     applyDataAttrs(block, spacingDevAttrs(documentKey, sectionPath, spacing, { contentId: String(section.id ?? '') }));
-    block.setAttribute('data-dev-section-deletable', 'imageCarousel');
+    block.setAttribute('data-dev-section-deletable', isGridType ? 'imageGrid' : 'imageCarousel');
   }
 
   const editTrigger = document.createElement('button');
   editTrigger.type = 'button';
   editTrigger.className = 'dev-grid-edit-trigger';
-  editTrigger.setAttribute('data-dev-edit-trigger', 'carousel');
+  editTrigger.setAttribute('data-dev-edit-trigger', isGridType ? 'grid' : 'carousel');
   editTrigger.setAttribute('data-dev-corner', 'top-left');
   editTrigger.setAttribute('data-dev-mode-only', '');
   editTrigger.hidden = true;
-  editTrigger.textContent = 'Edit carousel';
+  editTrigger.textContent = isGridType ? 'Edit grid' : 'Edit carousel';
   block.append(editTrigger);
 
   const media = document.createElement('div');
@@ -472,20 +347,59 @@ function mountImageCarouselSection(
 
   const track = document.createElement('div');
   track.className = 'project-image-carousel__track';
-  track.setAttribute('data-carousel-track', '');
-  track.tabIndex = 0;
-  track.setAttribute('role', 'group');
-  track.setAttribute('aria-roledescription', 'carousel');
-  track.setAttribute('aria-label', `Image carousel, ${visibleCount} images`);
+  if (!isGrid) {
+    track.setAttribute('data-carousel-track', '');
+    track.tabIndex = 0;
+    track.setAttribute('role', 'group');
+    track.setAttribute('aria-roledescription', 'carousel');
+    track.setAttribute('aria-label', `Image carousel, ${visibleCount} images`);
+  }
 
-  const itemById = new Map(items.map((item, itemIndex) => [itemIds[itemIndex], { item, itemIndex }]));
+  const hiddenAttrs = (element: HTMLElement, id: string) => {
+    element.setAttribute('data-grid-hidden-desktop', placement.desktop.hidden.includes(id) ? 'true' : 'false');
+    element.setAttribute('data-grid-hidden-tablet', placement.tablet.hidden.includes(id) ? 'true' : 'false');
+    element.setAttribute('data-grid-hidden-mobile', placement.mobile.hidden.includes(id) ? 'true' : 'false');
+  };
 
-  orderedIds.forEach((id) => {
-    const entry = itemById.get(id);
-    if (!entry) return;
-    const { item, itemIndex } = entry;
-    const parked = !visibleIds.includes(id);
+  const dotEntries: Array<{ id: string; displayIndex: number; order: number }> = [];
+
+  items.forEach((item, itemIndex) => {
+    const id = itemIds[itemIndex];
+    const itemPath = [...sectionPath, 'items', itemIndex];
+    const maxVh = resolveMaxVh(item);
+    const mobileIndex = mobileVisible.indexOf(id);
+    const bleed = constrained.mobile === 100 && (isGrid
+      ? columns.mobile === 1
+        || (matchHeight && columns.mobile > 1
+          && mobileVisible.length % columns.mobile === 1
+          && mobileIndex === mobileVisible.length - 1)
+      : nestedBleedEligible && !maxVh);
     const displayIndex = visibleIds.indexOf(id);
+    const layoutStyle = gridItemLayoutStyle(id, placement);
+
+    if (isGridType && item.type === 'imageCarousel' && Array.isArray(item.items)) {
+      const cell = document.createElement('div');
+      cell.className = 'project-image-grid__item';
+      cell.style.cssText = joinMediaStyles(layoutStyle, imageBackgroundStyle(item.background)) ?? '';
+      cell.setAttribute('data-grid-item-id', id);
+      cell.dataset.devItemPath = JSON.stringify(itemPath);
+      hiddenAttrs(cell, id);
+      cell.dataset.mobileInset = item.mobileInset === true ? 'true' : 'false';
+      cell.dataset.mobileBleedEligible = bleed ? 'true' : 'false';
+      cell.append(mountMultiImageSection({
+        ...item,
+        defaultAspectRatio: item.defaultAspectRatio ?? defaultAspectRatio,
+        constrained: { desktop: 100, tablet: 100, mobile: 100 },
+      }, documentKey, itemPath, true, bleed));
+      track.append(cell);
+      return;
+    }
+
+    dotEntries.push({
+      id,
+      displayIndex,
+      order: displayIndex >= 0 ? displayIndex : visibleCount + placement.desktop.hidden.indexOf(id),
+    });
     const { hasOwnVariants, variants, style: variantStyle } = resolveGridItemCrop(
       {
         src: String(item.src ?? ''),
@@ -495,14 +409,13 @@ function mountImageCarouselSection(
       },
       defaultAspectRatio,
     );
-    const maxVh = resolveMaxVh(item);
     const mobileInset = item.mobileInset === true;
     const placeholder = isPlaceholderSrc(String(item.src ?? ''));
     const video = isVideoSrc(String(item.src ?? ''));
     const editAttrs = imageDevEditAttrs(true, {
       ...item,
       documentKey,
-      path: [...sectionPath, 'items', itemIndex],
+      path: itemPath,
       cropId: id,
       variants,
       authoredVariants: item.variants as ImageVariants ?? {},
@@ -519,26 +432,27 @@ function mountImageCarouselSection(
 
     const figure = document.createElement('figure');
     figure.className = [
-      'project-image-carousel__slide',
+      !isGrid && 'project-image-carousel__slide',
       'project-image-grid__item',
       'project-responsive-image',
       placeholder && 'project-media--placeholder',
       'dev-block-edit-target',
     ].filter(Boolean).join(' ');
     if (item.audio !== undefined) figure.dataset.videoAudio = JSON.stringify(item.audio);
-    figure.style.cssText = joinMediaStyles(variantStyle, maxVhStyle(maxVh), imageBackgroundStyle(item.background)) ?? '';
+    figure.style.cssText = joinMediaStyles(variantStyle, layoutStyle, maxVhStyle(maxVh), imageBackgroundStyle(item.background)) ?? '';
     figure.setAttribute('data-carousel-slide', '');
-    if (!parked) figure.setAttribute('data-carousel-index', String(displayIndex));
-    if (parked) figure.setAttribute('data-carousel-parked', 'true');
+    if (!isGrid && displayIndex >= 0) figure.setAttribute('data-carousel-index', String(displayIndex));
     if (maxVh) figure.setAttribute('data-max-vh', String(maxVh));
     figure.setAttribute('data-grid-item-id', id);
-    figure.setAttribute('aria-roledescription', 'slide');
-    if (!parked) figure.setAttribute('aria-label', `${displayIndex + 1} of ${visibleCount}`);
-    if (parked) figure.setAttribute('aria-hidden', 'true');
+    hiddenAttrs(figure, id);
+    if (!isGrid) {
+      figure.setAttribute('aria-roledescription', 'slide');
+      if (displayIndex >= 0) figure.setAttribute('aria-label', `${displayIndex + 1} of ${visibleCount}`);
+    }
     applyDataAttrs(figure, editAttrs);
     figure.dataset.mobileInset = mobileInset ? 'true' : 'false';
     applyDataAttrs(figure, imageAppearanceAttrs(item, 'project', video));
-    figure.dataset.mobileBleedEligible = mobileBleedEligible && constrained.mobile === 100 && !maxVh ? 'true' : 'false';
+    figure.dataset.mobileBleedEligible = bleed ? 'true' : 'false';
 
     const surface = document.createElement('div');
     surface.className = 'project-image-carousel__surface';
@@ -556,7 +470,7 @@ function mountImageCarouselSection(
       img.classList.add('project-inline-video');
     } else {
       (img as HTMLImageElement).alt = String(item.alt ?? '');
-      (img as HTMLImageElement).loading = displayIndex === 0 ? 'eager' : 'lazy';
+      (img as HTMLImageElement).loading = !isGrid && displayIndex === 0 ? 'eager' : 'lazy';
       syncLightboxImage(img as HTMLImageElement, img.src);
     }
     frame.append(img);
@@ -564,7 +478,7 @@ function mountImageCarouselSection(
       appendPlaceholderLabel(frame, {
         alt: String(item.alt ?? ''),
         documentKey,
-        path: [...sectionPath, 'items', itemIndex],
+        path: itemPath,
       });
     }
     if (item.awardBadge === 'red-dot-2026' && !video && !placeholder) {
@@ -580,26 +494,12 @@ function mountImageCarouselSection(
       badge.append(badgeImage);
       frame.append(badge);
     }
-    surface.append(frame);
 
-    const captionAdd = document.createElement('button');
-    captionAdd.type = 'button';
-    captionAdd.className = 'dev-caption-add-trigger';
-    captionAdd.setAttribute('data-dev-edit-trigger', 'caption');
-    captionAdd.setAttribute('data-caption-action', 'add');
-    captionAdd.setAttribute('data-dev-mode-only', '');
-    captionAdd.hidden = true;
-    captionAdd.textContent = 'Add caption';
+    const belowSlot = document.createElement('div');
+    belowSlot.className = 'project-image-grid__below-slot';
 
-    const imageEdit = document.createElement('button');
-    imageEdit.type = 'button';
-    imageEdit.className = 'dev-block-edit-trigger';
-    imageEdit.setAttribute('data-dev-edit-trigger', 'image');
-    imageEdit.setAttribute('data-dev-mode-only', '');
-    imageEdit.hidden = true;
-    imageEdit.textContent = video ? 'Edit video' : 'Edit image';
-
-    surface.append(captionAdd, imageEdit);
+    surface.append(frame, belowSlot);
+    appendEditTriggers(surface);
     figure.append(surface);
     track.append(figure);
   });
@@ -616,15 +516,14 @@ function mountImageCarouselSection(
   dotWindow.className = 'project-image-carousel__dot-window';
   dotWindow.setAttribute('data-carousel-dot-window', '');
   dotWindow.style.setProperty('--project-carousel-dot-count', String(dotGeometry.span));
+  dotWindow.style.setProperty('--project-carousel-dot-offset', String(dotGeometry.first));
 
   const dotStrip = document.createElement('div');
   dotStrip.className = 'project-image-carousel__dot-strip';
   dotStrip.setAttribute('data-carousel-dot-strip', '');
-  dotStrip.style.setProperty('--project-carousel-dot-offset', String(dotGeometry.first));
 
-  orderedIds.forEach((id) => {
-    const parked = !visibleIds.includes(id);
-    const displayIndex = visibleIds.indexOf(id);
+  dotEntries.forEach(({ id, displayIndex, order }) => {
+    const parked = displayIndex < 0;
     const { activeness, scale } = parked
       ? { activeness: 0, scale: 0 }
       : carouselDotAppearance(displayIndex, 0, dotGeometry.centre);
@@ -635,6 +534,7 @@ function mountImageCarouselSection(
     if (!parked) dot.setAttribute('data-carousel-index', String(displayIndex));
     dot.setAttribute('data-carousel-item-id', id);
     if (parked) dot.setAttribute('data-carousel-parked', 'true');
+    dot.style.order = String(order);
     dot.style.setProperty('--project-carousel-dot-activeness', String(activeness));
     dot.style.setProperty('--project-carousel-dot-scale', String(scale));
     dot.setAttribute('aria-current', !parked && displayIndex === 0 ? 'true' : 'false');
@@ -669,8 +569,8 @@ export function mountInsertedSection(
   index: number,
 ): HTMLElement {
   const type = String(section.type ?? '');
-  if (type === 'imageGrid') return mountImageGridSection(section, documentKey, index);
-  if (type === 'imageCarousel') return mountImageCarouselSection(section, documentKey, index);
+  if (type === 'imageGrid') return mountMultiImageSection(section, documentKey, ['sections', index]);
+  if (type === 'imageCarousel') return mountMultiImageSection(section, documentKey, ['sections', index]);
   return mountImageSection(section, documentKey, index);
 }
 

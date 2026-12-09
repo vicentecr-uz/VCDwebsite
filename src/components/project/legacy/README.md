@@ -7,7 +7,7 @@ Webflow-migration components kept only while old case-study routes are rebuilt
 and are listed on `/styles`.
 
 `LegacyProjectSections.astro` is the section renderer for legacy JSON content.
-It may import signed-off components (`ProjectImage`, `ProjectImageGrid`, etc.)
+It may import signed-off components (`ProjectImage`, `ProjectMultiImage`, etc.)
 where those section types overlap with Tapico.
 
 `ProjectGrid` (site listings at `src/components/ProjectGrid.astro`) is separate from

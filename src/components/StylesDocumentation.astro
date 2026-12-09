@@ -1,7 +1,7 @@
 ---
 import DocumentationLayout from '../layouts/DocumentationLayout.astro';
 import ProjectImage from './project/ProjectImage.astro';
-import ProjectImageGrid from './project/ProjectImageGrid.astro';
+import ProjectMultiImage from './project/ProjectMultiImage.astro';
 import ProjectAward from './project/ProjectAward.astro';
 import ProjectDetails from './project/ProjectDetails.astro';
 import ProjectDivider from './project/ProjectDivider.astro';
@@ -254,7 +254,8 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                         <ProjectSectionTitle title="Research" />
                       )}
                       {component.preview === 'image-grid' && (
-                        <ProjectImageGrid
+                        <ProjectMultiImage
+                          type="imageGrid"
                           columns={2}
                           defaultAspectRatio="4:3"
                           items={[

@@ -12,6 +12,7 @@ import {
 } from '../lib/responsiveImage';
 import { createHistory, pageHistory, registerHistoryScope } from '../lib/devHistory';
 import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+import { applyMultiImagePlacement, multiImageItems, resolveMultiImagePlacement } from '../lib/multiImage';
 
 type ImageViewport = 'desktop' | 'tablet' | 'mobile';
 
@@ -158,24 +159,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       itemIds: string[],
       layouts: GridLayouts,
       viewport: ImageViewport,
-    ): { visible: string[]; overridden: boolean } => {
-      let inherited = [...itemIds];
-      let overridden = false;
-      for (const candidate of VIEWPORTS) {
-        if (layouts[candidate]?.visible) {
-          const known = new Set(itemIds);
-          const seen = new Set<string>();
-          inherited = layouts[candidate]!.visible.filter((id) => {
-            if (!known.has(id) || seen.has(id)) return false;
-            seen.add(id);
-            return true;
-          });
-          if (candidate === viewport) overridden = true;
-        }
-        if (candidate === viewport) break;
-      }
-      return { visible: inherited, overridden };
-    };
+    ) => resolveMultiImagePlacement(itemIds, { layouts })[viewport];
 
     let editTarget = initialTarget;
     let catalog: GridItem[] = readItems(editTarget);
@@ -279,7 +263,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
     const applyMobileBleedEligibility = () => {
       const visible = resolveVisible(itemIds, draftLayouts, 'mobile').visible;
       const columns = Math.max(1, draftColumns.mobile);
-      editTarget.querySelectorAll<HTMLElement>(':scope > .project-image-grid__item').forEach((item) => {
+      multiImageItems(editTarget).forEach((item) => {
         const id = item.dataset.gridItemId || '';
         const index = visible.indexOf(id);
         const singletonRow = draftMatchHeight
@@ -333,8 +317,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
     const applyAspectLive = () => {
       if (!liveApply) return;
       editTarget.dataset.devGridDefaultAspect = draftAspect;
-      editTarget
-        .querySelectorAll<HTMLElement>(':scope > .project-image-grid__item')
+      multiImageItems(editTarget)
         .forEach((item) => {
           if (item.querySelector(':scope > [data-project-image-carousel]')) return;
           item.dataset.devGridDefaultAspect = draftAspect;
@@ -368,27 +351,8 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       if (!liveApply) return;
       editTarget.dataset.devGridLayouts = JSON.stringify(draftLayouts);
       applyMobileBleedEligibility();
-      const resolvedByViewport = Object.fromEntries(
-        VIEWPORTS.map((viewport) => [viewport, resolveVisible(itemIds, draftLayouts, viewport)]),
-      ) as Record<ImageViewport, { visible: string[]; overridden: boolean }>;
-
-      editTarget.querySelectorAll<HTMLElement>(':scope > [data-grid-item-id]').forEach((figure) => {
-        const id = figure.dataset.gridItemId;
-        if (!id) return;
-        VIEWPORTS.forEach((viewport) => {
-          const visible = resolvedByViewport[viewport].visible;
-          const visibleIndex = visible.indexOf(id);
-          const hidden = visibleIndex < 0;
-          const hiddenIds = itemIds.filter((itemId) => !visible.includes(itemId));
-          const order = visibleIndex >= 0
-            ? visibleIndex + 1
-            : visible.length + hiddenIds.indexOf(id) + 1;
-          figure.style.setProperty(`--project-image-grid-order-${viewport}`, String(order));
-          if (viewport === 'desktop') figure.dataset.gridHiddenDesktop = hidden ? 'true' : 'false';
-          if (viewport === 'tablet') figure.dataset.gridHiddenTablet = hidden ? 'true' : 'false';
-          if (viewport === 'mobile') figure.dataset.gridHiddenMobile = hidden ? 'true' : 'false';
-        });
-      });
+      const placement = resolveMultiImagePlacement(itemIds, { layouts: draftLayouts });
+      multiImageItems(editTarget).forEach((item) => applyMultiImagePlacement(item, placement));
     };
 
     const snapshotDraft = () => ({
@@ -486,7 +450,7 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       const beforeDraftLayouts = cloneLayouts(draftLayouts);
       const revertLayouts = gridBaseline ? cloneLayouts(gridBaseline.layouts) : beforeDraftLayouts;
       const removedNodes = [...target.querySelectorAll<HTMLElement>(
-        `[data-grid-item-id="${CSS.escape(id)}"]`,
+        `[data-grid-item-id="${CSS.escape(id)}"], [data-carousel-item-id="${CSS.escape(id)}"]`,
       )].map((node) => ({
         node,
         parent: node.parentElement,

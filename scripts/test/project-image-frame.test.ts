@@ -35,11 +35,14 @@ test('source dimensions replace prior metadata and clear when unavailable', () =
   const window = new Window();
   const target = window.document.createElement('figure');
 
+  const surface = window.document.createElement('div');
+  surface.className = 'project-image-carousel__surface';
   const frame = window.document.createElement('div');
   frame.className = 'project-image-grid__frame';
   frame.dataset.originalRatioLocked = 'true';
   target.dataset.originalRatioLocked = 'true';
-  target.append(frame);
+  surface.append(frame);
+  target.append(surface);
   syncImageSourceDims(target, { srcWidth: 1600, srcHeight: 900 });
   assert.equal(frame.dataset.originalRatioLocked, undefined);
   assert.equal(target.dataset.originalRatioLocked, undefined);

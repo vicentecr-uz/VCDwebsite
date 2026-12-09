@@ -3,8 +3,7 @@ import ProjectGrid from '../ProjectGrid.astro';
 import ProjectBodyText from './ProjectBodyText.astro';
 import ProjectSidenotes from './ProjectSidenotes.astro';
 import ProjectImage from './ProjectImage.astro';
-import ProjectImageCarousel from './ProjectImageCarousel.astro';
-import ProjectImageGrid from './ProjectImageGrid.astro';
+import ProjectMultiImage from './ProjectMultiImage.astro';
 import ProjectPressQuoteTicker from './ProjectPressQuoteTicker.astro';
 import ProjectRedditCommentCarousel from './ProjectRedditCommentCarousel.astro';
 import ProjectSectionTitle from './ProjectSectionTitle.astro';
@@ -105,7 +104,8 @@ const sectionSpacing = (
 
   if (type === 'imageGrid') {
     return (
-      <ProjectImageGrid
+      <ProjectMultiImage
+        type="imageGrid"
         columns={section.columns as number | undefined}
         gap={section.gap as never}
         items={section.items as never}
@@ -125,7 +125,8 @@ const sectionSpacing = (
 
   if (type === 'imageCarousel') {
     return (
-      <ProjectImageCarousel
+      <ProjectMultiImage
+        type="imageCarousel"
         items={section.items as never}
         orientation={section.orientation as never}
         heightMode={section.heightMode as never}

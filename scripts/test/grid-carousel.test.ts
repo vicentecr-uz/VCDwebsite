@@ -164,7 +164,7 @@ function nested() {
   root.dataset.devSpacingDocument = 'fixture';
   root.dataset.devSpacingPath = JSON.stringify(['sections', 0, 'spacing']);
   document.body.append(root);
-  return { grid, root, slide: root.querySelector<HTMLElement>('[data-carousel-slide]')! };
+  return { grid, root, slide: root.querySelector<HTMLElement>('[data-dev-carousel-target] [data-carousel-slide]')! };
 }
 
 test('only the nested carousel under the grid chip gets a vertical offset', () => {
@@ -198,7 +198,7 @@ test('mounted nested media has one section root and captures slide and container
   expect(withDevEditTarget({ ...change, path: [...change.path, 'alt'] }).target).toEqual({ sectionId: 'grid', itemIds: ['cell', 'slide'] });
   expect(withDevEditTarget({ ...change, path: change.path.slice(0, 4) }, slide).target).toEqual({ sectionId: 'grid', itemId: 'cell' });
   expect(withDevEditTarget({ ...change, path: change.path.slice(0, 4) }).target).toEqual({ sectionId: 'grid', itemId: 'cell' });
-  const other = root.querySelectorAll<HTMLElement>('[data-carousel-slide]')[1];
+  const other = root.querySelectorAll<HTMLElement>('[data-dev-carousel-target] [data-carousel-slide]')[1];
   expect(devEditPendingId('crop', slide)).not.toBe(devEditPendingId('crop', other));
 });
 
