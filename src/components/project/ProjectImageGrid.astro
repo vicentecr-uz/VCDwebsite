@@ -3,10 +3,13 @@ import { projectImage, projectImageTier, projectVideoPoster } from '../../lib/im
 import {
   imageGridColumnsStyle,
   imageGridConstrainedStyle,
+  imageGridGapStyle,
   resolveImageGridColumns,
+  resolveImageGridGap,
   resolveImageGridConstrained,
   type ImageGridColumns,
   type ImageGridConstrained,
+  type ImageGridGaps,
   type ImageGridLayouts,
   type ImageVariants,
 } from '../../lib/responsiveImage';
@@ -88,6 +91,7 @@ interface Item {
 interface Props {
   items: Item[];
   columns?: ImageGridColumns;
+  gap?: ImageGridGaps;
   /** Default aspect for cells without their own variants. */
   defaultAspectRatio?: string;
   /** Per-breakpoint width constraint (30–90%, or 100 / omitted for full width). */
@@ -111,6 +115,7 @@ interface Props {
 const {
   items,
   columns: columnsProp = 2,
+  gap: gapProp,
   defaultAspectRatio = '1:1',
   constrained: constrainedProp,
   layouts: layoutsProp,
@@ -124,6 +129,7 @@ const {
 } = Astro.props;
 
 const columns = resolveImageGridColumns(columnsProp);
+const gap = resolveImageGridGap(gapProp);
 const constrained = resolveImageGridConstrained(constrainedProp);
 const itemIds = items.map((item, index) => item.id ?? `item-${index}`);
 
@@ -163,12 +169,13 @@ const editorItems = items.map((item, index) => ({
     sectionId && 'section-block',
     showGridEditor && 'dev-grid-edit-target',
   ]}
-  style={`${imageGridColumnsStyle(columns)};${imageGridConstrainedStyle(constrained)};`}
+  style={`${[imageGridColumnsStyle(columns), imageGridGapStyle(gap), imageGridConstrainedStyle(constrained)].filter(Boolean).join(';')};`}
   data-match-height={matchHeight ? 'true' : 'false'}
   data-dev-grid-target={showGridEditor ? 'grid' : undefined}
   data-dev-document={showGridEditor ? documentKey : undefined}
   data-dev-grid-path={showGridEditor ? JSON.stringify(basePath) : undefined}
   data-dev-grid-columns={showGridEditor ? JSON.stringify(columns) : undefined}
+  data-dev-grid-gap={showGridEditor ? JSON.stringify(gap) : undefined}
   data-dev-grid-constrained={showGridEditor ? JSON.stringify(constrained) : undefined}
   data-dev-grid-default-aspect={showGridEditor ? defaultAspectRatio : undefined}
   data-dev-grid-match-height={showGridEditor ? (matchHeight ? 'true' : 'false') : undefined}

@@ -3,10 +3,12 @@ import { syncLightboxImage } from '../lib/imageLightbox';
 import {
   imageGridColumnsStyle,
   imageGridConstrainedStyle,
+  imageGridGapStyle,
   imageHasWidthConstraint,
   responsiveImageStyle,
   resolveImageGridColumns,
   resolveImageGridConstrained,
+  resolveImageGridGap,
   type ImageVariants,
 } from '../lib/responsiveImage';
 import {
@@ -205,6 +207,7 @@ export function mountImageGridSection(
   const sectionPath = ['sections', index];
   const items = Array.isArray(section.items) ? section.items as MountedSection[] : [];
   const columns = resolveImageGridColumns(section.columns as never);
+  const gap = resolveImageGridGap(section.gap);
   const constrained = resolveImageGridConstrained(section.constrained as never);
   const defaultAspectRatio = String(section.defaultAspectRatio ?? '4:3');
   const matchHeight = section.matchHeight === true;
@@ -228,12 +231,13 @@ export function mountImageGridSection(
     projectStackClass(spacing),
     'dev-grid-edit-target',
   ].filter(Boolean).join(' ');
-  grid.style.cssText = `${imageGridColumnsStyle(columns)};${imageGridConstrainedStyle(constrained)};`;
+  grid.style.cssText = `${[imageGridColumnsStyle(columns), imageGridGapStyle(gap), imageGridConstrainedStyle(constrained)].filter(Boolean).join(';')};`;
   grid.setAttribute('data-match-height', matchHeight ? 'true' : 'false');
   grid.setAttribute('data-dev-grid-target', 'grid');
   grid.setAttribute('data-dev-document', documentKey);
   grid.setAttribute('data-dev-grid-path', JSON.stringify(sectionPath));
   grid.setAttribute('data-dev-grid-columns', JSON.stringify(columns));
+  grid.setAttribute('data-dev-grid-gap', JSON.stringify(gap));
   grid.setAttribute('data-dev-grid-constrained', JSON.stringify(constrained));
   grid.setAttribute('data-dev-grid-default-aspect', defaultAspectRatio);
   grid.setAttribute('data-dev-grid-match-height', matchHeight ? 'true' : 'false');

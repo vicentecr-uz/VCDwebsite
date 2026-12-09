@@ -107,6 +107,7 @@ const sectionSpacing = (
     return (
       <ProjectImageGrid
         columns={section.columns as number | undefined}
+        gap={section.gap as never}
         items={section.items as never}
         defaultAspectRatio={String(section.defaultAspectRatio ?? '1:1')}
         constrained={section.constrained as never}

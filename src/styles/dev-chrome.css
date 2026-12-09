@@ -290,6 +290,11 @@
   padding: 0;
 }
 
+.dev-field__value:has(> .dev-segmented) {
+  padding: 0;
+  background: transparent;
+}
+
 .dev-text-field {
   display: flex;
   width: 100%;
@@ -325,7 +330,7 @@
   }
 }
 
-.dev-field:hover:not(.dev-field--quiet):not(:has(:is(input, select, textarea, button):disabled, [aria-disabled='true'])) .dev-field__value {
+.dev-field:hover:not(.dev-field--quiet):not(:has(:is(input, select, textarea, button):disabled, [aria-disabled='true'])) .dev-field__value:not(:has(> .dev-segmented)) {
   background: var(--comp-button-soft-container-hover);
 }
 
@@ -369,7 +374,7 @@
   cursor: not-allowed;
 }
 
-.dev-field__value:has(:focus-visible):not(.is-error) {
+.dev-field__value:has(:focus-visible):not(.is-error):not(:has(> .dev-segmented)) {
   background: var(--comp-button-soft-container-hover);
 }
 

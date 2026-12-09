@@ -2,6 +2,8 @@
 import DevPanel from '../DevPanel.astro';
 import ViewportSelector from '../ui/ViewportSelector.astro';
 import SelectField from '../ui/EditorSelectField.astro';
+import Field from '../ui/Field.astro';
+import SegmentedControl from '../ui/SegmentedControl.astro';
 import ToggleRow from '../ui/ToggleRow.astro';
 import PanelActions from '../ui/PanelActions.astro';
 import Button from '../ui/Button.astro';
@@ -17,18 +19,27 @@ import Button from '../ui/Button.astro';
 
     <p class="project-grid-tuner__inherit" data-grid-inherit hidden></p>
 
-    <SelectField
-      label="Columns"
-      data-grid-columns
-      options={[
-        { value: '1', label: '1' },
-        { value: '2', label: '2' },
-        { value: '3', label: '3' },
-        { value: '4', label: '4' },
-        { value: '5', label: '5' },
-        { value: '6', label: '6' },
-      ]}
-    />
+    <div class="project-grid-tuner__pair">
+      <SelectField
+        label="Columns"
+        data-grid-columns
+        options={[
+          { value: '1', label: '1' },
+          { value: '2', label: '2' },
+          { value: '3', label: '3' },
+          { value: '4', label: '4' },
+          { value: '5', label: '5' },
+          { value: '6', label: '6' },
+        ]}
+      />
+
+      <Field label="Gap">
+        <SegmentedControl label="Gap">
+          <Button emphasis="ghost" width="fill" label="Half" data-grid-gap="half" />
+          <Button emphasis="ghost" width="fill" label="Full" data-grid-gap="full" />
+        </SegmentedControl>
+      </Field>
+    </div>
 
     <SelectField
       label="Width"
@@ -128,6 +139,17 @@ import Button from '../ui/Button.astro';
     gap: 0.7em;
     min-width: 18em;
     max-width: 24em;
+  }
+
+  .project-grid-tuner__pair {
+    display: flex;
+    gap: 0.7em;
+    align-items: start;
+  }
+
+  .project-grid-tuner__pair > .dev-field {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .project-grid-tuner__inherit,

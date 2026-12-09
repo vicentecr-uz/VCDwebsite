@@ -598,10 +598,12 @@ export const mountDevImageDrop = () => onPageLoad(() => {
     if (!target) throw new Error('Could not find that grid.');
     await flushPendingEdits(target.documentKey);
     let columns;
+    let gap;
     let constrained;
     let layouts;
     try {
       columns = JSON.parse(target.target.dataset.devGridColumns || '{}');
+      gap = JSON.parse(target.target.dataset.devGridGap || '{}');
       constrained = JSON.parse(target.target.dataset.devGridConstrained || '{}');
       layouts = JSON.parse(target.target.dataset.devGridLayouts || '{}');
     } catch {
@@ -618,6 +620,7 @@ export const mountDevImageDrop = () => onPageLoad(() => {
         document: target.documentKey,
         path: target.path,
         columns,
+        gap,
         constrained,
         defaultAspectRatio: target.target.dataset.devGridDefaultAspect || '4:3',
         matchHeight: target.target.dataset.devGridMatchHeight === 'true',

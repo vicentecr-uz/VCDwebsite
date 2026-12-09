@@ -89,6 +89,52 @@ export function imageGridColumnsStyle(columns: Record<ImageViewport, number>): s
     .join(';');
 }
 
+export type ImageGridGap = 'half' | 'full';
+export type ImageGridGaps = Partial<Record<ImageViewport, ImageGridGap>>;
+
+export const IMAGE_GRID_GAP_DEFAULTS: Record<ImageViewport, ImageGridGap> = {
+  desktop: 'full',
+  tablet: 'full',
+  mobile: 'half',
+};
+
+const IMAGE_GRID_GAP_CSS: Record<ImageGridGap, string> = {
+  half: 'calc(var(--space-unit) * 0.5)',
+  full: 'var(--space-unit)',
+};
+
+const isImageGridGap = (value: unknown): value is ImageGridGap => value === 'half' || value === 'full';
+
+export function resolveImageGridGap(gap: unknown): Record<ImageViewport, ImageGridGap> {
+  const stored = gap && typeof gap === 'object' ? gap as Record<string, unknown> : {};
+  return Object.fromEntries(VIEWPORTS.map((viewport) => [
+    viewport,
+    isImageGridGap(stored[viewport]) ? stored[viewport] : IMAGE_GRID_GAP_DEFAULTS[viewport],
+  ])) as Record<ImageViewport, ImageGridGap>;
+}
+
+export function normalizeImageGridGap(gap: unknown): ImageGridGaps | null {
+  if (gap === undefined || gap === null) return {};
+  if (typeof gap !== 'object' || Array.isArray(gap)) return null;
+  const stored: ImageGridGaps = {};
+  for (const [viewport, value] of Object.entries(gap)) {
+    if (!VIEWPORTS.includes(viewport as ImageViewport) || !isImageGridGap(value)) return null;
+    if (value !== IMAGE_GRID_GAP_DEFAULTS[viewport as ImageViewport]) stored[viewport as ImageViewport] = value;
+  }
+  return stored;
+}
+
+export function imageGridGapCss(gap: ImageGridGap): string {
+  return IMAGE_GRID_GAP_CSS[gap];
+}
+
+export function imageGridGapStyle(gap: Record<ImageViewport, ImageGridGap>): string {
+  return VIEWPORTS
+    .filter((viewport) => gap[viewport] !== IMAGE_GRID_GAP_DEFAULTS[viewport])
+    .map((viewport) => `--project-image-grid-gap-${viewport}:${IMAGE_GRID_GAP_CSS[gap[viewport]]}`)
+    .join(';');
+}
+
 export function resolveImageGridConstrained(
   constrained: ImageGridConstrained | undefined,
 ): Record<ImageViewport, ImageGridConstrainPercent> {
