@@ -6,7 +6,6 @@ export const authoringComponents = new Set([
   'DevAwardBadgeSize.astro',
   'DevAwardBlockSize.astro',
   'DevFrameReveal.astro',
-  'DevSkeletonTuning.astro',
   'DevVideoEditor.astro',
   'DevVideoPoster.astro',
   'DevViewportPreview.astro',

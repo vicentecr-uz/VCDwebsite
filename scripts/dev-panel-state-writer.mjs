@@ -6,7 +6,6 @@ export const DEV_PANELS = {
   'rail-reveal': { file: 'src/lib/railReveal.json', bounds: { stagger: [0, 120], duration: [100, 1200] } },
   'home-entrance': { file: 'src/lib/homeEntrance.json', bounds: { duration: [50, 150], bioGap: [0, 1500] } },
   '404-physics': { file: 'src/lib/pileTuning.json', bounds: { bounce: [0, 0.9], gravity: [100, 1200], drag: [0, 4] }, booleans: ['live'] },
-  skeleton: { file: 'src/lib/skeletonTuning.json', bounds: { angle: [0, 360], frequency: [1, 6], cycle: [400, 8000], gap: [0, 300], band: [10, 200], sweepOpacity: [0, 100], groundOpacity: [0, 100] } },
 };
 
 const panelFor = (key) => {

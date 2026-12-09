@@ -31,7 +31,6 @@ import DevViewportPreview from '../components/DevViewportPreview.astro';
 import DevAssetManager from '../components/DevAssetManager.astro';
 import DevImageDescriptions from '../components/DevImageDescriptions.astro';
 import DevAwardBadgeSize from '../components/DevAwardBadgeSize.astro';
-import DevVariantPicker from '../components/DevVariantPicker.astro';
 import DevAwardBlockSize from '../components/DevAwardBlockSize.astro';
 import DevRedditBoardHeight from '../components/DevRedditBoardHeight.astro';
 import ArchivedDevPanels from '../components/archive/ArchivedDevPanels.astro';
@@ -60,7 +59,6 @@ interface Props {
   ogImageDetails?: { alt: string; width: number; height: number };
   canonicalUrl?: string;
   noindex?: boolean;
-  skeletonPicker?: boolean;
 }
 
 const {
@@ -75,7 +73,6 @@ const {
   favicon,
   canonicalUrl,
   noindex = false,
-  skeletonPicker = true,
 } = Astro.props;
 
 const canonical = canonicalUrl ? new URL(canonicalUrl) : new URL(Astro.url.pathname, Astro.site);
@@ -487,16 +484,6 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
     {showDevTools && <DevProjectGridEditor />}
     {showDevTools && <DevGalleryReorder />}
     {showDevTools && <DevAwardBadgeSize />}
-    {showDevTools && skeletonPicker && (
-      <DevVariantPicker
-        label="Skeleton"
-        target="html"
-        attribute="frame-skeleton"
-        param="skeleton"
-        position="top"
-        variants={[{ id: 'sweep', label: 'Sweep' }, { id: 'ground', label: 'Ground' }]}
-      />
-    )}
     {showDevTools && <DevAwardBlockSize />}
     {showDevTools && <DevRedditBoardHeight />}
     {showDevTools && <DevSectionReorderEditor />}

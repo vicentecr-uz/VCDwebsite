@@ -4,12 +4,6 @@ import sunIcon from 'lucide-static/icons/sun.svg?raw';
 import moonIcon from 'lucide-static/icons/moon.svg?raw';
 import { sizeIcon } from '../../lib/icons';
 
-interface Props {
-  pinned?: boolean;
-}
-
-const { pinned = false } = Astro.props;
-
 const modes = [
   { mode: 'system', label: 'System theme', icon: monitorIcon, size: 15 },
   { mode: 'light', label: 'Light theme', icon: sunIcon, size: 17 },
@@ -20,7 +14,7 @@ const glyph = (icon: string, size: number) =>
 ---
 
 <noscript><style>[data-theme-switcher] { display: none; }</style></noscript>
-<div class="theme-switcher" role="group" aria-label="Theme" data-theme-switcher data-expanded={pinned ? '' : undefined} data-theme-pinned={pinned ? '' : undefined}>
+<div class="theme-switcher" role="group" aria-label="Theme" data-theme-switcher>
   <button type="button" class="theme-switcher__trigger" aria-expanded="false" data-theme-trigger>
     {modes.map(({ mode, icon, size }) => <span data-glyph={mode} set:html={glyph(icon, size)} />)}
   </button>
@@ -181,7 +175,7 @@ const glyph = (icon: string, size: number) =>
     };
 
     const setExpanded = (next: boolean) => {
-      root.toggleAttribute('data-expanded', next || root.hasAttribute('data-theme-pinned'));
+      root.toggleAttribute('data-expanded', next);
       sync();
     };
 
