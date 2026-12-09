@@ -22,7 +22,7 @@ function setup(surface: 'panel' | 'page', initial = 'before') {
       <textarea data-caption-text></textarea>
       <button data-caption-style="blur"></button><button data-caption-style="below"></button>
       <select data-caption-position><option value="bottom-left">bottom-left</option><option value="top-right">top-right</option></select>
-      <select data-caption-backing><option value="blur">Edge blur</option><option value="tint">Artwork tint</option><option value="plain">None</option></select><select data-caption-ink><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select><select data-caption-reveal><option value="always">always</option></select>
+      <select data-caption-backing><option value="blur">Edge blur</option><option value="scrim">Scrim</option><option value="tint">Artwork tint</option><option value="plain">None</option></select><select data-caption-ink><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select><select data-caption-reveal><option value="always">always</option></select>
       <button data-caption-cancel></button><button data-caption-clear></button><button data-caption-revert></button><button data-caption-save></button>
       <p data-caption-status></p>
     </div></div>

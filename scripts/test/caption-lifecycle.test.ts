@@ -23,7 +23,7 @@ test('caption selection, live text and Save survive repeated page replacements',
       <div data-dev-panel-key="caption" hidden><div data-project-image-caption-tuner>
         <button data-caption-viewport="desktop"></button><button data-caption-viewport="tablet"></button><button data-caption-viewport="mobile"></button>
         <button data-caption-style="blur"></button><button data-caption-style="below"></button>
-        <select data-caption-position></select><select data-caption-backing><option value="blur">Edge blur</option><option value="tint">Artwork tint</option><option value="plain">None</option></select><select data-caption-ink><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select><select data-caption-reveal><option value="hover">On hover</option><option value="always">Always visible</option></select>
+        <select data-caption-position></select><select data-caption-backing><option value="blur">Edge blur</option><option value="scrim">Scrim</option><option value="tint">Artwork tint</option><option value="plain">None</option></select><select data-caption-ink><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select><select data-caption-reveal><option value="hover">On hover</option><option value="always">Always visible</option></select>
         <textarea data-caption-text></textarea><p data-caption-status></p>
         <button data-caption-save></button><button data-caption-cancel></button><button data-caption-revert></button><button data-caption-clear></button>
       </div></div></main>`;

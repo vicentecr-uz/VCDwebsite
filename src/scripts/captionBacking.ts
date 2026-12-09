@@ -15,6 +15,7 @@ const STILL_MARGIN = 64;
 const STILL_COARSE_SIGMA = 2;
 const STILL_IDLE_MS = 100;
 const MIRROR_REACH = 96;
+const COMPACT_FRAME_REM = 15;
 const MIRROR_SOURCE = 'img.project-image-grid__image, img.project-media__img, img.project-image__img, video[poster]';
 
 const isOverlay = (caption: HTMLElement) =>
@@ -22,8 +23,10 @@ const isOverlay = (caption: HTMLElement) =>
 
 const hasEdge = (caption: HTMLElement) => {
   const style = caption.dataset.captionStyle ?? (caption.classList.contains('project-caption--black') ? 'plain' : 'blur');
-  return style === 'blur' || style === 'tint';
+  return style === 'blur' || style === 'scrim' || style === 'tint';
 };
+
+const frameOf = (caption: HTMLElement) => (caption.offsetParent instanceof HTMLElement ? caption.offsetParent : caption.parentElement);
 
 export const captionAlwaysShown = (dataset: DOMStringMap, matches = (query: string) => window.matchMedia(query).matches) =>
   (matches('(min-width: 992px)') ? dataset.captionRevealDesktop : matches('(min-width: 768px)') ? dataset.captionRevealTablet : dataset.captionRevealMobile) === 'always';
@@ -400,13 +403,13 @@ type Plan = {
 };
 
 const planCaption = (caption: HTMLElement): Plan | null => {
-  const frame = caption.offsetParent instanceof HTMLElement ? caption.offsetParent : caption.parentElement;
+  const frame = frameOf(caption);
   if (!isOverlay(caption) || !hasEdge(caption) || !frame) {
     caption.querySelector(':scope > .project-caption-edge')?.remove();
     if (frame) removeMirror(frame);
     return null;
   }
-  const source = caption.dataset.captionStyle === 'tint' ? null : frame.querySelector<HTMLImageElement | HTMLVideoElement>(MIRROR_SOURCE);
+  const source = caption.dataset.captionStyle === 'tint' || caption.dataset.captionStyle === 'scrim' ? null : frame.querySelector<HTMLImageElement | HTMLVideoElement>(MIRROR_SOURCE);
   return {
     caption,
     frame,
@@ -562,6 +565,9 @@ export function bindCaptionBacking() {
     const captions = [...document.querySelectorAll<HTMLElement>('.project-caption')];
     let jobs: StillJob[] = [];
     try {
+      const compactBelow = COMPACT_FRAME_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const compact = captions.map((caption) => isOverlay(caption) && (frameOf(caption)?.getBoundingClientRect().width ?? Infinity) < compactBelow);
+      captions.forEach((caption, index) => caption.toggleAttribute('data-caption-compact', compact[index]));
       jobs = layoutPlans(captions.map(planCaption).filter((plan): plan is Plan => plan !== null));
     } finally {
       captions.forEach(releaseReveal);

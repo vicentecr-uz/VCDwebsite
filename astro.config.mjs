@@ -1197,7 +1197,7 @@ const applyCaptionChange = (data, change) => {
     return { ok: true };
   }
 
-  const CAPTION_STYLES = new Set(['blur', 'tint', 'plain', 'below', 'white', 'black', 'default']);
+  const CAPTION_STYLES = new Set(['blur', 'scrim', 'tint', 'plain', 'below', 'white', 'black', 'default']);
   const CAPTION_INKS = new Set(['auto', 'light', 'dark']);
   const CAPTION_POSITIONS = new Set([
     'left',

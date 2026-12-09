@@ -375,7 +375,7 @@ const blockStyle = [
                     ]}
                     data-project-image-caption
                     data-caption-style={captionStyle}
-                    data-page-reveal-ready={captionStyle === 'blur' || captionStyle === 'tint' ? 'false' : undefined}
+                    data-page-reveal-ready={captionStyle === 'blur' || captionStyle === 'scrim' || captionStyle === 'tint' ? 'false' : undefined}
                     data-caption-ink={resolveImageCaptionInk(item.captionInk)}
                     data-caption-position={captionPosition}
                     data-caption-reveal-desktop={captionReveals.desktop}
