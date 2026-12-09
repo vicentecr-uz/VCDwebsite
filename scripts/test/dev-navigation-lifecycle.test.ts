@@ -291,7 +291,7 @@ test('a press on a row\'s editable text keeps its link from starting a drag, a p
       expect(link.hasAttribute('draggable')).toBe(false);
     }
   } finally {
-    window.__vcdProjectGridCleanup?.();
+    (window as unknown as { __vcdProjectGridCleanup?: () => void }).__vcdProjectGridCleanup?.();
     restoreGlobals();
     await window.happyDOM.close();
   }
