@@ -1,3 +1,18 @@
+---
+import DevVariantPicker from './DevVariantPicker.astro';
+---
+
+{import.meta.env.DEV && (
+  <DevVariantPicker
+    label="Edge"
+    target="html"
+    attribute="caption-edge"
+    param="edge"
+    position="top"
+    variants={[{ id: 'mirror', label: 'Mirror' }, { id: 'stretch', label: 'Stretch' }]}
+  />
+)}
+
 <script>
   import { onPageLoad } from '../lib/pageLifecycle';
   import { bindCaptionBacking } from '../scripts/captionBacking';
