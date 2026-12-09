@@ -19,16 +19,30 @@
     if (!host?.querySelector('.project-caption:not(.project-caption--below)')) return img;
     return host.matches('.project-image-carousel__slide') ? img.closest('.project-image-grid__frame') ?? img : host;
   };
+  const whenSmooth = (run) => {
+    let last = 0;
+    let calm = 0;
+    let frames = 0;
+    const step = (now) => {
+      calm = last && now - last < 34 ? calm + 1 : 0;
+      last = now;
+      if (calm >= 2 || ++frames > 60) run();
+      else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
   const show = (img, fade) => {
     if (ready(img)) return;
     img.setAttribute('data-frame-ready', '');
     const duration = fadeMs();
     if (fade && duration > 0 && !covered()) {
-      const unit = unitOf(img);
-      const filter = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : getComputedStyle(unit).getPropertyValue('--media-enter-filter').trim();
-      unit.animate?.(filter
-        ? [{ opacity: 0, filter }, { opacity: 1, filter: 'blur(0px) brightness(1) contrast(1)' }]
-        : [{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+      const filter = matchMedia('(prefers-reduced-motion: reduce)').matches ? '' : getComputedStyle(img).getPropertyValue('--media-enter-filter').trim();
+      const entering = [
+        unitOf(img).animate?.([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(0, 0, 0.2, 1)', fill: 'backwards' }),
+        filter && img.animate?.([{ filter }, { filter: 'blur(0px) brightness(1) contrast(1)' }], { duration, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }),
+      ].filter(Boolean);
+      entering.forEach((animation) => animation.pause());
+      if (entering.length) whenSmooth(() => entering.forEach((animation) => animation.play()));
     }
     img.dispatchEvent(new Event('vcd:frame-ready'));
   };
