@@ -77,6 +77,7 @@ const layoutMirror = (frame: HTMLElement, atTop: boolean) => {
   const w = frameRect.width;
   const h = frameRect.height;
   const reach = Math.min(MIRROR_REACH, w, h);
+  const stretch = document.documentElement.dataset.captionEdge === 'stretch' ? reach : 1;
   const edgeY = atTop ? 0 : h;
   const stripY = atTop ? -reach : h;
   const imageX = sourceRect.left - frameRect.left;
@@ -111,7 +112,7 @@ const layoutMirror = (frame: HTMLElement, atTop: boolean) => {
       backgroundSize: fit === 'cover' || fit === 'contain' ? fit : '100% 100%',
       backgroundPosition: sourceStyle.objectPosition,
       transformOrigin: `${originX - imageX}px ${edgeY - imageY}px`,
-      transform: `scale(${flipX ? -1 : 1}, ${flipY ? -1 : 1})`,
+      transform: `scale(${flipX ? -stretch : 1}, ${flipY ? -stretch : 1})`,
     });
   });
 
@@ -228,5 +229,6 @@ export function bindCaptionBacking() {
       'class',
     ],
   });
+  new MutationObserver(scheduleLayout).observe(document.documentElement, { attributes: true, attributeFilter: ['data-caption-edge'] });
   return scheduleLayout;
 }
