@@ -81,6 +81,72 @@ test('drag reorder undoes and redoes section order and responsive spacing in one
   expect(classes()).toEqual(reordered);
 });
 
+const responsiveStack = async () => {
+  const values = [{ desktop: 'none', tablet: 'group', mobile: 'related' }, { desktop: 'section', tablet: 'group', mobile: 'related' }, { desktop: 'related', tablet: 'major', mobile: 'section' }];
+  const block = (index: number) => `<section id="s${index}" class="project-stack" data-dev-section-deletable="bodyText" data-dev-spacing-document="sabi" data-dev-spacing-path='["sections",${index},"spacing"]' data-dev-spacing-value="${values[index].desktop}" data-dev-spacing-values='${JSON.stringify(values[index])}'><p>Block ${index}</p></section>`;
+  const h = await mountTextEditor(`<main data-dev-project-drop-zone data-page-document="sabi">${[0, 1, 2].map(block).join('')}</main>`);
+  const zone = h.document.querySelector<HTMLElement>('[data-dev-project-drop-zone]')!;
+  const blocks = [0, 1, 2].map((index) => h.document.getElementById(`s${index}`)!);
+  const classes = () => blocks.map((element) => element.className);
+  const order = () => [...zone.children].map((element) => element.id);
+  return { h, zone, blocks, classes, order, initial: classes() };
+};
+
+test('undoing a drag restores the first block\'s tablet and mobile spacing exactly', async () => {
+  const { h, zone, blocks, classes, order, initial } = await responsiveStack();
+  expect(blocks[0].classList).toContain('project-stack--tablet-group');
+  const after = [blocks[1], blocks[2], blocks[0]];
+  const place = (sequence: HTMLElement[]) => sequence.forEach((element) => zone.append(element));
+  place(after);
+  h.win.dispatchEvent(new h.win.CustomEvent('vcd:dev-section-reordered', { detail: {
+    document: 'sabi', before: blocks, after, moved: blocks[0], destinationSide: 'after',
+    restoreOrder: (direction: string) => place(direction === 'before' ? blocks : after),
+  } }));
+  const reordered = classes();
+  await pageHistory.undo();
+  expect(order()).toEqual(['s0', 's1', 's2']);
+  expect(classes()).toEqual(initial);
+  await pageHistory.redo();
+  expect(order()).toEqual(['s1', 's2', 's0']);
+  expect(classes()).toEqual(reordered);
+  await pageHistory.undo();
+  expect(classes()).toEqual(initial);
+});
+
+test('undoing a block added above the first block restores its tablet and mobile spacing exactly', async () => {
+  const { h, zone, classes, order, initial } = await responsiveStack();
+  h.document.querySelector<HTMLButtonElement>('#s0 > [data-dev-spacing-control] [data-dev-section-type="bodyText"]:not([data-dev-section-intro])')!.click();
+  await h.settle(150);
+  expect(zone.children).toHaveLength(4);
+  await pageHistory.undo();
+  await h.settle();
+  expect(order()).toEqual(['s0', 's1', 's2']);
+  expect(classes()).toEqual(initial);
+  await pageHistory.redo();
+  await h.settle();
+  await pageHistory.undo();
+  await h.settle();
+  expect(order()).toEqual(['s0', 's1', 's2']);
+  expect(classes()).toEqual(initial);
+});
+
+test('undoing a first-block delete restores every block\'s tablet and mobile spacing exactly', async () => {
+  const { h, blocks, classes, order, initial } = await responsiveStack();
+  h.win.dispatchEvent(new h.win.CustomEvent('vcd:dev-section-delete-request', { detail: blocks[0] }));
+  await h.settle();
+  expect(order()).toEqual(['s1', 's2']);
+  await pageHistory.undo();
+  await h.settle();
+  expect(order()).toEqual(['s0', 's1', 's2']);
+  expect(classes()).toEqual(initial);
+  await pageHistory.redo();
+  await h.settle();
+  await pageHistory.undo();
+  await h.settle();
+  expect(order()).toEqual(['s0', 's1', 's2']);
+  expect(classes()).toEqual(initial);
+});
+
 test('pending section order identifies the dragged block and survives a structural refresh', () => {
   const editor = readFileSync(new URL('../../src/components/DevSectionReorderEditor.astro', import.meta.url), 'utf8');
   const start = editor.indexOf('  const pendingReorderRoots');
