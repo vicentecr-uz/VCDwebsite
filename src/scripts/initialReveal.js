@@ -40,6 +40,19 @@
     }
     return true;
   };
+  let parsed = document.readyState !== 'loading' && document.readyState !== 'interactive';
+  if (!parsed) document.addEventListener('DOMContentLoaded', () => { parsed = true; }, { once: true });
+  const afterStartup = (run) => {
+    let last;
+    let frames = 0;
+    const step = (now) => {
+      const calm = parsed && last !== undefined && now - last < 34;
+      last = parsed ? now : undefined;
+      if (calm || ++frames > 45) run();
+      else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
   overlay.dataset.vcdInitialReveal = 'running';
   overlay.dataset.loading = 'true';
   overlay.style.animation = 'none';
@@ -123,7 +136,7 @@
     mark('initial-readiness-satisfied');
     const fade = overlay.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)', fill: 'forwards' });
     if (fade) { fade.pause(); fade.currentTime = 0; }
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    afterStartup(() => {
       if (overlay.dataset.vcdInitialReveal !== 'running') return;
       delete overlay.dataset.loading;
       mark('initial-fade-start');
@@ -145,6 +158,6 @@
       fade.ready.then(() => { fade.startTime = document.timeline.currentTime; }, () => undefined);
       fade.finished.then(finish, finish);
       setTimeout(finish, 1000);
-    }));
+    });
   });
 })();
