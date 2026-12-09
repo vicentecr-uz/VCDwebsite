@@ -254,7 +254,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
     });
   }
 
-  async function decodeImage(img: HTMLImageElement, expectedSrc?: string): Promise<void> {
+  async function decodeImage(img: HTMLImageElement, expectedSrc?: string, decode = true): Promise<void> {
     if (signal.aborted) return;
     const ready = () =>
       img.complete &&
@@ -275,7 +275,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
         if (ready()) done();
       });
     }
-    if (!signal.aborted && typeof img.decode === 'function' && img.naturalWidth > 0) {
+    if (decode && !signal.aborted && typeof img.decode === 'function' && img.naturalWidth > 0) {
       try {
         await img.decode();
       } catch {
@@ -315,7 +315,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
 
     const pair = revealPairs.get(img);
     if (pair) {
-      await decodeImage(img, preview);
+      await decodeImage(img, preview, false);
       if (signal.aborted || revealPairs.get(img) !== pair) return;
       img.classList.remove('image-preview-pair-covered');
       await new Promise<void>((resolve) => { later(resolve, HANDOVER_MS); signal.addEventListener('abort', () => resolve(), { once: true }); });

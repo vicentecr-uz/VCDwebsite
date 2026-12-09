@@ -434,15 +434,12 @@ try {
   assert.equal(handoff.image.classes.has('image-preview-pair-covered'), true, 'the original is hidden during the paired reveal');
   assert.equal(pair.children[0].hasAttribute('data-preview-thumb'), true);
   assert.equal(pair.children[1].hasAttribute('data-preview-reveal'), true);
-  let finishHandoff!: () => void;
-  handoff.image.decode = () => new Promise(resolve => { finishHandoff = resolve; });
+  handoff.image.decode = () => assert.fail('re-decoding the source drops the bitmap the pair is painting from');
   runTimer(600);
   assert.equal(handoff.image.src, '/handoff.webp');
-  assert.equal(handoff.image.classes.has('image-preview-pair-covered'), true, 'the original remains hidden while its new source decodes');
   assert.equal(pair.isConnected, true, 'the high-res pair covers the source handoff');
-  finishHandoff();
   await flush();
-  assert.equal(pair.isConnected, true, 'decoded source must paint before removing the pair');
+  assert.equal(pair.isConnected, true, 'the source must paint before removing the pair');
   assert.equal(handoff.image.classes.has('image-preview-pair-covered'), false, 'the original is uncovered beneath the pair before the pair leaves');
   runTimer(150);
   await flush();
