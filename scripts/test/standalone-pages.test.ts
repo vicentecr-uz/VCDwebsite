@@ -20,14 +20,14 @@ Bun.plugin({
 });
 const { getProjectGridListings, getProjectSlugsForBuild, loadAllProjects, shouldIncludeProjectInBuild } = await import('../../src/lib/projects');
 
-const listing = { order: 1, meta: '11/26', image: '', bg: '#f5f5f7', dark: false, full: true };
-const project = (slug: string, fields: Record<string, unknown> = {}) => ({ slug, title: slug, stack: 'modern', outline: [], sections: [], listings: { play: listing }, ...fields });
+const listing = { order: 1, date: '11/26', image: '', bg: '#f5f5f7', dark: false, full: true };
+const project = (slug: string, fields: Record<string, unknown> = {}) => ({ slug, title: slug, stack: 'modern', outline: [], sections: [], listing, ...fields });
 const load = (...projects: ReturnType<typeof project>[]) => {
   for (const key of Object.keys(modules)) delete modules[key];
   for (const item of projects) modules[`../content/projects/${item.slug}.json`] = { default: item };
 };
 const standalone = (status: string) => project('sabi-input', { status, layout: 'standalone', page: 'sabi' });
-const rows = () => getProjectGridListings('play').map(({ slug, href }) => [slug, href]);
+const rows = () => getProjectGridListings().map(({ slug, href }) => [slug, href]);
 const devRows = (doc: ReturnType<typeof project>) => {
   const previous = process.cwd();
   const root = mkdtempSync(path.join(tmpdir(), 'vcd-standalone-'));
@@ -69,7 +69,7 @@ test('Draft standalone is hidden publicly and shown in dev', () => {
 });
 
 test('only a Public owner keeps the Sabi site in the build', () => {
-  const owner = (fields: Record<string, unknown>) => project('sabi-input', { listings: { play: { ...listing, href: '/sabi' } }, ...fields });
+  const owner = (fields: Record<string, unknown>) => project('sabi-input', { listing: { ...listing, href: '/sabi' }, ...fields });
   expect(hiddenStandalonePages([owner({ status: 'published', layout: 'standalone', page: 'sabi' })])).toEqual([]);
   expect(hiddenStandalonePages([owner({ status: 'teaser', layout: 'standalone', page: 'sabi' })]).map(({ key }) => key)).toEqual(['sabi']);
   expect(hiddenStandalonePages([owner({ status: 'draft', layout: 'standalone', page: 'sabi' })]).map(({ key }) => key)).toEqual(['sabi']);

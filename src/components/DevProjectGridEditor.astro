@@ -380,11 +380,11 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
 
   const gridForItem = (item) =>
     item.closest('[data-dev-project-grid]')?.getAttribute('data-dev-project-grid')
-    ?? item.closest('[data-dev-listing-grid]')?.getAttribute('data-dev-listing-grid')
+    ?? item.closest('[data-home-list-id]')?.getAttribute('data-home-list-id')
     ?? 'home';
 
   const listForGrid = (grid) =>
-    document.querySelector(`[data-dev-project-grid="${CSS.escape(grid)}"], [data-home-list="${CSS.escape(grid)}"]`);
+    document.querySelector(`[data-dev-project-grid="${CSS.escape(grid)}"], [data-home-list-id="${CSS.escape(grid)}"]`);
 
   const gridItemForSlug = (slug, grid) =>
     (grid ? listForGrid(grid) : null)?.querySelector(`[data-dev-project-slug="${CSS.escape(slug)}"]`)
@@ -431,7 +431,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     node = document.createElement('span');
     node.className = 'project-grid__subtitle';
     node.setAttribute('data-dev-project-subtitle', '');
-    node.dataset.placeholder = gridForItem(item) === 'play' ? 'Meta' : 'Year';
+    node.dataset.placeholder = 'Date';
     row.append(node);
     return node;
   };
@@ -499,7 +499,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     });
   };
 
-  const buildListingPayload = (grid, listing, status) => {
+  const buildListingPayload = (listing) => {
     const hoverImage = String(listing.hoverImage || '').trim();
     const base = {
       image: String(listing.image || '').trim(),
@@ -512,16 +512,10 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
       if (typeof listing.hoverDark === 'boolean') base.hoverDark = listing.hoverDark;
     }
     base.stage = listing.stage ?? null;
-    if (grid === 'play') {
-      return { ...base, meta: String(listing.subtitle || '') };
-    }
-    return { ...base, year: String(listing.subtitle || '') };
+    return { ...base, date: String(listing.subtitle || '') };
   };
 
-  const buildSavePayload = (slug, grid, draft, hasCard = true) => {
-    const listings = {};
-    // A page opened from the Pages list without a card on this gallery must not gain one here.
-    if (hasCard) listings[grid] = buildListingPayload(grid, draft.listing, draft.status);
+  const buildSavePayload = (slug, draft, hasCard = true) => {
     const standalone = draft.layout === 'standalone';
     const nextSlug = standalone ? slug : String(draft.slug || slug).trim();
     return {
@@ -532,7 +526,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
       status: draft.status,
       layout: draft.layout,
       ...(standalone ? { page: draft.page } : {}),
-      listings,
+      ...(hasCard ? { listing: buildListingPayload(draft.listing) } : {}),
       teaser: {
         label: draft.teaserLabel,
         coverImage: draft.teaser.coverImage,
@@ -747,7 +741,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
       const existingRow = list.querySelector(`[data-dev-project-slug="${CSS.escape(slug)}"]`);
       const row = existingRow ?? buildListRow({
         slug, title, status, grid,
-        subtitle: grid === 'play' ? '' : `'${new Date().getFullYear().toString().slice(-2)}`,
+        subtitle: `'${new Date().getFullYear().toString().slice(-2)}`,
       });
       if (!row) return;
       if (!existingRow) list.querySelector('.home-list__rows')?.append(row);
@@ -822,7 +816,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     const cover = item.querySelector('.project-grid__cover');
     if (cover instanceof HTMLElement) {
       cover.dataset.devCoverDrop = slug;
-      cover.dataset.devListingCover = grid;
+      cover.dataset.devListingCover = slug;
       cover.dataset.devCoverEmpty = 'true';
       cover.style.setProperty('--project-grid-background', emptyCoverFill);
       cover.style.backgroundColor = emptyCoverFill;
@@ -835,9 +829,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
 
     const subtitleEl = item.querySelector('[data-dev-project-subtitle]');
     if (subtitleEl instanceof HTMLElement) {
-      subtitleEl.textContent = grid === 'play'
-        ? ''
-        : `'${new Date().getFullYear().toString().slice(-2)}`;
+      subtitleEl.textContent = `'${new Date().getFullYear().toString().slice(-2)}`;
     }
 
     if (status === 'teaser') {
@@ -887,12 +879,12 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
 
   window.__vcdSyncStatusChip = syncStatusChip;
   window.__vcdListingStage = {
-    async read(slug, grid) {
+    async read(slug) {
       const found = gridItemForSlug(slug);
-      const entry = await ensureLoaded(slug, found instanceof HTMLElement ? found : null, grid);
+      const entry = await ensureLoaded(slug, found instanceof HTMLElement ? found : null);
       return { stage: structuredClone(entry.draft.listing.stage ?? null), bg: entry.draft.listing.bg || '#efefef' };
     },
-    write(slug, grid, stage, bg) {
+    write(slug, stage, bg) {
       const apply = (entry) => {
         const before = structuredClone(entry.draft);
         entry.draft.listing.stage = stage ?? undefined;
@@ -906,12 +898,12 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
         return Promise.resolve();
       }
       const found = gridItemForSlug(slug);
-      return ensureLoaded(slug, found instanceof HTMLElement ? found : null, grid).then(apply);
+      return ensureLoaded(slug, found instanceof HTMLElement ? found : null).then(apply);
     },
   };
   scope.add(() => { delete window.__vcdListingStage; });
   window.__vcdListingCover = {
-    replace: (slug, grid, file, src = '') => applyCoverFileToCard(slug, file, '', 'image', src, grid),
+    replace: (slug, file, src = '') => applyCoverFileToCard(slug, file, '', 'image', src),
   };
   scope.add(() => { delete window.__vcdListingCover; });
   window.__vcdEnableCardEditing = enableCardEditing;
@@ -941,7 +933,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
       detail: {
         id,
         kind: 'project-settings',
-        payload: buildSavePayload(slug, entry.grid, entry.draft, Boolean(entry.item)),
+        payload: buildSavePayload(slug, entry.draft, Boolean(entry.item)),
         revert: () => {
           revokeLiveCover(slug);
           revokeLiveHover(slug);
@@ -1000,17 +992,17 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     }
     const grid = item ? gridForItem(item) : fallbackGrid;
     const response = await pageFetch(
-      `/api/project-settings?slug=${encodeURIComponent(slug)}&grid=${encodeURIComponent(grid)}`,
+      `/api/project-settings?slug=${encodeURIComponent(slug)}`,
     );
     const payload = await response.json();
     scope.signal.throwIfAborted();
     if (!response.ok) throw new Error(payload.error || 'Could not load project settings.');
 
     if (caches.has(slug)) return caches.get(slug);
-    const listing = payload.listings?.[grid] ?? payload.listing ?? {};
+    const listing = payload.listing ?? {};
     const snapshot = {
       title: payload.title ?? '',
-      subtitle: (grid === 'play' ? listing.meta : listing.year) ?? '',
+      subtitle: listing.date ?? '',
       teaserLabel: payload.teaser?.label ?? '',
       description: payload.description ?? '',
       status: payload.status ?? item?.dataset.devStatus ?? 'draft',
@@ -1025,7 +1017,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
         bg: listing.bg ?? item?.dataset.devBg ?? '#efefef',
         dark: listing.dark ?? item?.dataset.devDark === 'true',
         full: listing.full ?? Boolean(item?.classList.contains('project-grid__item--full')),
-        subtitle: (grid === 'play' ? listing.meta : listing.year) ?? '',
+        subtitle: listing.date ?? '',
         stage: listing.stage ?? undefined,
       },
       teaser: {
@@ -1078,9 +1070,8 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     if (slugInput instanceof HTMLInputElement) {
       slugInput.value = entry.draft.slug || panelSlug || '';
     }
-    const gridLabel = entry.grid === 'home' ? 'Home' : 'Play';
     if (overlayTitle instanceof HTMLElement) {
-      overlayTitle.textContent = window.__vcdResolveDevPanelTitle('project-settings', { suffix: gridLabel });
+      overlayTitle.textContent = window.__vcdResolveDevPanelTitle('project-settings');
     }
     if (statusLine instanceof HTMLElement) statusLine.textContent = '';
     clearSlugError();
@@ -1786,7 +1777,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
       event.preventDefault();
       event.stopPropagation();
       const gridRoot = newButton.closest('[data-dev-project-grid], [data-home-list]');
-      createActiveGrid = gridRoot?.getAttribute('data-dev-project-grid') ?? gridRoot?.getAttribute('data-home-list') ?? 'home';
+      createActiveGrid = gridRoot?.getAttribute('data-dev-project-grid') ?? gridRoot?.getAttribute('data-home-list-id') ?? 'home';
       window.dispatchEvent(new CustomEvent('vcd:dev-new-project-open', {
         detail: {
           grid: createActiveGrid,

@@ -92,7 +92,7 @@ test('crop history retains the original source and dimensions after preview prom
 });
 
 test('listing hover identity remains separate from the cover and its dimensions', () => {
-  const attrs = listingCoverDevEditAttrs('sample-modern', 'home', { image: 'cover.jpg', hoverImage: 'hover.png', srcWidth: 4000, srcHeight: 3000 }, false);
+  const attrs = listingCoverDevEditAttrs('sample-modern', { image: 'cover.jpg', hoverImage: 'hover.png', srcWidth: 4000, srcHeight: 3000 }, { desktop: '4:3', tablet: '4:3', mobile: '4:3' });
   const { image, restore } = sourceImage(`<figure ${attrsHtml(attrs)} data-dev-image-target><img class="project-grid__img--hover" src="http://localhost:4324/images/hover.preview.webp"></figure>`);
   Object.defineProperties(image, { naturalWidth: { value: 800 }, naturalHeight: { value: 600 } });
   expect(readTargetSrc(image)).toBe('hover.png');

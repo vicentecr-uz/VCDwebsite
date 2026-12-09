@@ -1665,7 +1665,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
           const key = payload.document ?? payload.slug;
           const path = payload.path ?? (payload.token ? [payload.token] : []);
           const grid = typeof payload.grid === 'string'
-            ? document.querySelector<HTMLElement>(`[data-dev-project-grid="${CSS.escape(payload.grid)}"], [data-home-list="${CSS.escape(payload.grid)}"]`)
+            ? document.querySelector<HTMLElement>(`[data-dev-project-grid="${CSS.escape(payload.grid)}"], [data-home-list-id="${CSS.escape(payload.grid)}"]`)
             : null;
           const card = typeof key === 'string'
             ? (grid ?? document).querySelector<HTMLElement>(`[data-dev-project-slug="${CSS.escape(key)}"]`)
@@ -2134,8 +2134,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       if (type === 'projectList') {
         const section = document.createElement('section');
         section.className = `project-block project-block--text home-list ${spacingClass}`.trim();
-        section.dataset.homeList = 'home';
-        section.dataset.devListingGrid = 'home';
+        section.dataset.homeList = '';
         section.dataset.devSpacingDocument = documentKey;
         section.dataset.devSpacingPath = JSON.stringify([...sectionPath, 'spacing']);
         section.dataset.devSpacingValue = spacing;

@@ -56,11 +56,11 @@ test('source dimensions replace prior metadata and clear when unavailable', () =
 
 test('edit attrs preserve authored hover and width maps separately from resolved maps', async () => {
   const { listingCoverDevEditAttrs, imageDevEditAttrs } = await import('../../src/lib/projectImageFrame');
-  const listing = listingCoverDevEditAttrs('demo', 'home', {
+  const listing = listingCoverDevEditAttrs('demo', {
     image: 'cover.jpg',
     variants: { desktop: { aspect: '3:2' } },
     hoverVariants: { desktop: { cx: 0.2, cy: 0.5, w: 1 } },
-  });
+  }, { desktop: '4:3', tablet: '4:3', mobile: '4:3' });
   assert.deepEqual(JSON.parse(listing['data-dev-hover-variants-authored']), { desktop: { cx: 0.2, cy: 0.5, w: 1 } });
   const attrs = imageDevEditAttrs(true, {
     documentKey: 'demo', path: ['sections', 0], cropId: 'image', variants: {},
@@ -73,11 +73,11 @@ test('edit attrs preserve authored hover and width maps separately from resolved
 
 test('hover crops inherit the desktop crop while authored metadata stays sparse', async () => {
   const { listingCoverDevEditAttrs } = await import('../../src/lib/projectImageFrame');
-  const attrs = listingCoverDevEditAttrs('demo', 'home', {
+  const attrs = listingCoverDevEditAttrs('demo', {
     image: 'cover.jpg',
     variants: { desktop: { aspect: '3:2' } },
     hoverVariants: { desktop: { aspect: '16:9', cx: 0.3, cy: 0.6, w: 1.2 } },
-  });
+  }, { desktop: '4:3', tablet: '4:3', mobile: '4:3' });
   const resolved = JSON.parse(attrs['data-dev-hover-variants']);
   for (const viewport of ['tablet', 'mobile']) {
     assert.equal(resolved[viewport].cx, resolved.desktop.cx);
@@ -89,12 +89,11 @@ test('hover crops inherit the desktop crop while authored metadata stays sparse'
   });
 });
 
-test('listing cover edit attrs honour the supplied default aspects', async () => {
+test('listing cover edit attrs target the single listing with the supplied default aspects', async () => {
   const { listingCoverDevEditAttrs } = await import('../../src/lib/projectImageFrame');
   const ratios = { desktop: '16:9', tablet: '16:10', mobile: '1:1' };
-  const attrs = listingCoverDevEditAttrs('demo', 'home', { image: 'cover.jpg' }, ratios);
+  const attrs = listingCoverDevEditAttrs('demo', { image: 'cover.jpg' }, ratios);
   assert.deepEqual(JSON.parse(attrs['data-dev-listing-default-aspects']), ratios);
   assert.equal(JSON.parse(attrs['data-dev-image-variants']).desktop.aspect, '16:9');
-  const fallback = listingCoverDevEditAttrs('demo', 'home', { image: 'cover.jpg' });
-  assert.equal(JSON.parse(fallback['data-dev-listing-default-aspects']).desktop, '4:3');
+  assert.deepEqual(JSON.parse(attrs['data-dev-image-path']), ['listing']);
 });

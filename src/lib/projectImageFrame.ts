@@ -241,7 +241,6 @@ function seedHoverVariants(
 
 export function listingCoverDevEditAttrs(
   slug: string,
-  grid: 'home' | 'play',
   item: {
     image?: string;
     hoverImage?: string;
@@ -251,15 +250,15 @@ export function listingCoverDevEditAttrs(
     srcHeight?: unknown;
     mobileInset?: boolean;
   },
-  defaultAspects: Record<ImageViewport, string> = listingCoverDefaultAspects(grid),
+  defaultAspects: Record<ImageViewport, string>,
 ): Record<string, string> {
   const srcDims = imageSourceDims(item);
   const seedCoverVariants = normalizeImageVariants(item.variants, defaultAspects, srcDims);
   const seededHoverVariants = seedHoverVariants(seedCoverVariants, item.hoverVariants, null);
   const attrs = imageDevEditAttrs(true, {
     documentKey: slug,
-    path: ['listings', grid],
-    cropId: `listing-${grid}`,
+    path: ['listing'],
+    cropId: 'listing',
     variants: seedCoverVariants,
     authoredVariants: item.variants ?? {},
     src: item.image,

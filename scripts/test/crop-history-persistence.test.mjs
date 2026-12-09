@@ -18,14 +18,14 @@ test('restoring an uncropped image also restores its source and frame flags', ()
 });
 
 test('undoing a newly added hover image removes its crop without removing the cover', () => {
-  const document = { listings: { home: { image: 'cover.png', hoverImage: 'hover.png', variants: crop, hoverVariants: crop } } };
+  const document = { listing: { image: 'cover.png', hoverImage: 'hover.png', variants: crop, hoverVariants: crop } };
   assert.equal(applyCropChange(document, {
-    path: ['listings', 'home'], slot: 'hoverImage', clearHoverImage: true, clearHoverVariants: true,
+    path: ['listing'], slot: 'hoverImage', clearHoverImage: true, clearHoverVariants: true,
   }).ok, true);
-  assert.equal(document.listings.home.image, 'cover.png');
-  assert.deepEqual(document.listings.home.variants, crop);
-  assert.equal(document.listings.home.hoverImage, undefined);
-  assert.equal(document.listings.home.hoverVariants, undefined);
+  assert.equal(document.listing.image, 'cover.png');
+  assert.deepEqual(document.listing.variants, crop);
+  assert.equal(document.listing.hoverImage, undefined);
+  assert.equal(document.listing.hoverVariants, undefined);
 });
 
 test('crop undo followed by redo round-trips the persisted image', () => {

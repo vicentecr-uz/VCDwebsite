@@ -9,7 +9,7 @@ import {
   stagePayload,
   stageVideoUrl,
 } from '../../src/lib/listingStage.mjs';
-import { listingCardForGrid } from '../dev-api-plugins.mjs';
+import { listingCard } from '../dev-api-plugins.mjs';
 
 const token = (value: string) => value.replace(/^\/images\//, '');
 
@@ -61,16 +61,16 @@ test('payload is null for the default image stage and carries delay for a sequen
 
 test('listing saves keep, replace or clear the stage', () => {
   const previous = { image: 'cover.jpg', stage: { mode: 'sequence', video: 'a.mp4', delay: 3 } };
-  expect(listingCardForGrid('home', { image: 'cover.jpg' }, previous).stage).toEqual(previous.stage);
-  expect(listingCardForGrid('home', { image: 'cover.jpg', stage: { mode: 'video', video: '/images/b.mp4' } }, previous).stage)
+  expect(listingCard({ image: 'cover.jpg' }, previous).stage).toEqual(previous.stage);
+  expect(listingCard({ image: 'cover.jpg', stage: { mode: 'video', video: '/images/b.mp4' } }, previous).stage)
     .toEqual({ mode: 'video', video: 'b.mp4' });
-  expect(listingCardForGrid('home', { image: 'cover.jpg', stage: null }, previous).stage).toBeUndefined();
-  expect(listingCardForGrid('play', { image: 'cover.jpg', stage: { mode: 'sequence', video: 'a.mp4', delay: 0.1 } }, {}).stage)
+  expect(listingCard({ image: 'cover.jpg', stage: null }, previous).stage).toBeUndefined();
+  expect(listingCard({ image: 'cover.jpg', stage: { mode: 'sequence', video: 'a.mp4', delay: 0.1 } }, {}).stage)
     .toEqual({ mode: 'sequence', video: 'a.mp4', delay: 0.5 });
 });
 
 test('listing saves keep the per-slide stage ratio', () => {
   const stageRatio = { desktop: '1:1', tablet: '16:10', mobile: '16:10' };
-  expect(listingCardForGrid('home', { image: 'cover.jpg', stage: null }, { image: 'cover.jpg', stageRatio }).stageRatio).toEqual(stageRatio);
-  expect(listingCardForGrid('home', { image: 'cover.jpg' }, {})).not.toHaveProperty('stageRatio');
+  expect(listingCard({ image: 'cover.jpg', stage: null }, { image: 'cover.jpg', stageRatio }).stageRatio).toEqual(stageRatio);
+  expect(listingCard({ image: 'cover.jpg' }, {})).not.toHaveProperty('stageRatio');
 });

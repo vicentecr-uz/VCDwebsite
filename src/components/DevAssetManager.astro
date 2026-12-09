@@ -48,7 +48,7 @@ const { documentKey = '' } = Astro.props;
 
   const overlay = document.querySelector('[data-dev-asset-manager]');
   const propDocumentKey = overlay instanceof HTMLElement ? (overlay.dataset.documentKey || '') : '';
-  const NON_PROJECT_SEGMENTS = new Set(['', 'play', 'about', 'styles']);
+  const NON_PROJECT_SEGMENTS = new Set(['', 'about', 'styles']);
   const currentPageSlugFromPath = () => {
     const segment = location.pathname.replace(/^\/+|\/+$/g, '').split('/')[0] || '';
     return NON_PROJECT_SEGMENTS.has(segment) ? '' : segment;

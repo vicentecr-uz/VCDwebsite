@@ -6,7 +6,6 @@ export const buildProjectListSection = (id, spacing) => ({
   type: 'projectList',
   id,
   title: 'Projects',
-  grid: 'home',
   projects: [],
   spacing,
 });

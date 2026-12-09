@@ -1482,9 +1482,8 @@ function contentBatchDevWriter() {
               && !homeStageRatioChangeError(value)
               && (documentKey === 'home-index'
                 ? resolved?.path?.length === 1
-                : resolved?.path?.length === 3
-                  && resolved.path[0] === 'listings'
-                  && (resolved.path[1] === 'home' || resolved.path[1] === 'play'));
+                : resolved?.path?.length === 2
+                  && resolved.path[0] === 'listing');
             if (
               !resolved ||
               !Array.isArray(resolved.path) ||
@@ -1666,7 +1665,7 @@ function contentBatchDevWriter() {
             const section = data.sections.find((entry) => entry?.type === 'projectList' && entry.id === sectionId);
             section.projects = projects;
             await writeDevDocument(relativeFile, data);
-            await seedProjectListings(section.grid === 'play' ? 'play' : 'home', projects);
+            await seedProjectListings(projects);
           }
 
           send(200, {

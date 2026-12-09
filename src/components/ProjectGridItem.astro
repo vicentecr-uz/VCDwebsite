@@ -68,7 +68,7 @@ const coverStyle = joinMediaStyles(
 const projectEditable = isDev && Boolean(item.slug);
 const isPlaceholderCover = isPlaceholderCoverSrc(item.image);
 const projectEditAttrs = projectEditable
-  ? listingCoverDevEditAttrs(item.slug!, variant, item)
+  ? listingCoverDevEditAttrs(item.slug!, item, defaultAspects)
   : undefined;
 const editAttrs = projectEditAttrs;
 
@@ -119,7 +119,7 @@ const navigationTitle = normalizedItemHref === '/styles' ? 'Design System' :
         ]}
         style={coverStyle}
         data-dev-cover-drop={projectEditable ? item.slug : undefined}
-        data-dev-listing-cover={projectEditable ? variant : undefined}
+        data-dev-listing-cover={projectEditable ? item.slug : undefined}
         data-dev-cover-empty={isPlaceholderCover ? 'true' : undefined}
         {...(editAttrs ?? {})}
       >
@@ -216,7 +216,7 @@ const navigationTitle = normalizedItemHref === '/styles' ? 'Design System' :
               <span
                 class="project-grid__subtitle"
                 data-dev-project-subtitle
-                data-placeholder={variant === 'play' ? 'Meta' : 'Year'}
+                data-placeholder="Date"
               >{item.subtitle ?? ''}</span>
             )}
             {isTeaser && variant !== 'play' && (
@@ -244,7 +244,7 @@ const navigationTitle = normalizedItemHref === '/styles' ? 'Design System' :
         ]}
         style={coverStyle}
         data-dev-cover-drop={projectEditable ? item.slug : undefined}
-        data-dev-listing-cover={projectEditable ? variant : undefined}
+        data-dev-listing-cover={projectEditable ? item.slug : undefined}
         data-dev-cover-empty={isPlaceholderCover ? 'true' : undefined}
         {...(editAttrs ?? {})}
       >
@@ -341,7 +341,7 @@ const navigationTitle = normalizedItemHref === '/styles' ? 'Design System' :
               <span
                 class="project-grid__subtitle"
                 data-dev-project-subtitle
-                data-placeholder={variant === 'play' ? 'Meta' : 'Year'}
+                data-placeholder="Date"
               >{item.subtitle ?? ''}</span>
             )}
             {isTeaser && variant !== 'play' && (

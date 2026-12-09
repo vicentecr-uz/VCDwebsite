@@ -489,7 +489,7 @@ export const mountDevModeController = () => {
           if (isTypingTarget(event.target as HTMLElement | null)) return;
           event.preventDefault();
           window.dispatchEvent(new CustomEvent('vcd:dev-mode-request', { detail: { active: true } }));
-          const grid = gridEl.dataset.devProjectGrid ?? gridEl.dataset.homeList ?? 'home';
+          const grid = gridEl.dataset.devProjectGrid ?? gridEl.dataset.homeListId ?? 'home';
           window.dispatchEvent(new CustomEvent('vcd:dev-new-project-open', { detail: { grid } }));
           return;
         }

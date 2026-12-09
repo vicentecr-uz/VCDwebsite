@@ -19,9 +19,9 @@ for (const type of ['image', 'imageGrid', 'imageCarousel', 'listing']) {
   test(`${type} save uses source dimensions instead of stale placeholder metadata`, async () => {
     const node = { src: 'placeholder.svg', srcWidth: 1600, srcHeight: 1200 };
     const data = type === 'listing'
-      ? { listings: { home: { image: node.src, srcWidth: 1600, srcHeight: 1200 } } }
+      ? { listing: { image: node.src, srcWidth: 1600, srcHeight: 1200 } }
       : { sections: [type === 'image' ? { type, ...node } : { type, items: [node] }] };
-    const fieldPath = type === 'listing' ? ['listings', 'home']
+    const fieldPath = type === 'listing' ? ['listing']
       : type === 'image' ? ['sections', 0] : ['sections', 0, 'items', 0];
     const change = { path: fieldPath, src, srcWidth: 1600, srcHeight: 1200 };
     assert.deepEqual(await applyCropChangeFromSource(data, change), { ok: true });
@@ -35,12 +35,12 @@ for (const type of ['image', 'imageGrid', 'imageCarousel', 'listing']) {
 }
 
 test('hover replacement preserves cover dimensions', async () => {
-  const data = { listings: { home: { image: 'placeholder.svg', srcWidth: 1600, srcHeight: 1200 } } };
+  const data = { listing: { image: 'placeholder.svg', srcWidth: 1600, srcHeight: 1200 } };
   assert.deepEqual(await applyCropChangeFromSource(data, {
-    path: ['listings', 'home'], slot: 'hoverImage', src,
+    path: ['listing'], slot: 'hoverImage', src,
   }), { ok: true });
-  assert.equal(data.listings.home.srcWidth, 1600);
-  assert.equal(data.listings.home.hoverImage, src);
+  assert.equal(data.listing.srcWidth, 1600);
+  assert.equal(data.listing.hoverImage, src);
 });
 
 test('unreadable replacement and invalid crop leave the document unchanged', async () => {

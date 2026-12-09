@@ -1,5 +1,5 @@
 // @ts-check
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { execFile as execFileCallback } from 'node:child_process';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
@@ -7,12 +7,20 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { suppressContentHmr } from './content-hmr-gate.mjs';
 import { isVideoSrc } from '../src/lib/imageUpload.mjs';
+import { projectWithSingleListing } from '../src/lib/singleListing.mjs';
 
 const UNASSIGNED_SLUG = '__unassigned__';
 const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg', '.avif']);
 const DEFAULT_COVER = 'black-token.svg';
 const execFile = promisify(execFileCallback);
 const FFMPEG_PROBE = existsSync('/opt/homebrew/bin/ffprobe') ? '/opt/homebrew/bin/ffprobe' : 'ffprobe';
+
+/** @param {string} file @param {any} data */
+export function withSingleListing(file, data) {
+  const homeIndex = path.join(process.cwd(), 'src/content/pages/home-index.json');
+  const sections = existsSync(homeIndex) ? JSON.parse(readFileSync(homeIndex, 'utf8')).sections : [];
+  return projectWithSingleListing(path.basename(file, '.json'), data, sections);
+}
 
 /** @param {string} relativeFile @param {unknown} data */
 async function writeProjectJson(relativeFile, data) {
@@ -275,18 +283,15 @@ export function stripAssetRefsFromDocument(data, targetSrc) {
     });
   }
 
-  if (data.listings && typeof data.listings === 'object' && !Array.isArray(data.listings)) {
-    for (const listing of Object.values(/** @type {Record<string, unknown>} */ (data.listings))) {
-      if (!listing || typeof listing !== 'object' || Array.isArray(listing)) continue;
-      const card = /** @type {Record<string, unknown>} */ (listing);
-      if (matches(card.image)) {
-        card.image = DEFAULT_COVER;
-        removed += 1;
-      }
-      if (matches(card.hoverImage)) {
-        delete card.hoverImage;
-        removed += 1;
-      }
+  if (data.listing && typeof data.listing === 'object' && !Array.isArray(data.listing)) {
+    const card = /** @type {Record<string, unknown>} */ (data.listing);
+    if (matches(card.image)) {
+      card.image = DEFAULT_COVER;
+      removed += 1;
+    }
+    if (matches(card.hoverImage)) {
+      delete card.hoverImage;
+      removed += 1;
     }
   }
 
@@ -405,7 +410,7 @@ export async function deleteDevAsset(src) {
     for (const file of readdirSync(projectsDir).filter((name) => name.endsWith('.json'))) {
       const relativeFile = `src/content/projects/${file}`;
       const absolute = path.join(process.cwd(), relativeFile);
-      const data = JSON.parse(await readFile(absolute, 'utf8'));
+      const data = withSingleListing(absolute, JSON.parse(await readFile(absolute, 'utf8')));
       const count = stripAssetRefsFromDocument(data, token);
       if (count > 0) {
         await writeProjectJson(relativeFile, data);

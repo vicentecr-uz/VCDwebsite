@@ -263,7 +263,7 @@ test('home stage ratio saves only on home-index as a flat stageRatio object', as
   }
 });
 
-test('a listing stage ratio saves only on that listing of its project', async () => {
+test('a listing stage ratio saves only on the listing of its project', async () => {
   const previous = process.cwd();
   const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-content-listing-ratio-'));
   const directory = path.join(root, 'src/content/projects');
@@ -279,13 +279,13 @@ test('a listing stage ratio saves only on that listing of its project', async ()
       return (await result.done).status;
     };
     const value = { desktop: '16:9', mobile: '1:1' };
-    assert.equal(await save('a', ['listings', 'home', 'stageRatio'], value), 200);
+    assert.equal(await save('a', ['listing', 'stageRatio'], value), 200);
     const a = JSON.parse(await readFile(path.join(directory, 'a.json'), 'utf8'));
-    assert.deepEqual(a.listings.home.stageRatio, value);
-    assert.equal(a.listings.play.stageRatio, undefined);
+    assert.deepEqual(a.listing, { image: 'b.png', bg: '#fff', dark: false, stageRatio: value });
+    assert.equal(a.listings, undefined);
     assert.deepEqual(JSON.parse(await readFile(path.join(directory, 'b.json'), 'utf8')), listings());
-    assert.equal(await save('a', ['listings', 'home', 'stageRatio'], { desktop: 'original' }), 400);
-    assert.equal(await save('a', ['listings', 'work', 'stageRatio'], value), 400);
+    assert.equal(await save('a', ['listing', 'stageRatio'], { desktop: 'original' }), 400);
+    assert.equal(await save('a', ['listings', 'home', 'stageRatio'], value), 400);
     assert.equal(await save('a', ['sections', 0, 'stageRatio'], value), 400);
     assert.equal(await save('a', ['stageRatio'], value), 400);
   } finally {
@@ -326,7 +326,7 @@ test('a project list display saves only on project lists, and Carousel clears th
   }
 });
 
-test('project list membership saves in the batch: hide keeps the listing, add seeds one, bad lists are rejected', async () => {
+test('project list membership saves in the batch: hide keeps the listing, add seeds one only when missing, bad lists are rejected', async () => {
   const previous = process.cwd();
   const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-project-list-'));
   const projects = path.join(root, 'src/content/projects');
@@ -335,7 +335,8 @@ test('project list membership saves in the batch: hide keeps the listing, add se
   await mkdir(pages, { recursive: true });
   const listing = { order: 1, image: 'a.png', bg: '#fff', dark: false, full: false };
   await writeFile(path.join(projects, 'a.json'), JSON.stringify({ title: 'A', sections: [], listings: { home: { ...listing, year: "'24" } } }));
-  await writeFile(path.join(projects, 'b.json'), JSON.stringify({ title: 'B', sections: [], listings: { play: { ...listing, meta: 'Meta' } } }));
+  await writeFile(path.join(projects, 'b.json'), JSON.stringify({ title: 'B', sections: [], listing: { ...listing, date: 'Date' } }));
+  await writeFile(path.join(projects, 'c.json'), JSON.stringify({ title: 'C', sections: [] }));
   const homeFile = path.join(pages, 'home-index.json');
   await writeFile(homeFile, JSON.stringify({ sections: [{ type: 'projectList', id: 'physical', title: 'Physical', grid: 'home' }] }));
   process.chdir(root);
@@ -348,13 +349,12 @@ test('project list membership saves in the batch: hide keeps the listing, add se
     };
     const read = async (file) => JSON.parse(await readFile(file, 'utf8'));
 
-    assert.equal((await save(['b', 'a'])).status, 200);
+    assert.equal((await save(['b', 'c', 'a'])).status, 200);
     let home = await read(homeFile);
-    assert.deepEqual(home.sections[0].projects, ['b', 'a']);
-    const seeded = (await read(path.join(projects, 'b.json'))).listings.home;
-    assert.equal(seeded.image, 'a.png');
-    assert.equal(seeded.year, 'Meta');
-    assert.equal((await read(path.join(projects, 'b.json'))).listings.play.meta, 'Meta');
+    assert.deepEqual(home.sections[0].projects, ['b', 'c', 'a']);
+    assert.deepEqual((await read(path.join(projects, 'b.json'))).listing, { ...listing, date: 'Date' });
+    const seeded = (await read(path.join(projects, 'c.json'))).listing;
+    assert.deepEqual(seeded, { order: 2, date: `'${new Date().getFullYear().toString().slice(-2)}`, image: 'black-token.svg', bg: '#efefef', dark: false, full: false });
 
     assert.equal((await save(['b'])).status, 200);
     home = await read(homeFile);
@@ -389,7 +389,7 @@ test('the gap menu inserts an empty Project list with a fresh id on Home only', 
     assert.equal((await inserted.done).status, 200);
     const saved = JSON.parse(await readFile(homeFile, 'utf8')).sections[1];
     assert.match(saved.id, /^projects-/);
-    assert.deepEqual({ ...saved, id: undefined }, { type: 'projectList', id: undefined, title: 'Projects', grid: 'home', projects: [], spacing: 'group' });
+    assert.deepEqual({ ...saved, id: undefined }, { type: 'projectList', id: undefined, title: 'Projects', projects: [], spacing: 'group' });
 
     const rejected = response();
     await section(request({ document: 'about', index: 0, type: 'projectList' }), rejected, () => {});

@@ -8,7 +8,7 @@ test('the Project list gap item is offered only on the Home document', () => {
 
 test('an inserted list starts empty and owns its projects', () => {
   expect(buildProjectListSection('projects-x', 'group')).toEqual({
-    type: 'projectList', id: 'projects-x', title: 'Projects', grid: 'home', projects: [], spacing: 'group',
+    type: 'projectList', id: 'projects-x', title: 'Projects', projects: [], spacing: 'group',
   });
 });
 

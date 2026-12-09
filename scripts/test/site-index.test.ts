@@ -12,59 +12,65 @@ const listing = (slug: string, fields: Partial<ProjectGridListing> = {}): Projec
   ...fields,
 });
 
-const grids: Record<'home' | 'play', ProjectGridListing[]> = { home: [], play: [] };
+let listings: ProjectGridListing[] = [];
+let homeIndex: Array<Record<string, unknown>> = [];
 mock.module('../../src/lib/projects', () => ({
-  getProjectGridListings: (grid: 'home' | 'play') => grids[grid],
+  getProjectGridListings: () => listings,
+  loadPageDocument: () => ({ sections: homeIndex }),
 }));
 const { siteIndexEntries, siteIndexListEntries, siteIndexPageEntries, siteIndexPosition } = await import('../../src/lib/siteIndex');
 
 const seed = () => {
-  grids.home = [
+  listings = [
     listing('tapico', { subtitle: "'24" }),
     listing('teaser', { href: undefined, status: 'teaser' }),
-    listing('knife', { subtitle: "'25" }),
-  ];
-  grids.play = [
     listing('building-sabi', { subtitle: '11/26' }),
+    listing('knife', { subtitle: "'25" }),
     listing('sabi-input', { href: '/sabi', standalone: true, image: '', subtitle: '11/26' }),
     listing('loader'),
   ];
+  homeIndex = [
+    { type: 'homeBio' },
+    { type: 'projectList', projects: ['tapico', 'knife'] },
+    { type: 'projectList', projects: ['sabi-input', 'loader', 'building-sabi'] },
+  ];
 };
 
-test('lists one grid in listing order, keeps only linked rows and labels them with the listing subtitle', () => {
+test('lists every listing in listing order, keeps only linked rows and labels them with the listing date', () => {
   seed();
-  const home = siteIndexEntries('home');
-  expect(home.map((entry) => entry.slug)).toEqual(['tapico', 'knife']);
-  expect(home[0]).toEqual({
-    slug: 'tapico', title: 'Title tapico', href: '/tapico', dateLabel: "'24", grid: 'home', listing: grids.home[0],
-  });
-  const play = siteIndexEntries('play');
-  expect(play.map((entry) => [entry.slug, entry.href, entry.dateLabel, entry.grid])).toEqual([
-    ['building-sabi', '/building-sabi', '11/26', 'play'],
-    ['sabi-input', '/sabi', '11/26', 'play'],
-    ['loader', '/loader', '', 'play'],
+  const entries = siteIndexEntries();
+  expect(entries.map((entry) => [entry.slug, entry.href, entry.dateLabel])).toEqual([
+    ['tapico', '/tapico', "'24"],
+    ['building-sabi', '/building-sabi', '11/26'],
+    ['knife', '/knife', "'25"],
+    ['sabi-input', '/sabi', '11/26'],
+    ['loader', '/loader', ''],
   ]);
+  expect(entries[0]).toEqual({ slug: 'tapico', title: 'Title tapico', href: '/tapico', dateLabel: "'24", listing: listings[0] });
 });
 
-test('finds a project row by its own page href and the next project page in the same grid', () => {
+test('next follows the visible home-index order across lists, skipping rows that link elsewhere', () => {
   seed();
-  expect(siteIndexPosition('tapico')?.entry.grid).toBe('home');
   expect(siteIndexPosition('tapico')?.next?.slug).toBe('knife');
-  expect(siteIndexPosition('building-sabi')?.next?.slug).toBe('loader');
-});
-
-test('wraps to the first project page and never offers a row that links elsewhere', () => {
-  seed();
-  expect(siteIndexPosition('knife')?.next?.slug).toBe('tapico');
+  expect(siteIndexPosition('knife')?.next?.slug).toBe('loader');
   expect(siteIndexPosition('loader')?.next?.slug).toBe('building-sabi');
 });
 
-test('has no next when no other project page shares the grid', () => {
+test('wraps to the first project page of the index', () => {
   seed();
-  grids.home = [listing('tapico')];
-  grids.play = [listing('building-sabi'), listing('sabi-input', { href: '/sabi', standalone: true })];
-  expect(siteIndexPosition('tapico')).toEqual({ entry: siteIndexEntries('home')[0], next: undefined });
-  expect(siteIndexPosition('building-sabi')?.next).toBeUndefined();
+  expect(siteIndexPosition('building-sabi')?.next?.slug).toBe('tapico');
+});
+
+test('a project page missing from the index keeps its date and leads into the index', () => {
+  seed();
+  homeIndex = [{ type: 'projectList', projects: ['knife', 'loader'] }];
+  expect(siteIndexPosition('tapico')).toEqual({ entry: siteIndexEntries()[0], next: siteIndexEntries()[2] });
+});
+
+test('has no next when no other project page is on the index', () => {
+  seed();
+  homeIndex = [{ type: 'projectList', projects: ['tapico', 'sabi-input'] }];
+  expect(siteIndexPosition('tapico')?.next).toBeUndefined();
 });
 
 test('returns nothing for a project without a listing row of its own page', () => {
@@ -75,26 +81,24 @@ test('returns nothing for a project without a listing row of its own page', () =
   expect(siteIndexPosition('sabi')?.entry.slug).toBe('sabi-input');
 });
 
-test('a legacy list (no projects) keeps today\'s whole-grid behaviour', () => {
+test('a list without projects shows every listing', () => {
   seed();
-  expect(siteIndexListEntries({ grid: 'home' }).map((entry) => entry.slug)).toEqual(['tapico', 'knife']);
+  expect(siteIndexListEntries().map((entry) => entry.slug)).toEqual(['tapico', 'building-sabi', 'knife', 'sabi-input', 'loader']);
 });
 
-test('an owned list resolves its projects in its own order, from its grid first and the other grid as fallback, skipping unknown slugs', () => {
+test('a list resolves its projects in its own order, skipping unknown slugs', () => {
   seed();
-  const entries = siteIndexListEntries({ grid: 'home', projects: ['knife', 'unknown', 'building-sabi', 'tapico'] });
-  expect(entries.map((entry) => [entry.slug, entry.grid, entry.dateLabel])).toEqual([
-    ['knife', 'home', "'25"], ['building-sabi', 'play', '11/26'], ['tapico', 'home', "'24"],
-  ]);
-  expect(siteIndexListEntries({ grid: 'home', projects: [] })).toEqual([]);
+  expect(siteIndexListEntries(['knife', 'unknown', 'building-sabi', 'tapico']).map((entry) => entry.slug))
+    .toEqual(['knife', 'building-sabi', 'tapico']);
+  expect(siteIndexListEntries([])).toEqual([]);
 });
 
 test('the stage order follows the lists in page order, once per project', () => {
   seed();
   const entries = siteIndexPageEntries([
     { type: 'homeBio' },
-    { type: 'projectList', grid: 'play', projects: ['loader', 'tapico'] },
-    { type: 'projectList', grid: 'home' },
+    { type: 'projectList', projects: ['loader', 'tapico'] },
+    { type: 'projectList', projects: ['tapico', 'knife'] },
   ]);
   expect(entries.map((entry) => entry.slug)).toEqual(['loader', 'tapico', 'knife']);
 });

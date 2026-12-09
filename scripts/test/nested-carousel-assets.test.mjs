@@ -48,12 +48,12 @@ test('retains standalone, grid, carousel and listing asset cleanup', () => {
       { type: 'bodyText', paragraphs: ['keep'] },
       { type: 'imageCarousel', items: [{ id: 'a', src: 'delete.jpg' }, { id: 'b', src: 'keep.jpg' }], visible: ['a', 'b'] },
     ],
-    listings: { home: { image: 'keep.jpg', hoverImage: 'delete.jpg' } },
+    listing: { image: 'keep.jpg', hoverImage: 'delete.jpg' },
     teaser: { coverImage: 'delete.jpg' },
   };
   assert.equal(stripAssetRefsFromDocument(data, 'delete.jpg'), 4);
   assert.equal(data.sections.length, 2);
   assert.deepEqual(data.sections[1].visible, ['b']);
-  assert.equal(data.listings.home.hoverImage, undefined);
+  assert.equal(data.listing.hoverImage, undefined);
   assert.equal(data.teaser.coverImage, '');
 });
