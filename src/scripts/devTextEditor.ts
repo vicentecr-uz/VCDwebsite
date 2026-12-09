@@ -402,50 +402,53 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       state.control.dataset.pageBottom = pageBottom ? 'true' : 'false';
     };
 
+    type SpacingRecord = { current: SpacingMap; saved: SpacingMap; visual: SpacingMap };
+    const spacingHistoryValues = new WeakMap<EditableSpacingState, SpacingMap>();
+    const pageTopCoercions = new WeakMap<EditableSpacingState, { pageTop: boolean; from: SpacingRecord; to: SpacingRecord }>();
+    const readSpacingRecord = (state: EditableSpacingState): SpacingRecord => ({
+      current: cloneSpacing(state.currentValue), saved: cloneSpacing(state.savedValue), visual: cloneSpacing(state.visualSavedValue),
+    });
+    const writeSpacingRecord = (state: EditableSpacingState, record: SpacingRecord) => {
+      state.currentValue = cloneSpacing(record.current);
+      state.savedValue = cloneSpacing(record.saved);
+      state.visualSavedValue = cloneSpacing(record.visual);
+      spacingHistoryValues.set(state, cloneSpacing(record.current));
+    };
+    const spacingRecordsEqual = (left: SpacingRecord, right: SpacingRecord) =>
+      spacingEqual(left.current, right.current) && spacingEqual(left.saved, right.saved) && spacingEqual(left.visual, right.visual);
+
+    const coercePageTopSpacing = (state: EditableSpacingState, pageTop: boolean) => {
+      const from = readSpacingRecord(state);
+      const previous = pageTopCoercions.get(state);
+      pageTopCoercions.delete(state);
+      if (previous && previous.pageTop !== pageTop && spacingRecordsEqual(from, previous.to)) {
+        writeSpacingRecord(state, previous.from);
+        return;
+      }
+      const to = readSpacingRecord(state);
+      (['desktop', 'tablet', 'mobile'] as const).forEach((viewport) => {
+        if (pageTop && to.current[viewport] === 'group' && to.saved[viewport] === 'group') {
+          to.current[viewport] = to.saved[viewport] = to.visual[viewport] = 'none';
+        }
+        if (!pageTop && to.current[viewport] === 'none') {
+          to.current[viewport] = 'group';
+          if (to.saved[viewport] === 'none') to.saved[viewport] = to.visual[viewport] = 'group';
+        }
+      });
+      if (spacingRecordsEqual(from, to)) return;
+      writeSpacingRecord(state, to);
+      pageTopCoercions.set(state, { pageTop, from, to });
+    };
+
     const syncPageTopSpacingControls = (coerce = true) => {
       spacingStates.forEach((state) => {
         const pageTop = isPageTopSpacingBlock(state.element);
         const pageBottom = isPageBottomSpacingBlock(state.element);
-        const wasPageTop = state.control.dataset.pageTop === 'true';
         state.control.toggleAttribute(
           'data-dev-suppress-gallery-page-top',
           suppressGalleryPageTopSpacing(state.element, pageTop),
         );
-
-        if (coerce && pageTop && !wasPageTop) {
-          const current = cloneSpacing(state.currentValue);
-          const saved = cloneSpacing(state.savedValue);
-          const visualSaved = cloneSpacing(state.visualSavedValue);
-          (['desktop', 'tablet', 'mobile'] as const).forEach((viewport) => {
-            if (current[viewport] === 'group' && saved[viewport] === 'group') {
-              current[viewport] = 'none';
-              saved[viewport] = 'none';
-              visualSaved[viewport] = 'none';
-            }
-          });
-          state.currentValue = current;
-          state.savedValue = saved;
-          state.visualSavedValue = visualSaved;
-        }
-
-        if (coerce && !pageTop && wasPageTop) {
-          const current = cloneSpacing(state.currentValue);
-          const saved = cloneSpacing(state.savedValue);
-          const visualSaved = cloneSpacing(state.visualSavedValue);
-          (['desktop', 'tablet', 'mobile'] as const).forEach((viewport) => {
-            if (current[viewport] === 'none') {
-              current[viewport] = 'group';
-              if (saved[viewport] === 'none') {
-                saved[viewport] = 'group';
-                visualSaved[viewport] = 'group';
-              }
-            }
-          });
-          state.currentValue = current;
-          state.savedValue = saved;
-          state.visualSavedValue = visualSaved;
-        }
-
+        if (coerce && pageTop !== (state.control.dataset.pageTop === 'true')) coercePageTopSpacing(state, pageTop);
         rebuildSpacingOptionButtons(state, pageTop, pageBottom);
       });
     };
@@ -1580,7 +1583,6 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     };
 
     const textHistoryValues = new WeakMap<EditableTextState, EditableTextValue>();
-    const spacingHistoryValues = new WeakMap<EditableSpacingState, SpacingMap>();
     const heightHistoryValues = new WeakMap<EditableIntroHeightState, number>();
     let historyReady = false;
     let historyCaptureQueued = false;
@@ -2647,17 +2649,17 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       const reorderedStates = before.map((root) => statesByElement.get(root))
         .filter((state): state is EditableSpacingState => state?.document === reorderedDocument);
       const snapshot = () => reorderedStates.map((state) => ({
-        state, current: cloneSpacing(state.currentValue), visual: cloneSpacing(state.visualSavedValue),
+        state, ...readSpacingRecord(state), coercion: pageTopCoercions.get(state),
       }));
       const previous = snapshot();
-      const apply = ({ state, current, visual }: (typeof previous)[number]) => {
-        state.currentValue = cloneSpacing(current);
-        state.visualSavedValue = cloneSpacing(visual);
-        spacingHistoryValues.set(state, cloneSpacing(current));
+      const apply = ({ state, coercion, ...record }: (typeof previous)[number]) => {
+        writeSpacingRecord(state, record);
+        if (coercion) pageTopCoercions.set(state, coercion);
+        else pageTopCoercions.delete(state);
         syncSpacingControl(state);
       };
-      const syncReorderLayout = () => {
-        syncPageTopSpacingControls();
+      const syncReorderLayout = (coerce = true) => {
+        syncPageTopSpacingControls(coerce);
         syncIntroRunControls();
         window.dispatchEvent(new Event('vcd:intro-layout-sync'));
         updateActions();
@@ -2681,18 +2683,21 @@ export const mountDevTextEditor = () => onPageLoad(() => {
             next[viewport] = reorder.values[index];
             nextVisual[viewport] = origin === null ? next[viewport] : previous[origin].visual[viewport];
           });
-          apply({ state, current: next, visual: nextVisual });
+          state.currentValue = next;
+          state.visualSavedValue = nextVisual;
+          spacingHistoryValues.set(state, cloneSpacing(next));
+          syncSpacingControl(state);
         });
       }
+      syncReorderLayout();
       const next = snapshot();
-      const spacingChanged = previous.some(({ current, visual }, index) =>
-        !spacingEqual(current, next[index].current) || !spacingEqual(visual, next[index].visual));
+      const spacingChanged = previous.some((record, index) => !spacingRecordsEqual(record, next[index]));
       if (restoreOrder && (sourceIndex !== insertIndex || spacingChanged)) {
         const restore = (direction: 'before' | 'after', values: typeof previous) => {
           restoreOrder(direction);
           values.forEach(apply);
           stickyStatus = '';
-          syncReorderLayout();
+          syncReorderLayout(false);
         };
         pageHistory.push({
           label: 'Reorder section',
@@ -2700,7 +2705,6 @@ export const mountDevTextEditor = () => onPageLoad(() => {
           redo: () => restore('after', next),
         });
       }
-      syncReorderLayout();
     }) as EventListener, { signal: editorSignal });
     window.addEventListener('vcd:dev-section-structure-changed', () => {
       pageScope.frame(syncIntroRunControls);
