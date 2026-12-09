@@ -53,7 +53,7 @@
   "scripts/test/dev-branch-update-ui.test.ts": 2,
   "scripts/test/dev-chrome-ownership.test.ts": 2,
   "scripts/test/dev-edit-target.test.ts": 1,
-  "scripts/test/dev-gallery-pages-layout.test.ts": 2,
+  "scripts/test/dev-gallery-pages-layout.test.ts": 1,
   "scripts/test/dev-gap-hover-intent.test.ts": 2,
   "scripts/test/dev-history.test.ts": 19,
   "scripts/test/dev-inline-marks.test.ts": 1,
