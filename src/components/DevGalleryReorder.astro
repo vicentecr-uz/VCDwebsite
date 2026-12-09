@@ -627,6 +627,11 @@
     pointer-events: auto;
   }
 
+  html.is-dev-mode.is-dev-text-caret :is(.project-grid__item, [data-site-row]) > .dev-grid-drag-handle {
+    opacity: 0;
+    pointer-events: none;
+  }
+
   /* No `data-dev-dark` variant: the handle brings its own ground, so the
      cover's light/dark flag has no say over the glyph. */
   .dev-grid-drag-handle:hover,
