@@ -1,5 +1,8 @@
 import { createPageScope } from '../lib/pageLifecycle';
 import { currentHomeStage } from './homeStage';
+import homeEntrance from '../lib/homeEntrance.json';
+
+type HomeEntrance = typeof homeEntrance;
 
 const CONTROLS = 'a[href], button, input, select, textarea, label, summary, [role="button"], [data-stage-slide], [tabindex]:not([tabindex="-1"])';
 
@@ -271,7 +274,10 @@ export function mountHomeMobileProto(root: HTMLElement) {
     });
   };
   let playing = false;
+  let run = 0;
+  let pace = 1;
   const settle = () => {
+    run += 1;
     playing = false;
     unsplit();
     [...entering, root.querySelector('[data-site-stage]')].forEach((element) => {
@@ -280,71 +286,52 @@ export function mountHomeMobileProto(root: HTMLElement) {
     });
     groups.forEach(({ group }) => group.removeAttribute('data-home-enter-group'));
   };
-  if (document.documentElement.hasAttribute('data-site-masthead-veiled') && claimEntrance()) {
+  let rushing = false;
+  const rush = (from: number) => scope.frame((now) => {
+    if (!playing) return;
+    const running = root.getAnimations({ subtree: true }).filter((animation) => isEntrance(animation) && animation.playState !== 'finished');
+    if (!running.length) return settle();
+    const rate = 1 + 5 * Math.min(1, (now - from) / 1500) ** 2;
+    running.forEach((animation) => { animation.playbackRate = rate * pace; });
+    rush(from);
+  });
+  scope.listen(document, 'click', (event: MouseEvent) => {
+    if (!playing) return;
+    const control = event.target instanceof Element ? event.target.closest(CONTROLS) : null;
+    if (control && visible(control)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (rushing) return;
+    rushing = true;
+    rush(performance.now());
+  }, { capture: true });
+  let pointed: EventTarget | null = null;
+  let inert: Element | null = null;
+  let aiming = 0;
+  const aim = () => {
+    aiming = 0;
+    const control = playing && pointed instanceof Element ? pointed.closest(CONTROLS) : null;
+    const next = control && !visible(control) ? control : null;
+    if (next !== inert) {
+      inert?.removeAttribute('data-home-enter-inert');
+      next?.setAttribute('data-home-enter-inert', '');
+      inert = next;
+    }
+    if (inert) aiming = scope.frame(aim);
+  };
+  scope.listen(document, 'pointerover', (event: PointerEvent) => {
+    pointed = event.target;
+    if (!aiming) aim();
+  }, { passive: true });
+  scope.add(() => inert?.removeAttribute('data-home-enter-inert'));
+  const play = ({ duration, bioGap }: HomeEntrance, release: (start: () => void) => void) => {
+    const token = run;
     let next = 0;
     let settled = 0;
     let ends = 0;
+    pace = 100 / duration;
+    rushing = false;
     root.toggleAttribute('data-home-entrance', true);
-    root.toggleAttribute('data-home-entrance-hold', true);
-    const overlay = document.getElementById('transition-overlay');
-    const release = new MutationObserver(() => {
-      const fading = overlay?.dataset.vcdInitialReveal === 'running' && !overlay.hasAttribute('data-loading');
-      if (!fading && document.documentElement.hasAttribute('data-site-masthead-veiled')) return;
-      release.disconnect();
-      root.removeAttribute('data-home-entrance-hold');
-      playing = true;
-      scope.timeout(() => {
-        const running = root.getAnimations({ subtree: true }).filter(isEntrance);
-        void Promise.allSettled(running.map((animation) => animation.finished)).then(() => {
-          if (root.isConnected) settle();
-        });
-      }, ends);
-      if (fading) overlay.getAnimations().forEach((animation) => animation.finish());
-    });
-    release.observe(document.documentElement, { attributeFilter: ['data-site-masthead-veiled'] });
-    if (overlay) release.observe(overlay, { attributeFilter: ['data-loading'] });
-    scope.add(() => {
-      release.disconnect();
-      root.removeAttribute('data-home-entrance-hold');
-    });
-    let rushing = false;
-    const rush = (from: number) => scope.frame((now) => {
-      if (!playing) return;
-      const running = root.getAnimations({ subtree: true }).filter((animation) => isEntrance(animation) && animation.playState !== 'finished');
-      if (!running.length) return settle();
-      const rate = 1 + 5 * Math.min(1, (now - from) / 1500) ** 2;
-      running.forEach((animation) => { animation.playbackRate = rate; });
-      rush(from);
-    });
-    scope.listen(document, 'click', (event: MouseEvent) => {
-      if (!playing) return;
-      const control = event.target instanceof Element ? event.target.closest(CONTROLS) : null;
-      if (control && visible(control)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (rushing) return;
-      rushing = true;
-      rush(performance.now());
-    }, { capture: true });
-    let pointed: EventTarget | null = null;
-    let inert: Element | null = null;
-    let aiming = 0;
-    const aim = () => {
-      aiming = 0;
-      const control = playing && pointed instanceof Element ? pointed.closest(CONTROLS) : null;
-      const next = control && !visible(control) ? control : null;
-      if (next !== inert) {
-        inert?.removeAttribute('data-home-enter-inert');
-        next?.setAttribute('data-home-enter-inert', '');
-        inert = next;
-      }
-      if (inert) aiming = scope.frame(aim);
-    };
-    scope.listen(document, 'pointerover', (event: PointerEvent) => {
-      pointed = event.target;
-      if (!aiming) aim();
-    }, { passive: true });
-    scope.add(() => inert?.removeAttribute('data-home-enter-inert'));
     entering.forEach((element) => {
       const carousel = element.matches('.home-proto-strip');
       const start = carousel ? next + 520 : next;
@@ -362,7 +349,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       settled = Math.max(settled, start + Math.max(0, mine.length - 1) * 55 + 950);
       ends = Math.max(ends, start + mine.length * 55 + 1720);
       if (!element.matches('[data-home-bio]')) return;
-      next = start + Math.max(0, mine.length - 1) * 55 + 774;
+      next = start + Math.max(0, mine.length - 1) * 55 + bioGap;
     });
     const stage = strip() ? null : root.querySelector<HTMLElement>('[data-site-stage]');
     stage?.style.setProperty('--home-enter-at', `${settled}ms`);
@@ -375,6 +362,37 @@ export function mountHomeMobileProto(root: HTMLElement) {
       group.toggleAttribute('data-home-enter-group', true);
       const reveal = Number.parseFloat(group.style.getPropertyValue('--home-enter-reveal-at'));
       if (Number.isFinite(reveal)) ends = Math.max(ends, reveal + 1400);
+    });
+    root.getAnimations({ subtree: true }).filter(isEntrance).forEach((animation) => { animation.playbackRate = pace; });
+    release(() => {
+      playing = true;
+      scope.timeout(() => {
+        if (token !== run) return;
+        const running = root.getAnimations({ subtree: true }).filter(isEntrance);
+        void Promise.allSettled(running.map((animation) => animation.finished)).then(() => {
+          if (token === run && root.isConnected) settle();
+        });
+      }, ends / pace);
+    });
+  };
+  if (document.documentElement.hasAttribute('data-site-masthead-veiled') && claimEntrance()) {
+    root.toggleAttribute('data-home-entrance-hold', true);
+    const overlay = document.getElementById('transition-overlay');
+    play(homeEntrance, (start) => {
+      const release = new MutationObserver(() => {
+        const fading = overlay?.dataset.vcdInitialReveal === 'running' && !overlay.hasAttribute('data-loading');
+        if (!fading && document.documentElement.hasAttribute('data-site-masthead-veiled')) return;
+        release.disconnect();
+        root.removeAttribute('data-home-entrance-hold');
+        start();
+        if (fading) overlay.getAnimations().forEach((animation) => animation.finish());
+      });
+      release.observe(document.documentElement, { attributeFilter: ['data-site-masthead-veiled'] });
+      if (overlay) release.observe(overlay, { attributeFilter: ['data-loading'] });
+      scope.add(() => {
+        release.disconnect();
+        root.removeAttribute('data-home-entrance-hold');
+      });
     });
   }
   scope.add(settle);
