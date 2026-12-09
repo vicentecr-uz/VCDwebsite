@@ -1699,6 +1699,9 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     if (target.closest('.project-grid__chips, [data-dev-status-menu]')) {
       event.stopPropagation();
     }
+    const link = target.closest('a[href]');
+    if (link && target instanceof HTMLElement && target.isContentEditable) link.setAttribute('draggable', 'false');
+    else link?.removeAttribute('draggable');
   }, true);
 
   scope.listen(document, 'click', (event) => {
