@@ -46,7 +46,10 @@
       if (entering.length) {
         img.setAttribute('data-frame-entering', '');
         whenSmooth(() => {
-          entering.forEach((animation) => animation.play());
+          entering.forEach((animation) => {
+            animation.play();
+            animation.ready.then(() => { animation.startTime = document.timeline.currentTime; }, () => undefined);
+          });
           img.dispatchEvent(new Event('vcd:frame-enter'));
           Promise.allSettled(entering.map((animation) => animation.finished)).then(() => {
             img.removeAttribute('data-frame-entering');
