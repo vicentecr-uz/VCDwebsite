@@ -1369,11 +1369,8 @@ export const mountDevTextEditor = () => onPageLoad(() => {
             crops: pendingMediaForDocument
               .filter((change) => change.kind === 'crop')
               .map((change) => change.payload),
-            grids: pendingMediaForDocument
-              .filter((change) => change.kind === 'grid')
-              .map((change) => change.payload),
-            carousels: pendingMediaForDocument
-              .filter((change) => change.kind === 'carousel')
+            multiImages: pendingMediaForDocument
+              .filter((change) => change.kind === 'multiImage')
               .map((change) => change.payload),
             captions: pendingMediaForDocument
               .filter((change) => change.kind === 'caption')
@@ -1588,7 +1585,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     let historyCaptureQueued = false;
     let suppressHistory = false;
     const ledgerOperations: Record<PendingMediaChange['kind'], string> = {
-      crop: 'Crop', grid: 'Grid layout', carousel: 'Carousel', caption: 'Caption',
+      crop: 'Crop', multiImage: 'Image set', caption: 'Caption',
       'listing-order': 'Listing order', 'section-order': 'Section order',
       'placeholder-fill': 'Media added', 'style-token': 'Colour token',
       'section-nav': 'Section navigation', 'media-remove': 'Media removed',
@@ -3312,8 +3309,8 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       if (!documentKey || typeof index !== 'number' || !section) return;
       const root = replaceMediaSectionInPlace(section, documentKey, index);
       if (root && activeItemId) {
-        const carousels = root.matches('[data-project-image-carousel]') ? [root]
-          : [...root.querySelectorAll<HTMLElement>('[data-project-image-carousel]')];
+        const carousels = root.matches('[data-multi-image]') ? [root]
+          : [...root.querySelectorAll<HTMLElement>('[data-multi-image]')];
         carousels.some((carousel) => restoreCarouselActiveItem(carousel, activeItemId));
       }
     }) as EventListener, { signal: editorSignal });
@@ -3399,8 +3396,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       if (
         !detail?.id ||
         (detail.kind !== 'crop'
-          && detail.kind !== 'grid'
-          && detail.kind !== 'carousel'
+          && detail.kind !== 'multiImage'
           && detail.kind !== 'caption'
           && detail.kind !== 'listing-order'
           && detail.kind !== 'section-order'
@@ -5052,8 +5048,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
           spacing: dirtySpacing.length,
           layout: dirtyIntroHeights.length,
           crop: imageChanges.filter((change) => change.kind === 'crop').length,
-          grid: imageChanges.filter((change) => change.kind === 'grid').length,
-          carousel: imageChanges.filter((change) => change.kind === 'carousel').length,
+          multiImage: imageChanges.filter((change) => change.kind === 'multiImage').length,
           caption: imageChanges.filter((change) => change.kind === 'caption').length,
           mediaInsert: mediaInsertPending + placeholderFills.length,
           sectionInsert: pendingSectionInserts.length,
@@ -5257,11 +5252,8 @@ export const mountDevTextEditor = () => onPageLoad(() => {
               crops: imageChanges
                 .filter((change) => change.kind === 'crop')
                 .map((change) => change.payload),
-              grids: imageChanges
-                .filter((change) => change.kind === 'grid')
-                .map((change) => change.payload),
-              carousels: imageChanges
-                .filter((change) => change.kind === 'carousel')
+              multiImages: imageChanges
+                .filter((change) => change.kind === 'multiImage')
                 .map((change) => change.payload),
               captions: imageChanges
                 .filter((change) => change.kind === 'caption')

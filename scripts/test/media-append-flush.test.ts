@@ -3,7 +3,7 @@ import { mountTextEditor, unmountTextEditors } from './lib/textEditor';
 
 afterEach(unmountTextEditors);
 
-type Pending = { id: string; kind: 'crop' | 'grid' | 'carousel' | 'caption'; payload: Record<string, unknown> };
+type Pending = { id: string; kind: 'crop' | 'multiImage' | 'caption'; payload: Record<string, unknown> };
 
 const page = `<main data-dev-project-drop-zone data-page-document="project">
   <section data-dev-spacing-document="project" data-dev-spacing-path='["sections",0,"spacing"]'><p data-dev-text-document="project" data-dev-text-path='["sections",0,"text"]'>Carousel</p></section>
@@ -43,7 +43,7 @@ const media = (id: string, kind: Pending['kind'], document: string): Pending => 
 test('flush persists replacement, crop, and caption before an append remount', async () => {
   const h = await setup([
     { ...media('replacement', 'crop', 'project'), payload: { document: 'project', path: ['sections', 0, 'items', 0], src: 'replacement.png' } },
-    media('carousel', 'carousel', 'project'),
+    media('carousel', 'multiImage', 'project'),
     { ...media('caption', 'caption', 'project'), payload: { document: 'project', path: ['sections', 0, 'items', 0], captions: { desktop: 'Finder caption' }, captionStyle: 'white' } },
   ]);
   expect(h.actions.hidden).toBe(false);
@@ -59,7 +59,7 @@ test('flush persists replacement, crop, and caption before an append remount', a
   expect(h.batches).toHaveLength(1);
   expect(h.batches[0].crops).toHaveLength(1);
   expect(h.batches[0].crops[0].src).toBe('replacement.png');
-  expect(h.batches[0].carousels).toHaveLength(1);
+  expect(h.batches[0].multiImages).toHaveLength(1);
   expect(h.batches[0].captions).toHaveLength(1);
   expect(h.committed).toEqual([['replacement', 'carousel', 'caption']]);
   await h.settle();

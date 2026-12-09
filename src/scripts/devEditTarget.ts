@@ -18,10 +18,10 @@ export function editsRemovedMedia(edit: FieldChange, removal: FieldChange & { it
     && removedIds.every((id, index) => editedIds[index] === id));
 }
 
-export function devEditPendingId(kind: 'crop' | 'caption' | 'grid' | 'carousel', element: HTMLElement): string {
+export function devEditPendingId(kind: 'crop' | 'caption' | 'multiImage', element: HTMLElement): string {
   const documentKey = element.dataset.devDocument || '';
-  const rawPath = (kind === 'grid' ? element.dataset.devGridPath
-    : kind === 'carousel' ? element.dataset.devCarouselPath : element.dataset.devImagePath) || '[]';
+  const rawPath = (kind === 'multiImage' ? element.dataset.devGridPath || element.dataset.devCarouselPath
+    : element.dataset.devImagePath) || '[]';
   const change = withDevEditTarget<FieldChange>({ document: documentKey, path: JSON.parse(rawPath) }, element);
   return `${kind}:${documentKey}:${change.target ? `id:${JSON.stringify(change.target)}` : rawPath}`;
 }
@@ -76,7 +76,7 @@ export function canConvertImageToCarousel(target: HTMLElement) {
 }
 
 export function canConvertCarouselToImage(target: HTMLElement) {
-  if (!target.matches('[data-dev-carousel-target]')) return false;
+  if (!target.matches('[data-multi-image][data-dev-multi-image-type="imageCarousel"]')) return false;
   try {
     const items = JSON.parse(target.dataset.devCarouselItems || '[]');
     return Array.isArray(items) && items.length === 1

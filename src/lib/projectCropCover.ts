@@ -29,7 +29,7 @@ function readAspectNum(frame: HTMLElement, image: HTMLImageElement | null): numb
 }
 
 function gridItemFrame(item: HTMLElement): HTMLElement {
-  const carousel = item.querySelector<HTMLElement>(':scope > [data-project-image-carousel]');
+  const carousel = item.querySelector<HTMLElement>(':scope > [data-multi-image]');
   if (carousel) {
     const slides = [...carousel.querySelectorAll<HTMLElement>('[data-carousel-slide]:not([data-carousel-parked="true"])')];
     const slide = slides[Number(carousel.dataset.activeIndex) || 0];

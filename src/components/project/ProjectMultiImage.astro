@@ -51,13 +51,23 @@ import type { VideoAudioSetting } from '../../lib/videoAudio';
 import { carouselDotAppearance, carouselDotGeometry } from '../../lib/projectImageCarousel';
 import {
   resolveCarouselSettings,
-  serializeCarouselSettings,
   type CarouselBreakpointOverride,
   type CarouselDotsPlacement,
   type CarouselHeightMode,
   type CarouselOrientation,
 } from '../../lib/projectImageCarouselSettings';
-import { resolveMultiImagePlacement, type MultiImageLayout } from '../../lib/multiImage';
+import {
+  holdsNestedCarousel,
+  isMixedMultiImageLayout,
+  multiImageCarouselSource,
+  multiImageMobileBleed,
+  multiImageUses,
+  resolveMultiImageLayout,
+  resolveMultiImagePlacement,
+  sanitizeMultiImageLayout,
+  type MultiImageLayoutSetting,
+  type ResolvedMultiImageLayout,
+} from '../../lib/multiImage';
 import SiteAnnotationLayer from './SiteAnnotationLayer.astro';
 
 interface Item {
@@ -96,6 +106,7 @@ interface Item {
 interface Props {
   type: 'imageGrid' | 'imageCarousel';
   items: Item[];
+  layout?: MultiImageLayoutSetting;
   columns?: ImageGridColumns;
   gap?: ImageGridGaps;
   layouts?: ImageGridLayouts;
@@ -122,6 +133,7 @@ interface Props {
 const {
   type,
   items,
+  layout: layoutProp,
   columns: columnsProp = 2,
   gap: gapProp,
   layouts: layoutsProp,
@@ -146,8 +158,14 @@ const {
 } = Astro.props;
 
 const isGridType = type === 'imageGrid';
-const layout: MultiImageLayout = isGridType ? 'grid' : 'carousel';
-const isGrid = layout === 'grid';
+const layoutSet = nested ? {} : sanitizeMultiImageLayout(layoutProp);
+const resolvedLayout: ResolvedMultiImageLayout = nested
+  ? { desktop: 'carousel', tablet: 'carousel', mobile: 'carousel' }
+  : resolveMultiImageLayout(type, layoutSet, holdsNestedCarousel(type, items));
+const mixed = isMixedMultiImageLayout(resolvedLayout);
+const usesGrid = multiImageUses(resolvedLayout, 'grid');
+const usesCarousel = multiImageUses(resolvedLayout, 'carousel');
+const isGrid = resolvedLayout.desktop === 'grid';
 const columns = resolveImageGridColumns(columnsProp);
 const gap = resolveImageGridGap(gapProp);
 const constrained = resolveImageGridConstrained(constrainedProp);
@@ -165,7 +183,7 @@ const placement = resolveMultiImagePlacement(
   itemIds,
   isGridType ? { layouts } : { visible: visibleProp, breakpoints },
 );
-const carouselSettings = isGridType ? null : resolveCarouselSettings({
+const carouselSource = {
   orientation,
   heightMode,
   maxHeightVh,
@@ -173,11 +191,10 @@ const carouselSettings = isGridType ? null : resolveCarouselSettings({
   dotsPlacement,
   visible: visibleProp,
   breakpoints,
-}, itemIds);
+};
+const carouselSettings = usesCarousel ? resolveCarouselSettings(carouselSource, itemIds) : null;
 const live = carouselSettings?.byViewport.desktop;
-const settingsJson = carouselSettings
-  ? serializeCarouselSettings(carouselSettings.orientation, carouselSettings.byViewport, itemIds)
-  : null;
+const settingsJson = carouselSettings ? multiImageCarouselSource(type, carouselSource, itemIds, placement) : null;
 const visibleIds = placement.desktop.visible;
 const parkedIds = placement.desktop.hidden;
 const visibleCount = visibleIds.length;
@@ -191,13 +208,16 @@ const entries = items.map((item, index) => {
   const captionStyle = resolveImageCaptionStyle(item.captionStyle);
   const isBelowCaption = isBelowImageCaptionStyle(captionStyle);
   const maxVh = resolveMaxVh(item);
-  const mobileIndex = mobileVisible.indexOf(id);
-  const bleed = constrained.mobile === 100 && (isGrid
-    ? columns.mobile === 1
-      || (matchHeight && columns.mobile > 1
-        && mobileVisible.length % columns.mobile === 1
-        && mobileIndex === mobileVisible.length - 1)
-    : nestedBleedEligible && !maxVh);
+  const bleed = multiImageMobileBleed({
+    layout: resolvedLayout.mobile,
+    constrainedMobile: constrained.mobile,
+    columnsMobile: columns.mobile,
+    matchHeight,
+    mobileVisible,
+    id,
+    maxVh,
+    nestedBleedEligible,
+  });
   const displayIndex = visibleIds.indexOf(id);
   return {
     item,
@@ -238,13 +258,17 @@ const editorItems = entries.map((entry) => (isGridType
       background: entry.background,
     }));
 
-const blockStyle = isGridType
-  ? `${[imageGridColumnsStyle(columns), imageGridGapStyle(gap), imageGridConstrainedStyle(constrained)].filter(Boolean).join(';')};`
-  : [imageGridConstrainedStyle(constrained), live?.maxHeightVh ? `--project-carousel-max-vh:${live.maxHeightVh}` : '']
+const maxVhStyle = live?.maxHeightVh ? `--project-carousel-max-vh:${live.maxHeightVh}` : '';
+const blockStyle = usesGrid
+  ? `${[imageGridColumnsStyle(columns), imageGridGapStyle(gap), imageGridConstrainedStyle(constrained)].filter(Boolean).join(';')};${maxVhStyle}`
+  : [imageGridConstrainedStyle(constrained), maxVhStyle]
     .filter(Boolean)
     .join(';');
-const gridDev = showDevEditing && isGridType;
-const carouselDev = showDevEditing && !isGridType;
+const gridDev = showDevEditing && !nested;
+const devCarousel = carouselSettings ?? resolveCarouselSettings(carouselSource, itemIds);
+const devLive = devCarousel.byViewport.desktop;
+const devSettingsJson = settingsJson ?? multiImageCarouselSource(type, carouselSource, itemIds, placement);
+const carouselDev = showDevEditing;
 ---
 
 <div
@@ -255,24 +279,27 @@ const carouselDev = showDevEditing && !isGridType;
   class:list={[
     'project-multi-image',
     isGrid ? 'project-image-grid' : 'project-image-carousel',
-    isGridType && matchHeight && 'project-image-grid--match-height',
+    isGrid && matchHeight && 'project-image-grid--match-height',
     !nested && stackClass,
     !nested && sectionId && 'section-block',
-    gridDev && 'dev-grid-edit-target',
-    carouselDev && 'dev-carousel-edit-target',
+    showDevEditing && isGrid && 'dev-grid-edit-target',
+    showDevEditing && !isGrid && 'dev-carousel-edit-target',
   ]}
   style={blockStyle}
   data-multi-image
-  data-match-height={isGridType ? (matchHeight ? 'true' : 'false') : undefined}
-  data-project-image-carousel={!isGridType ? '' : undefined}
+  data-multi-image-layout={mixed ? JSON.stringify(resolvedLayout) : undefined}
+  data-match-height={usesGrid ? (matchHeight ? 'true' : 'false') : undefined}
+  data-project-image-carousel={!isGrid ? '' : undefined}
   data-carousel-settings={settingsJson ? JSON.stringify(settingsJson) : undefined}
   data-orientation={carouselSettings?.orientation}
   data-height-mode={live?.heightMode}
   data-scroll-pinned={live ? (live.scrollPinned ? 'true' : 'false') : undefined}
   data-dots-placement={live?.dotsPlacement}
-  data-dev-grid-target={gridDev ? 'grid' : undefined}
-  data-dev-carousel-target={carouselDev ? 'carousel' : undefined}
+  data-dev-grid-target={showDevEditing && isGrid ? 'grid' : undefined}
+  data-dev-carousel-target={showDevEditing && !isGrid ? 'carousel' : undefined}
   data-dev-document={showDevEditing ? documentKey : undefined}
+  data-dev-multi-image-type={showDevEditing ? type : undefined}
+  data-dev-layout={gridDev ? JSON.stringify(layoutSet) : undefined}
   data-dev-grid-path={gridDev ? JSON.stringify(basePath) : undefined}
   data-dev-grid-columns={gridDev ? JSON.stringify(columns) : undefined}
   data-dev-grid-gap={gridDev ? JSON.stringify(gap) : undefined}
@@ -282,16 +309,16 @@ const carouselDev = showDevEditing && !isGridType;
   data-dev-grid-layouts={gridDev ? JSON.stringify(layouts) : undefined}
   data-dev-grid-items={gridDev ? JSON.stringify(editorItems) : undefined}
   data-dev-carousel-path={carouselDev ? JSON.stringify(basePath) : undefined}
-  data-dev-carousel-orientation={carouselDev ? carouselSettings?.orientation : undefined}
-  data-dev-carousel-height-mode={carouselDev ? live?.heightMode : undefined}
-  data-dev-carousel-max-vh={carouselDev ? String(live?.maxHeightVh ?? '') : undefined}
-  data-dev-carousel-scroll-pinned={carouselDev ? (live?.scrollPinned ? 'true' : 'false') : undefined}
-  data-dev-carousel-dots-placement={carouselDev ? live?.dotsPlacement : undefined}
+  data-dev-carousel-orientation={carouselDev ? devCarousel.orientation : undefined}
+  data-dev-carousel-height-mode={carouselDev ? devLive.heightMode : undefined}
+  data-dev-carousel-max-vh={carouselDev ? String(devLive.maxHeightVh ?? '') : undefined}
+  data-dev-carousel-scroll-pinned={carouselDev ? (devLive.scrollPinned ? 'true' : 'false') : undefined}
+  data-dev-carousel-dots-placement={carouselDev ? devLive.dotsPlacement : undefined}
   data-dev-carousel-constrained={carouselDev ? JSON.stringify(constrained) : undefined}
   data-dev-carousel-default-aspect={carouselDev ? defaultAspectRatio : undefined}
   data-dev-carousel-items={carouselDev ? JSON.stringify(editorItems) : undefined}
   data-dev-carousel-visible={carouselDev ? JSON.stringify(visibleIds) : undefined}
-  data-dev-carousel-settings={carouselDev ? JSON.stringify(settingsJson) : undefined}
+  data-dev-carousel-settings={carouselDev ? JSON.stringify(devSettingsJson) : undefined}
   {...(!nested ? (spacingAttrs ?? {}) : {})}
   data-dev-section-deletable={showDevEditing && !nested ? type : undefined}
 >
@@ -299,12 +326,12 @@ const carouselDev = showDevEditing && !isGridType;
     <button
       type="button"
       class="dev-grid-edit-trigger"
-      data-dev-edit-trigger={isGridType ? 'grid' : 'carousel'}
+      data-dev-edit-trigger={isGrid ? 'grid' : 'carousel'}
       data-dev-corner="top-left"
       data-dev-mode-only
       hidden
     >
-      {isGridType ? 'Edit grid' : 'Edit carousel'}
+      {isGrid ? 'Edit grid' : 'Edit carousel'}
     </button>
   )}
   <div class="project-image-carousel__media">
@@ -583,6 +610,7 @@ const carouselDev = showDevEditing && !isGridType;
   </div>
   {!nested && contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}
 </div>
+{mixed && <script is:inline>window.vcdMultiImageLayout?.sync(document.currentScript.previousElementSibling)</script>}
 
 <script>
   import { bindProjectCropCovers } from '../../lib/projectCropCover';

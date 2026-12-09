@@ -16,12 +16,12 @@ import {
 } from '../scripts/adaptiveMediaInk';
 import dragTuningConfig from './carouselDragTuning.json';
 import {
+  applyMultiImageLayout,
   applyMultiImagePlacement,
   layoutOf,
-  multiImageBelowSlot,
+  multiImageLayoutAt,
   pinPlacement,
   resolveMultiImagePlacement,
-  type MultiImageLayout,
 } from './multiImage';
 import {
   carouselRubberbandGive,
@@ -889,56 +889,15 @@ export function applyCarouselViewportSettings(
   });
 }
 
-function placeBelowCaptions(block: HTMLElement, layout: MultiImageLayout = layoutOf(block)): void {
-  const slot = block.querySelector<HTMLElement>(':scope > [data-carousel-caption-slot]');
-  if (!slot) return;
-  const grid = layout === 'grid';
-  owned(block, '[data-carousel-slide][data-grid-item-id]').forEach((slide) => {
-    const id = slide.dataset.gridItemId || '';
-    const below = multiImageBelowSlot(slide);
-    const caption = grid
-      ? [...slot.children].find((node): node is HTMLElement => node instanceof HTMLElement && node.dataset.carouselItemId === id)
-      : below?.querySelector<HTMLElement>(':scope > [data-project-image-caption]');
-    if (!below || !caption) return;
-    caption.dataset.carouselItemId = id;
-    caption.classList.toggle('project-image-grid__caption', grid);
-    caption.classList.toggle('project-image-carousel__caption', !grid);
-    caption.toggleAttribute('data-carousel-caption', !grid);
-    if (grid) {
-      caption.classList.remove('is-active');
-      ['opacity', 'width', 'max-width', 'pointer-events', 'top'].forEach((name) => caption.style.removeProperty(name));
-      delete caption.dataset.capTrim;
-      delete caption.dataset.carouselIndex;
-      delete caption.dataset.carouselParked;
-    }
-    (grid ? below : slot).append(caption);
-  });
-}
-
 function syncLayout(carousel: Carousel): void {
   const { block, track, clip } = carousel;
   const active = inCarousel(carousel);
-  track.toggleAttribute('data-carousel-track', active);
-  if (active) {
-    track.tabIndex = 0;
-    track.setAttribute('role', 'group');
-    track.setAttribute('aria-roledescription', 'carousel');
-  } else {
-    ['tabindex', 'role', 'aria-roledescription', 'aria-label'].forEach((name) => track.removeAttribute(name));
-  }
-  owned(block, '[data-carousel-slide]').forEach((slide) => {
-    slide.classList.toggle('project-image-carousel__slide', active);
-    if (active) {
-      slide.setAttribute('aria-roledescription', 'slide');
-      return;
-    }
-    ['aria-roledescription', 'aria-label', 'data-carousel-index', 'data-carousel-parked', 'data-carousel-current']
-      .forEach((name) => slide.removeAttribute(name));
-  });
-  placeBelowCaptions(block, active ? 'carousel' : 'grid');
+  applyMultiImageLayout(block, layoutOf(block), carousel.viewport);
   if (active) return;
   ['height', 'scroll-snap-type', '--project-carousel-track-size', '--project-carousel-track-port-size']
     .forEach((name) => track.style.removeProperty(name));
+  track.scrollLeft = 0;
+  track.scrollTop = 0;
   clip.style.removeProperty('--project-carousel-track-size');
   block.querySelector<HTMLElement>(':scope > [data-carousel-caption-slot]')?.style.removeProperty('height');
   block.style.removeProperty('--project-carousel-video-progress');
@@ -1040,6 +999,11 @@ function syncViewportSettings(carousel: Carousel, force = false): void {
   const viewport = matchCarouselViewport();
   if (!force && viewport === carousel.viewport) return;
   carousel.viewport = viewport;
+  const layout = multiImageLayoutAt(carousel.block, viewport);
+  if (layout !== layoutOf(carousel.block)) {
+    applyMultiImageLayout(carousel.block, layout, viewport);
+    carousel.active = 0;
+  }
   applyCarouselViewportSettings(carousel.block, viewport);
   refreshSettings(carousel);
 }
@@ -1051,6 +1015,8 @@ function initCarousel(block: HTMLElement): void {
   block.dataset.carouselInitialized = 'true';
 
   const viewport = matchCarouselViewport();
+  const layout = multiImageLayoutAt(block, viewport);
+  if (layout !== layoutOf(block)) applyMultiImageLayout(block, layout, viewport);
   applyCarouselViewportSettings(block, viewport);
 
   const carousel: Carousel = {
