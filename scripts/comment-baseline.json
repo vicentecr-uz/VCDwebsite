@@ -1,7 +1,7 @@
 {
   "src/components/DevAssetManager.astro": 7,
   "src/components/DevAwardBadgeSize.astro": 2,
-  "src/components/DevGalleryPages.astro": 30,
+  "src/components/DevGalleryPages.astro": 27,
   "src/components/DevGalleryReorder.astro": 46,
   "src/components/DevImageDrop.astro": 2,
   "src/components/DevLogIssue.astro": 5,
