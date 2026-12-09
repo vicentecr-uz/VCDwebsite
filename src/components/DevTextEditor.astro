@@ -603,6 +603,14 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     }
   }
 
+  @media (width < 56em) {
+    .is-dev-mode .case-study__content [data-dev-spacing-document] > .dev-gap-toolbar[data-page-top='true'] {
+      top: calc(var(--space-group) / -2);
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+  }
+
   /* Above mid-page siblings; drop zone still traps under header until lifted. */
   .dev-gap-toolbar[data-page-top='true'] {
     z-index: 55;
