@@ -22,11 +22,13 @@ import {
   BELOW_IMAGE_CAPTION_REVEALS,
   resolveImageCaptionPosition,
   resolveImageCaptionReveals,
+  resolveImageCaptionInk,
   resolveImageCaptionStyle,
   resolveImageCaptions,
   type ImageCaptionPositionId,
   type ImageCaptionReveal,
   type ImageCaptionReveals,
+  type ImageCaptionInk,
   type ImageCaptionStyleId,
   type ImageCaptions,
 } from '../../lib/imageCaptions';
@@ -55,6 +57,7 @@ interface Item {
   /** Per-breakpoint caption text. Smaller breakpoints inherit when omitted. */
   captions?: Partial<ImageCaptions> | string;
   captionStyle?: ImageCaptionStyleId;
+  captionInk?: ImageCaptionInk;
   /** Overlay bottom-edge alignment. Defaults to left. */
   captionPosition?: ImageCaptionPositionId;
   /** Per-breakpoint reveal: hover | always. Defaults desktop=hover, tablet/mobile=always. */
@@ -224,6 +227,7 @@ const editorItems = items.map((item, index) => ({
           caption: item.caption,
           captions: item.captions,
           captionStyle: item.captionStyle,
+          captionInk: item.captionInk,
           captionPosition: item.captionPosition,
           captionReveal: item.captionReveal,
           gridDefaultAspect: defaultAspectRatio,
@@ -238,6 +242,8 @@ const editorItems = items.map((item, index) => ({
         class:list={['project-caption', 'project-image-grid__caption', captionClass]}
         data-project-image-caption
         data-caption-style={captionStyle}
+        data-page-reveal-ready={captionStyle === 'blur' || captionStyle === 'tint' ? 'false' : undefined}
+        data-caption-ink={resolveImageCaptionInk(item.captionInk)}
         data-caption-position={captionPosition}
         data-caption-reveal-desktop={captionReveals.desktop}
         data-caption-reveal-tablet={captionReveals.tablet}

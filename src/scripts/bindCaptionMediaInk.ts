@@ -7,9 +7,11 @@ import {
   cropHostFor,
   groundForBox,
   lumaGridFor,
+  opaqueBackground,
   readCropVars,
   type MediaGround,
 } from './adaptiveMediaInk';
+import { isRegionDark, measureRenderedRegion } from './coverLuminance';
 
 function isBelow(caption: HTMLElement): boolean {
   return (
@@ -20,12 +22,46 @@ function isBelow(caption: HTMLElement): boolean {
 
 function clearMediaGround(caption: HTMLElement): void {
   delete caption.dataset.mediaGround;
+  delete caption.dataset.tintGround;
   caption.style.removeProperty('--media-ink');
   caption.style.removeProperty('--media-ink-subtle');
+  caption.style.removeProperty('--caption-tint');
 }
 
 function fallback(caption: HTMLElement): MediaGround {
-  return caption.dataset.captionStyle === 'black' ? 'light' : 'dark';
+  return caption.classList.contains('project-caption--black') ? 'light' : 'dark';
+}
+
+const TINT_BAND = 0.2;
+
+function applyEdgeTint(
+  caption: HTMLElement,
+  cover: HTMLElement,
+  decoded: CanvasImageSource,
+  frame: { width: number; height: number },
+  source: { width: number; height: number },
+  crop: { w: number; cx: number; cy: number } | null,
+): void {
+  if (caption.dataset.captionStyle !== 'tint') {
+    delete caption.dataset.tintGround;
+    caption.style.removeProperty('--caption-tint');
+    return;
+  }
+  const atTop = caption.dataset.captionPosition?.startsWith('top') ?? false;
+  const band = { x: 0, y: atTop ? 0 : 1 - TINT_BAND, w: 1, h: TINT_BAND };
+  const sample = measureRenderedRegion(decoded, band, frame, source, crop, opaqueBackground(cover) ?? 'rgb(255 255 255)');
+  if (!sample) return;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  const count = sample.pixels.length / 4;
+  for (let i = 0; i < sample.pixels.length; i += 4) {
+    r += sample.pixels[i];
+    g += sample.pixels[i + 1];
+    b += sample.pixels[i + 2];
+  }
+  caption.style.setProperty('--caption-tint', `${Math.round(r / count)} ${Math.round(g / count)} ${Math.round(b / count)}`);
+  caption.dataset.tintGround = isRegionDark(sample.luma) ? 'dark' : 'light';
 }
 
 function coverFor(caption: HTMLElement): HTMLElement | null {
@@ -97,6 +133,7 @@ function bindCaption(caption: HTMLElement): { cleanup: () => void; refresh: () =
 
     if (gen === generation) {
       applyMediaGround(caption, ground);
+      applyEdgeTint(caption, cover, decoded, frame, source, crop);
     }
   };
 

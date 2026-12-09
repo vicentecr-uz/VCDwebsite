@@ -12,6 +12,7 @@ import {
   isBelowImageCaptionStyle,
   isImageCaptionReveal,
   matchImageCaptionViewport,
+  resolveImageCaptionInk,
   resolveImageCaptionPosition,
   resolveImageCaptionReveals,
   resolveImageCaptionStyle,
@@ -19,6 +20,7 @@ import {
   setImageCaptionAtViewport,
   setImageCaptionRevealAtViewport,
   type ImageCaptionBelowAlignId,
+  type ImageCaptionInk,
   type ImageCaptionOverlayPositionId,
   type ImageCaptionPositionId,
   type ImageCaptionReveal,
@@ -35,6 +37,7 @@ import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
 type CaptionBaseline = {
   captions: ImageCaptions;
   captionStyle: ImageCaptionStyleId;
+  captionInk: ImageCaptionInk;
   captionPosition: ImageCaptionPositionId;
   captionReveals: ImageCaptionReveals;
 };
@@ -62,6 +65,8 @@ export function bindProjectImageCaptionTuners() {
     ];
     const positionSelect = tuner.querySelector<HTMLSelectElement>('[data-caption-position]');
     const revealSelect = tuner.querySelector<HTMLSelectElement>('[data-caption-reveal]');
+    const backingSelect = tuner.querySelector<HTMLSelectElement>('[data-caption-backing]');
+    const inkSelect = tuner.querySelector<HTMLSelectElement>('[data-caption-ink]');
     const textArea = tuner.querySelector<HTMLTextAreaElement>('[data-caption-text]');
     const status = tuner.querySelector<HTMLElement>('[data-caption-status]');
     const saveButton = tuner.querySelector<HTMLButtonElement>('[data-caption-save]');
@@ -73,6 +78,8 @@ export function bindProjectImageCaptionTuners() {
       !styleButtons.length ||
       !positionSelect ||
       !revealSelect ||
+      !backingSelect ||
+      !inkSelect ||
       !textArea ||
       !status ||
       !saveButton ||
@@ -85,12 +92,15 @@ export function bindProjectImageCaptionTuners() {
     let editTarget: HTMLElement | null = null;
     let selectedViewport: ImageViewport = 'desktop';
     let draftCaptions: ImageCaptions = { desktop: '', tablet: '', mobile: '' };
-    let draftStyle: ImageCaptionStyleId = 'white';
+    let draftStyle: ImageCaptionStyleId = 'blur';
+    let draftBacking: ImageCaptionStyleId = 'blur';
+    let draftInk: ImageCaptionInk = 'auto';
     let draftOverlayPosition: ImageCaptionOverlayPositionId = DEFAULT_IMAGE_CAPTION_POSITION;
     let draftBelowAlign: ImageCaptionBelowAlignId = DEFAULT_IMAGE_CAPTION_BELOW_ALIGN;
     let draftReveals: ImageCaptionReveals = { ...DEFAULT_IMAGE_CAPTION_REVEALS };
     let savedCaptions: ImageCaptions = { desktop: '', tablet: '', mobile: '' };
-    let savedStyle: ImageCaptionStyleId = 'white';
+    let savedStyle: ImageCaptionStyleId = 'blur';
+    let savedInk: ImageCaptionInk = 'auto';
     let savedReveals: ImageCaptionReveals = { ...DEFAULT_IMAGE_CAPTION_REVEALS };
     const diskBaselines = new Map<string, CaptionBaseline>();
     let syncingUi = false;
@@ -101,7 +111,7 @@ export function bindProjectImageCaptionTuners() {
     let lastTextSelection: CaptionSelection | null = null;
     const localHistory = createHistory();
     const captureDraft = (): CaptionBaseline => ({
-      captions: structuredClone(draftCaptions), captionStyle: draftStyle,
+      captions: structuredClone(draftCaptions), captionStyle: draftStyle, captionInk: draftInk,
       captionPosition: activePosition(draftStyle), captionReveals: structuredClone(draftReveals),
     });
     const sameCaption = (left: CaptionBaseline, right: CaptionBaseline) => JSON.stringify(left) === JSON.stringify(right);
@@ -158,12 +168,14 @@ export function bindProjectImageCaptionTuners() {
       const positions = resolveDraftsFromRaw(value.captionPosition);
       draftCaptions = structuredClone(value.captions);
       draftStyle = value.captionStyle;
+      if (!isBelowImageCaptionStyle(draftStyle)) draftBacking = draftStyle;
+      draftInk = value.captionInk;
       draftOverlayPosition = positions.overlay;
       draftBelowAlign = positions.below;
       draftReveals = structuredClone(value.captionReveals);
       lastDraft = captureDraft();
       if (selection) selectedViewport = selection.viewport;
-      if (editTarget) applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, { retainEmptyHost: captionSession, restoreFocusedText: true });
+      if (editTarget) applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, draftInk, { retainEmptyHost: captionSession, restoreFocusedText: true });
       if (repaint) renderFields();
       restoreSelection(selection);
       lastTextSelection = selection ?? null;
@@ -191,7 +203,7 @@ export function bindProjectImageCaptionTuners() {
       isBelowImageCaptionStyle(style) ? draftBelowAlign : draftOverlayPosition;
 
     const resolveDraftsFromRaw = (raw: unknown) => ({
-      overlay: resolveImageCaptionPosition(raw, 'white') as ImageCaptionOverlayPositionId,
+      overlay: resolveImageCaptionPosition(raw, 'blur') as ImageCaptionOverlayPositionId,
       below: resolveImageCaptionPosition(raw, 'below') as ImageCaptionBelowAlignId,
     });
 
@@ -249,6 +261,7 @@ export function bindProjectImageCaptionTuners() {
       return {
         captions,
         captionStyle,
+        captionInk: resolveImageCaptionInk(target.dataset.devCaptionInk || host?.dataset.captionInk),
         captionPosition: resolveImageCaptionPosition(rawPosition, captionStyle),
         captionReveals,
       };
@@ -293,7 +306,7 @@ export function bindProjectImageCaptionTuners() {
 
     const ensureCaptionHost = (
       target: HTMLElement,
-      captionStyle: ImageCaptionStyleId = 'white',
+      captionStyle: ImageCaptionStyleId = 'blur',
     ): HTMLElement => {
       let host = findCaptionHost(target);
       if (!host) {
@@ -420,6 +433,7 @@ export function bindProjectImageCaptionTuners() {
       captionStyle: ImageCaptionStyleId,
       captionPosition: ImageCaptionPositionId,
       captionReveals: ImageCaptionReveals,
+      captionInk: ImageCaptionInk,
       options?: { retainEmptyHost?: boolean; restoreFocusedText?: boolean },
     ) => {
       const effectiveReveals = isBelowImageCaptionStyle(captionStyle)
@@ -428,6 +442,7 @@ export function bindProjectImageCaptionTuners() {
 
       target.dataset.devCaptions = JSON.stringify(captions);
       target.dataset.devCaptionStyle = captionStyle;
+      target.dataset.devCaptionInk = captionInk;
       target.dataset.devCaptionPosition = captionPosition;
       target.dataset.devCaptionReveals = JSON.stringify(effectiveReveals);
 
@@ -446,6 +461,7 @@ export function bindProjectImageCaptionTuners() {
 
       const host = ensureCaptionHost(target, captionStyle);
       host.dataset.captionStyle = captionStyle;
+      host.dataset.captionInk = captionInk;
       host.dataset.captionPosition = captionPosition;
       host.dataset.captionRevealDesktop = effectiveReveals.desktop;
       host.dataset.captionRevealTablet = effectiveReveals.tablet;
@@ -489,7 +505,8 @@ export function bindProjectImageCaptionTuners() {
         const style = resolveImageCaptionStyle(target.dataset.devCaptionStyle);
         applyCaptionsToTarget(target, captions, style,
           resolveImageCaptionPosition(target.dataset.devCaptionPosition, style),
-          resolveImageCaptionReveals(JSON.parse(target.dataset.devCaptionReveals || '{}')));
+          resolveImageCaptionReveals(JSON.parse(target.dataset.devCaptionReveals || '{}')),
+          resolveImageCaptionInk(target.dataset.devCaptionInk));
       });
     }) as EventListener);
 
@@ -585,13 +602,14 @@ export function bindProjectImageCaptionTuners() {
     const renderFields = () => {
       syncingUi = true;
       styleButtons.forEach((button) => {
-        const style = button.dataset.captionStyle ?? '';
-        const selected = style === draftStyle;
+        const selected = (button.dataset.captionStyle === 'below') === isBelowImageCaptionStyle(draftStyle);
         button.classList.toggle('is-selected', selected);
         button.setAttribute('aria-pressed', selected ? 'true' : 'false');
       });
       rebuildPositionOptions(draftStyle);
       revealSelect.value = draftReveals[selectedViewport];
+      backingSelect.value = draftBacking;
+      inkSelect.value = draftInk;
       textArea.value = draftCaptions[selectedViewport];
       const overlayOnly = !isBelowImageCaptionStyle(draftStyle);
       tuner.querySelectorAll<HTMLElement>('[data-caption-overlay-only]').forEach((el) => {
@@ -612,7 +630,7 @@ export function bindProjectImageCaptionTuners() {
         : pageNode ? capturePageSelection(pageNode, viewport) : beforeSelection;
       draftCaptions = setImageCaptionAtViewport(draftCaptions, viewport, text);
       if (editTarget) {
-        applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, {
+        applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, draftInk, {
           retainEmptyHost: true,
         });
       }
@@ -692,6 +710,7 @@ export function bindProjectImageCaptionTuners() {
         const drafts = resolveDraftsFromRaw(rawPosition);
         savedCaptions = structuredClone(state.captions);
         savedStyle = state.captionStyle;
+        savedInk = state.captionInk;
         savedReveals = structuredClone(
           isBelowImageCaptionStyle(state.captionStyle)
             ? BELOW_IMAGE_CAPTION_REVEALS
@@ -699,6 +718,8 @@ export function bindProjectImageCaptionTuners() {
         );
         draftCaptions = structuredClone(state.captions);
         draftStyle = state.captionStyle;
+        draftBacking = isBelowImageCaptionStyle(draftStyle) ? 'blur' : draftStyle;
+        draftInk = state.captionInk;
         draftOverlayPosition = drafts.overlay;
         draftBelowAlign = drafts.below;
         draftReveals = structuredClone(savedReveals);
@@ -707,7 +728,7 @@ export function bindProjectImageCaptionTuners() {
       if (options?.seedEmpty && !imageCaptionsHaveText(draftCaptions)) {
         draftCaptions = { desktop: '', tablet: '', mobile: '' };
         draftReveals = { ...DEFAULT_IMAGE_CAPTION_REVEALS };
-        applyCaptionsToTarget(target, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, {
+        applyCaptionsToTarget(target, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, draftInk, {
           retainEmptyHost: true,
         });
       }
@@ -730,7 +751,7 @@ export function bindProjectImageCaptionTuners() {
         if (syncingUi) return;
         const next = button.dataset.captionStyle;
         if (!next) return;
-        const nextStyle = resolveImageCaptionStyle(next);
+        const nextStyle = next === 'below' ? 'below' : draftBacking;
         const leavingOverlay = !isBelowImageCaptionStyle(draftStyle)
           && isBelowImageCaptionStyle(nextStyle);
         draftStyle = nextStyle;
@@ -744,13 +765,38 @@ export function bindProjectImageCaptionTuners() {
           draftReveals = { ...BELOW_IMAGE_CAPTION_REVEALS };
         }
         if (editTarget) {
-          applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, {
+          applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, draftInk, {
             retainEmptyHost: true,
           });
         }
         recordDraftHistory();
         renderFields();
       });
+    });
+
+    pageScope.listen(backingSelect, 'change', () => {
+      if (syncingUi) return;
+      draftBacking = resolveImageCaptionStyle(backingSelect.value);
+      draftStyle = draftBacking;
+      if (editTarget) {
+        applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, draftInk, {
+          retainEmptyHost: true,
+        });
+      }
+      recordDraftHistory();
+      renderFields();
+    });
+
+    pageScope.listen(inkSelect, 'change', () => {
+      if (syncingUi) return;
+      draftInk = resolveImageCaptionInk(inkSelect.value);
+      if (editTarget) {
+        applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, draftInk, {
+          retainEmptyHost: true,
+        });
+      }
+      recordDraftHistory();
+      renderFields();
     });
 
     pageScope.listen(positionSelect, 'change', () => {
@@ -762,7 +808,7 @@ export function bindProjectImageCaptionTuners() {
         draftOverlayPosition = resolved as ImageCaptionOverlayPositionId;
       }
       if (editTarget) {
-        applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, {
+        applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, draftInk, {
           retainEmptyHost: true,
         });
       }
@@ -776,7 +822,7 @@ export function bindProjectImageCaptionTuners() {
       if (!isImageCaptionReveal(next)) return;
       draftReveals = setImageCaptionRevealAtViewport(draftReveals, selectedViewport, next);
       if (editTarget) {
-        applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, {
+        applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, draftInk, {
           retainEmptyHost: true,
         });
       }
@@ -806,7 +852,7 @@ export function bindProjectImageCaptionTuners() {
     pageScope.listen(clearButton, 'click', () => {
       draftCaptions = { desktop: '', tablet: '', mobile: '' };
       if (editTarget) {
-        applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, {
+        applyCaptionsToTarget(editTarget, draftCaptions, draftStyle, activePosition(draftStyle), draftReveals, draftInk, {
           retainEmptyHost: true,
         });
       }
@@ -860,6 +906,7 @@ export function bindProjectImageCaptionTuners() {
         diskBaselines.set(pendingId, {
           captions: structuredClone(savedCaptions),
           captionStyle: savedStyle,
+          captionInk: savedInk,
           captionPosition: activePosition(savedStyle),
           captionReveals: structuredClone(savedReveals),
         });
@@ -867,15 +914,17 @@ export function bindProjectImageCaptionTuners() {
       const baseline = structuredClone(diskBaselines.get(pendingId)!);
       const stagedCaptions = structuredClone(draftCaptions);
       const stagedStyle = draftStyle;
+      const stagedInk = draftInk;
       const stagedPosition = activePosition(draftStyle);
       const stagedReveals = structuredClone(
         isBelowImageCaptionStyle(draftStyle) ? BELOW_IMAGE_CAPTION_REVEALS : draftReveals,
       );
       const target = editTarget;
 
-      applyCaptionsToTarget(target, stagedCaptions, stagedStyle, stagedPosition, stagedReveals);
+      applyCaptionsToTarget(target, stagedCaptions, stagedStyle, stagedPosition, stagedReveals, stagedInk);
       savedCaptions = structuredClone(stagedCaptions);
       savedStyle = stagedStyle;
+      savedInk = stagedInk;
       savedReveals = structuredClone(stagedReveals);
 
       window.dispatchEvent(new CustomEvent('vcd:dev-pending-upsert', {
@@ -887,6 +936,7 @@ export function bindProjectImageCaptionTuners() {
             path: imagePath,
             captions: stagedCaptions,
             captionStyle: stagedStyle,
+            captionInk: stagedInk,
             captionPosition: stagedPosition,
             captionReveal: stagedReveals,
             clear: !imageCaptionsHaveText(stagedCaptions),
@@ -899,13 +949,17 @@ export function bindProjectImageCaptionTuners() {
               baseline.captionStyle,
               baseline.captionPosition,
               baseline.captionReveals,
+              baseline.captionInk,
             );
             if (editTarget === target) {
               savedCaptions = structuredClone(baseline.captions);
               savedStyle = baseline.captionStyle;
+              savedInk = baseline.captionInk;
               savedReveals = structuredClone(baseline.captionReveals);
               draftCaptions = structuredClone(baseline.captions);
               draftStyle = baseline.captionStyle;
+              if (!isBelowImageCaptionStyle(draftStyle)) draftBacking = draftStyle;
+              draftInk = baseline.captionInk;
               draftOverlayPosition = drafts.overlay;
               draftBelowAlign = drafts.below;
               draftReveals = structuredClone(baseline.captionReveals);
@@ -926,12 +980,13 @@ export function bindProjectImageCaptionTuners() {
           if (!diskBaselines.has(id)) diskBaselines.set(id, structuredClone(readTargetState(target)));
           const disk = structuredClone(diskBaselines.get(id)!);
           const apply = (snapshot: CaptionBaseline) => {
-            applyCaptionsToTarget(target, snapshot.captions, snapshot.captionStyle, snapshot.captionPosition, snapshot.captionReveals);
+            applyCaptionsToTarget(target, snapshot.captions, snapshot.captionStyle, snapshot.captionPosition, snapshot.captionReveals, snapshot.captionInk);
             if (editTarget === target) {
               openingCaption = structuredClone(snapshot);
               restoreDraft(snapshot);
               savedCaptions = structuredClone(snapshot.captions);
               savedStyle = snapshot.captionStyle;
+              savedInk = snapshot.captionInk;
               savedReveals = structuredClone(snapshot.captionReveals);
             }
           };
@@ -943,7 +998,7 @@ export function bindProjectImageCaptionTuners() {
               id, kind: 'caption', payload: {
                 document: target.dataset.devDocument,
                 path: JSON.parse(target.dataset.devImagePath || '[]'),
-                captions: structuredClone(value.captions), captionStyle: value.captionStyle,
+                captions: structuredClone(value.captions), captionStyle: value.captionStyle, captionInk: value.captionInk,
                 captionPosition: value.captionPosition, captionReveal: structuredClone(value.captionReveals),
                 clear: !imageCaptionsHaveText(value.captions),
               }, revert: () => apply(disk),
@@ -1059,6 +1114,7 @@ export function bindProjectImageCaptionTuners() {
       diskBaselines.set(pendingIdFor(editTarget), {
         captions: structuredClone(savedCaptions),
         captionStyle: savedStyle,
+        captionInk: savedInk,
         captionPosition: activePosition(savedStyle),
         captionReveals: structuredClone(savedReveals),
       });
