@@ -12,7 +12,8 @@ import '../styles/sectionReorderChrome.css';
     sectionOrderId,
     dropZoneRect,
   } from '../scripts/devSectionPaths';
-  import { syncDevSectionOutlineSidebar, getDevSectionOutline } from '../scripts/devSectionOutlineSync';
+  import { syncDevSectionOutlineSidebar } from '../scripts/devSectionOutlineSync';
+  import { syncSectionOrderPending } from '../scripts/sectionOrderPending';
   import {
     createReorderController,
     REORDER_TIMING,
@@ -133,9 +134,6 @@ import '../styles/sectionReorderChrome.css';
   const getContentSections = () =>
     (activeItems ?? getSectionRootsInDomOrder(dropZone())).filter((el) => el !== dragItem && !isChromeNode(el));
 
-  const ordersMatch = (left: number[], right: number[]) =>
-    JSON.stringify(left) === JSON.stringify(right);
-
   /**
    * Refill the slots the snapshot's nodes currently occupy, in snapshot order.
    * Appending each node to the drop zone instead would strand every other child
@@ -183,51 +181,8 @@ import '../styles/sectionReorderChrome.css';
 
   const pendingReorderRoots = new Map<string, HTMLElement>();
   const syncPending = (key = documentKey, zone = dropZone(), moved?: HTMLElement) => {
-    if (!zone || !key) return;
-
-    const baseline = baselineOrders.get(key) ?? captureSectionOrder(zone);
-    baselineOrders.set(key, baseline);
-    if (key === documentKey) baselineOrder = baseline;
-    const current = captureSectionOrder(zone);
-    const pendingId = `section-order:${key}`;
-
-    // Always rebuild sidebar from page order and fixed group boundaries,
-    // including when order returns to baseline (otherwise the sidebar sticks
-    // on the intermediate wrong state after a round-trip drag).
-    syncDevSectionOutlineSidebar();
-
-    if (ordersMatch(baseline, current)) {
-      pendingReorderRoots.delete(key);
-      zone.classList.remove('is-section-order-dirty');
-      window.dispatchEvent(new CustomEvent('vcd:dev-pending-remove', { detail: { id: pendingId } }));
-      return;
-    }
-
-    const roots = getSectionRootsInDomOrder(zone);
-    const preferred = moved ?? pendingReorderRoots.get(key);
-    const index = preferred ? roots.indexOf(preferred) : -1;
-    const root = index >= 0 && current[index] !== baseline[index]
-      ? roots[index]
-      : roots.find((_, position) => current[position] !== baseline[position]);
-    if (root) pendingReorderRoots.set(key, root);
-    zone.classList.add('is-section-order-dirty');
-    window.dispatchEvent(new CustomEvent('vcd:dev-pending-upsert', {
-      detail: {
-        id: pendingId,
-        kind: 'section-order',
-        root,
-        payload: {
-          document: key,
-          order: current,
-          outline: getDevSectionOutline().map((entry) => ({ ...entry })),
-        },
-        revert: () => {
-          restoreDomOrder(structuredClone(baseline), zone);
-          zone.classList.remove('is-section-order-dirty');
-          syncDevSectionOutlineSidebar();
-        },
-      },
-    }));
+    const baseline = syncSectionOrderPending(baselineOrders, pendingReorderRoots, key, zone, restoreDomOrder, moved);
+    if (baseline && key === documentKey) baselineOrder = baseline;
   };
 
   const projectDropMargins = (insertIndex: number, placementKey: string) => {
