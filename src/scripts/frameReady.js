@@ -13,13 +13,20 @@
   const content = (img) => img instanceof HTMLImageElement && img.closest('#site-wrapper') && !img.hasAttribute('data-preview-thumb') && !img.hasAttribute('data-preview-reveal');
   const ready = (img) => img.hasAttribute('data-frame-ready');
 
+  const captionHost = (img) => img.closest('.project-image-grid__item, .project-media, .project-image, .project-image-carousel__slide');
   const show = (img, fade) => {
     if (ready(img)) return;
     img.setAttribute('data-frame-ready', '');
     const duration = fadeMs();
-    if (fade && duration > 0 && !covered()) img.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(0, 0, 0.2, 1)' });
+    const host = captionHost(img);
+    const unit = host?.querySelector('.project-caption:not(.project-caption--below)') ? host : img;
+    if (fade && duration > 0 && !covered() && !held.has(img)) unit.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(0, 0, 0.2, 1)' });
     img.dispatchEvent(new Event('vcd:frame-ready'));
   };
+  const captionsLaidOut = (img) => Promise.all(Array.from(
+    captionHost(img)?.querySelectorAll('.project-caption[data-page-reveal-ready="false"]') ?? [],
+    (caption) => new Promise((resolve) => caption.addEventListener('vcd:page-reveal-ready', resolve, { once: true })),
+  ));
   const settle = (img) => {
     if (!content(img) || ready(img)) return;
     let decoded = Promise.resolve();
@@ -27,6 +34,7 @@
     const stall = Number(tuning().stall) || 0;
     decoded.catch(() => undefined)
       .then(() => (stall > 0 ? new Promise((resolve) => setTimeout(resolve, stall)) : undefined))
+      .then(() => captionsLaidOut(img))
       .then(() => { if (img.complete) show(img, true); });
   };
 
