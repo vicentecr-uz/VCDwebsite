@@ -1,4 +1,3 @@
 [
-  "scripts/test/page-transition.test.ts",
   "scripts/test/section-history-integration.test.ts"
 ]
