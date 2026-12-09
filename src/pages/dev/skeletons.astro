@@ -1,6 +1,8 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import ThemeSwitcher from '../../components/site/ThemeSwitcher.astro';
+import SegmentedControl from '../../components/ui/SegmentedControl.astro';
+import Button from '../../components/ui/Button.astro';
 import DevSkeletonTuning from '../../components/DevSkeletonTuning.astro';
 
 if (!import.meta.env.DEV) {
@@ -16,27 +18,28 @@ const frames = [
   { id: 'grid', label: 'Frame' },
   { id: 'logo', label: 'Logo' },
 ];
-const place = (row: number, column: number) => `grid-row: ${row}; grid-column: ${column};`;
 ---
 
 <Layout title="Skeletons" noindex skeletonPicker={false}>
-  <main class="skeletons">
-    <div class="skeletons__grid">
-      <div class="skeletons__corner" style={place(1, 1)}><ThemeSwitcher /></div>
-      {styles.map(({ label }, column) => <h2 class="skeletons__label" style={place(1, column + 2)}>{label}</h2>)}
-      {frames.map((frame, row) => (
-        <>
-          <h2 class="skeletons__label" style={place(row + 2, 1)}>{frame.label}</h2>
-          {styles.map(({ id }, column) => (
-            <div class="skeletons__cell" data-frame-skeleton={id} style={place(row + 2, column + 2)}>
-              <div class:list={['skeletons__frame', `skeletons__frame--${frame.id}`]}>
-                <span class="frame-skeleton" aria-hidden="true" style={`inset: 0;${frame.id === 'logo' ? '' : ' --frame-ground: var(--project-image-background, var(--sys-color-srf-container-low));'}`}></span>
-              </div>
+  <main class="skeletons" data-skeleton-style="sweep">
+    <section class="skeletons__view">
+      <ThemeSwitcher pinned />
+      <SegmentedControl label="Style">
+        {styles.map(({ id, label }, index) => (
+          <Button emphasis="ghost" width="fill" label={label} class={index === 0 ? 'is-active' : undefined} data-skeleton-style-option={id} />
+        ))}
+      </SegmentedControl>
+      <div class="skeletons__stack" data-frame-skeleton="sweep">
+        {frames.map((frame) => (
+          <figure class="skeletons__item">
+            <figcaption class="skeletons__label">{frame.label}</figcaption>
+            <div class:list={['skeletons__frame', `skeletons__frame--${frame.id}`]}>
+              <span class="frame-skeleton" aria-hidden="true" style={`inset: 0;${frame.id === 'logo' ? '' : ' --frame-ground: var(--project-image-background, var(--sys-color-srf-container-low));'}`}></span>
             </div>
-          ))}
-        </>
-      ))}
-    </div>
+          </figure>
+        ))}
+      </div>
+    </section>
     <div class="skeletons__panel"><DevSkeletonTuning target=".skeletons" /></div>
   </main>
 </Layout>
@@ -45,7 +48,6 @@ const place = (row: number, column: number) => `grid-row: ${row}; grid-column: $
   .skeletons {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'grid panel';
     align-items: start;
     gap: calc(var(--space-unit) * 2);
     margin-inline: calc(50% - 50vw);
@@ -55,32 +57,44 @@ const place = (row: number, column: number) => `grid-row: ${row}; grid-column: $
     min-height: 100vh;
   }
 
-  .skeletons__grid {
-    grid-area: grid;
-    display: grid;
-    grid-template-columns: max-content repeat(2, minmax(0, 1fr));
-    grid-auto-rows: auto;
-    gap: calc(var(--space-unit) * 2) var(--space-unit);
+  .skeletons__view {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    max-width: 64em;
+    justify-content: center;
+    gap: calc(var(--space-unit) * 1.5);
+    min-height: calc(100vh - var(--space-unit) * 4);
+    min-width: 0;
+  }
+
+  .skeletons__view > :global(.dev-segmented) {
+    width: min(100%, 16em);
+  }
+
+  .skeletons__stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--space-unit) * 1.5);
+    width: min(100%, 26em);
+  }
+
+  .skeletons__item {
+    display: grid;
+    justify-items: center;
+    gap: calc(var(--space-unit) * 0.5);
+    width: 100%;
+    margin: 0;
   }
 
   .skeletons__panel {
-    grid-area: panel;
     position: sticky;
     top: calc(var(--space-unit) * 2);
   }
 
   .skeletons__label {
-    margin: 0;
     font: inherit;
     color: var(--sys-color-on-srf-variant);
-  }
-
-  .skeletons__cell {
-    display: grid;
-    place-items: center;
-    min-width: 0;
   }
 
   .skeletons__frame {
@@ -109,7 +123,6 @@ const place = (row: number, column: number) => `grid-row: ${row}; grid-column: $
   @media (max-width: 40em) {
     .skeletons {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: 'grid' 'panel';
     }
 
     .skeletons__panel {
@@ -120,3 +133,33 @@ const place = (row: number, column: number) => `grid-row: ${row}; grid-column: $
     }
   }
 </style>
+
+<script>
+  import { createPageScope, onPageLoad } from '../../lib/pageLifecycle';
+
+  const STORAGE_KEY = 'vcd:skeleton-style';
+
+  const dispose = onPageLoad(() => {
+    const scope = createPageScope();
+    const root = document.querySelector<HTMLElement>('.skeletons');
+    const stack = root?.querySelector<HTMLElement>('.skeletons__stack');
+    const options = [...(root?.querySelectorAll<HTMLButtonElement>('[data-skeleton-style-option]') ?? [])];
+    if (!root || !stack) return scope.destroy;
+    const choose = (style: string) => {
+      stack.dataset.frameSkeleton = style;
+      root.dataset.skeletonStyle = style;
+      options.forEach((option) => {
+        const active = option.dataset.skeletonStyleOption === style;
+        option.classList.toggle('is-active', active);
+        option.setAttribute('aria-pressed', String(active));
+      });
+      try { localStorage.setItem(STORAGE_KEY, style); } catch {}
+    };
+    options.forEach((option) => scope.listen(option, 'click', () => choose(option.dataset.skeletonStyleOption!)));
+    let saved = 'sweep';
+    try { saved = localStorage.getItem(STORAGE_KEY) ?? saved; } catch {}
+    choose(options.some((option) => option.dataset.skeletonStyleOption === saved) ? saved : 'sweep');
+    return scope.destroy;
+  });
+  import.meta.hot?.dispose(dispose);
+</script>

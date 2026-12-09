@@ -16,8 +16,10 @@ const ranges = [
   { key: 'cycle', label: 'Speed', min: 400, max: 8000, step: 50, unit: 'ms' },
   { key: 'gap', label: 'Separation', min: 0, max: 300, step: 5, unit: '%' },
   { key: 'band', label: 'Band width', min: 10, max: 200, step: 5, unit: '%' },
-  { key: 'sweepOpacity', label: 'Sweep opacity', min: 0, max: 100, step: 1, unit: '%' },
-  { key: 'groundOpacity', label: 'Ground opacity', min: 0, max: 100, step: 1, unit: '%' },
+] as const;
+const opacities = [
+  { key: 'sweepOpacity', style: 'sweep', label: 'Sweep opacity' },
+  { key: 'groundOpacity', style: 'ground', label: 'Ground opacity' },
 ] as const;
 ---
 
@@ -25,6 +27,11 @@ const ranges = [
   <div class="skeleton-tuning" data-skeleton-tuning={target}>
     {ranges.map(({ key, label, min, max, step, unit }) => (
       <RangeField variant="compact" label={label} id={`skeleton-${key}`} min={min} max={max} step={step} unit={unit} value={SKELETON_DEFAULTS[key]} data-skeleton-value={key} />
+    ))}
+    {opacities.map(({ key, style, label }) => (
+      <div data-skeleton-opacity-for={style} hidden={style !== 'sweep'}>
+        <RangeField variant="compact" label={label} id={`skeleton-${key}`} min={0} max={100} step={1} unit="%" value={SKELETON_DEFAULTS[key]} data-skeleton-value={key} />
+      </div>
     ))}
     <PanelActions>
       <Button emphasis="ghost" label="Reset" data-skeleton-reset />
@@ -84,6 +91,12 @@ const ranges = [
         toast(error instanceof Error ? error.message : 'Save failed', 'warning');
       }
     });
+    const opacityFields = [...panel.querySelectorAll<HTMLElement>('[data-skeleton-opacity-for]')];
+    const showStyle = () => opacityFields.forEach((field) => { field.hidden = field.dataset.skeletonOpacityFor !== (target.dataset.skeletonStyle ?? 'sweep'); });
+    const styleObserver = new MutationObserver(showStyle);
+    styleObserver.observe(target, { attributes: true, attributeFilter: ['data-skeleton-style'] });
+    scope.add(() => styleObserver.disconnect());
+    showStyle();
     show();
     return scope.destroy;
   });
