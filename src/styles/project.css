@@ -2333,8 +2333,9 @@ h3.project-section-title {
 }
 
 .project-caption:not(.project-caption--below) > [data-caption-bp],
-.project-caption-edge__scrim {
+.project-caption-edge > span {
   opacity: var(--caption-shown);
+  transition: opacity 0.3s cubic-bezier(0.33, 1, 0.68, 1) var(--edge-delay, 0ms);
 }
 
 .project-caption--black {
@@ -2362,8 +2363,8 @@ h3.project-section-title {
 }
 
 .project-caption-edge__blur {
-  -webkit-backdrop-filter: blur(calc(var(--edge-blur) * var(--caption-shown)));
-  backdrop-filter: blur(calc(var(--edge-blur) * var(--caption-shown)));
+  -webkit-backdrop-filter: blur(var(--edge-blur));
+  backdrop-filter: blur(var(--edge-blur));
   --edge-span: calc(var(--edge-to) - var(--edge-from));
   mask-image: linear-gradient(
     to top,
@@ -2375,12 +2376,12 @@ h3.project-section-title {
   );
 }
 
-.project-caption-edge__blur:nth-child(1) { --edge-blur: 1px; --edge-from: 75%; --edge-to: 100%; }
-.project-caption-edge__blur:nth-child(2) { --edge-blur: 2px; --edge-from: 60%; --edge-to: 87.5%; }
-.project-caption-edge__blur:nth-child(3) { --edge-blur: 4px; --edge-from: 45%; --edge-to: 75%; }
-.project-caption-edge__blur:nth-child(4) { --edge-blur: 8px; --edge-from: 30%; --edge-to: 62.5%; }
-.project-caption-edge__blur:nth-child(5) { --edge-blur: 16px; --edge-from: 15%; --edge-to: 50%; }
-.project-caption-edge__blur:nth-child(6) { --edge-blur: 32px; --edge-from: 0%; --edge-to: 37.5%; }
+.project-caption-edge__blur:nth-child(1) { --edge-delay: 0ms; --edge-blur: 1px; --edge-from: 75%; --edge-to: 100%; }
+.project-caption-edge__blur:nth-child(2) { --edge-delay: 30ms; --edge-blur: 2px; --edge-from: 60%; --edge-to: 87.5%; }
+.project-caption-edge__blur:nth-child(3) { --edge-delay: 60ms; --edge-blur: 4px; --edge-from: 45%; --edge-to: 75%; }
+.project-caption-edge__blur:nth-child(4) { --edge-delay: 90ms; --edge-blur: 8px; --edge-from: 30%; --edge-to: 62.5%; }
+.project-caption-edge__blur:nth-child(5) { --edge-delay: 120ms; --edge-blur: 16px; --edge-from: 15%; --edge-to: 50%; }
+.project-caption-edge__blur:nth-child(6) { --edge-delay: 150ms; --edge-blur: 32px; --edge-from: 0%; --edge-to: 37.5%; }
 
 .project-caption-edge__scrim {
   --edge-scrim: 0 0 0;
@@ -2419,6 +2420,12 @@ h3.project-section-title {
     rgb(var(--edge-tint) / 0.09) 91%,
     rgb(var(--edge-tint) / 0) 100%
   );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-caption-edge > span {
+    --edge-delay: 0ms;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -2577,7 +2584,6 @@ h3.project-section-title {
    Shared by grid cells and single ProjectImage frames. */
 .project-image-grid__caption:not(.project-caption--below) {
   --caption-shown: 0;
-  transition: --caption-shown 0.35s cubic-bezier(0.33, 1, 0.68, 1);
 }
 
 :is(.project-image-grid__item, .project-image-grid__frame, .project-media, .project-image):hover .project-image-grid__caption:not(.project-caption--below),
