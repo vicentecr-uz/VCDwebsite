@@ -55,18 +55,19 @@ test('caption selection, live text and Save survive repeated page replacements',
       text.value = `caption ${i}`;
       text.dispatchEvent(new window.Event('input', { bubbles: true }));
       expect(target.querySelector('[data-caption-bp="desktop"]')?.textContent).toBe(`caption ${i}`);
-      const backing = tuner.querySelector<HTMLSelectElement>('[data-caption-backing]')!;
-      backing.value = 'tint';
-      backing.dispatchEvent(new window.Event('change'));
-      const ink = tuner.querySelector<HTMLSelectElement>('[data-caption-ink]')!;
-      ink.value = 'dark';
-      ink.dispatchEvent(new window.Event('change'));
-      const host = target.querySelector<HTMLElement>('[data-project-image-caption]')!;
+      const field = (selector: string, value: string) => {
+        const select = document.querySelector<HTMLSelectElement>(selector)!;
+        select.value = value;
+        select.dispatchEvent(new Event('change'));
+      };
+      field('select[data-caption-backing]', 'tint');
+      field('select[data-caption-ink]', 'dark');
+      const host = document.querySelector<HTMLElement>('[data-project-image-caption]')!;
       expect(host.dataset.captionStyle).toBe('tint');
       expect(host.dataset.captionInk).toBe('dark');
       expect(selected.getAttribute('aria-pressed')).toBe('true');
-      tuner.querySelector<HTMLButtonElement>('[data-caption-style="below"]')!.click();
-      tuner.querySelector<HTMLButtonElement>('[data-caption-style="blur"]')!.click();
+      document.querySelector<HTMLButtonElement>('button[data-caption-style="below"]')!.click();
+      document.querySelector<HTMLButtonElement>('button[data-caption-style="blur"]')!.click();
       expect(host.dataset.captionStyle).toBe('tint');
       tuner.querySelector<HTMLButtonElement>('[data-caption-save]')!.click();
       expect(pending.length).toBe(i + 1);

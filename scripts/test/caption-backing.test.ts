@@ -1,77 +1,86 @@
-import { expect, test } from 'bun:test';
+import assert from 'node:assert/strict';
+import test from 'node:test';
 import { Window } from 'happy-dom';
-import { bindCaptionBacking } from '../../src/scripts/captionBacking';
-import { resolveImageCaptionStyle } from '../../src/lib/imageCaptions';
+
+const browser = new Window({ url: 'http://localhost/' });
+let pending: FrameRequestCallback | undefined;
+Object.assign(globalThis, {
+  window: browser,
+  document: browser.document,
+  HTMLElement: browser.HTMLElement,
+  HTMLImageElement: browser.HTMLImageElement,
+  Event: browser.Event,
+  Text: browser.Text,
+  Node: browser.Node,
+  MutationObserver: browser.MutationObserver,
+  CSS: { escape: (value: string) => value },
+  getComputedStyle: browser.getComputedStyle.bind(browser),
+});
+Object.assign(browser, {
+  requestAnimationFrame: (callback: FrameRequestCallback) => { pending = callback; return 1; },
+  cancelAnimationFrame: () => { pending = undefined; },
+});
+const flush = () => { const callback = pending; pending = undefined; callback?.(0); };
+
+const { bindCaptionBacking } = await import('../../src/scripts/captionBacking');
+const { resolveImageCaptionStyle } = await import('../../src/lib/imageCaptions');
+
+function setRect(element: Element, left: number, top: number, width: number, height: number): void {
+  const value = { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top } as DOMRect;
+  Object.defineProperty(element, 'getBoundingClientRect', { configurable: true, value: () => value });
+}
 
 test('legacy caption styles resolve to the edge blur default', () => {
-  expect(resolveImageCaptionStyle(undefined)).toBe('blur');
-  expect(resolveImageCaptionStyle('white')).toBe('blur');
-  expect(resolveImageCaptionStyle('black')).toBe('blur');
-  expect(resolveImageCaptionStyle('default')).toBe('blur');
-  expect(resolveImageCaptionStyle('tint')).toBe('tint');
-  expect(resolveImageCaptionStyle('plain')).toBe('plain');
+  assert.equal(resolveImageCaptionStyle(undefined), 'blur');
+  assert.equal(resolveImageCaptionStyle('white'), 'blur');
+  assert.equal(resolveImageCaptionStyle('black'), 'blur');
+  assert.equal(resolveImageCaptionStyle('default'), 'blur');
+  assert.equal(resolveImageCaptionStyle('tint'), 'tint');
+  assert.equal(resolveImageCaptionStyle('plain'), 'plain');
 });
 
-test('edge backing spans the image along the caption edge and follows the style', () => {
-  const window = new Window();
-  const document = window.document;
-  document.body.innerHTML = '<figure style="overflow: visible"><img class="project-media__img" src="/images/a.jpg"><span class="project-caption" data-caption-style="blur" data-caption-position="bottom-left"><span data-caption-bp="desktop">Caption</span></span></figure>';
-  const parent = document.querySelector('figure')!;
+test('edge backing spans the image, mirrors the edge, follows the style and releases the reveal', () => {
+  document.body.innerHTML = '<figure style="overflow: visible"><img class="project-media__img" src="/images/a.jpg"><span class="project-caption" data-caption-style="blur" data-caption-position="bottom-left" data-page-reveal-ready="false"><span data-caption-bp="desktop">Caption</span></span></figure>';
+  const parent = document.querySelector<HTMLElement>('figure')!;
   const caption = document.querySelector<HTMLElement>('.project-caption')!;
-  let position = { top: 360, height: 20 };
-  parent.getBoundingClientRect = () => new window.DOMRect(0, 0, 360, 400);
-  document.querySelector('img')!.getBoundingClientRect = () => new window.DOMRect(0, 0, 360, 400);
-  caption.getBoundingClientRect = () => new window.DOMRect(20, position.top, 100, position.height);
+  let released = 0;
+  caption.addEventListener('vcd:page-reveal-ready', () => { released += 1; });
+  setRect(parent, 0, 0, 360, 400);
+  setRect(document.querySelector('img')!, 0, 0, 360, 400);
+  setRect(caption, 20, 360, 100, 20);
   Object.defineProperty(caption, 'offsetParent', { get: () => parent });
-  let pending: FrameRequestCallback | undefined;
-  window.requestAnimationFrame = (callback) => { pending = callback; return 1; };
-  window.cancelAnimationFrame = () => { pending = undefined; };
-  const flush = () => { const callback = pending; pending = undefined; callback?.(0); };
-  const globals = {
-    window, document, HTMLElement: window.HTMLElement, HTMLImageElement: window.HTMLImageElement, CSS: { escape: (value: string) => value }, Text: window.Text,
-    Node: window.Node, MutationObserver: window.MutationObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  Object.entries(globals).forEach(([key, value]) => Object.defineProperty(globalThis, key, { configurable: true, writable: true, value }));
-  try {
-    const schedule = bindCaptionBacking();
-    window.dispatchEvent(new window.Event('load'));
-    flush();
-    const edge = caption.querySelector<HTMLElement>(':scope > .project-caption-edge')!;
-    expect(edge.getAttribute('aria-hidden')).toBe('true');
-    expect(edge.querySelectorAll('.project-caption-edge__blur').length).toBe(6);
-    expect(edge.dataset.edge).toBe('bottom');
-    expect(edge.style.left).toBe('-20px');
-    expect(edge.style.width).toBe('360px');
-    expect(edge.style.height).toBe('90px');
-    expect(edge.style.top).toBe('-50px');
-    const mirror = parent.querySelector<HTMLElement>(':scope > .project-caption-mirror')!;
-    const pieces = [...mirror.children] as HTMLElement[];
-    expect(mirror.getAttribute('aria-hidden')).toBe('true');
-    expect(pieces.length).toBe(5);
-    expect([pieces[0].style.top, pieces[0].style.height]).toEqual(['400px', '96px']);
-    expect((pieces[0].firstElementChild as HTMLElement).style.transform).toBe('scale(1, -1)');
-    expect([pieces[1].style.left, pieces[2].style.left]).toEqual(['-96px', '360px']);
-    expect(parent.dataset.captionMirror).toBe('');
 
-    caption.dataset.captionPosition = 'top-left';
-    position = { top: 20, height: 40 };
-    schedule();
-    flush();
-    expect(edge.dataset.edge).toBe('top');
-    expect(edge.style.height).toBe('110px');
-    expect(edge.style.top).toBe('-20px');
-    expect(pieces[0].style.top).toBe('-96px');
+  const schedule = bindCaptionBacking();
+  flush();
+  assert.equal(caption.dataset.pageRevealReady, 'true');
+  assert.equal(released, 1);
+  const edge = caption.querySelector<HTMLElement>(':scope > .project-caption-edge')!;
+  assert.equal(edge.getAttribute('aria-hidden'), 'true');
+  assert.equal(edge.querySelectorAll('.project-caption-edge__blur').length, 6);
+  assert.equal(edge.dataset.edge, 'bottom');
+  assert.deepEqual([edge.style.left, edge.style.width, edge.style.height, edge.style.top], ['-20px', '360px', '90px', '-50px']);
+  const mirror = parent.querySelector<HTMLElement>(':scope > .project-caption-mirror')!;
+  const pieces = [...mirror.children] as HTMLElement[];
+  assert.equal(mirror.getAttribute('aria-hidden'), 'true');
+  assert.equal(pieces.length, 5);
+  assert.deepEqual([pieces[0].style.top, pieces[0].style.height], ['400px', '96px']);
+  assert.equal((pieces[0].firstElementChild as HTMLElement).style.transform, 'scale(1, -1)');
+  assert.deepEqual([pieces[1].style.left, pieces[2].style.left], ['-96px', '360px']);
+  assert.equal(parent.dataset.captionMirror, '');
 
-    caption.dataset.captionStyle = 'plain';
-    schedule();
-    flush();
-    expect(caption.querySelector('.project-caption-edge')).toBeNull();
-    expect(parent.querySelector('.project-caption-mirror')).toBeNull();
-    expect(parent.dataset.captionMirror).toBeUndefined();
-  } finally {
-    previous.forEach((descriptor, key) => descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key));
-    window.happyDOM.abort();
-  }
+  caption.dataset.captionPosition = 'top-left';
+  setRect(caption, 20, 20, 100, 40);
+  schedule();
+  flush();
+  assert.equal(edge.dataset.edge, 'top');
+  assert.deepEqual([edge.style.height, edge.style.top], ['110px', '-20px']);
+  assert.equal(pieces[0].style.top, '-96px');
+
+  caption.dataset.captionStyle = 'plain';
+  schedule();
+  flush();
+  assert.equal(caption.querySelector('.project-caption-edge'), null);
+  assert.equal(parent.querySelector('.project-caption-mirror'), null);
+  assert.equal(parent.dataset.captionMirror, undefined);
+  assert.equal(released, 1);
 });
