@@ -13,7 +13,7 @@ Captions on images used a blurred black patch behind the text plus a text shadow
 - **Legacy `white`, `black` and `default` resolve to `blur`**, matching how they rendered before, so content needs no migration. The writer stores neither the default style nor auto ink.
 
 ## Consequences
-Rejected: the old blob (uneven insets, smudge on light images); a Liquid Glass platter (read as a tag or button, and long captions became blocks); a corner-fitted blur (smudge on light images); fully automatic plain text (luminance cannot tell a calm area from a busy one, so plain is opt-in). The blur stack costs six backdrop-filter layers per visible caption and drops to a stronger scrim under `prefers-reduced-transparency`. A hover-revealed caption fades with its backing.
+Rejected: the old blob (uneven insets, smudge on light images); a Liquid Glass platter (read as a tag or button, and long captions became blocks); a corner-fitted blur (smudge on light images); fully automatic plain text (luminance cannot tell a calm area from a busy one, so plain is opt-in). The blur stack costs six backdrop-filter layers per visible caption and drops to a stronger scrim under `prefers-reduced-transparency`. Hover reveal animates the registered `--caption-shown` property instead of the caption's opacity: a translucent ancestor stops backdrop blur from rendering, so text and scrim fade while each blur radius scales from 0, and the blur builds rather than popping in once the fade ends.
 
 ## Where
 `src/scripts/captionBacking.ts`, `src/scripts/bindCaptionMediaInk.ts`, `src/styles/project.css` → *Image captions*, `src/lib/imageCaptions.ts`, `astro.config.mjs` → `applyCaptionChange`, `src/components/project/ProjectImageCaptionTuner.astro`
