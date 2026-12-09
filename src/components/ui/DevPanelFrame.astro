@@ -17,6 +17,7 @@ interface Props {
   defaultHidden?: boolean;
   layout?: 'portrait' | 'landscape';
   embedded?: boolean;
+  outsideEdit?: boolean;
   /** Set by DevPanel, whose slot forwarding always fills the named slot. */
   hasHeadActions?: boolean;
   [key: string]: any;
@@ -32,6 +33,7 @@ const {
   defaultHidden = false,
   layout = 'portrait',
   embedded = false,
+  outsideEdit = false,
   hasHeadActions = Astro.slots.has('head-actions'),
   ...rest
 } = Astro.props;
@@ -54,6 +56,7 @@ const hideSvg = trafficLightIcon(xIcon);
   data-default-minimized={defaultMinimized ? 'true' : 'false'}
   data-dev-panel-key={panelKey}
   data-embedded={embedded ? 'true' : undefined}
+  data-dev-panel-outside-edit={outsideEdit ? '' : undefined}
   hidden={defaultHidden ? true : undefined}
   {...rest}
   style={embedded ? 'position:relative;inset:auto;z-index:auto' : undefined}

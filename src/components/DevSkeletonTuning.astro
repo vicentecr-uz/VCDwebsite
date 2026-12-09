@@ -23,7 +23,7 @@ const opacities = [
 ] as const;
 ---
 
-<DevPanel embedded storageKey="skeleton-tuning" panelKey="skeleton">
+<DevPanel outsideEdit storageKey="skeleton-tuning" panelKey="skeleton">
   <div class="skeleton-tuning" data-skeleton-tuning={target}>
     {ranges.map(({ key, label, min, max, step, unit }) => (
       <RangeField variant="compact" label={label} id={`skeleton-${key}`} min={min} max={max} step={step} unit={unit} value={SKELETON_DEFAULTS[key]} data-skeleton-value={key} />

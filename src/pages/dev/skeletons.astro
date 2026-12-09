@@ -40,16 +40,12 @@ const frames = [
         ))}
       </div>
     </section>
-    <div class="skeletons__panel"><DevSkeletonTuning target=".skeletons" /></div>
   </main>
+  <DevSkeletonTuning target=".skeletons" />
 </Layout>
 
 <style>
   .skeletons {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-    gap: calc(var(--space-unit) * 2);
     margin-inline: calc(50% - 50vw);
     padding: calc(var(--space-unit) * 2);
     background: var(--sys-color-srf);
@@ -87,11 +83,6 @@ const frames = [
     margin: 0;
   }
 
-  .skeletons__panel {
-    position: sticky;
-    top: calc(var(--space-unit) * 2);
-  }
-
   .skeletons__label {
     font: inherit;
     color: var(--sys-color-on-srf-variant);
@@ -120,16 +111,13 @@ const frames = [
     height: 3em;
   }
 
-  @media (max-width: 40em) {
-    .skeletons {
-      grid-template-columns: minmax(0, 1fr);
+  @media (max-width: 74em) {
+    .skeletons__view {
+      justify-content: flex-start;
     }
 
-    .skeletons__panel {
-      top: auto;
-      bottom: 0;
-      max-height: 50vh;
-      overflow: auto;
+    .skeletons__stack {
+      width: min(26em, 100%, calc((100dvh - 48em) / 1.3));
     }
   }
 </style>
