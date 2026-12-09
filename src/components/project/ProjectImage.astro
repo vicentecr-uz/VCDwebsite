@@ -297,6 +297,7 @@ const editAttrs = editable
         class:list={['project-caption', 'project-image-grid__caption', captionClass]}
         data-project-image-caption
         data-caption-style={captionStyle}
+        data-page-reveal-ready={captionStyle === 'blur' || captionStyle === 'tint' ? 'false' : undefined}
         data-caption-ink={resolveImageCaptionInk(captionInk)}
         data-caption-position={captionPosition}
         data-caption-reveal-desktop={captionReveals.desktop}
@@ -455,6 +456,7 @@ const editAttrs = editable
           class:list={['project-caption', 'project-image-grid__caption', captionClass]}
           data-project-image-caption
           data-caption-style={captionStyle}
+          data-page-reveal-ready={captionStyle === 'blur' || captionStyle === 'tint' ? 'false' : undefined}
           data-caption-ink={resolveImageCaptionInk(captionInk)}
           data-caption-position={captionPosition}
           data-caption-reveal-desktop={captionReveals.desktop}

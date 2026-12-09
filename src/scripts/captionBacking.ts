@@ -40,22 +40,15 @@ const mirrorHostFor = (frame: HTMLElement) => {
 
 const removeMirror = (frame: HTMLElement) => {
   [frame, frame.parentElement].forEach((host) => {
-    if (!host?.querySelector(':scope > .project-caption-mirror')) return;
-    host.querySelector(':scope > .project-caption-mirror')?.remove();
+    const mirror = host?.querySelector(':scope > .project-caption-mirror');
+    if (!host || !mirror) return;
+    mirror.remove();
     delete host.dataset.captionMirror;
     host.style.removeProperty('--caption-mirror-clip');
   });
 };
 
-const layoutMirror = (frame: HTMLElement, atTop: boolean) => {
-  const source = frame.querySelector<HTMLImageElement | HTMLVideoElement>(MIRROR_SOURCE);
-  const src = source instanceof HTMLImageElement ? source.currentSrc || source.src : source?.poster;
-  const host = mirrorHostFor(frame);
-  if (!source || !src || !host) {
-    removeMirror(frame);
-    return;
-  }
-
+const ensureMirror = (host: HTMLElement) => {
   let mirror = host.querySelector<HTMLElement>(':scope > .project-caption-mirror');
   if (!mirror) {
     mirror = document.createElement('span');
@@ -68,65 +61,11 @@ const layoutMirror = (frame: HTMLElement, atTop: boolean) => {
     }
     host.prepend(mirror);
   }
-
-  const hostRect = host.getBoundingClientRect();
-  const frameRect = frame.getBoundingClientRect();
-  const sourceRect = source.getBoundingClientRect();
-  const sourceStyle = getComputedStyle(source);
-  const clip = frame.querySelector<HTMLElement>(':scope > .project-crop-clip') ?? source;
-  const w = frameRect.width;
-  const h = frameRect.height;
-  const reach = Math.min(MIRROR_REACH, w, h);
-  const stretch = document.documentElement.dataset.captionEdge === 'stretch' ? reach : 1;
-  const edgeY = atTop ? 0 : h;
-  const stripY = atTop ? -reach : h;
-  const imageX = sourceRect.left - frameRect.left;
-  const imageY = sourceRect.top - frameRect.top;
-  const fit = sourceStyle.objectFit;
-  const pieces = [
-    { x: 0, y: stripY, w, h: reach, flipX: false, originX: 0 },
-    { x: -reach, y: 0, w: reach, h, flipX: true, flipY: false, originX: 0 },
-    { x: w, y: 0, w: reach, h, flipX: true, flipY: false, originX: w },
-    { x: -reach, y: stripY, w: reach, h: reach, flipX: true, originX: 0 },
-    { x: w, y: stripY, w: reach, h: reach, flipX: true, originX: w },
-  ];
-  const offsetX = frameRect.left - hostRect.left;
-  const offsetY = frameRect.top - hostRect.top;
-  mirror.style.left = `${offsetX}px`;
-  mirror.style.top = `${offsetY}px`;
-  mirror.style.width = `${w}px`;
-  mirror.style.height = `${h}px`;
-
-  [...mirror.children].forEach((node, i) => {
-    const piece = node as HTMLElement;
-    const image = piece.firstElementChild as HTMLElement;
-    const { x, y, w: pw, h: ph, flipX, originX } = pieces[i];
-    const flipY = pieces[i].flipY ?? true;
-    Object.assign(piece.style, { left: `${x}px`, top: `${y}px`, width: `${pw}px`, height: `${ph}px` });
-    Object.assign(image.style, {
-      left: `${imageX - x}px`,
-      top: `${imageY - y}px`,
-      width: `${sourceRect.width}px`,
-      height: `${sourceRect.height}px`,
-      backgroundImage: `url("${CSS.escape(src)}")`,
-      backgroundSize: fit === 'cover' || fit === 'contain' ? fit : '100% 100%',
-      backgroundPosition: sourceStyle.objectPosition,
-      transformOrigin: `${originX - imageX}px ${edgeY - imageY}px`,
-      transform: `scale(${flipX ? -stretch : 1}, ${flipY ? -stretch : 1})`,
-    });
-  });
-
-  host.dataset.captionMirror = '';
-  const inset = [offsetY, hostRect.right - frameRect.right, hostRect.bottom - frameRect.bottom, offsetX].map((v) => `${v}px`).join(' ');
-  host.style.setProperty('--caption-mirror-clip', `inset(${inset} round ${getComputedStyle(clip).borderRadius})`);
+  return mirror;
 };
 
 const ensureEdge = (caption: HTMLElement) => {
   let edge = caption.querySelector<HTMLElement>(':scope > .project-caption-edge');
-  if (!hasEdge(caption)) {
-    edge?.remove();
-    return null;
-  }
   if (!edge) {
     edge = document.createElement('span');
     edge.className = 'project-caption-edge';
@@ -140,43 +79,145 @@ const ensureEdge = (caption: HTMLElement) => {
   return edge;
 };
 
-const layoutCaption = (caption: HTMLElement) => {
-  if (!isOverlay(caption)) {
+const releaseReveal = (caption: HTMLElement) => {
+  if (caption.dataset.pageRevealReady !== 'false') return;
+  caption.dataset.pageRevealReady = 'true';
+  caption.dispatchEvent(new Event('vcd:page-reveal-ready'));
+};
+
+type Plan = {
+  caption: HTMLElement;
+  frame: HTMLElement;
+  atTop: boolean;
+  atRight: boolean;
+  mirrorHost: HTMLElement | null;
+  source: HTMLImageElement | HTMLVideoElement | null;
+  src: string | undefined;
+  edge?: HTMLElement;
+  mirror?: HTMLElement;
+};
+
+const planCaption = (caption: HTMLElement): Plan | null => {
+  const frame = caption.offsetParent instanceof HTMLElement ? caption.offsetParent : caption.parentElement;
+  if (!isOverlay(caption) || !hasEdge(caption) || !frame) {
     caption.querySelector(':scope > .project-caption-edge')?.remove();
-    if (caption.parentElement) removeMirror(caption.parentElement);
-    return;
+    if (frame) removeMirror(frame);
+    return null;
   }
+  const source = caption.dataset.captionStyle === 'tint' ? null : frame.querySelector<HTMLImageElement | HTMLVideoElement>(MIRROR_SOURCE);
+  return {
+    caption,
+    frame,
+    atTop: caption.dataset.captionPosition?.startsWith('top') ?? false,
+    atRight: caption.dataset.captionPosition?.endsWith('right') ?? false,
+    mirrorHost: source ? mirrorHostFor(frame) : null,
+    source,
+    src: source instanceof HTMLImageElement ? source.currentSrc || source.src : source?.poster,
+  };
+};
 
-  const trims = captionTrims(caption);
-  if (trims) {
-    caption.style.setProperty('--caption-trim-top', `${trims.top}px`);
-    caption.style.setProperty('--caption-trim-bottom', `${trims.bottom}px`);
-  }
+const layoutPlans = (plans: Plan[]) => {
+  plans.forEach((plan) => {
+    plan.edge = ensureEdge(plan.caption);
+    if (plan.mirrorHost && plan.src) plan.mirror = ensureMirror(plan.mirrorHost);
+    else removeMirror(plan.frame);
+  });
 
-  const edge = ensureEdge(caption);
-  const parent = caption.offsetParent instanceof HTMLElement ? caption.offsetParent : caption.parentElement;
-  if (!parent) return;
-  if (!edge || caption.dataset.captionStyle === 'tint') removeMirror(parent);
-  if (!edge) return;
+  const measured = plans.map((plan) => ({
+    trims: captionTrims(plan.caption),
+    frameRect: plan.frame.getBoundingClientRect(),
+    captionRect: plan.caption.getBoundingClientRect(),
+    hostRect: plan.mirror ? plan.mirrorHost!.getBoundingClientRect() : null,
+    sourceRect: plan.mirror ? plan.source!.getBoundingClientRect() : null,
+    sourceStyle: plan.mirror ? getComputedStyle(plan.source!) : null,
+    radius: plan.mirror
+      ? getComputedStyle(plan.frame.querySelector<HTMLElement>(':scope > .project-crop-clip') ?? plan.source!).borderRadius
+      : '',
+  }));
 
-  const parentRect = parent.getBoundingClientRect();
-  const captionRect = caption.getBoundingClientRect();
-  const atTop = caption.dataset.captionPosition?.startsWith('top') ?? false;
-  const atRight = caption.dataset.captionPosition?.endsWith('right') ?? false;
-  const inset = atRight ? parentRect.right - captionRect.right : captionRect.left - parentRect.left;
-  const height = Math.min(parentRect.height, captionRect.height + inset * EDGE_REACH);
+  plans.forEach((plan, index) => {
+    const { trims, frameRect, captionRect, hostRect, sourceRect, sourceStyle, radius } = measured[index];
+    const { caption, edge, atTop, atRight } = plan;
+    if (trims) {
+      caption.style.setProperty('--caption-trim-top', `${trims.top}px`);
+      caption.style.setProperty('--caption-trim-bottom', `${trims.bottom}px`);
+    }
+    const inset = atRight ? frameRect.right - captionRect.right : captionRect.left - frameRect.left;
+    const height = Math.min(frameRect.height, captionRect.height + inset * EDGE_REACH);
+    edge!.dataset.edge = atTop ? 'top' : 'bottom';
+    Object.assign(edge!.style, {
+      left: `${frameRect.left - captionRect.left}px`,
+      width: `${frameRect.width}px`,
+      height: `${height}px`,
+      top: `${(atTop ? frameRect.top : frameRect.bottom - height) - captionRect.top}px`,
+    });
+    if (plan.mirror && hostRect && sourceRect && sourceStyle) {
+      applyMirror(plan.mirror, plan.mirrorHost!, plan.src!, atTop, frameRect, hostRect, sourceRect, sourceStyle, radius);
+    }
+  });
+};
 
-  edge.dataset.edge = atTop ? 'top' : 'bottom';
-  edge.style.left = `${parentRect.left - captionRect.left}px`;
-  edge.style.width = `${parentRect.width}px`;
-  edge.style.height = `${height}px`;
-  edge.style.top = `${(atTop ? parentRect.top : parentRect.bottom - height) - captionRect.top}px`;
-  if (caption.dataset.captionStyle !== 'tint') layoutMirror(parent, atTop);
+const applyMirror = (
+  mirror: HTMLElement,
+  host: HTMLElement,
+  src: string,
+  atTop: boolean,
+  frameRect: DOMRect,
+  hostRect: DOMRect,
+  sourceRect: DOMRect,
+  sourceStyle: CSSStyleDeclaration,
+  radius: string,
+) => {
+  const w = frameRect.width;
+  const h = frameRect.height;
+  const reach = Math.min(MIRROR_REACH, w, h);
+  const edgeY = atTop ? 0 : h;
+  const stripY = atTop ? -reach : h;
+  const imageX = sourceRect.left - frameRect.left;
+  const imageY = sourceRect.top - frameRect.top;
+  const fit = sourceStyle.objectFit;
+  const pieces = [
+    { x: 0, y: stripY, w, h: reach, flipX: false, flipY: true, originX: 0 },
+    { x: -reach, y: 0, w: reach, h, flipX: true, flipY: false, originX: 0 },
+    { x: w, y: 0, w: reach, h, flipX: true, flipY: false, originX: w },
+    { x: -reach, y: stripY, w: reach, h: reach, flipX: true, flipY: true, originX: 0 },
+    { x: w, y: stripY, w: reach, h: reach, flipX: true, flipY: true, originX: w },
+  ];
+  const offsetX = frameRect.left - hostRect.left;
+  const offsetY = frameRect.top - hostRect.top;
+  Object.assign(mirror.style, { left: `${offsetX}px`, top: `${offsetY}px`, width: `${w}px`, height: `${h}px` });
+
+  [...mirror.children].forEach((node, i) => {
+    const piece = node as HTMLElement;
+    const image = piece.firstElementChild as HTMLElement;
+    const { x, y, w: pw, h: ph, flipX, flipY, originX } = pieces[i];
+    Object.assign(piece.style, { left: `${x}px`, top: `${y}px`, width: `${pw}px`, height: `${ph}px` });
+    Object.assign(image.style, {
+      left: `${imageX - x}px`,
+      top: `${imageY - y}px`,
+      width: `${sourceRect.width}px`,
+      height: `${sourceRect.height}px`,
+      backgroundImage: `url("${CSS.escape(src)}")`,
+      backgroundSize: fit === 'cover' || fit === 'contain' ? fit : '100% 100%',
+      backgroundPosition: sourceStyle.objectPosition,
+      transformOrigin: `${originX - imageX}px ${edgeY - imageY}px`,
+      transform: `scale(${flipX ? -1 : 1}, ${flipY ? -1 : 1})`,
+    });
+  });
+
+  host.dataset.captionMirror = '';
+  const inset = [offsetY, hostRect.right - frameRect.right, hostRect.bottom - frameRect.bottom, offsetX].map((v) => `${v}px`).join(' ');
+  host.style.setProperty('--caption-mirror-clip', `inset(${inset} round ${radius})`);
 };
 
 export function bindCaptionBacking() {
   const layoutAll = () => {
-    document.querySelectorAll<HTMLElement>('.project-caption').forEach(layoutCaption);
+    const captions = [...document.querySelectorAll<HTMLElement>('.project-caption')];
+    try {
+      layoutPlans(captions.map(planCaption).filter((plan): plan is Plan => plan !== null));
+    } finally {
+      captions.forEach(releaseReveal);
+    }
   };
 
   let frame = 0;
@@ -184,6 +225,11 @@ export function bindCaptionBacking() {
   const scheduleLayout = () => {
     window.cancelAnimationFrame(frame);
     cancelDeferred?.();
+    cancelDeferred = undefined;
+    if (document.querySelector('.project-caption[data-page-reveal-ready="false"]')) {
+      frame = window.requestAnimationFrame(layoutAll);
+      return;
+    }
     cancelDeferred = afterSiteTransition(() => {
       cancelDeferred = undefined;
       frame = window.requestAnimationFrame(layoutAll);
@@ -229,6 +275,5 @@ export function bindCaptionBacking() {
       'class',
     ],
   });
-  new MutationObserver(scheduleLayout).observe(document.documentElement, { attributes: true, attributeFilter: ['data-caption-edge'] });
   return scheduleLayout;
 }
