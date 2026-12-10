@@ -208,7 +208,7 @@ const layoutPlans = (plans: Plan[]) => {
         atTop,
         fit,
         position,
-        plan.src!.replace(/\.(thumb|compact|preview)\.webp(?=$|[?#])/, ''),
+        image.currentSrc || image.src,
       ].join('|');
       shaded = paintEdge({ edge: edge!, image, key, atTop, width: frameRect.width, height, box, fit, position }, strength);
     } else {
