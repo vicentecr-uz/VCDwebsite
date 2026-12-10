@@ -215,6 +215,17 @@ function cropOf(source: EdgeSource, image: HTMLImageElement) {
   return crop;
 }
 
+function opaque(pixels: HTMLCanvasElement, { x0, y0, x1, y1 }: PixelRect) {
+  const left = Math.ceil(x0);
+  const top = Math.ceil(y0);
+  const width = Math.floor(x1) - left;
+  const height = Math.floor(y1) - top;
+  if (width <= 0 || height <= 0) return true;
+  const data = pixels.getContext('2d')!.getImageData(left, top, width, height).data;
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 255) return false;
+  return true;
+}
+
 export function prepare(job: EdgeJob, previous?: EdgeHandle): EdgeHandle | null {
   const current = context();
   if (!current) return null;
@@ -227,6 +238,7 @@ export function prepare(job: EdgeJob, previous?: EdgeHandle): EdgeHandle | null 
   const texture = gl.createTexture();
   try {
     const pixels = cropOf(source, image);
+    if (!opaque(pixels, source.valid)) throw new Error('alpha');
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);

@@ -282,8 +282,8 @@ export function bindCaptionBacking() {
   let revealFrame = 0;
   const redraw = (edge: HTMLElement) => {
     const state = painted.get(edge);
-    if (state && edge.isConnected) draw(state.handle, strengthOf(edge), state.canvas);
-    else revealing.delete(edge);
+    if (!edge.isConnected) revealing.delete(edge);
+    else if (state) draw(state.handle, strengthOf(edge), state.canvas);
   };
   const tick = () => {
     revealFrame = 0;
@@ -294,7 +294,7 @@ export function bindCaptionBacking() {
     const { target, propertyName } = event as TransitionEvent;
     if (propertyName !== 'opacity' || !(target instanceof HTMLElement) || !target.matches('.project-caption-edge__scrim')) return;
     const edge = target.parentElement;
-    if (!edge || !painted.has(edge)) return;
+    if (!edge) return;
     if (event.type === 'transitionrun') {
       revealing.add(edge);
       revealFrame ||= window.requestAnimationFrame(tick);
@@ -349,6 +349,9 @@ export function bindCaptionBacking() {
   window.addEventListener('load', scheduleLayout);
   document.addEventListener('load', (event) => {
     if (event.target instanceof HTMLImageElement && event.target.matches(MIRROR_SOURCE) && event.target.hasAttribute('data-frame-ready')) scheduleLayout();
+  }, true);
+  document.addEventListener('vcd:frame-ready', (event) => {
+    if (event.target instanceof HTMLImageElement && event.target.matches(MIRROR_SOURCE)) scheduleLayout();
   }, true);
   window.addEventListener('resize', scheduleLayout);
   window.addEventListener('vcd:dev-frame-changed', scheduleLayout);
