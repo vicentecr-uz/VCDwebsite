@@ -201,5 +201,31 @@ test('writes robots.txt that keeps noindexed pages from crawlers that ignore the
   assert.equal(await readFile(path.join(root, 'robots.txt'), 'utf8'), [
     'User-agent: Googlebot', 'User-agent: Bingbot', 'Allow: /', '',
     'User-agent: *', 'Disallow: /demo/$', 'Disallow: /demo$', 'Disallow: /write-up/$', 'Disallow: /write-up$', 'Disallow: /yc/$', 'Disallow: /yc$', '',
+    'Sitemap: https://example.test/sitemap.xml', '',
+  ].join('\n'));
+});
+
+test('writes a sitemap of indexable pages only', async () => {
+  const { root, put } = await fixture();
+  await put('index.html', '<a href="/listed/">Listed</a><a href="/hidden/">Hidden</a><a href="/elsewhere/">Elsewhere</a><a href="/alias/">Alias</a>');
+  await put('listed/index.html', '<html><head><link rel="canonical" href="https://example.test/listed/"></head><a href="/listed/a&b/">Child</a></html>');
+  await put('listed/a&b/index.html', '<html><head></head></html>');
+  await put('hidden/index.html', '<html><head><meta name="robots" content="noindex"></head></html>');
+  await put('elsewhere/index.html', '<html><head><link rel="canonical" href="https://sub.example.test/"></head></html>');
+  await put('alias/index.html', '<html><head><meta http-equiv="refresh" content="0;url=/listed/"></head><body><a href="/listed/">Continue</a></body></html>');
+  await put('404.html', '<html><head></head></html>');
+  await put('orphan/index.html', '<html><head></head></html>');
+  await put('write-up/index.html', '<html><head></head></html>');
+
+  const result = await prunePublicOutput(root, { site, publicRoutes: ['/write-up/'] });
+
+  assert.deepEqual(result.sitemapRoutes, ['/', '/listed/', '/listed/a&b/']);
+  assert.equal(await readFile(path.join(root, 'sitemap.xml'), 'utf8'), [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    '  <url><loc>https://example.test/</loc></url>',
+    '  <url><loc>https://example.test/listed/</loc></url>',
+    '  <url><loc>https://example.test/listed/a&amp;b/</loc></url>',
+    '</urlset>', '',
   ].join('\n'));
 });

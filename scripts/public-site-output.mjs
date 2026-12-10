@@ -77,10 +77,26 @@ function isNoindex(document) {
   return found;
 }
 
-/** @param {string[]} routes */
-export function robotsTxt(routes) {
+/** @param {any} document @param {URL} base */
+function canonicalElsewhere(document, base) {
+  let elsewhere = false;
+  walk(document, (node) => {
+    if (node.tagName !== 'link' || !/\bcanonical\b/i.test(attr(node, 'rel') || '')) return;
+    try { const target = new URL(attr(node, 'href') || '', base); elsewhere = target.origin !== base.origin || routeKey(target.pathname) !== routeKey(base.pathname); } catch {}
+  });
+  return elsewhere;
+}
+
+/** @param {string[]} routes @param {URL} sitemap */
+export function robotsTxt(routes, sitemap) {
   const disallow = routes.flatMap((route) => route === '/' ? ['/$'] : [`${route}$`, `${route.replace(/\/$/, '')}$`]);
-  return ['User-agent: Googlebot', 'User-agent: Bingbot', 'Allow: /', '', 'User-agent: *', ...disallow.map((route) => `Disallow: ${route}`), ''].join('\n');
+  return ['User-agent: Googlebot', 'User-agent: Bingbot', 'Allow: /', '', 'User-agent: *', ...disallow.map((route) => `Disallow: ${route}`), '', `Sitemap: ${sitemap.href}`, ''].join('\n');
+}
+
+/** @param {URL[]} urls */
+function sitemapXml(urls) {
+  const escape = (/** @type {string} */ value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...urls.map((url) => `  <url><loc>${escape(url.href)}</loc></url>`), '</urlset>', ''].join('\n');
 }
 
 /** @param {string} route */
@@ -278,7 +294,15 @@ export async function prunePublicOutput(distDir, options = {}) {
     .map((file) => routeForFile(file, distDir))
     .filter((route) => route !== null)
     .sort();
-  await writeFile(path.join(distDir, 'robots.txt'), robotsTxt(noindexRoutes));
+  const sitemapRoutes = [...retainedHtml]
+    .filter((file) => !technical.has(file) && !linkOnlyHtml.includes(file) && !isNoindex(documents.get(file)))
+    .filter((file) => !canonicalElsewhere(documents.get(file), new URL(routeForFile(file, distDir) || '/', site)))
+    .map((file) => routeForFile(file, distDir))
+    .filter((route) => route !== null)
+    .sort();
+  const sitemap = new URL('/sitemap.xml', site);
+  await writeFile(path.join(distDir, 'robots.txt'), robotsTxt(noindexRoutes, sitemap));
+  await writeFile(path.join(distDir, 'sitemap.xml'), sitemapXml(sitemapRoutes.map((route) => new URL(route, site))));
   const removedHtml = [];
   for (const file of allHtml) {
     if (!retainedHtml.has(file)) { await unlink(file); removedHtml.push(path.relative(distDir, file)); }
@@ -314,5 +338,5 @@ export async function prunePublicOutput(distDir, options = {}) {
   for (const file of assetFiles) {
     if (!retainedAssets.has(file)) { await unlink(file); removedAssets.push(path.relative(distDir, file)); }
   }
-  return { retainedHtml: [...retainedHtml].map((file) => path.relative(distDir, file)), linkOnlyHtml: linkOnlyHtml.map((file) => path.relative(distDir, file)), removedHtml, noindexRoutes, retainedAssets: [...retainedAssets].map((file) => path.relative(distDir, file)), removedAssets };
+  return { retainedHtml: [...retainedHtml].map((file) => path.relative(distDir, file)), linkOnlyHtml: linkOnlyHtml.map((file) => path.relative(distDir, file)), removedHtml, noindexRoutes, sitemapRoutes, retainedAssets: [...retainedAssets].map((file) => path.relative(distDir, file)), removedAssets };
 }
