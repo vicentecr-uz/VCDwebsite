@@ -1054,6 +1054,16 @@ html.is-dev-mode.is-dev-text-caret #main-content :is(button, [role="button"], se
   pointer-events: none;
 }
 
+:where(html.is-dev-mode) :where([data-dev-image-target], .dev-grid-edit-target, .dev-carousel-edit-target, .project-grid__item, [data-site-row], .project-details__row, .project-rail__detail) {
+  outline: 1px solid transparent;
+  outline-offset: 0.25em;
+  transition: outline-color 0.15s ease;
+}
+
+html.is-dev-mode :is([data-dev-image-target], .dev-grid-edit-target, .dev-carousel-edit-target, .project-grid__item, [data-site-row], .project-details__row, .project-rail__detail).is-dev-touch-selected:not(:has(.is-dev-touch-selected)) {
+  outline-color: var(--dev-edit-dash-color);
+}
+
 @media (max-width: 40em) {
   html.is-dev-mode:not(.is-dev-text-caret) [data-dev-section-reorderable] > .dev-section-drag-handle {
     opacity: 1;

@@ -3,6 +3,7 @@ import { bindEditorChipMediaInk } from './bindEditorChipMediaInk';
 import { devPanels, frontmostOpenPanel } from '../lib/devPanelStack';
 import { createPageScope, onPageLoad, pageSetupPending } from '../lib/pageLifecycle';
 import { authoringLease } from '../lib/devAuthoringLease';
+import { bindTouchSelection, clearTouchSelection } from '../lib/devTouchSelection';
 
 export const mountDevModeController = () => {
   let scriptsRan = document.readyState === 'complete';
@@ -72,8 +73,6 @@ export const mountDevModeController = () => {
         [...document.querySelectorAll<HTMLButtonElement>('[data-dev-edit-trigger]')];
       const modeOnlyControls = () =>
         [...document.querySelectorAll<HTMLElement>('[data-dev-mode-only]')];
-      const imageTargets = () =>
-        [...document.querySelectorAll<HTMLElement>('[data-dev-image-target]')];
 
       const isSectionEditor = () =>
         html.classList.contains(SECTION_EDITOR_CLASS);
@@ -223,7 +222,7 @@ export const mountDevModeController = () => {
             panel.hidden = true;
             window.dispatchEvent(new CustomEvent('vcd:dev-edit-close', { detail: { panel } }));
           });
-          imageTargets().forEach((target) => target.classList.remove('is-dev-image-selected'));
+          clearTouchSelection();
         }
         syncEditTriggers();
         window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-change', {
@@ -258,9 +257,7 @@ export const mountDevModeController = () => {
           devPanels().filter((panel) => !panel.hasAttribute('data-dev-panel-outside-edit')).forEach((panel) => {
             panel.hidden = true;
           });
-          imageTargets().forEach((target) => {
-            target.classList.remove('is-dev-image-selected');
-          });
+          clearTouchSelection();
         }
         syncTunerOpenClass();
       };
@@ -404,26 +401,9 @@ export const mountDevModeController = () => {
           }
           return;
         }
-
-        if (!devMode || isSectionEditor() || !window.matchMedia('(hover: none)').matches) return;
-
-        if (event.composedPath().some((node) => node instanceof HTMLElement && node.matches('video, media-controller'))) return;
-        const imageTarget = target.closest<HTMLElement>('[data-dev-image-target]');
-        if (imageTarget && !imageTarget.classList.contains('is-dev-image-selected')) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          imageTargets().forEach((candidate) => {
-            candidate.classList.toggle('is-dev-image-selected', candidate === imageTarget);
-          });
-          return;
-        }
-
-        if (!imageTarget) {
-          imageTargets().forEach((candidate) => {
-            candidate.classList.remove('is-dev-image-selected');
-          });
-        }
       }, true);
+
+      bindTouchSelection(pageScope, () => devMode && !isSectionEditor());
 
       const isTypingTarget = (target: HTMLElement | null) =>
         Boolean(target && (target.isContentEditable || target.closest('input, textarea')));
@@ -517,6 +497,11 @@ export const mountDevModeController = () => {
               detail: { panel: frontmost },
             }));
           }
+          return;
+        }
+
+        if (clearTouchSelection()) {
+          event.preventDefault();
           return;
         }
 

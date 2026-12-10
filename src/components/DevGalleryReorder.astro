@@ -621,7 +621,7 @@
     position: relative;
   }
 
-  :is(.project-grid__item, [data-site-row]).is-grid-handle-revealed > .dev-grid-drag-handle,
+  :is(.project-grid__item, [data-site-row]):is(.is-grid-handle-revealed, .is-dev-touch-selected) > .dev-grid-drag-handle,
   .dev-grid-drag-handle:focus-visible {
     opacity: 1;
     pointer-events: auto;

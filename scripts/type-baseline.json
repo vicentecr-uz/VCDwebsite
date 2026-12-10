@@ -68,6 +68,7 @@
   "scripts/test/dev-text-editing.test.ts": 15,
   "scripts/test/dev-text-format-placement.test.ts": 1,
   "scripts/test/dev-text-right-tab.test.ts": 27,
+  "scripts/test/dev-touch-selection.test.ts": 1,
   "scripts/test/dev-viewport-preview.test.ts": 4,
   "scripts/test/documentation-contents.test.ts": 12,
   "scripts/test/documentation-drawer.test.ts": 2,

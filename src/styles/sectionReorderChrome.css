@@ -6,7 +6,8 @@
     [data-dev-section-reorderable]:is(
       :hover,
       .is-section-lifted-session,
-      .is-dev-section-controls-visible
+      .is-dev-section-controls-visible,
+      .is-dev-touch-selected
     ) {
     z-index: 60;
   }
@@ -148,6 +149,7 @@
       :has(> .dev-gap-toolbar :hover, > .dev-gap-toolbar:focus-within)
     )
     > .dev-section-drag-handle,
+  .is-dev-mode [data-dev-section-reorderable].is-dev-touch-selected > .dev-section-drag-handle,
   .is-dev-mode .dev-section-drag-handle:hover,
   .is-dev-mode [data-dev-section-reorderable].is-section-lifted-session > .dev-section-drag-handle {
     opacity: 1;
