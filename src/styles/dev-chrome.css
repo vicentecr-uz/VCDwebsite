@@ -1055,14 +1055,6 @@ html.is-dev-mode.is-dev-text-caret #main-content :is(button, [role="button"], se
 }
 
 @media (max-width: 40em) {
-  html.is-dev-mode.is-remote-editor :is(
-    [data-dev-mode-only], [data-dev-edit-trigger], [data-dev-panel-key],
-    .project-grid__item--new,
-    .site-draw-controls
-  ) {
-    display: none !important;
-  }
-
   html.is-dev-mode:not(.is-dev-text-caret) [data-dev-section-reorderable] > .dev-section-drag-handle {
     opacity: 1;
     pointer-events: auto;

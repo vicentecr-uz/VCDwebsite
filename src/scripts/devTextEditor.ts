@@ -1544,6 +1544,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     let styleEngineDirtyCount = 0;
 
     let publishKnown = false;
+    const remoteWritesBlocked = () => document.documentElement.classList.contains('is-remote-editor');
     let publishReadOnly = false;
 
     let actionsBusy = false;
@@ -4892,7 +4893,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         const response = await fetch('/api/dev-branch-update', { cache: 'no-store' });
         if (!response.ok) throw new Error('unavailable');
         const state = await readApiJson(response);
-        branchUpdateAvailable = state.available === true;
+        branchUpdateAvailable = state.available === true && !remoteWritesBlocked();
       } catch {
         if (!branchUpdateBusy) branchUpdateAvailable = false;
       }
@@ -5432,8 +5433,8 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         const response = await fetch('/api/commit-engine');
         if (!response.ok) throw new Error('unavailable');
         const state = await readApiJson(response) as { files?: string[]; dirty?: boolean; readOnly?: boolean };
-        publishReadOnly = Boolean(state.readOnly);
-        styleEngineDirtyCount = state.readOnly
+        publishReadOnly = Boolean(state.readOnly) || remoteWritesBlocked();
+        styleEngineDirtyCount = publishReadOnly
           ? 0
           : (Array.isArray(state.files) ? state.files.length : (state.dirty ? 1 : 0));
       } catch {
@@ -5505,7 +5506,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         };
         if (request !== publishStatusRequest || editorSignal.aborted) return;
         publishKnown = true;
-        publishReadOnly = Boolean(state.readOnly);
+        publishReadOnly = Boolean(state.readOnly) || remoteWritesBlocked();
         unpublishedFiles = Array.isArray(state.files) ? state.files : [];
         unpublishedDetails = state.details ?? {};
         const behind = Array.isArray(state.behind) ? state.behind : [];

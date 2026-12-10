@@ -14,9 +14,7 @@ export const mountDevModeController = () => {
       const CHROME_FADE_MS = 280;
 
       const html = document.documentElement;
-      const remoteEditor = window.location.hostname === 'edit.vicentecr.uz';
-      html.classList.toggle('is-remote-editor', remoteEditor);
-      const restrictedMobileEditor = () => remoteEditor && window.matchMedia('(max-width: 40em)').matches;
+      html.classList.toggle('is-remote-editor', window.location.hostname === 'edit.vicentecr.uz');
       const lease = authoringLease();
       const sendAuthoring = (active: boolean, beacon = false) => {
         const body = JSON.stringify({ id: lease.id, active });
@@ -383,7 +381,7 @@ export const mountDevModeController = () => {
           return;
         }
 
-        if (restrictedMobileEditor() || target.closest('.dev-component-note-button')) return;
+        if (target.closest('.dev-component-note-button')) return;
 
         const editTrigger = target.closest<HTMLButtonElement>('[data-dev-edit-trigger]');
         if (editTrigger && devMode && !isSectionEditor()) {
@@ -449,7 +447,7 @@ export const mountDevModeController = () => {
 
       pageScope.listen(document, 'keydown', (event) => {
         if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyM') {
-          if (!devMode || restrictedMobileEditor() || isSectionEditor() || isTypingTarget(event.target as HTMLElement | null)) return;
+          if (!devMode || isSectionEditor() || isTypingTarget(event.target as HTMLElement | null)) return;
           event.preventDefault();
           toggleLauncher();
           return;
@@ -467,7 +465,7 @@ export const mountDevModeController = () => {
         if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyE') {
           event.preventDefault();
 
-          if (!hasSectionNav() || restrictedMobileEditor()) {
+          if (!hasSectionNav()) {
             setSectionEditor(false);
             if (!devMode) setDevMode(true);
             return;
@@ -483,7 +481,6 @@ export const mountDevModeController = () => {
         }
 
         if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyN') {
-          if (restrictedMobileEditor()) return;
           const gridEl = document.querySelector<HTMLElement>('[data-dev-project-grid], [data-home-list]');
           if (!gridEl) return;
           if (isTypingTarget(event.target as HTMLElement | null)) return;
@@ -552,12 +549,6 @@ export const mountDevModeController = () => {
         if (event.detail?.active === false) removeLauncher();
       }) as EventListener);
 
-      pageScope.listen(window, 'vcd:dev-edit-open', ((event: CustomEvent<{ panel?: HTMLElement }>) => {
-        if (!restrictedMobileEditor()) return;
-        if (event.detail?.panel) event.detail.panel.hidden = true;
-        event.stopImmediatePropagation();
-        syncTunerOpenClass();
-      }) as EventListener, true);
       pageScope.listen(window, 'vcd:dev-edit-open', syncTunerOpenClass);
       pageScope.listen(window, 'vcd:dev-edit-close', syncTunerOpenClass);
       syncTunerOpenClass();
