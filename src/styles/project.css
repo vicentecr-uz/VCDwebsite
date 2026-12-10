@@ -2096,9 +2096,28 @@ h3.project-section-title {
   --project-image-overshoot: var(--project-image-overshoot-desktop, 1);
 }
 
-.project-media > :is(.project-crop-clip, .project-media__img),
-.project-image-grid__frame {
-  scale: var(--project-image-overshoot);
+.project-media[data-image-rounded='true']:not(.project-media--max-vh) > .project-media__img {
+  width: calc(100% * var(--project-image-overshoot));
+  max-width: none;
+  margin-inline: calc(50% * (1 - var(--project-image-overshoot)));
+}
+
+.project-media.project-cropped[data-image-rounded='true']:not(.project-media--max-vh) {
+  aspect-ratio: auto;
+}
+
+.project-media.project-cropped[data-image-rounded='true']:not(.project-media--max-vh) > .project-crop-clip {
+  position: relative;
+  inset: auto;
+  width: calc(100% * var(--project-image-overshoot));
+  margin-inline: calc(50% * (1 - var(--project-image-overshoot)));
+  aspect-ratio: var(--project-image-ratio);
+}
+
+.project-multi-image.project-image-grid:has(.project-image-grid__item[data-image-rounded='true']) {
+  width: calc(var(--project-image-grid-width) * var(--project-image-overshoot));
+  max-width: none;
+  margin-inline: calc((100% - var(--project-image-grid-width) * var(--project-image-overshoot)) / 2);
 }
 
 /* Full-column media reaches the viewport edge on narrow phones. The width
