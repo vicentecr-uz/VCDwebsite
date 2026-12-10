@@ -892,7 +892,7 @@ export function applyCarouselViewportSettings(
 function syncLayout(carousel: Carousel): void {
   const { block, track, clip } = carousel;
   const active = inCarousel(carousel);
-  applyMultiImageLayout(block, layoutOf(block), carousel.viewport);
+  applyMultiImageLayout(block, layoutOf(block));
   if (active) return;
   ['height', 'scroll-snap-type', '--project-carousel-track-size', '--project-carousel-track-port-size']
     .forEach((name) => track.style.removeProperty(name));

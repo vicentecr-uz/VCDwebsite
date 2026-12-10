@@ -43,8 +43,9 @@ import {
   type MultiImageLayoutSetting,
   type MultiImagePlacement,
   type MultiImageType,
+  type ResolvedMultiImageLayout,
 } from '../lib/multiImage';
-import { createHistory, pageHistory, registerHistoryScope } from '../lib/devHistory';
+import { createHistory, pageHistory, registerHistoryScope, type HistoryCommand } from '../lib/devHistory';
 import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
 import { BIO_REVEAL_DURATION, bioCollapseProgress, easeOutCubic } from '../lib/homeMotion';
 import { FRAME_FADE_MS, REVEAL_GRACE_MS, frameArrival } from '../lib/frameReveal';
@@ -349,6 +350,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
     let catalog: CatalogItem[] = [];
     let itemIds: string[] = [];
     let selectedViewport: ImageViewport = matchCarouselViewport();
+    let shownViewport: ImageViewport = selectedViewport;
     let saved: MultiImageDraft | null = null;
     let draft: MultiImageDraft | null = null;
     let liveApply = false;
@@ -374,8 +376,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       window.dispatchEvent(new CustomEvent('vcd:dev-edit-close', { detail: { panel } }));
     };
 
-    const applyBleed = (target: HTMLElement, value: MultiImageDraft, placement: MultiImagePlacement) => {
-      const resolved = resolvedOf(value);
+    const applyBleed = (target: HTMLElement, value: MultiImageDraft, placement: MultiImagePlacement, resolved: ResolvedMultiImageLayout) => {
       const mobileVisible = placement.mobile.visible;
       multiImageItems(target).forEach((item) => {
         const eligible = multiImageMobileBleed({
@@ -420,7 +421,8 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
 
     const applyToTarget = (target: HTMLElement, value: MultiImageDraft, previewViewport: ImageViewport, animate: boolean) => {
       const ids = readCatalog(target).map((item) => item.id);
-      const resolved = resolvedOf(value);
+      const targetType = multiImageTypeOf(target);
+      const resolved = resolveMultiImageLayout(targetType, value.layout, multiImageHoldsCarousel(target));
       IMAGE_VIEWPORTS.forEach((viewport) => {
         target.style.setProperty(`--project-image-grid-columns-${viewport}`, String(value.columns[viewport]));
         target.style.setProperty(`--project-image-grid-gap-${viewport}`, imageGridGapCss(value.gap[viewport]));
@@ -445,12 +447,12 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       if (isMixedMultiImageLayout(resolved)) target.dataset.multiImageLayout = JSON.stringify(resolved);
       else delete target.dataset.multiImageLayout;
       applyAspect(target, value.aspect);
-      const placement = placementOf(type, value, ids);
+      const placement = placementOf(targetType, value, ids);
       multiImageItems(target).forEach((item) => applyMultiImagePlacement(item, placement));
-      const source = multiImageCarouselSource(type, carouselSourceOf(value, ids), ids, placement);
+      const source = multiImageCarouselSource(targetType, carouselSourceOf(value, ids), ids, placement);
       target.dataset.carouselSettings = JSON.stringify(source);
       target.dataset.devCarouselSettings = JSON.stringify(source);
-      applyBleed(target, value, placement);
+      applyBleed(target, value, placement, resolved);
       const inForce = resolved[matchCarouselViewport()];
       if (inForce !== pendingMultiImageLayout(target)) switchMultiImageLayout(target, inForce, animate);
       target.classList.toggle('project-image-grid--match-height', layoutOf(target) === 'grid' && value.matchHeight);
@@ -525,6 +527,8 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       }));
     };
 
+    const removals: HistoryCommand[] = [];
+
     const removeFromPage = (id: string) => {
       const target = editTarget;
       if (!target || !draft) return;
@@ -536,54 +540,99 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       const path = pathOf(target);
       if (!documentKey || !path.length) return;
       const pendingId = pendingIdFor(target);
-      const baseline = diskBaselines.get(pendingId);
-      const beforeCatalog = catalog.map((item) => ({ ...item }));
-      const revertDraft = cloneDraft(baseline ?? draft);
-      const removedNodes = [...target.querySelectorAll<HTMLElement>(
-        `[data-grid-item-id="${CSS.escape(id)}"], [data-carousel-item-id="${CSS.escape(id)}"]`,
-      )].map((node) => ({ node, parent: node.parentElement, next: node.nextElementSibling }));
-
-      catalog = catalog.filter((item) => item.id !== id);
-      itemIds = catalog.map((item) => item.id);
-      target.dataset.devGridItems = JSON.stringify(catalog);
-      target.dataset.devCarouselItems = JSON.stringify(catalog);
+      const removalId = `media-remove:${pendingId}:${id}`;
+      const remaining = itemIds.filter((entry) => entry !== id);
+      const beforeDraft = cloneDraft(draft);
+      const revertDraft = cloneDraft(diskBaselines.get(pendingId) ?? draft);
+      const afterDraft = cloneDraft(draft);
       IMAGE_VIEWPORTS.forEach((viewport) => {
-        const visible = draft!.layouts[viewport]?.visible;
-        if (visible) draft!.layouts[viewport] = { visible: visible.filter((entry) => entry !== id) };
-        const breakpoint = draft!.carousel.byViewport[viewport];
+        const visible = afterDraft.layouts[viewport]?.visible;
+        if (visible) afterDraft.layouts[viewport] = { visible: visible.filter((entry) => entry !== id) };
+        const breakpoint = afterDraft.carousel.byViewport[viewport];
         breakpoint.visible = breakpoint.visible.filter((entry) => entry !== id);
-        if (!breakpoint.visible.length) breakpoint.visible = [...itemIds];
+        if (!breakpoint.visible.length) breakpoint.visible = [...remaining];
       });
-      saved = cloneDraft(draft);
-      removedNodes.forEach(({ node }) => node.remove());
-      if (baseline) stage(target, draft);
+      let removedNodes: Array<{ node: HTMLElement; parent: HTMLElement | null; next: Element | null }> = [];
 
-      window.dispatchEvent(new CustomEvent('vcd:dev-pending-upsert', {
+      const reinsert = () => [...removedNodes].reverse().forEach(({ node, parent, next }) => {
+        if (!parent) return;
+        if (next && next.parentElement === parent) parent.insertBefore(node, next);
+        else parent.append(node);
+      });
+      const beforeItems = { devGridItems: target.dataset.devGridItems, devCarouselItems: target.dataset.devCarouselItems };
+      const afterItems = Object.fromEntries(Object.entries(beforeItems).map(([key, raw]) => [
+        key, raw === undefined ? raw : JSON.stringify(parse<Array<{ id?: unknown }>>(raw, []).filter((item) => item?.id !== id)),
+      ])) as typeof beforeItems;
+      const writeItems = (items: typeof beforeItems) => Object.entries(items).forEach(([key, raw]) => {
+        if (raw === undefined) delete target.dataset[key];
+        else target.dataset[key] = raw;
+      });
+      const show = (items: typeof beforeItems, value: MultiImageDraft) => {
+        writeItems(items);
+        if (editTarget === target && liveApply) {
+          catalog = readCatalog(target);
+          itemIds = catalog.map((item) => item.id);
+          saved = cloneDraft(value);
+          draft = cloneDraft(value);
+          localHistory.clear();
+          openingSnapshot = snapshotDraft();
+          lastHistorySnapshot = snapshotDraft();
+          renderDraft();
+        } else {
+          restoreTarget(target, value);
+        }
+        stage(target, value);
+      };
+      const remove = () => {
+        removedNodes = [...target.querySelectorAll<HTMLElement>(
+          `[data-grid-item-id="${CSS.escape(id)}"], [data-carousel-item-id="${CSS.escape(id)}"]`,
+        )].map((node) => ({ node, parent: node.parentElement, next: node.nextElementSibling }));
+        removedNodes.forEach(({ node }) => node.remove());
+        show(afterItems, afterDraft);
+        window.dispatchEvent(new CustomEvent('vcd:dev-pending-upsert', {
+          detail: {
+            id: removalId,
+            kind: 'media-remove',
+            payload: { document: documentKey, action: 'removeMediaItem', path, itemId: id },
+            revert: () => {
+              reinsert();
+              writeItems(beforeItems);
+              if (editTarget === target) {
+                catalog = readCatalog(target);
+                itemIds = catalog.map((item) => item.id);
+                saved = cloneDraft(revertDraft);
+                draft = cloneDraft(revertDraft);
+                renderDraft();
+              }
+              restoreTarget(target, revertDraft);
+            },
+          },
+        }));
+      };
+      const undo = () => {
+        reinsert();
+        window.dispatchEvent(new CustomEvent('vcd:dev-pending-remove', { detail: { id: removalId } }));
+        show(beforeItems, beforeDraft);
+      };
+      const isRelevant = () => pageHistory.isCurrentUndo(undo) && !(editTarget === target && liveApply && localHistory.canUndo);
+
+      remove();
+      const command = { label: 'Remove image', undo, redo: remove };
+      removals.push(command);
+      pageHistory.push(command);
+      window.dispatchEvent(new CustomEvent('vcd:edit-toast', {
         detail: {
-          id: `media-remove:${pendingId}:${id}`,
-          kind: 'media-remove',
-          payload: { document: documentKey, action: 'removeMediaItem', path, itemId: id },
-          revert: () => {
-            removedNodes.forEach(({ node, parent, next }) => {
-              if (!parent) return;
-              if (next && next.parentElement === parent) parent.insertBefore(node, next);
-              else parent.append(node);
-            });
-            target.dataset.devGridItems = JSON.stringify(beforeCatalog);
-            target.dataset.devCarouselItems = JSON.stringify(beforeCatalog);
-            if (editTarget === target) {
-              catalog = beforeCatalog.map((item) => ({ ...item }));
-              itemIds = catalog.map((item) => item.id);
-              saved = cloneDraft(revertDraft);
-              draft = cloneDraft(revertDraft);
-              renderDraft();
-            }
-            restoreTarget(target, revertDraft);
+          message: 'Image removed',
+          icon: 'delete',
+          isRelevant,
+          action: {
+            label: 'Undo',
+            run: async () => {
+              if (!isRelevant() || !await pageHistory.undoIfCurrent(undo)) throw new Error('Use the page’s undo shortcut to step back to this edit.');
+            },
           },
         },
       }));
-      renderDraft();
-      status.textContent = 'Removed from page — Save in the page bar to write it to disk.';
     };
 
     const makeThumb = (item: CatalogItem) => {
@@ -789,6 +838,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       catalog = readCatalog(target);
       itemIds = catalog.map((item) => item.id);
       selectedViewport = matchCarouselViewport();
+      shownViewport = selectedViewport;
       const pendingId = pendingIdFor(target);
       if (!diskBaselines.has(pendingId)) diskBaselines.set(pendingId, readMultiImageDraft(target));
       saved = readMultiImageDraft(target);
@@ -799,7 +849,14 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       lastHistorySnapshot = structuredClone(openingSnapshot);
       historyReady = true;
       unregisterHistoryScope?.();
-      unregisterHistoryScope = registerHistoryScope(tuner, localHistory, {
+      unregisterHistoryScope = registerHistoryScope(tuner, {
+        undo: () => (!localHistory.canUndo && removals.some((command) => pageHistory.isCurrentUndo(command.undo))
+          ? pageHistory.undo()
+          : localHistory.undo()),
+        redo: () => (!localHistory.canUndo && !localHistory.canRedo && removals.some((command) => pageHistory.isCurrentRedo(command.redo))
+          ? pageHistory.redo()
+          : localHistory.redo()),
+      }, {
         owns: (owner) => Boolean(owner && tuner.contains(owner)),
       });
     };
@@ -890,6 +947,18 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
         renderDraft();
       });
     });
+
+    const followViewport = () => {
+      const viewport = matchCarouselViewport();
+      if (viewport === shownViewport) return;
+      shownViewport = viewport;
+      if (!liveApply || !draft) return;
+      if (!document.documentElement.hasAttribute('data-viewport-flux')) selectedViewport = viewport;
+      lastHistorySnapshot = snapshotDraft();
+      renderDraft();
+    };
+    pageScope.listen(window, 'resize', followViewport);
+    pageScope.listen(window, 'vcd:viewport-flux-frame', followViewport);
 
     layoutButtons.forEach((button) => {
       pageScope.listen(button, 'click', () => {

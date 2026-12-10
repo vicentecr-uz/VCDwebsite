@@ -100,6 +100,17 @@ describe('editor history', () => {
     history.push({ label: 'Replacement', undo() {}, redo() {} });
     expect(history.canRedo).toBe(false);
   });
+  test('only the next undo and redo count as current', async () => {
+    const history = createHistory();
+    const first = { label: 'First', undo() {}, redo() {} };
+    const second = { label: 'Second', undo() {}, redo() {} };
+    history.push(first);
+    history.push(second);
+    expect([history.isCurrentUndo(second.undo), history.isCurrentUndo(first.undo), history.isCurrentRedo(second.redo)]).toEqual([true, false, false]);
+    await history.undo();
+    await history.undo();
+    expect([history.isCurrentRedo(first.redo), history.isCurrentRedo(second.redo)]).toEqual([true, false]);
+  });
   test('an exhausted panel cannot consume an earlier page action', async () => {
     const history = createHistory();
     let value = 1;

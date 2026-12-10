@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { pageHistory } from '../../src/lib/devHistory';
+import { installHistoryShortcuts, pageHistory } from '../../src/lib/devHistory';
 import { mountProjectMultiImageTuners } from '../../src/scripts/projectMultiImageTuner';
 
 const globalsFor = (window: Window) => ({
@@ -263,6 +263,116 @@ test('a nested carousel panel has no Layout control', async () => withWindow(asy
     expect(hidden(tuner, '[data-mi-layout-field]')).toBe(true);
     expect(hidden(tuner, '[data-mi-group="carousel"]')).toBe(false);
     expect(window.document.querySelector('.dev-overlay__title')!.textContent).toBe('Carousel');
+  } finally {
+    dispose?.();
+  }
+}));
+
+const layoutRuntime = '../../src/scripts/multiImageLayout.js?with-window';
+const installLayoutRuntime = () => import(layoutRuntime);
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('a removed image comes back in place from the toast Undo or Cmd-Z, and Cmd-Shift-Z removes it again', async () => withWindow(async (window) => {
+  window.document.documentElement.classList.add('is-dev-mode');
+  const toasts: any[] = [];
+  const pending: any[] = [];
+  const removed: string[] = [];
+  window.addEventListener('vcd:edit-toast', (event: any) => toasts.push(event.detail));
+  window.addEventListener('vcd:dev-pending-upsert', (event: any) => pending.push(event.detail));
+  window.addEventListener('vcd:dev-pending-remove', (event: any) => removed.push(event.detail.id));
+  const { target, tuner } = mount(window, 'grid');
+  const first = target.querySelector('[data-grid-item-id="a"]')!;
+  const second = first.cloneNode(true);
+  second.dataset.gridItemId = 'b';
+  first.after(second);
+  tuner.closest('[data-dev-panel-key]')!.hidden = false;
+  const items = target.dataset.devGridItems;
+  const abort = new AbortController();
+  installHistoryShortcuts(abort.signal);
+  const dispose = mountProjectMultiImageTuners();
+  const ids = () => [...target.querySelectorAll('[data-grid-item-id]')].map((node: any) => node.dataset.gridItemId);
+  const board = () => [...tuner.querySelectorAll('[data-mi-visible] [data-mi-item-id]')].map((node: any) => node.dataset.miItemId);
+  const removeFirst = () => tuner.querySelector('[data-mi-item-id="a"] + .project-multi-image-tuner__remove')!.click();
+  const press = async (shiftKey = false) => {
+    tuner.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    tuner.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey, bubbles: true, cancelable: true }));
+    await settle();
+  };
+  try {
+    open(window, target);
+    removeFirst();
+    expect(ids()).toEqual(['b']);
+    expect(board()).toEqual(['b']);
+    const toast = toasts.at(-1);
+    expect([toast.message, toast.action.label, toast.isRelevant()]).toEqual(['Image removed', 'Undo', true]);
+    expect(pending.at(-1)).toMatchObject({ kind: 'media-remove', payload: { action: 'removeMediaItem', itemId: 'a' } });
+
+    await toast.action.run();
+    expect(ids()).toEqual(['a', 'b']);
+    expect(board()).toEqual(['a', 'b']);
+    expect(target.dataset.devGridItems).toBe(items);
+    expect(removed).toContain(pending.at(-1).id);
+    expect(toast.isRelevant()).toBe(false);
+
+    removeFirst();
+    await press();
+    expect(ids()).toEqual(['a', 'b']);
+    await press(true);
+    expect(ids()).toEqual(['b']);
+    expect(pending.at(-1)).toMatchObject({ kind: 'media-remove', payload: { itemId: 'a' } });
+    await press();
+    expect(ids()).toEqual(['a', 'b']);
+    expect(board()).toEqual(['a', 'b']);
+  } finally {
+    abort.abort();
+    dispose?.();
+  }
+}));
+
+test('crossing a breakpoint with the panel open shows that size from the draft, and a preview animation leaves the panel size alone', async () => withWindow(async (window) => {
+  window.document.documentElement.classList.add('is-dev-mode');
+  await installLayoutRuntime();
+  expect(window.vcdMultiImageLayout).toBeDefined();
+  const { target, tuner, title } = mount(window, 'grid');
+  target.dataset.devLayout = '{"mobile":"carousel"}';
+  const dispose = mountProjectMultiImageTuners();
+  const resize = (width: number) => window.happyDOM.setViewport({ width, height: 900 });
+  const shown = () => [
+    target.classList.contains('project-image-grid') ? 'grid' : 'carousel',
+    tuner.querySelector('[data-mi-viewport][aria-pressed="true"]')!.dataset.miViewport,
+    title.dataset.miTitle ?? title.textContent,
+    hidden(tuner, '[data-mi-group="grid"]') ? 'carousel controls' : 'grid controls',
+  ];
+  try {
+    open(window, target);
+    expect(shown()).toEqual(['grid', 'desktop', 'Grid', 'grid controls']);
+    resize(390);
+    expect(shown()).toEqual(['carousel', 'mobile', 'Carousel', 'carousel controls']);
+    resize(900);
+    expect(shown()).toEqual(['grid', 'tablet', 'Grid', 'grid controls']);
+
+    resize(1440);
+    tuner.querySelector('[data-mi-viewport="mobile"]')!.click();
+    tuner.querySelector('[data-mi-layout="grid"]')!.click();
+    resize(390);
+    expect(shown()).toEqual(['grid', 'mobile', 'Grid', 'grid controls']);
+    tuner.querySelector('[data-mi-layout="carousel"]')!.click();
+
+    resize(1440);
+    tuner.querySelector('[data-mi-viewport="mobile"]')!.click();
+    window.document.documentElement.setAttribute('data-viewport-flux', '');
+    resize(900);
+    expect(shown()).toEqual(['grid', 'mobile', 'Carousel', 'carousel controls']);
+    resize(390);
+    expect(shown()).toEqual(['carousel', 'mobile', 'Carousel', 'carousel controls']);
+    window.document.documentElement.removeAttribute('data-viewport-flux');
+
+    tuner.querySelector('[data-mi-cancel]')!.click();
+    window.dispatchEvent(new window.CustomEvent('vcd:dev-edit-close', { detail: { panel: tuner.closest('[data-dev-panel-key]') } }));
+    expect(target.classList.contains('project-image-carousel')).toBe(true);
+    resize(1440);
+    expect(target.classList.contains('project-image-carousel')).toBe(true);
+    expect(target.dataset.carouselTunerPreview).toBeUndefined();
   } finally {
     dispose?.();
   }

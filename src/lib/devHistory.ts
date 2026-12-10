@@ -64,6 +64,9 @@ export function createHistory() {
     isCurrentUndo(undo: HistoryCommand['undo']) {
       return past.at(-1)?.undo === undo;
     },
+    isCurrentRedo(redo: HistoryCommand['redo']) {
+      return future.at(-1)?.redo === redo;
+    },
     redo: () => move(future, past, 'redo'),
     breakGroup() { grouping = false; },
     clear() {
