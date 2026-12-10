@@ -28,6 +28,8 @@ const hasEdge = (caption: HTMLElement) => {
 
 const frameOf = (caption: HTMLElement) => (caption.offsetParent instanceof HTMLElement ? caption.offsetParent : caption.parentElement);
 
+const paintedOf = (frame: HTMLElement) => frame.querySelector<HTMLElement>(':scope > :is(.project-crop-clip, .project-media__img)') ?? frame;
+
 export const captionAlwaysShown = (dataset: DOMStringMap, matches = (query: string) => window.matchMedia(query).matches) =>
   (matches('(min-width: 992px)') ? dataset.captionRevealDesktop : matches('(min-width: 768px)') ? dataset.captionRevealTablet : dataset.captionRevealMobile) === 'always';
 
@@ -433,8 +435,9 @@ const layoutPlans = (plans: Plan[]) => {
 
   const measured = plans.map((plan) => ({
     trims: captionTrims(plan.caption),
-    frameRect: plan.frame.getBoundingClientRect(),
+    frameRect: paintedOf(plan.frame).getBoundingClientRect(),
     captionRect: plan.caption.getBoundingClientRect(),
+    captionWidth: parseFloat(getComputedStyle(plan.caption).width),
     hostRect: plan.mirror ? plan.mirrorHost!.getBoundingClientRect() : null,
     sourceRect: plan.mirror || plan.still ? plan.source!.getBoundingClientRect() : null,
     sourceStyle: plan.mirror || plan.still ? getComputedStyle(plan.source!) : null,
@@ -444,7 +447,7 @@ const layoutPlans = (plans: Plan[]) => {
   }));
 
   plans.forEach((plan, index) => {
-    const { trims, frameRect, captionRect, hostRect, sourceRect, sourceStyle, radius } = measured[index];
+    const { trims, frameRect, captionRect, captionWidth, hostRect, sourceRect, sourceStyle, radius } = measured[index];
     const { caption, edge, atTop, atRight } = plan;
     if (trims) {
       caption.style.setProperty('--caption-trim-top', `${trims.top}px`);
@@ -452,12 +455,13 @@ const layoutPlans = (plans: Plan[]) => {
     }
     const inset = atRight ? frameRect.right - captionRect.right : captionRect.left - frameRect.left;
     const height = Math.min(frameRect.height, captionRect.height + inset * EDGE_REACH);
+    const local = (captionRect.width && captionWidth / captionRect.width) || 1;
     edge!.dataset.edge = atTop ? 'top' : 'bottom';
     Object.assign(edge!.style, {
-      left: `${frameRect.left - captionRect.left}px`,
-      width: `${frameRect.width}px`,
-      height: `${height}px`,
-      top: `${(atTop ? frameRect.top : frameRect.bottom - height) - captionRect.top}px`,
+      left: `${(frameRect.left - captionRect.left) * local}px`,
+      width: `${frameRect.width * local}px`,
+      height: `${height * local}px`,
+      top: `${((atTop ? frameRect.top : frameRect.bottom - height) - captionRect.top) * local}px`,
     });
     if (plan.mirror && hostRect && sourceRect && sourceStyle) {
       applyMirror(plan.mirror, plan.mirrorHost!, plan.src!, atTop, frameRect, hostRect, sourceRect, sourceStyle, radius);
