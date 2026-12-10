@@ -23,6 +23,7 @@ export const mountDevPanels = () => onPageLoad(() => {
       sheet.inert = displaced;
     });
     document.documentElement.style.setProperty('--dev-sheet-space', top ? `${top.offsetHeight}px` : '0px');
+    document.documentElement.classList.toggle('is-dev-sheet-open', Boolean(top));
   };
   const leaveSheetStack = (overlay: HTMLElement) => {
     const index = sheetStack.indexOf(overlay);
@@ -45,7 +46,10 @@ export const mountDevPanels = () => onPageLoad(() => {
     }
     syncSheetStack();
   });
-  scope.add(() => document.documentElement.style.removeProperty('--dev-sheet-space'));
+  scope.add(() => {
+    document.documentElement.style.removeProperty('--dev-sheet-space');
+    document.documentElement.classList.remove('is-dev-sheet-open');
+  });
 
   const raiseOverlay = (overlay: HTMLElement) => {
     if (overlay.hasAttribute('data-embedded')) return;

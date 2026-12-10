@@ -55,6 +55,10 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 <template data-sidenotes-template><ProjectSidenotes documentKey="sidenotes-template" sectionPath={['sections', 0]} spacing="group" items={[{ paragraph: '', continuation: '', note: '' }]} /></template>
 
 <div class="dev-text-action-stack">
+  <SaveBar data-dev-more-actions data-dev-mode-only hidden>
+    <button type="button" data-dev-more aria-label="More" aria-haspopup="menu" aria-expanded="false"><span aria-hidden="true" set:html={sizeIcon(ellipsisIcon, 16)} /></button>
+  </SaveBar>
+
   <SaveBar data-dev-text-actions data-dev-ledger-projects={JSON.stringify(getProjectSlugsForBuild())} hidden>
       <span class="dev-text-actions__warn" data-dev-text-warn hidden set:html={publishWarnSvg} />
       <button type="button" data-dev-save-ledger aria-expanded="false" aria-controls="dev-save-ledger" hidden>

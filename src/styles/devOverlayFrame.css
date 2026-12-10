@@ -547,7 +547,7 @@
     line-height: 1.25;
   }
 
-  html.is-dev-tuner-open:not(.is-dev-mobile-text-focus) #site-wrapper {
+  html.is-dev-sheet-open:not(.is-dev-mobile-text-focus) #site-wrapper {
     padding-bottom: calc(var(--dev-sheet-space, 0px) + var(--dev-sheet-kb, 0px));
   }
 }

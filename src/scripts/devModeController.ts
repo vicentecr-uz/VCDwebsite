@@ -4,6 +4,7 @@ import { devPanels, frontmostOpenPanel } from '../lib/devPanelStack';
 import { createPageScope, onPageLoad, pageSetupPending } from '../lib/pageLifecycle';
 import { authoringLease } from '../lib/devAuthoringLease';
 import { bindTouchSelection, clearTouchSelection } from '../lib/devTouchSelection';
+import { pageHistory } from '../lib/devHistory';
 
 export const mountDevModeController = () => {
   let scriptsRan = document.readyState === 'complete';
@@ -82,10 +83,34 @@ export const mountDevModeController = () => {
 
       let launcher: HTMLElement | null = null;
 
+      const moreButton = () => document.querySelector<HTMLButtonElement>('[data-dev-more]');
+
       const removeLauncher = () => {
         launcher?.remove();
         launcher = null;
+        moreButton()?.setAttribute('aria-expanded', 'false');
       };
+
+      const shortcut = (init: KeyboardEventInit) =>
+        document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+
+      const editCommands = () => {
+        const hasGrid = Boolean(document.querySelector('[data-dev-project-grid], [data-home-list]'));
+        return [
+          { label: 'Undo', enabled: pageHistory.canUndo, run: () => shortcut({ key: 'z', code: 'KeyZ', metaKey: true }) },
+          { label: 'Redo', enabled: pageHistory.canRedo, run: () => shortcut({ key: 'z', code: 'KeyZ', metaKey: true, shiftKey: true }) },
+          { label: 'Assets', run: () => shortcut({ code: 'KeyA', altKey: true }) },
+          ...(hasGrid ? [
+            { label: 'Pages', run: () => shortcut({ code: 'KeyP', altKey: true }) },
+            { label: 'New page', run: () => shortcut({ code: 'KeyN', altKey: true }) },
+          ] : []),
+          ...(document.querySelector('[data-site-annotation-document]') ? [{ label: 'Draw', run: () => shortcut({ code: 'KeyD', altKey: true }) }] : []),
+          ...(hasSectionNav() ? [{ label: 'Sections', run: () => window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-request', { detail: { active: true } })) }] : []),
+          { label: 'Log issue', run: () => shortcut({ code: 'KeyI', altKey: true }) },
+          { label: 'Exit Edit', run: () => window.dispatchEvent(new CustomEvent('vcd:dev-mode-request', { detail: { active: false } })) },
+        ] as Array<{ label: string; enabled?: boolean; run: () => void }>;
+      };
+      const COMMAND_PANELS = new Set(['asset-manager', 'gallery-pages', 'section-nav', 'log-issue', 'new-project']);
 
       const openLauncherPanel = (panel: HTMLElement) => {
         removeLauncher();
@@ -108,13 +133,13 @@ export const mountDevModeController = () => {
       const panelTitle = (panel: HTMLElement) =>
         panel.querySelector('.dev-overlay__title')?.textContent?.trim() || panel.dataset.devPanelKey || '';
 
-      const toggleLauncher = () => {
+      const toggleLauncher = (withCommands = false) => {
         if (launcher) {
           removeLauncher();
           return;
         }
-        const panels = devPanels();
-        if (!panels.length) return;
+        const panels = devPanels().filter((panel) => !withCommands || !COMMAND_PANELS.has(panel.dataset.devPanelKey ?? ''));
+        if (!panels.length && !withCommands) return;
 
         const menu = document.createElement('div');
         menu.className = 'dev-launcher dev-menu';
@@ -137,18 +162,29 @@ export const mountDevModeController = () => {
         field.append(value);
         menu.append(field);
 
-        const items = panels.map((panel) => {
+        const menuItem = (label: string, run: () => void, enabled = true) => {
           const item = document.createElement('button');
           item.type = 'button';
           item.className = 'dev-btn dev-btn--ghost dev-btn--align-start dev-btn--fill dev-menu__item';
           item.setAttribute('role', 'menuitem');
-          item.textContent = panelTitle(panel);
-          pageScope.listen(item, 'click', () => openLauncherPanel(panel));
+          item.textContent = label;
+          item.disabled = !enabled;
+          pageScope.listen(item, 'click', run);
           menu.append(item);
           return item;
-        });
+        };
+        const commandItems = withCommands
+          ? editCommands().map(({ label, enabled, run }) => menuItem(label, () => { removeLauncher(); run(); }, enabled ?? true))
+          : [];
+        if (commandItems.length && panels.length) {
+          const separator = document.createElement('span');
+          separator.className = 'dev-hairline';
+          separator.setAttribute('role', 'presentation');
+          menu.append(separator);
+        }
+        const items = [...commandItems, ...panels.map((panel) => menuItem(panelTitle(panel), () => openLauncherPanel(panel)))];
 
-        const shown = () => items.filter((item) => !item.hidden);
+        const shown = () => items.filter((item) => !item.hidden && !item.disabled);
         pageScope.listen(search, 'input', () => {
           const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
           items.forEach((item) => {
@@ -186,7 +222,8 @@ export const mountDevModeController = () => {
         document.body.appendChild(menu);
         menu.showPopover();
         launcher = menu;
-        search.focus();
+        moreButton()?.setAttribute('aria-expanded', 'true');
+        if (!withCommands) search.focus();
       };
 
       const chromeFadeMs = () => CHROME_FADE_MS;
@@ -380,6 +417,13 @@ export const mountDevModeController = () => {
 
         if (target.closest('.dev-component-note-button')) return;
 
+        if (target.closest('[data-dev-more]')) {
+          if (!devMode || isSectionEditor()) return;
+          event.preventDefault();
+          toggleLauncher(true);
+          return;
+        }
+
         const editTrigger = target.closest<HTMLButtonElement>('[data-dev-edit-trigger]');
         if (editTrigger && devMode && !isSectionEditor()) {
           event.preventDefault();
@@ -527,6 +571,7 @@ export const mountDevModeController = () => {
         if (!launcher) return;
         const target = event.target as Node | null;
         if (target && launcher.contains(target)) return;
+        if (target instanceof Element && target.closest('[data-dev-more]')) return;
         removeLauncher();
       }, true);
 

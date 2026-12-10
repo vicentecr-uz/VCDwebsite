@@ -57,6 +57,7 @@
   "scripts/test/dev-gap-hover-intent.test.ts": 2,
   "scripts/test/dev-history.test.ts": 19,
   "scripts/test/dev-inline-marks.test.ts": 1,
+  "scripts/test/dev-more-commands.test.ts": 1,
   "scripts/test/dev-navigation-lifecycle.test.ts": 25,
   "scripts/test/dev-overlay-hug-cap.test.ts": 1,
   "scripts/test/dev-overlay-position.test.ts": 1,
