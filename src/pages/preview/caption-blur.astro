@@ -1,0 +1,46 @@
+---
+import WriteupLayout from '../../components/WriteupLayout.astro';
+import ProjectSections from '../../components/project/ProjectSections.astro';
+import Button from '../../components/ui/Button.astro';
+
+const image = { type: 'image', src: 'IMG_2342.jpeg', alt: 'Utility knife packaging on a cutting mat', srcWidth: 3024, srcHeight: 4032, captionStyle: 'blur', captionPosition: 'top-left' };
+const always = [{ ...image, id: 'caption-blur-always', caption: 'Always shown', captionReveal: { desktop: 'always', tablet: 'always', mobile: 'always' } }];
+const reveal = [{ ...image, id: 'caption-blur-reveal', caption: 'Revealed', captionReveal: { desktop: 'hover', tablet: 'hover', mobile: 'hover' } }];
+---
+
+<WriteupLayout title="Caption blur" noindex rail="none" pager={false} footer={false}>
+  <ProjectSections documentKey="preview-caption-blur" sections={always} />
+  <div class="caption-blur-reveal" data-caption-blur-reveal>
+    <ProjectSections documentKey="preview-caption-blur" sections={reveal} />
+  </div>
+  <div class="caption-blur-actions">
+    <Button label="Show caption" emphasis="soft" data-caption-blur-toggle aria-pressed="false" />
+  </div>
+</WriteupLayout>
+
+<style is:global>
+  .caption-blur-reveal .project-image-grid__caption:not(.project-caption--below) {
+    display: block;
+  }
+
+  .caption-blur-reveal[data-shown] .project-image-grid__caption:not(.project-caption--below) {
+    --caption-shown: 1;
+  }
+
+  .caption-blur-actions {
+    display: flex;
+    justify-content: center;
+    padding-block: 1em;
+  }
+</style>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('[data-caption-blur-toggle]');
+  const host = document.querySelector<HTMLElement>('[data-caption-blur-reveal]');
+  toggle?.addEventListener('click', () => {
+    const shown = host?.toggleAttribute('data-shown') ?? false;
+    toggle.setAttribute('aria-pressed', String(shown));
+    const label = toggle.querySelector('.dev-button__label') ?? toggle;
+    label.textContent = shown ? 'Hide caption' : 'Show caption';
+  });
+</script>

@@ -47,25 +47,27 @@ export function edgeSource(
   const outWidth = Math.round(width * scale);
   const outHeight = Math.round(height * scale);
   if (!(outWidth > 0 && outHeight > 0 && naturalWidth > 0 && naturalHeight > 0)) return null;
-  const margin = Math.max(0, Math.ceil(REACH * MAX_BLUR * scale) - outHeight);
+  const scaleX = outWidth / width;
+  const scaleY = outHeight / height;
+  const margin = Math.max(0, Math.ceil(REACH * MAX_BLUR * scaleY) - outHeight);
   const cropHeight = outHeight + margin;
-  const cropTop = atTop ? 0 : -margin / scale;
+  const cropTop = atTop ? 0 : -margin / scaleY;
 
   const cover = Math.max(box.width / naturalWidth, box.height / naturalHeight);
   const contain = Math.min(box.width / naturalWidth, box.height / naturalHeight);
-  const [scaleX, scaleY] =
+  const [fitX, fitY] =
     fit === 'cover' ? [cover, cover]
     : fit === 'contain' ? [contain, contain]
     : fit === 'none' ? [1, 1]
     : fit === 'scale-down' ? [Math.min(1, contain), Math.min(1, contain)]
     : [box.width / naturalWidth, box.height / naturalHeight];
-  const drawnWidth = naturalWidth * scaleX;
-  const drawnHeight = naturalHeight * scaleY;
+  const drawnWidth = naturalWidth * fitX;
+  const drawnHeight = naturalHeight * fitY;
   const [positionX, positionY] = position.split(' ');
   const drawnX = box.x + offsetWithin(positionX, box.width - drawnWidth);
   const drawnY = box.y + offsetWithin(positionY, box.height - drawnHeight);
-  const toX = (x: number) => x * scale;
-  const toY = (y: number) => (y - cropTop) * scale;
+  const toX = (x: number) => x * scaleX;
+  const toY = (y: number) => (y - cropTop) * scaleY;
 
   const valid = {
     x0: Math.max(0, Math.ceil(toX(Math.max(drawnX, box.x)))),
@@ -78,7 +80,7 @@ export function edgeSource(
     width: outWidth,
     height: outHeight,
     cropHeight,
-    draw: { x: toX(drawnX), y: toY(drawnY), width: drawnWidth * scale, height: drawnHeight * scale },
+    draw: { x: toX(drawnX), y: toY(drawnY), width: drawnWidth * scaleX, height: drawnHeight * scaleY },
     valid,
   };
 }
