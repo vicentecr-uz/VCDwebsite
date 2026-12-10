@@ -52,6 +52,7 @@ const commands = contextual ? [
   import { clampToViewport } from '../../lib/floatingLayer';
   import { canConvertCarouselToImage, canConvertImageToCarousel } from '../../scripts/devEditTarget';
   import { canDuplicateSection } from '../../scripts/devSectionPaths';
+  import { imageCaptionsHaveText, resolveImageCaptions } from '../../lib/imageCaptions';
 
   const dispose = onPageLoad(() => {
     const root = document.querySelector<HTMLElement>('[data-command]');
@@ -143,6 +144,13 @@ const commands = contextual ? [
         if (!html.classList.contains('is-dev-mode') || html.classList.contains('is-section-nav-editing')) return false;
         return !(html.classList.contains('is-remote-editor') && matchMedia('(max-width: 40em)').matches);
       };
+      const captionHasText = (image: HTMLElement) => {
+        try {
+          return imageCaptionsHaveText(resolveImageCaptions({ captions: JSON.parse(image.dataset.devCaptions || '{}') }));
+        } catch {
+          return false;
+        }
+      };
       const populate = (target: Element) => {
         const block = target.closest<HTMLElement>(BLOCK_SELECTOR);
         const blockImages = block?.querySelectorAll<HTMLElement>('[data-dev-image-target]');
@@ -184,7 +192,9 @@ const commands = contextual ? [
           }
           const trigger = image.querySelector<HTMLButtonElement>(`[data-dev-edit-trigger="${key}"]`);
           if (!trigger || trigger.disabled) continue;
-          const label = trigger.textContent?.trim() || item.dataset.label!;
+          const label = key === 'caption'
+            ? (captionHasText(image) ? 'Edit caption' : 'Add caption')
+            : trigger.textContent?.trim() || item.dataset.label!;
           item.querySelector('.command__label')!.textContent = label;
           item.dataset.label = label;
           actions.set(key, () => { if (trigger.isConnected) trigger.click(); });
