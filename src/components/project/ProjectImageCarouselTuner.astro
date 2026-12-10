@@ -258,8 +258,32 @@ import ToggleRow from '../ui/ToggleRow.astro';
     --on-surface-faint: var(--sys-color-on-srf-container-faint);
   }
 
+  .project-carousel-tuner__thumb {
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
   .project-carousel-tuner__thumb.is-dragging {
+    z-index: 1;
     opacity: 0.45;
+    transition: none;
+  }
+
+  .project-carousel-tuner__thumb.is-drop-before {
+    box-shadow: -0.22em 0 0 0 var(--sys-color-on-srf);
+  }
+
+  .project-carousel-tuner__thumb.is-drop-after {
+    box-shadow: 0.22em 0 0 0 var(--sys-color-on-srf);
+  }
+
+  @media (pointer: coarse) {
+    .project-carousel-tuner__remove {
+      padding: 0.7em 0;
+      font-size: 0.7rem;
+    }
   }
 
   .project-carousel-tuner__thumb img {

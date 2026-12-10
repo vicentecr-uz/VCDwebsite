@@ -12,6 +12,7 @@ import {
 } from '../lib/responsiveImage';
 import { createHistory, pageHistory, registerHistoryScope } from '../lib/devHistory';
 import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+import { bindPointerReorder } from '../lib/pointerReorder';
 import { applyMultiImagePlacement, multiImageItems, resolveMultiImagePlacement } from '../lib/multiImage';
 
 type ImageViewport = 'desktop' | 'tablet' | 'mobile';
@@ -184,7 +185,6 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
     let historyReady = false;
     let lastHistorySnapshot: GridBaseline & { viewport: ImageViewport } | null = null;
     let openingSnapshot: GridBaseline & { viewport: ImageViewport } | null = null;
-    let dragItemId: string | null = null;
     type GridBaseline = {
       columns: Record<ImageViewport, number>;
       gap: Record<ImageViewport, ImageGridGap>;
@@ -521,7 +521,6 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'project-grid-tuner__thumb';
-      button.draggable = true;
       button.dataset.gridItemId = item.id;
       button.title = item.alt || item.id;
       button.setAttribute('aria-label', item.alt || item.id);
@@ -530,18 +529,6 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
       image.alt = '';
       image.draggable = false;
       button.append(image);
-      pageScope.listen(button, 'dragstart', (event) => {
-        dragItemId = item.id;
-        button.classList.add('is-dragging');
-        event.dataTransfer?.setData('text/plain', item.id);
-        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-      });
-      pageScope.listen(button, 'dragend', () => {
-        dragItemId = null;
-        button.classList.remove('is-dragging');
-        visibleBoard.classList.remove('is-drop-target');
-        parkingBoard.classList.remove('is-drop-target');
-      });
 
       const removeButton = document.createElement('button');
       removeButton.type = 'button';
@@ -616,32 +603,16 @@ export const mountProjectImageGridTuners = () => onPageLoad(() => {
         : `Rearranged on ${selectedViewport} — unsaved changes.`;
     };
 
-    const bindDropZone = (zone: HTMLElement, destination: 'visible' | 'parking') => {
-      pageScope.listen(zone, 'dragover', (event) => {
-        if (!dragItemId) return;
-        event.preventDefault();
-        zone.classList.add('is-drop-target');
-        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      });
-      pageScope.listen(zone, 'dragleave', (event) => {
-        if (event.target === zone) zone.classList.remove('is-drop-target');
-      });
-      pageScope.listen(zone, 'drop', (event) => {
-        event.preventDefault();
-        zone.classList.remove('is-drop-target');
-        const id = dragItemId || event.dataTransfer?.getData('text/plain');
-        if (!id) return;
-        const overThumb = (event.target as HTMLElement | null)
-          ?.closest<HTMLElement>('.project-grid-tuner__thumb');
-        const beforeId = destination === 'visible' && overThumb && overThumb.dataset.gridItemId !== id
-          ? overThumb.dataset.gridItemId || null
-          : null;
-        moveItem(id, destination, beforeId);
-      });
-    };
-
-    bindDropZone(visibleBoard, 'visible');
-    bindDropZone(parkingBoard, 'parking');
+    bindPointerReorder({
+      scope: pageScope,
+      zones: [
+        { element: visibleBoard, destination: 'visible', ordered: true },
+        { element: parkingBoard, destination: 'parking' },
+      ],
+      itemSelector: '.project-grid-tuner__thumb',
+      idOf: (item) => item.dataset.gridItemId ?? null,
+      onDrop: (id, destination, beforeId) => moveItem(id, destination as 'visible' | 'parking', beforeId),
+    });
 
     const renderBoard = () => {
       const resolved = resolveVisible(itemIds, draftLayouts, selectedViewport);

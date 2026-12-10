@@ -120,6 +120,7 @@
   "scripts/test/page-transition.test.ts": 1,
   "scripts/test/persistent-page.test.ts": 25,
   "scripts/test/playground-proxy.test.ts": 1,
+  "scripts/test/pointer-reorder.test.ts": 1,
   "scripts/test/press-quote-ticker-loop.test.ts": 7,
   "scripts/test/production-media-output.test.ts": 2,
   "scripts/test/project-content-id.test.ts": 2,
