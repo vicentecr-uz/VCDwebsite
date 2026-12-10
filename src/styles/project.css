@@ -2414,6 +2414,7 @@ h3.project-section-title {
 
 [data-image-rounded='true'] .project-caption-edge {
   border-radius: var(--radius-card-smooth);
+  corner-shape: var(--squircle-shape);
 }
 
 .project-caption-edge > span {
