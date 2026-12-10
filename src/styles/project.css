@@ -1725,6 +1725,20 @@ corner-shape: var(--squircle-shape);
   pointer-events: auto;
 }
 
+@media (max-width: 40em) {
+  .dev-component-note-target .dev-block-edit-trigger {
+    right: calc(0.75em + 44px);
+  }
+}
+
+@media (pointer: coarse) {
+  :is(.dev-block-edit-trigger, .dev-caption-add-trigger, .dev-grid-edit-trigger)::after {
+    content: '';
+    position: absolute;
+    inset: -11px -6px;
+  }
+}
+
 /* Editor media chips use the same adaptive palette as cover quick actions. */
 :is(.dev-block-edit-trigger, .dev-caption-add-trigger, .dev-grid-edit-trigger) {
   background: var(--chip-contrast-fill, rgb(255 255 255 / 0.08));

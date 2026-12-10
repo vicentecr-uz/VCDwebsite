@@ -62,6 +62,7 @@
   "scripts/test/dev-overlay-position.test.ts": 1,
   "scripts/test/dev-panel-collapse.test.ts": 4,
   "scripts/test/dev-panel-drag.test.ts": 7,
+  "scripts/test/dev-panel-sheet.test.ts": 1,
   "scripts/test/dev-section-paths.test.ts": 5,
   "scripts/test/dev-tab-recovery.test.ts": 10,
   "scripts/test/dev-text-dom.test.ts": 40,
