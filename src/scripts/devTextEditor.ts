@@ -169,6 +169,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     const linkPanel = formatBar?.querySelector<HTMLFormElement>('[data-dev-text-link-panel]');
     const linkInput = formatBar?.querySelector<HTMLInputElement>('[data-dev-text-link-input]');
     const unlinkButton = formatBar?.querySelector<HTMLButtonElement>('[data-dev-text-unlink]');
+    const openLinkButton = formatBar?.querySelector<HTMLButtonElement>('[data-dev-text-open-link]');
     const addInlineSidenoteButton = formatBar?.querySelector<HTMLButtonElement>('[data-dev-add-inline-sidenote]');
     const blockStyleSelect = formatBar?.querySelector<HTMLSelectElement>('[data-dev-block-style]');
     const emphasisStyleSelect = formatBar?.querySelector<HTMLSelectElement>('[data-dev-emphasis-style]');
@@ -207,8 +208,6 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     const phoneEditor = window.matchMedia('(max-width: 40em)');
     const siteHeader = document.querySelector<HTMLElement>('.site-header');
     let headerInertBeforeTyping: boolean | null = null;
-    const canEditText = (element: HTMLElement) =>
-      !phoneEditor.matches || element.dataset.devTextDocument !== 'header-settings';
     const syncFormatControlOrder = () => {
       const row = formatInline.parentElement;
       if (!row || (phoneEditor.matches ? row.firstElementChild : row.lastElementChild) === formatInline) return;
@@ -816,6 +815,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       const suppressed = isDevTextCaretActive() || formatting;
       document.documentElement.classList.toggle('is-dev-text-caret', suppressed);
       const mobileTextFocus = phoneEditor.matches && isDevContentEditing()
+        && !(active instanceof HTMLElement && siteHeader?.contains(active))
         && (formatting || (active instanceof HTMLElement && active.isContentEditable));
       document.documentElement.classList.toggle('is-dev-mobile-text-focus', mobileTextFocus);
       if (siteHeader) {
@@ -2377,7 +2377,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
           state.savedValue = readValue(state);
           textStates.push(state);
           bindTextState(state);
-          if (isDevContentEditing() && canEditText(element)) {
+          if (isDevContentEditing()) {
             element.setAttribute('contenteditable', state.kind === 'paragraphs' ? 'true' : 'plaintext-only');
             element.setAttribute('spellcheck', 'true');
           } else {
@@ -4021,6 +4021,10 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       }, 150);
     };
 
+    const syncOpenLink = () => {
+      if (openLinkButton) openLinkButton.disabled = !normalizeHref(linkInput.value);
+    };
+
     const setLinkPanelOpen = (open: boolean) => {
       cancelAnimationFrame(linkInputFocusRaf);
       linkInputFocusRaf = 0;
@@ -4032,6 +4036,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         const anchors = savedFormatRange ? anchorsInRange(savedFormatRange) : [];
         const anchor = anchors.length === 1 ? anchors[0] : null;
         linkInput.value = anchor?.getAttribute('href') || '';
+        syncOpenLink();
         syncFormatSelectionOverlay();
         const generation = formatDismissGeneration;
         linkInputFocusRaf = pageScope.frame(() => {
@@ -4551,6 +4556,13 @@ export const mountDevTextEditor = () => onPageLoad(() => {
 
     linkInput.addEventListener('input', () => {
       linkInput.setCustomValidity('');
+      syncOpenLink();
+    }, { signal: editorSignal });
+
+    openLinkButton?.addEventListener('click', (event) => {
+      event.preventDefault();
+      const href = normalizeHref(linkInput.value);
+      if (href) window.open(href, '_blank', 'noopener');
     }, { signal: editorSignal });
 
     linkInput.addEventListener('keydown', (event) => {
@@ -4782,7 +4794,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
 
     const setEditingEnabled = (enabled: boolean) => {
       textStates.forEach(({ element, kind }) => {
-        const editable = enabled && !element.hidden && canEditText(element);
+        const editable = enabled && !element.hidden;
         if (!editable && document.activeElement === element) element.blur();
         if (editable) {
           element.setAttribute('contenteditable', kind === 'paragraphs' ? 'true' : 'plaintext-only');
@@ -4805,7 +4817,6 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       updateActions();
     };
 
-    phoneEditor.addEventListener('change', () => setEditingEnabled(isDevContentEditing()), { signal: editorSignal });
     window.addEventListener('resize', syncSpacingControlVisibility, { signal: editorSignal });
 
     textStates.forEach(bindTextState);

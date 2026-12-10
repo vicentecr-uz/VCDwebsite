@@ -8,6 +8,7 @@ import trashIcon from 'lucide-static/icons/trash-2.svg?raw';
 import undoIcon from 'lucide-static/icons/undo-2.svg?raw';
 import chevronDownIcon from 'lucide-static/icons/chevron-down.svg?raw';
 import checkIcon from 'lucide-static/icons/check.svg?raw';
+import externalLinkIcon from 'lucide-static/icons/external-link.svg?raw';
 import pilcrowIcon from 'lucide-static/icons/pilcrow.svg?raw';
 import heading1Icon from 'lucide-static/icons/heading-1.svg?raw';
 import heading2Icon from 'lucide-static/icons/heading-2.svg?raw';
@@ -33,6 +34,7 @@ const formatUnderlineSvg = sizeIcon(underlineIcon, 16);
 const formatLinkSvg = sizeIcon(linkIcon, 16);
 const formatTrashSvg = sizeIcon(trashIcon, 16);
 const formatCheckSvg = sizeIcon(checkIcon, 16);
+const formatOpenLinkSvg = sizeIcon(externalLinkIcon, 16);
 const formatPilcrowSvg = sizeIcon(pilcrowIcon, 16);
 const formatHeading1Svg = sizeIcon(heading1Icon, 16);
 const formatHeading2Svg = sizeIcon(heading2Icon, 16);
@@ -159,6 +161,9 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         <span class="dev-text-format__icon" aria-hidden="true" set:html={formatTrashSvg} />
       </button>
       <TextField class="dev-text-format__link-input" label="Link URL" hideLabel inputmode="url" data-dev-text-link-input placeholder="google.com" autocomplete="off" spellcheck="false" />
+      <button type="button" data-dev-text-open-link title="Open link" aria-label="Open link">
+        <span class="dev-text-format__icon" aria-hidden="true" set:html={formatOpenLinkSvg} />
+      </button>
       <button type="submit" title="Apply link" aria-label="Apply link">
         <span class="dev-text-format__icon" aria-hidden="true" set:html={formatCheckSvg} />
       </button>
@@ -472,6 +477,35 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     cursor: pointer;
     width: var(--dev-control-height);
     min-width: var(--dev-control-height);
+  }
+
+  .dev-text-format__link button[data-dev-text-open-link] {
+    display: none;
+    background: var(--comp-button-soft-container);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
+    color: var(--comp-button-label);
+  }
+
+  .dev-text-format__link button[data-dev-text-open-link]:disabled {
+    opacity: var(--dev-opacity-disabled);
+  }
+
+  @media (hover: none) {
+    .dev-text-format__link {
+      grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+    }
+
+    .dev-text-format__link button[data-dev-text-open-link] {
+      display: inline-flex;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .dev-text-format__link button {
+      width: 44px;
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
 
   .dev-text-format__link button[data-dev-text-unlink] {
