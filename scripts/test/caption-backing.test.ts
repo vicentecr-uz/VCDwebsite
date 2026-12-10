@@ -22,7 +22,31 @@ Object.assign(browser, {
 });
 const flush = () => { const callback = pending; pending = undefined; callback?.(0); };
 
-const { bindCaptionBacking, EDGE_STACK, captionAlwaysShown, edgeMask, gaussianBlur, renderEdgeStill } = await import('../../src/scripts/captionBacking');
+const gpu = { draws: 0, deleted: 0, peaks: [] as number[], taint: false, alpha: 255 };
+const fakeGl = new Proxy({}, {
+  get: (_, name) => {
+    if (name === 'getUniformLocation') return (_program: unknown, uniform: string) => uniform;
+    if (name === 'getParameter') return () => 4096;
+    if (name === 'getError') return () => 0;
+    if (name === 'getShaderParameter' || name === 'getProgramParameter') return () => true;
+    if (name === 'drawArrays') return () => { gpu.draws += 1; };
+    if (name === 'deleteTexture') return () => { gpu.deleted += 1; };
+    if (name === 'texImage2D') return () => { if (gpu.taint) throw new Error('SecurityError'); };
+    if (name === 'uniform1f') return (uniform: string, value: number) => { if (uniform === 'peak') gpu.peaks.push(value); };
+    return typeof name === 'string' && name === name.toUpperCase() ? 0 : () => ({});
+  },
+});
+const flatContext = {
+  clearRect: () => undefined,
+  drawImage: () => undefined,
+  getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, gpu.alpha]) }),
+  imageSmoothingQuality: '',
+  measureText: () => ({ fontBoundingBoxAscent: 10, fontBoundingBoxDescent: 3, actualBoundingBoxAscent: 7 }),
+};
+(browser.HTMLCanvasElement.prototype as unknown as { getContext: (type: string) => unknown }).getContext = (type) => (type === 'webgl2' ? fakeGl : flatContext);
+
+const { bindCaptionBacking } = await import('../../src/scripts/captionBacking');
+const { edgeSigma, edgeSource } = await import('../../src/scripts/captionEdgeShader');
 const { IMAGE_CAPTION_BACKINGS, resolveImageCaptionStyle } = await import('../../src/lib/imageCaptions');
 const schedule = bindCaptionBacking();
 
@@ -111,99 +135,161 @@ test('a caption is compact only while its frame is narrower than 15rem', () => {
   assert.deepEqual(captions.map((caption) => caption.hasAttribute('data-caption-compact')), [false, false, false]);
 });
 
-test('a scrim caption gets the edge band and releases the reveal without a mirror or a still', () => {
-  document.body.innerHTML = '<figure style="overflow: visible"><img class="project-media__img" src="/images/a.jpg"><span class="project-caption" data-caption-style="blur" data-caption-position="bottom-left" data-caption-reveal-desktop="always" data-caption-reveal-tablet="always" data-caption-reveal-mobile="always" data-page-reveal-ready="false">Caption</span></figure>';
-  const parent = document.querySelector<HTMLElement>('figure')!;
+function blurFigure(extra = ''): { figure: HTMLElement; image: HTMLImageElement; caption: HTMLElement } {
+  document.body.innerHTML = `<figure style="overflow: visible"><img class="project-media__img" src="/images/a.jpg"><span class="project-caption" data-caption-style="blur" data-caption-position="bottom-left" data-page-reveal-ready="false" ${extra}>Caption</span></figure>`;
+  const figure = document.querySelector<HTMLElement>('figure')!;
   const image = document.querySelector<HTMLImageElement>('img')!;
   const caption = document.querySelector<HTMLElement>('.project-caption')!;
-  setRect(parent, 0, 0, 360, 400);
+  setRect(figure, 0, 0, 360, 400);
   setRect(image, 0, 0, 360, 400);
   setRect(caption, 20, 360, 100, 20);
-  Object.defineProperty(caption, 'offsetParent', { get: () => parent });
-  Object.defineProperty(image, 'complete', { get: () => true });
+  Object.defineProperty(caption, 'offsetParent', { get: () => figure });
   Object.defineProperty(image, 'naturalWidth', { get: () => 720 });
-  let stillJobs = 0;
-  const setTimeout = browser.setTimeout;
-  browser.setTimeout = (() => { stillJobs += 1; return 0; }) as unknown as typeof browser.setTimeout;
-  try {
-    schedule();
-    flush();
-    assert.equal(stillJobs, 1);
-    assert.ok(parent.querySelector(':scope > .project-caption-mirror'));
+  Object.defineProperty(image, 'naturalHeight', { get: () => 800 });
+  return { figure, image, caption };
+}
 
-    caption.dataset.captionStyle = 'scrim';
-    caption.dataset.pageRevealReady = 'false';
-    schedule();
-    flush();
-    assert.equal(stillJobs, 1);
-  } finally {
-    browser.setTimeout = setTimeout;
-  }
-  assert.equal(caption.dataset.pageRevealReady, 'true');
+const settle = () => { schedule(); flush(); };
+
+test('an image caption paints its edge on the GPU, replaces the live stack and mirror, and follows the scrim while it reveals', () => {
+  const { figure, caption } = blurFigure();
+  settle();
   const edge = caption.querySelector<HTMLElement>(':scope > .project-caption-edge')!;
-  assert.deepEqual([edge.dataset.edge, edge.style.width, edge.style.height], ['bottom', '360px', '90px']);
-  assert.equal(edge.querySelectorAll('.project-caption-edge__scrim').length, 1);
-  assert.equal(edge.dataset.still, undefined);
-  assert.equal(edge.querySelector('.project-caption-edge__still'), null);
-  assert.equal(parent.querySelector('.project-caption-mirror'), null);
-  assert.equal(parent.dataset.captionMirror, undefined);
+  const canvas = edge.querySelector<HTMLCanvasElement>(':scope > .project-caption-edge__canvas')!;
+  const scrim = edge.querySelector<HTMLElement>(':scope > .project-caption-edge__scrim')!;
+  assert.equal(edge.dataset.shader, '');
+  assert.deepEqual([canvas.width, canvas.height], [720, 180]);
+  assert.equal(canvas.nextElementSibling, scrim);
+  assert.equal(figure.querySelector('.project-caption-mirror'), null);
+  assert.equal(figure.dataset.captionMirror, undefined);
+  assert.equal(edge.querySelectorAll('.project-caption-edge__blur').length, 6);
+  assert.equal(gpu.draws, 0);
+
+  const transition = (type: string) => scrim.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { propertyName: 'opacity' }));
+  transition('transitionrun');
+  scrim.style.opacity = '0.25';
+  flush();
+  scrim.style.opacity = '0.5';
+  flush();
+  scrim.style.opacity = '1';
+  transition('transitionend');
+  assert.deepEqual(gpu.peaks, [16, 32, 64]);
+  assert.equal(gpu.draws, 3);
+
+  gpu.peaks.length = 0;
+  scrim.dispatchEvent(Object.assign(new Event('transitionend', { bubbles: true }), { propertyName: 'color' }));
+  flush();
+  assert.deepEqual(gpu.peaks, []);
+
+  const deleted = gpu.deleted;
+  figure.remove();
+  settle();
+  assert.equal(gpu.deleted, deleted + 1);
 });
 
-test('each blur layer mask eases from solid at its start to clear at its end', () => {
-  const layer = EDGE_STACK[1];
-  assert.deepEqual([layer.from, layer.to], [0.6, 0.875]);
-  assert.equal(edgeMask(layer, 0), 1);
-  assert.equal(edgeMask(layer, layer.from), 1);
-  assert.ok(Math.abs(edgeMask(layer, (layer.from + layer.to) / 2) - 0.5) < 1e-9);
-  assert.ok(Math.abs(edgeMask(layer, layer.from + (layer.to - layer.from) / 4) - 0.85) < 1e-9);
-  assert.equal(edgeMask(layer, layer.to), 0);
-  assert.equal(edgeMask(layer, 1), 0);
-});
-
-test('the box-blur gaussian spreads a point evenly, keeps its energy and leaves a flat field alone', () => {
-  const size = 41;
-  const centre = (size * size - 1) / 2;
-  const point = new Float32Array(size * size);
-  point[centre] = 255;
-  const spread = gaussianBlur(point, size, size, 1, 3);
-  assert.equal(point[centre], 255);
-  assert.ok(spread[centre] < 255 && spread[centre] > spread[centre + 1] && spread[centre + 1] > spread[centre + 2]);
-  for (const offset of [1, 4, size, 3 * size + 2]) assert.ok(Math.abs(spread[centre + offset] - spread[centre - offset]) < 1e-4);
-  assert.ok(Math.abs(spread[centre + 2] - spread[centre + 2 * size]) < 1e-4);
-  assert.ok(Math.abs(spread.reduce((sum, value) => sum + value, 0) - 255) < 0.01);
-
-  const flat = gaussianBlur(new Float32Array(12 * 7 * 3).fill(200), 12, 7, 3, 16);
-  assert.ok(flat.every((value) => Math.abs(value - 200) < 1e-3));
-});
-
-test('a still keeps a flat image its colour, solid at the caption edge and clear at the far edge', () => {
-  const margin = 8;
-  const width = 40 + 2 * margin;
-  const height = 80 + 2 * margin;
-  const rgba = new Uint8ClampedArray(width * height * 4);
-  const valid = { x0: 4, y0: 4, x1: width - 2, y1: height - 2 };
-  for (let y = valid.y0; y < valid.y1; y += 1) {
-    for (let x = valid.x0; x < valid.x1; x += 1) rgba.set([120, 60, 30, 255], (y * width + x) * 4);
+test('an image the GPU cannot read, a transparent image, Dev Mode and a video poster keep the live stack and mirror', () => {
+  const { figure, caption } = blurFigure();
+  gpu.taint = true;
+  try {
+    settle();
+  } finally {
+    gpu.taint = false;
   }
-  const still = renderEdgeStill(rgba, width, height, margin, valid)!;
-  assert.equal(still.length, 40 * 80 * 4);
-  assert.deepEqual([...still.subarray(still.length - 4)], [120, 60, 30, 255]);
-  assert.deepEqual([...still.subarray(40 * 40 * 4, 40 * 40 * 4 + 4)], [120, 60, 30, 255]);
-  assert.ok(still[3] < 16);
-  assert.ok(still[40 * 10 * 4 + 3] > still[3] && still[40 * 10 * 4 + 3] < 255);
+  const edge = caption.querySelector<HTMLElement>(':scope > .project-caption-edge')!;
+  assert.equal(edge.dataset.shader, undefined);
+  assert.equal(edge.querySelector('.project-caption-edge__canvas'), null);
+  assert.ok(figure.querySelector(':scope > .project-caption-mirror'));
 
-  const seeThrough = new Uint8ClampedArray(width * height * 4).fill(128);
-  assert.equal(renderEdgeStill(seeThrough, width, height, margin, { x0: 0, y0: 0, x1: width, y1: height }), null);
+  settle();
+  assert.equal(edge.dataset.shader, '');
+  assert.equal(figure.querySelector('.project-caption-mirror'), null);
+
+  gpu.alpha = 254;
+  figure.querySelector('img')!.src = 'transparent.png';
+  try {
+    settle();
+  } finally {
+    gpu.alpha = 255;
+  }
+  assert.equal(edge.dataset.shader, undefined);
+  assert.ok(figure.querySelector(':scope > .project-caption-mirror'));
+
+  settle();
+  assert.equal(edge.dataset.shader, '');
+
+  document.body.classList.add('is-dev-mode');
+  settle();
+  document.body.classList.remove('is-dev-mode');
+  assert.equal(edge.dataset.shader, undefined);
+  assert.equal(edge.querySelector('.project-caption-edge__canvas'), null);
+  assert.ok(figure.querySelector(':scope > .project-caption-mirror'));
+
+  settle();
+  assert.equal(edge.dataset.shader, '');
+
+  caption.dataset.captionStyle = 'scrim';
+  settle();
+  assert.equal(edge.dataset.shader, undefined);
+  assert.equal(edge.querySelector('.project-caption-edge__canvas'), null);
+  assert.equal(figure.querySelector('.project-caption-mirror'), null);
+
+  figure.querySelector('img')!.replaceWith(Object.assign(document.createElement('video'), { poster: '/images/a.jpg' }));
+  caption.dataset.captionStyle = 'blur';
+  document.querySelector('video')!.className = 'project-media__img';
+  settle();
+  assert.equal(caption.querySelector<HTMLElement>(':scope > .project-caption-edge')!.dataset.shader, undefined);
 });
 
-test('a caption counts as always shown only for the breakpoint the viewport is in', () => {
-  const dataset = { captionRevealDesktop: 'hover', captionRevealTablet: 'always', captionRevealMobile: 'always' } as unknown as DOMStringMap;
-  const at = (width: number) => (query: string) => width >= Number(/min-width: (\d+)px/.exec(query)![1]);
-  assert.equal(captionAlwaysShown(dataset, at(1280)), false);
-  assert.equal(captionAlwaysShown(dataset, at(992)), false);
-  assert.equal(captionAlwaysShown(dataset, at(991)), true);
-  assert.equal(captionAlwaysShown(dataset, at(768)), true);
-  assert.equal(captionAlwaysShown(dataset, at(767)), true);
-  assert.equal(captionAlwaysShown({ captionRevealDesktop: 'always' } as unknown as DOMStringMap, at(390)), false);
-  assert.equal(captionAlwaysShown({ captionRevealDesktop: 'always' } as unknown as DOMStringMap, at(1280)), true);
+test('the sigma profile starts at nothing on the far edge, peaks at the caption edge and scales with strength', () => {
+  assert.equal(edgeSigma(0, 1), 0);
+  assert.equal(edgeSigma(1, 1), 32);
+  assert.equal(edgeSigma(1, 0), 0);
+  assert.equal(edgeSigma(1, 0.5), 16);
+  assert.equal(edgeSigma(2, 1), 32);
+  assert.equal(edgeSigma(-1, 1), 0);
+  assert.equal(edgeSigma(1, 3), 32);
+  const along = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => edgeSigma(t, 1));
+  assert.ok(along.every((value, index) => index === 0 || value > along[index - 1]));
+  assert.ok(edgeSigma(0.5, 1) < 32 / 4);
+  const over = [0, 0.25, 0.5, 0.75, 1].map((strength) => edgeSigma(0.7, strength));
+  assert.ok(over.every((value, index) => index === 0 || value > over[index - 1]));
+});
+
+test('a bottom band crops the image rows under it, with extra rows above so a wide blur sees real pixels', () => {
+  const box = { x: 0, y: -310, width: 360, height: 400 };
+  const source = edgeSource({ atTop: false, width: 360, height: 90, box, fit: 'cover', position: '50% 50%' }, 720, 800)!;
+  assert.deepEqual(source, {
+    width: 720,
+    height: 180,
+    cropHeight: 192,
+    draw: { x: 0, y: -608, width: 720, height: 800 },
+    valid: { x0: 0, y0: 0, x1: 720, y1: 192 },
+  });
+  const tall = edgeSource({ atTop: false, width: 360, height: 100, box: { x: 0, y: -300, width: 360, height: 400 }, fit: 'cover', position: '50% 50%' }, 720, 800)!;
+  assert.equal(tall.cropHeight, tall.height);
+});
+
+test('a top band keeps page orientation, so the crop starts at the band', () => {
+  const box = { x: 0, y: 0, width: 360, height: 400 };
+  const source = edgeSource({ atTop: true, width: 360, height: 90, box, fit: 'cover', position: '50% 50%' }, 720, 800)!;
+  assert.deepEqual([source.cropHeight, source.draw.y, source.valid.y0, source.valid.y1], [192, 0, 0, 192]);
+});
+
+test('the valid rect stops where the image does, and a band the image never reaches has no source', () => {
+  const frame = { x: 0, y: -310, width: 360, height: 400 };
+  const reaching = edgeSource({ atTop: false, width: 360, height: 90, box: frame, fit: 'contain', position: '50% 50%' }, 720, 500)!;
+  assert.deepEqual(reaching.valid, { x0: 0, y0: 0, x1: 720, y1: 42 });
+  assert.equal(edgeSource({ atTop: false, width: 360, height: 90, box: frame, fit: 'contain', position: '50% 50%' }, 720, 400), null);
+  assert.equal(edgeSource({ atTop: false, width: 360, height: 0, box: frame, fit: 'cover', position: '50% 50%' }, 720, 800), null);
+  assert.equal(edgeSource({ atTop: false, width: 360, height: -12, box: frame, fit: 'cover', position: '50% 50%' }, 720, 800), null);
+  assert.equal(edgeSource({ atTop: false, width: 360, height: 90, box: frame, fit: 'cover', position: '50% 50%' }, 0, 800), null);
+});
+
+test('object-position offsets the drawn image by percentage or length', () => {
+  const box = { x: 0, y: 0, width: 300, height: 100 };
+  const at = (position: string) => edgeSource({ atTop: true, width: 300, height: 100, box, fit: 'cover', position }, 600, 600)!.draw;
+  assert.equal(at('50% 50%').y, -100 * 2);
+  assert.equal(at('50% 0%').y, 0);
+  assert.equal(at('50% 100%').y, -200 * 2);
+  assert.equal(at('0px -10px').y, -10 * 2);
 });

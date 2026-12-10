@@ -2391,7 +2391,6 @@ h3.project-section-title {
 }
 
 .project-caption:not(.project-caption--below) > [data-caption-bp],
-.project-caption-edge__still,
 .project-caption-edge__scrim {
   opacity: var(--caption-shown);
   transition: opacity var(--caption-reveal);
@@ -2444,13 +2443,15 @@ h3.project-section-title {
 .project-caption-edge__blur:nth-child(5) { --edge-blur: 16px; --edge-from: 15%; --edge-to: 50%; }
 .project-caption-edge__blur:nth-child(6) { --edge-blur: 32px; --edge-from: 0%; --edge-to: 37.5%; }
 
-.project-caption-edge[data-still] > .project-caption-edge__blur {
+.project-caption-edge[data-shader] > .project-caption-edge__blur {
   display: none;
 }
 
-.project-caption-edge__still {
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
+.project-caption-edge__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .project-caption-edge__scrim {
@@ -2522,7 +2523,7 @@ h3.project-section-title {
 
 @media (prefers-reduced-transparency: reduce) {
   .project-caption-edge__blur,
-  .project-caption-edge__still {
+  .project-caption-edge__canvas {
     display: none;
   }
 
