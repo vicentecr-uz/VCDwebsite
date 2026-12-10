@@ -450,6 +450,7 @@
 
   /* Project stack rhythm (one gap between siblings — see project.css).
      Related = the core unit so chrome padding and tight content gaps match. */
+  --space-half: calc(var(--space-unit) * 0.5);
   --space-related: var(--space-unit);
   --space-group: 4rem;
   --space-section: 8rem;

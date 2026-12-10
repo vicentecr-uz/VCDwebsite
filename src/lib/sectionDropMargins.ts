@@ -10,7 +10,7 @@ const textKind = (block?: HTMLElement) => {
 // known limit: issue #411
 const projectedMargin = (spacing: ProjectStackSpacingValue, previous: HTMLElement | undefined, next: HTMLElement) => {
   if (spacing === 'none') return '0px';
-  if (spacing !== 'related') return `var(--space-${spacing})`;
+  if (spacing !== 'related' && spacing !== 'half') return `var(--space-${spacing})`;
   const leading = textKind(previous);
   const trailing = textKind(next);
   const insets = trailing?.startsWith('heading')
@@ -21,7 +21,8 @@ const projectedMargin = (spacing: ProjectStackSpacingValue, previous: HTMLElemen
         ? ['body'] : [];
   const terms = insets.filter(Boolean).map((kind) =>
     `(var(--text-${kind}-leading) - 0.697) * var(--text-${kind}-size) / 2`);
-  return terms.length ? `calc(2 * var(--space-related) - ${terms.join(' - ')})` : 'var(--space-related)';
+  const step = `var(--space-${spacing})`;
+  return terms.length ? `calc(2 * ${step} - ${terms.join(' - ')})` : step;
 };
 
 export const sectionDropMargins = (

@@ -131,7 +131,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       .filter((name) => name !== `project-stack--${spacing.desktop}`);
     element.className = element.className
       .split(/\s+/)
-      .filter((name) => !/^project-stack--(?:related|group|section|major|none|tablet-|mobile-)/.test(name))
+      .filter((name) => !/^project-stack--(?:half|related|group|section|major|none|tablet-|mobile-)/.test(name))
       .concat(`project-stack--${active}`, desktopClasses)
       .filter(Boolean)
       .join(' ');

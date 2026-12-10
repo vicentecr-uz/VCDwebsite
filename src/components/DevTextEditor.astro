@@ -626,6 +626,10 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     z-index: 90;
   }
 
+  [data-dev-spacing-document].project-stack--half > .dev-gap-toolbar {
+    top: calc(var(--space-half) / -2);
+  }
+
   [data-dev-spacing-document].project-stack--related > .dev-gap-toolbar {
     top: calc(var(--space-related) / -2);
   }
@@ -647,7 +651,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     top: 0;
   }
 
-  .project-stack--precede-related + [data-dev-spacing-document]:not(.project-stack--related):not(.project-stack--group):not(.project-stack--section):not(.project-stack--major):not(.project-stack--none) > .dev-gap-toolbar {
+  .project-stack--precede-related + [data-dev-spacing-document]:not(.project-stack--half):not(.project-stack--related):not(.project-stack--group):not(.project-stack--section):not(.project-stack--major):not(.project-stack--none) > .dev-gap-toolbar {
     top: calc(var(--space-related) / -2);
   }
 

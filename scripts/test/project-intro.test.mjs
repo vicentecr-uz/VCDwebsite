@@ -86,6 +86,11 @@ assert.deepEqual(canonicalizeProjectStackSpacing({ desktop: 'section', tablet: '
   desktop: 'section', mobile: 'none',
 });
 assert.equal(projectStackClass({ desktop: 'section', mobile: 'none' }), 'project-stack--section project-stack--mobile-none');
+assert.equal(projectStackClass({ desktop: 'related', mobile: 'half' }), 'project-stack--related project-stack--mobile-half');
+assert.deepEqual(
+  reorderProjectStackSpacings(['none', 'related', 'half', 'group'], 1, 3),
+  ['none', 'related', 'related', 'group'],
+);
 assert.deepEqual(setProjectStackSpacingAtViewport(
   { desktop: 'section', tablet: 'group', mobile: 'none' }, 'desktop', 'major',
 ), { desktop: 'major', tablet: 'major', mobile: 'major' });

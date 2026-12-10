@@ -1,8 +1,9 @@
-export type GapSpacingValue = 'related' | 'group' | 'section' | 'major' | 'none';
+export type GapSpacingValue = 'half' | 'related' | 'group' | 'section' | 'major' | 'none';
 
 type GapSpacingOption = { value: GapSpacingValue; label: string; title: string };
 
 const options: GapSpacingOption[] = [
+  { value: 'half', label: '½', title: 'Half · ½ unit' },
   { value: 'related', label: 'unit', title: 'Related · --space-unit' },
   { value: 'group', label: '4em', title: 'Group · 4em' },
   { value: 'section', label: '8em', title: 'Section · 8em' },

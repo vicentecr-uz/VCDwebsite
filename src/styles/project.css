@@ -117,6 +117,12 @@
   margin-top: var(--project-stack-margin, var(--project-stack-related-gap, var(--space-related)));
 }
 
+.project-page__main > .project-stack--half,
+.project-page__main [data-dev-project-drop-zone] > .project-stack--half,
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--half {
+  margin-top: var(--project-stack-margin, var(--space-half));
+}
+
 .project-page__main > .project-stack--related,
 .project-page__main [data-dev-project-drop-zone] > .project-stack--related,
 :is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--related {
@@ -147,13 +153,14 @@
   margin-top: var(--project-stack-margin, 0);
 }
 
-.project-stack--related { --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
+.project-stack--half { --project-stack-step: var(--space-half); --project-stack-margin: var(--project-stack-related-gap, var(--space-half)); }
+.project-stack--related { --project-stack-step: var(--space-related); --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
 .project-stack--group { --project-stack-margin: var(--space-group); }
 .project-stack--section { --project-stack-margin: var(--space-section); }
 .project-stack--major { --project-stack-margin: var(--space-major); }
 .project-stack--none { --project-stack-margin: 0; }
 
-/* Related gaps around text are 2u, measured from the ink: a line's cap top and
+/* Related gaps around text are 2u (half gaps 1u), measured from the ink: a line's cap top and
    baseline, never its box. A line adds (line-height - 0.697em) / 2 above the
    cap and the same below the baseline (Hanken Grotesk: cap 697, descender 303
    = ascender - cap), so each related gap is 2u less the
@@ -166,7 +173,7 @@
   --body-ink-inset: calc((var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
   --title-ink-inset: calc((var(--text-heading-1-leading) - 0.697) * var(--text-heading-1-size) / 2);
   --title-prev-inset: 0px;
-  --project-stack-related-gap: calc(2 * var(--space-related) - var(--title-ink-inset) - var(--title-prev-inset));
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - var(--title-ink-inset) - var(--title-prev-inset));
 }
 
 .project-block--text:has(> h3.project-section-title) {
@@ -182,26 +189,26 @@
    so a lifted block settles where it was. text-box-trim can't do this: the
    title's min-height: 1lh holds its box open. */
 .project-block--text:has(> h2.project-section-title) + :not(:has(> :is(.project-body-text, .project-section-title))) {
-  --project-stack-related-gap: calc(2 * var(--space-related) - (var(--text-heading-1-leading) - 0.697) * var(--text-heading-1-size) / 2);
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - (var(--text-heading-1-leading) - 0.697) * var(--text-heading-1-size) / 2);
 }
 
 .project-block--text:has(> h3.project-section-title) + :not(:has(> :is(.project-body-text, .project-section-title))) {
-  --project-stack-related-gap: calc(2 * var(--space-related) - (var(--text-heading-2-leading) - 0.697) * var(--text-heading-2-size) / 2);
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - (var(--text-heading-2-leading) - 0.697) * var(--text-heading-2-size) / 2);
 }
 
 .project-block--text:has(> h2.project-section-title) + .project-block--text:has(> .project-body-text) {
-  --project-stack-related-gap: calc(2 * var(--space-related) - (var(--text-heading-1-leading) - 0.697) * var(--text-heading-1-size) / 2 - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - (var(--text-heading-1-leading) - 0.697) * var(--text-heading-1-size) / 2 - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
 }
 
 .project-block--text:has(> h3.project-section-title) + .project-block--text:has(> .project-body-text) {
-  --project-stack-related-gap: calc(2 * var(--space-related) - (var(--text-heading-2-leading) - 0.697) * var(--text-heading-2-size) / 2 - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - (var(--text-heading-2-leading) - 0.697) * var(--text-heading-2-size) / 2 - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
 }
 
 /* Body text against a box (image, embed, code block), either side: 2u from the
    ink, as between paragraphs, so the related gap drops the body line's inset. */
 .project-block--text:has(> .project-body-text) + :not(:has(> :is(.project-body-text, .project-section-title))),
 :not(:has(> :is(.project-body-text, .project-section-title))) + .project-block--text:has(> .project-body-text) {
-  --project-stack-related-gap: calc(2 * var(--space-related) - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
 }
 
 .project-intro-air {
@@ -219,7 +226,8 @@
 }
 
 @media (max-width: 991px) {
-  .project-stack--tablet-related { --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
+  .project-stack--tablet-half { --project-stack-step: var(--space-half); --project-stack-margin: var(--project-stack-related-gap, var(--space-half)); }
+  .project-stack--tablet-related { --project-stack-step: var(--space-related); --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
   .project-stack--tablet-group { --project-stack-margin: var(--space-group); }
   .project-stack--tablet-section { --project-stack-margin: var(--space-section); }
   .project-stack--tablet-major { --project-stack-margin: var(--space-major); }
@@ -227,7 +235,8 @@
 }
 
 @media (max-width: 767px) {
-  .project-stack--mobile-related { --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
+  .project-stack--mobile-half { --project-stack-step: var(--space-half); --project-stack-margin: var(--project-stack-related-gap, var(--space-half)); }
+  .project-stack--mobile-related { --project-stack-step: var(--space-related); --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
   .project-stack--mobile-group { --project-stack-margin: var(--space-group); }
   .project-stack--mobile-section { --project-stack-margin: var(--space-section); }
   .project-stack--mobile-major { --project-stack-margin: var(--space-major); }
@@ -238,10 +247,19 @@
 
 /* Flush galleries: abut consecutive flush blocks; first still uses default/own spacing.
    Explicit related / group / major / section spacing must still win (dev spacing preview + saved values). */
-.project-page__main > .project-stack--flush + .project-stack--flush:not(.project-stack--related):not(.project-stack--group):not(.project-stack--major):not(.project-stack--section):not([data-dev-spacing-value='section']):not([data-dev-spacing-value='related']):not([data-dev-spacing-value='group']):not([data-dev-spacing-value='major']),
-.project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush:not(.project-stack--related):not(.project-stack--group):not(.project-stack--major):not(.project-stack--section):not([data-dev-spacing-value='section']):not([data-dev-spacing-value='related']):not([data-dev-spacing-value='group']):not([data-dev-spacing-value='major']),
-:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush:not(.project-stack--related):not(.project-stack--group):not(.project-stack--major):not(.project-stack--section):not([data-dev-spacing-value='section']):not([data-dev-spacing-value='related']):not([data-dev-spacing-value='group']):not([data-dev-spacing-value='major']) {
+.project-page__main > .project-stack--flush + .project-stack--flush:not(.project-stack--half):not(.project-stack--related):not(.project-stack--group):not(.project-stack--major):not(.project-stack--section):not([data-dev-spacing-value='section']):not([data-dev-spacing-value='half']):not([data-dev-spacing-value='related']):not([data-dev-spacing-value='group']):not([data-dev-spacing-value='major']),
+.project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush:not(.project-stack--half):not(.project-stack--related):not(.project-stack--group):not(.project-stack--major):not(.project-stack--section):not([data-dev-spacing-value='section']):not([data-dev-spacing-value='half']):not([data-dev-spacing-value='related']):not([data-dev-spacing-value='group']):not([data-dev-spacing-value='major']),
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush:not(.project-stack--half):not(.project-stack--related):not(.project-stack--group):not(.project-stack--major):not(.project-stack--section):not([data-dev-spacing-value='section']):not([data-dev-spacing-value='half']):not([data-dev-spacing-value='related']):not([data-dev-spacing-value='group']):not([data-dev-spacing-value='major']) {
   margin-top: var(--project-stack-margin, 0);
+}
+
+.project-page__main > .project-stack--flush + .project-stack--flush.project-stack--half,
+.project-page__main > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='half'],
+.project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush.project-stack--half,
+.project-page__main [data-dev-project-drop-zone] > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='half'],
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush.project-stack--half,
+:is(.listing-main [data-dev-project-drop-zone], .project-rail__stack) > .project-stack--flush + .project-stack--flush[data-dev-spacing-value='half'] {
+  margin-top: var(--project-stack-margin, var(--space-half));
 }
 
 .project-page__main > .project-stack--flush + .project-stack--flush.project-stack--related,
@@ -2078,9 +2096,28 @@ h3.project-section-title {
   --project-image-overshoot: var(--project-image-overshoot-desktop, 1);
 }
 
-.project-media > :is(.project-crop-clip, .project-media__img),
-.project-image-grid__frame {
-  scale: var(--project-image-overshoot);
+.project-media[data-image-rounded='true']:not(.project-media--max-vh) > .project-media__img {
+  width: calc(100% * var(--project-image-overshoot));
+  max-width: none;
+  margin-inline: calc(50% * (1 - var(--project-image-overshoot)));
+}
+
+.project-media.project-cropped[data-image-rounded='true']:not(.project-media--max-vh) {
+  aspect-ratio: auto;
+}
+
+.project-media.project-cropped[data-image-rounded='true']:not(.project-media--max-vh) > .project-crop-clip {
+  position: relative;
+  inset: auto;
+  width: calc(100% * var(--project-image-overshoot));
+  margin-inline: calc(50% * (1 - var(--project-image-overshoot)));
+  aspect-ratio: var(--project-image-ratio);
+}
+
+.project-multi-image.project-image-grid:has(.project-image-grid__item[data-image-rounded='true']) {
+  width: calc(var(--project-image-grid-width) * var(--project-image-overshoot));
+  max-width: none;
+  margin-inline: calc((100% - var(--project-image-grid-width) * var(--project-image-overshoot)) / 2);
 }
 
 /* Full-column media reaches the viewport edge on narrow phones. The width
