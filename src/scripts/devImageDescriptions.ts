@@ -415,7 +415,7 @@ export const mountDevImageDescriptions = () => onPageLoad(() => {
   let wasHidden = panel.hidden;
   ownObserver(new MutationObserver(() => {
     const nowHidden = panel.hidden;
-    if (wasHidden && !nowHidden) void loadRows();
+    if (wasHidden && !nowHidden) void checkRows();
     wasHidden = nowHidden;
     syncPolling();
   })).observe(panel, { attributes: true, attributeFilter: ['hidden'] });

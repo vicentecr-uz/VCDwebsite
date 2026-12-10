@@ -10,7 +10,7 @@
   "scripts/dev-branch-update.mjs": 14,
   "scripts/dev-commit-engine.mjs": 27,
   "scripts/dev-debug-record.mjs": 26,
-  "scripts/dev-image-descriptions.mjs": 114,
+  "scripts/dev-image-descriptions.mjs": 113,
   "scripts/dev-issue.mjs": 22,
   "scripts/dev-publish.mjs": 72,
   "scripts/public-demo-assets.mjs": 6,
