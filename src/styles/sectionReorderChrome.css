@@ -17,6 +17,7 @@
      (above), which would cover the pill. Lift the pill's host above 60. */
   .is-dev-mode [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-near-add),
   .is-dev-mode [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-near-spacing),
+  .is-dev-mode [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-dev-touch-gap),
   .is-dev-mode [data-dev-spacing-document].is-dev-spacing-dirty {
     position: relative;
     z-index: 65;

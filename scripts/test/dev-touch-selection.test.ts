@@ -14,6 +14,7 @@ const page = `
       <figure id="image" data-dev-image-target><a id="link" href="/next">Image</a><button id="chip" data-dev-edit-trigger>Edit</button></figure>
       <p id="text" contenteditable="true">Words</p>
       <div id="gap">Gap</div>
+      <div class="dev-gap-toolbar"><button id="add">Add</button></div>
     </section>
     <section id="plain"><p id="outside">Outside</p></section>
   </div>
@@ -111,6 +112,13 @@ test('a tap on other chrome keeps the page selection and a sheet selects on its 
   assert.deepEqual(h.selected(), ['block', 'image', 'card']);
   h.tap('outside');
   assert.deepEqual(h.selected(), ['card']);
+});
+
+test('a tap inside a gap toolbar leaves the selection alone', () => {
+  const h = mount();
+  h.tap('link');
+  h.tap('add');
+  assert.deepEqual(h.selected(), ['block', 'image']);
 });
 
 test('a drag, a long press or a disabled editor selects nothing', () => {

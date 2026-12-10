@@ -674,6 +674,11 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     pointer-events: auto;
   }
 
+  .is-dev-mode .dev-gap-toolbar.is-dev-touch-gap > .dev-gap-toolbar__pill {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
   /* Keep gap controls out of the way while editing text. */
   .is-dev-mode.is-dev-text-caret .dev-gap-toolbar__pill {
     opacity: 0;
@@ -720,6 +725,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 
   html.is-dev-tuner-open [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-near-add),
   html.is-dev-tuner-open [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-near-spacing),
+  html.is-dev-tuner-open [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-dev-touch-gap),
   html.is-dev-tuner-open [data-dev-spacing-document].is-dev-spacing-dirty {
     z-index: auto;
   }

@@ -52,6 +52,7 @@ import {
 } from '../lib/projectStack';
 import { restoreCarouselActiveItem } from '../lib/projectImageCarousel';
 import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+import { TOUCH_SELECTION_EVENT } from '../lib/devTouchSelection';
 import {
   spacingButtonsHtml, pinGapToolbar as pinGapToolbarTop, unpinGapToolbar,
   GAP_ENTRY_RADIUS as SPACING_ENTRY_RADIUS_PX, GAP_RETENTION_RADIUS as SPACING_RETENTION_RADIUS_PX,
@@ -633,7 +634,15 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     }, { signal: editorSignal });
     syncPageTopSpacingControls();
     syncEmptyZoneState();
+    const syncTouchGap = () => {
+      const block = [...document.querySelectorAll<HTMLElement>('[data-dev-section-reorderable].is-dev-touch-selected')].at(-1);
+      const index = spacingStates.findIndex((state) => state.element === block);
+      const gap = index < 0 ? undefined : spacingStates.slice(index + 1).find((state) => state.element.parentElement === block?.parentElement && !state.control.hidden && isActiveSpacingState(state)) ?? spacingStates[index];
+      spacingStates.forEach((state) => state.control.classList.toggle('is-dev-touch-gap', state === gap));
+    };
+    window.addEventListener(TOUCH_SELECTION_EVENT, syncTouchGap, { signal: editorSignal });
     const scheduleEmptyZoneState = () => pageScope.frame(() => {
+      syncTouchGap();
       syncEmptyZoneState();
       syncIntroRunControls();
       spacingStates.forEach(syncSpacingControl);

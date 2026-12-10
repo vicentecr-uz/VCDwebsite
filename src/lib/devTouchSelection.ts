@@ -80,6 +80,7 @@ export const bindTouchSelection = (scope: ReturnType<typeof createPageScope>, en
     if (!down || !enabled() || !isTap(down, { x: event.clientX, y: event.clientY, t: event.timeStamp })) return;
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
+    if (target.closest('.dev-gap-toolbar')) return;
     const chain = touchSelectionChain(target);
     const surface = surfaceOf(target);
     if (!chain.length) {
