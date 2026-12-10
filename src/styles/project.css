@@ -153,14 +153,14 @@
   margin-top: var(--project-stack-margin, 0);
 }
 
-.project-stack--half { --project-stack-margin: var(--space-half); }
-.project-stack--related { --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
+.project-stack--half { --project-stack-step: var(--space-half); --project-stack-margin: var(--project-stack-related-gap, var(--space-half)); }
+.project-stack--related { --project-stack-step: var(--space-related); --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
 .project-stack--group { --project-stack-margin: var(--space-group); }
 .project-stack--section { --project-stack-margin: var(--space-section); }
 .project-stack--major { --project-stack-margin: var(--space-major); }
 .project-stack--none { --project-stack-margin: 0; }
 
-/* Related gaps around text are 2u, measured from the ink: a line's cap top and
+/* Related gaps around text are 2u (half gaps 1u), measured from the ink: a line's cap top and
    baseline, never its box. A line adds (line-height - 0.697em) / 2 above the
    cap and the same below the baseline (Hanken Grotesk: cap 697, descender 303
    = ascender - cap), so each related gap is 2u less the
@@ -173,7 +173,7 @@
   --body-ink-inset: calc((var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
   --title-ink-inset: calc((var(--text-heading-1-leading) - 0.697) * var(--text-heading-1-size) / 2);
   --title-prev-inset: 0px;
-  --project-stack-related-gap: calc(2 * var(--space-related) - var(--title-ink-inset) - var(--title-prev-inset));
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - var(--title-ink-inset) - var(--title-prev-inset));
 }
 
 .project-block--text:has(> h3.project-section-title) {
@@ -189,26 +189,26 @@
    so a lifted block settles where it was. text-box-trim can't do this: the
    title's min-height: 1lh holds its box open. */
 .project-block--text:has(> h2.project-section-title) + :not(:has(> :is(.project-body-text, .project-section-title))) {
-  --project-stack-related-gap: calc(2 * var(--space-related) - (var(--text-heading-1-leading) - 0.697) * var(--text-heading-1-size) / 2);
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - (var(--text-heading-1-leading) - 0.697) * var(--text-heading-1-size) / 2);
 }
 
 .project-block--text:has(> h3.project-section-title) + :not(:has(> :is(.project-body-text, .project-section-title))) {
-  --project-stack-related-gap: calc(2 * var(--space-related) - (var(--text-heading-2-leading) - 0.697) * var(--text-heading-2-size) / 2);
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - (var(--text-heading-2-leading) - 0.697) * var(--text-heading-2-size) / 2);
 }
 
 .project-block--text:has(> h2.project-section-title) + .project-block--text:has(> .project-body-text) {
-  --project-stack-related-gap: calc(2 * var(--space-related) - (var(--text-heading-1-leading) - 0.697) * var(--text-heading-1-size) / 2 - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - (var(--text-heading-1-leading) - 0.697) * var(--text-heading-1-size) / 2 - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
 }
 
 .project-block--text:has(> h3.project-section-title) + .project-block--text:has(> .project-body-text) {
-  --project-stack-related-gap: calc(2 * var(--space-related) - (var(--text-heading-2-leading) - 0.697) * var(--text-heading-2-size) / 2 - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - (var(--text-heading-2-leading) - 0.697) * var(--text-heading-2-size) / 2 - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
 }
 
 /* Body text against a box (image, embed, code block), either side: 2u from the
    ink, as between paragraphs, so the related gap drops the body line's inset. */
 .project-block--text:has(> .project-body-text) + :not(:has(> :is(.project-body-text, .project-section-title))),
 :not(:has(> :is(.project-body-text, .project-section-title))) + .project-block--text:has(> .project-body-text) {
-  --project-stack-related-gap: calc(2 * var(--space-related) - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
+  --project-stack-related-gap: calc(2 * var(--project-stack-step, var(--space-related)) - (var(--text-body-leading) - 0.697) * var(--text-body-size) / 2);
 }
 
 .project-intro-air {
@@ -226,8 +226,8 @@
 }
 
 @media (max-width: 991px) {
-  .project-stack--tablet-half { --project-stack-margin: var(--space-half); }
-  .project-stack--tablet-related { --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
+  .project-stack--tablet-half { --project-stack-step: var(--space-half); --project-stack-margin: var(--project-stack-related-gap, var(--space-half)); }
+  .project-stack--tablet-related { --project-stack-step: var(--space-related); --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
   .project-stack--tablet-group { --project-stack-margin: var(--space-group); }
   .project-stack--tablet-section { --project-stack-margin: var(--space-section); }
   .project-stack--tablet-major { --project-stack-margin: var(--space-major); }
@@ -235,8 +235,8 @@
 }
 
 @media (max-width: 767px) {
-  .project-stack--mobile-half { --project-stack-margin: var(--space-half); }
-  .project-stack--mobile-related { --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
+  .project-stack--mobile-half { --project-stack-step: var(--space-half); --project-stack-margin: var(--project-stack-related-gap, var(--space-half)); }
+  .project-stack--mobile-related { --project-stack-step: var(--space-related); --project-stack-margin: var(--project-stack-related-gap, var(--space-related)); }
   .project-stack--mobile-group { --project-stack-margin: var(--space-group); }
   .project-stack--mobile-section { --project-stack-margin: var(--space-section); }
   .project-stack--mobile-major { --project-stack-margin: var(--space-major); }
