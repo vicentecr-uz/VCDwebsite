@@ -111,6 +111,9 @@
       box-shadow 0.15s ease,
       transform 0.15s ease;
     touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   /*
