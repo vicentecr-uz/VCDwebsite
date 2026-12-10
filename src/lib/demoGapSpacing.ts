@@ -1,7 +1,7 @@
 import { pinGapToolbar, unpinGapToolbar, GAP_ENTRY_RADIUS, GAP_RETENTION_RADIUS, GAP_INTENT_DELAY, GAP_FAST_POINTER } from './gapSpacingControl';
 
-export type GapToken = 'related' | 'group' | 'section' | 'major';
-const values: Record<GapToken, string> = { related: 'var(--space-related)', group: 'var(--space-group)', section: 'var(--space-section)', major: 'var(--space-major)' };
+export type GapToken = 'half' | 'related' | 'group' | 'section' | 'major';
+const values: Record<GapToken, string> = { half: 'var(--space-half)', related: 'var(--space-related)', group: 'var(--space-group)', section: 'var(--space-section)', major: 'var(--space-major)' };
 
 export interface DemoGapSpacingOptions { initial?: GapToken; onChange?: () => void }
 

@@ -73,6 +73,7 @@ const typographyScale = [
 
 const spacingScale = [
   { token: '--space-unit', value: '≈15.4px', length: 'var(--space-unit)', use: 'Line gap, chrome padding, grid gaps' },
+  { token: '--space-half', value: '½u', length: 'var(--space-half)', use: 'Blocks that read as one' },
   { token: '--space-related', value: '1u', length: 'var(--space-related)', use: 'Blocks that continue each other' },
   { token: '--space-group', value: '4rem', length: 'var(--space-group)', use: 'Same chapter, new beat' },
   { token: '--space-section', value: '8rem', length: 'var(--space-section)', use: 'Imagery to narrative text' },
@@ -80,7 +81,7 @@ const spacingScale = [
 ];
 
 const layoutRules = [
-  { name: 'Project stack rhythm', value: 'margin-top: var(--project-stack-margin)', why: 'One gap between sections, set on the following block: related, group, section or major. Blocks never pad their own top and bottom.' },
+  { name: 'Project stack rhythm', value: 'margin-top: var(--project-stack-margin)', why: 'One gap between sections, set on the following block: half, related, group, section or major. Blocks never pad their own top and bottom.' },
   { name: 'Fluid site gutter', value: '--page-gutter: max(var(--space-unit), calc((100% - var(--page-max-width)) / 2))', why: 'Content stays off the edge at every width. Below 40em the gutter is a fixed 2rem.' },
   { name: 'Core unit', value: '--space-unit: calc(var(--text-body-size) * (var(--text-body-leading) - 0.697))', why: 'The ink gap between two body lines, about 15.4px. A line is 1u; a paragraph break or title gap is 2u.' },
   { name: 'Column caps', value: '--page-text-max-width: 37.5em; --page-media-max-width: 50em', why: 'Text and media cap separately. The outer column is the wider of the two.' },
