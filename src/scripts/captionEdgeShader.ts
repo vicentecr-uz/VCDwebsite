@@ -1,4 +1,5 @@
 const EDGE_SCALE = 2;
+const MAX_SCALE = 3;
 const MAX_BLUR = 32;
 const CURVE = 2.5;
 const REACH = 3;
@@ -142,6 +143,7 @@ export type EdgeHandle = {
   readonly cropHeight: number;
   readonly valid: PixelRect;
   readonly flip: number;
+  readonly scale: number;
   drawn: number;
 };
 
@@ -214,9 +216,10 @@ function cropOf(source: EdgeSource, image: HTMLImageElement) {
 export function prepare(job: EdgeJob, previous?: EdgeHandle): EdgeHandle | null {
   const current = context();
   if (!current) return null;
-  if (previous?.gpu === current && previous.key === job.key) return previous;
+  const scale = Math.min(MAX_SCALE, Math.max(EDGE_SCALE, window.devicePixelRatio || 1));
+  if (previous?.gpu === current && previous.key === job.key && previous.scale === scale) return previous;
   const { image } = job;
-  const source = edgeSource(job, image.naturalWidth, image.naturalHeight);
+  const source = edgeSource(job, image.naturalWidth, image.naturalHeight, scale);
   if (!source || Math.max(source.width, source.cropHeight) > current.limit) return null;
   const { gl } = current;
   const texture = gl.createTexture();
@@ -244,6 +247,7 @@ export function prepare(job: EdgeJob, previous?: EdgeHandle): EdgeHandle | null 
     cropHeight: source.cropHeight,
     valid: source.valid,
     flip: job.atTop ? 1 : 0,
+    scale,
     drawn: NaN,
   };
 }
@@ -258,7 +262,7 @@ export function draw(handle: EdgeHandle, strength: number, target: HTMLCanvasEle
   if (target.height !== height) target.height = height;
   ctx.clearRect(0, 0, width, height);
   handle.drawn = strength;
-  const sigma = edgeSigma(1, strength) * EDGE_SCALE;
+  const sigma = edgeSigma(1, strength) * handle.scale;
   if (sigma <= 0) return;
   if (canvas.width < width) canvas.width = width;
   if (canvas.height < height) canvas.height = height;

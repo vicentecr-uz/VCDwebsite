@@ -183,12 +183,14 @@ const layoutPlans = (plans: Plan[]) => {
     const inset = atRight ? frameRect.right - captionRect.right : captionRect.left - frameRect.left;
     const height = Math.min(frameRect.height, captionRect.height + inset * EDGE_REACH);
     const local = (captionRect.width && captionWidth / captionRect.width) || 1;
+    const bleed = plan.shader && !paintsOutside(plan.frame) ? 1 : 0;
+    const top = atTop ? frameRect.top - bleed : frameRect.bottom - height;
     edge!.dataset.edge = atTop ? 'top' : 'bottom';
     Object.assign(edge!.style, {
-      left: `${(frameRect.left - captionRect.left) * local}px`,
-      width: `${frameRect.width * local}px`,
-      height: `${height * local}px`,
-      top: `${((atTop ? frameRect.top : frameRect.bottom - height) - captionRect.top) * local}px`,
+      left: `${(frameRect.left - bleed - captionRect.left) * local}px`,
+      width: `${(frameRect.width + 2 * bleed) * local}px`,
+      height: `${(height + bleed) * local}px`,
+      top: `${(top - captionRect.top) * local}px`,
     });
 
     const image = plan.source;
@@ -196,21 +198,21 @@ const layoutPlans = (plans: Plan[]) => {
     if (!plan.shader) dropEdge(edge!);
     else if (image instanceof HTMLImageElement && sourceRect && sourceStyle && image.complete && image.naturalWidth) {
       const box = {
-        x: sourceRect.left - frameRect.left,
-        y: sourceRect.top - frameRect.top - (atTop ? 0 : frameRect.height - height),
+        x: sourceRect.left - frameRect.left + bleed,
+        y: sourceRect.top - top,
         width: sourceRect.width,
         height: sourceRect.height,
       };
       const fit = sourceStyle.objectFit;
       const position = sourceStyle.objectPosition;
       const key = [
-        ...[frameRect.width, height, box.x, box.y, box.width, box.height].map((value) => value.toFixed(2)),
+        ...[frameRect.width + 2 * bleed, height + bleed, box.x, box.y, box.width, box.height].map((value) => value.toFixed(2)),
         atTop,
         fit,
         position,
         image.currentSrc || image.src,
       ].join('|');
-      shaded = paintEdge({ edge: edge!, image, key, atTop, width: frameRect.width, height, box, fit, position }, strength);
+      shaded = paintEdge({ edge: edge!, image, key, atTop, width: frameRect.width + 2 * bleed, height: height + bleed, box, fit, position }, strength);
     } else {
       shaded = painted.has(edge!);
     }
