@@ -22,7 +22,7 @@ Object.assign(browser, {
 });
 const flush = () => { const callback = pending; pending = undefined; callback?.(0); };
 
-const gpu = { draws: 0, deleted: 0, peaks: [] as number[], taint: false };
+const gpu = { draws: 0, deleted: 0, peaks: [] as number[], taint: false, alpha: 255 };
 const fakeGl = new Proxy({}, {
   get: (_, name) => {
     if (name === 'getUniformLocation') return (_program: unknown, uniform: string) => uniform;
@@ -39,6 +39,7 @@ const fakeGl = new Proxy({}, {
 const flatContext = {
   clearRect: () => undefined,
   drawImage: () => undefined,
+  getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, gpu.alpha]) }),
   imageSmoothingQuality: '',
   measureText: () => ({ fontBoundingBoxAscent: 10, fontBoundingBoxDescent: 3, actualBoundingBoxAscent: 7 }),
 };
@@ -186,7 +187,7 @@ test('an image caption paints its edge on the GPU, replaces the live stack and m
   assert.equal(gpu.deleted, deleted + 1);
 });
 
-test('an image the GPU cannot read, Dev Mode and a video poster keep the live stack and mirror', () => {
+test('an image the GPU cannot read, a transparent image, Dev Mode and a video poster keep the live stack and mirror', () => {
   const { figure, caption } = blurFigure();
   gpu.taint = true;
   try {
@@ -202,6 +203,19 @@ test('an image the GPU cannot read, Dev Mode and a video poster keep the live st
   settle();
   assert.equal(edge.dataset.shader, '');
   assert.equal(figure.querySelector('.project-caption-mirror'), null);
+
+  gpu.alpha = 254;
+  figure.querySelector('img')!.src = 'transparent.png';
+  try {
+    settle();
+  } finally {
+    gpu.alpha = 255;
+  }
+  assert.equal(edge.dataset.shader, undefined);
+  assert.ok(figure.querySelector(':scope > .project-caption-mirror'));
+
+  settle();
+  assert.equal(edge.dataset.shader, '');
 
   document.body.classList.add('is-dev-mode');
   settle();
