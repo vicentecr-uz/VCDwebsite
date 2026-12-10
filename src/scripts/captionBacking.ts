@@ -434,7 +434,6 @@ const layoutPlans = (plans: Plan[]) => {
   });
 
   const measured = plans.map((plan) => ({
-    trims: captionTrims(plan.caption),
     frameRect: paintedOf(plan.frame).getBoundingClientRect(),
     captionRect: plan.caption.getBoundingClientRect(),
     captionWidth: parseFloat(getComputedStyle(plan.caption).width),
@@ -447,12 +446,8 @@ const layoutPlans = (plans: Plan[]) => {
   }));
 
   plans.forEach((plan, index) => {
-    const { trims, frameRect, captionRect, captionWidth, hostRect, sourceRect, sourceStyle, radius } = measured[index];
-    const { caption, edge, atTop, atRight } = plan;
-    if (trims) {
-      caption.style.setProperty('--caption-trim-top', `${trims.top}px`);
-      caption.style.setProperty('--caption-trim-bottom', `${trims.bottom}px`);
-    }
+    const { frameRect, captionRect, captionWidth, hostRect, sourceRect, sourceStyle, radius } = measured[index];
+    const { edge, atTop, atRight } = plan;
     const inset = atRight ? frameRect.right - captionRect.right : captionRect.left - frameRect.left;
     const height = Math.min(frameRect.height, captionRect.height + inset * EDGE_REACH);
     const local = (captionRect.width && captionWidth / captionRect.width) || 1;
@@ -572,6 +567,13 @@ export function bindCaptionBacking() {
       const compactBelow = COMPACT_FRAME_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
       const compact = captions.map((caption) => isOverlay(caption) && (frameOf(caption)?.getBoundingClientRect().width ?? Infinity) < compactBelow);
       captions.forEach((caption, index) => caption.toggleAttribute('data-caption-compact', compact[index]));
+      const trims = captions.map((caption) => (isOverlay(caption) ? captionTrims(caption) : null));
+      captions.forEach((caption, index) => {
+        const trim = trims[index];
+        if (!trim) return;
+        caption.style.setProperty('--caption-trim-top', `${trim.top}px`);
+        caption.style.setProperty('--caption-trim-bottom', `${trim.bottom}px`);
+      });
       jobs = layoutPlans(captions.map(planCaption).filter((plan): plan is Plan => plan !== null));
     } finally {
       captions.forEach(releaseReveal);
