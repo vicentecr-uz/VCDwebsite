@@ -583,6 +583,12 @@ export const mountDevModeController = () => {
       pageScope.listen(window, 'vcd:dev-edit-close', syncTunerOpenClass);
       syncTunerOpenClass();
       window.dispatchEvent(new Event('vcd:dev-mode-ready'));
+      const entryUrl = new URL(window.location.href);
+      if (entryUrl.searchParams.has('edit') && !document.querySelector('[data-remote-entry]')) {
+        entryUrl.searchParams.delete('edit');
+        window.history.replaceState(window.history.state, '', entryUrl);
+        setDevMode(true);
+      }
 
       return () => {
         abortChromeTransition();
