@@ -47,7 +47,7 @@ const PANEL = `<p class="dev-overlay__title">Grid</p><div data-project-multi-ima
     <input data-mi-scroll-pinned type="checkbox"></div>
   <select data-mi-constrained><option value="100">100</option></select>
   <select data-mi-aspect-ratio><option value="4:3">4:3</option><option value="original">original</option></select>
-  <div data-mi-visible></div><div data-mi-parking></div>
+  <button data-mi-order-clear hidden></button><div data-mi-visible></div><div data-mi-parking></div>
   <button data-mi-make-single hidden></button><button data-mi-cancel></button><button data-mi-revert></button>
   <button data-mi-save></button><p data-mi-status></p></div>`;
 

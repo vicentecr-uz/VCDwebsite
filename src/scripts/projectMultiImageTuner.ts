@@ -166,6 +166,37 @@ const placementOf = (type: MultiImageType, draft: MultiImageDraft, itemIds: stri
   return resolveMultiImagePlacement(itemIds, { visible: source.visible, breakpoints: source.breakpoints });
 };
 
+const sameOrder = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
+
+const followCarouselOrder = (draft: MultiImageDraft, viewport: ImageViewport, update: () => void) => {
+  const { byViewport } = draft.carousel;
+  const tabletFollows = viewport === 'desktop' && sameOrder(byViewport.tablet.visible, byViewport.desktop.visible);
+  const mobileFollows = viewport !== 'mobile' && sameOrder(byViewport.mobile.visible, byViewport.tablet.visible);
+  update();
+  if (tabletFollows) byViewport.tablet.visible = [...byViewport.desktop.visible];
+  if (mobileFollows) byViewport.mobile.visible = [...byViewport.tablet.visible];
+};
+
+export const multiImageOwnsOrder = (type: MultiImageType, draft: MultiImageDraft, viewport: ImageViewport) => {
+  const parent = parentViewport(viewport);
+  if (!parent) return false;
+  if (type === 'imageGrid') return draft.layouts[viewport] !== undefined;
+  const own = draft.carousel.byViewport[viewport];
+  return own.overridden && !sameOrder(own.visible, draft.carousel.byViewport[parent].visible);
+};
+
+export const clearMultiImageOrder = (type: MultiImageType, draft: MultiImageDraft, viewport: ImageViewport, itemIds: string[]) => {
+  const parent = parentViewport(viewport);
+  if (!parent) return;
+  if (type === 'imageGrid') {
+    delete draft.layouts[viewport];
+    return;
+  }
+  const { byViewport } = draft.carousel;
+  followCarouselOrder(draft, viewport, () => { byViewport[viewport].visible = [...byViewport[parent].visible]; });
+  draft.carousel.byViewport = resolveCarouselSettings(carouselSourceOf(draft, itemIds), itemIds).byViewport;
+};
+
 const gridSettingsEqual = (a: MultiImageDraft, b: MultiImageDraft) => JSON.stringify([a.columns, a.gap, a.matchHeight, a.layouts])
   === JSON.stringify([b.columns, b.gap, b.matchHeight, b.layouts]);
 
@@ -318,6 +349,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
     const layoutField = query('[data-mi-layout-field]');
     const layoutButtons = queryAll<HTMLButtonElement>('[data-mi-layout]');
     const layoutClear = query<HTMLButtonElement>('[data-mi-layout-clear]');
+    const orderClear = query<HTMLButtonElement>('[data-mi-order-clear]');
     const gridGroup = query('[data-mi-group="grid"]');
     const carouselGroup = query('[data-mi-group="carousel"]');
     const columnsSelect = query<HTMLSelectElement>('[data-mi-columns]');
@@ -340,7 +372,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
     if (
       !viewportButtons.length || !layoutField || layoutButtons.length !== 2 || !layoutClear || !gridGroup || !carouselGroup
       || !columnsSelect || !gapButtons.length || !matchHeightInput || !orientationButtons.length || !dotsSelect || !maxSelect
-      || !heightSelect || !pinnedInput || !constrainedSelect || !aspectSelect || !visibleBoard || !parkingBoard
+      || !heightSelect || !pinnedInput || !constrainedSelect || !aspectSelect || !visibleBoard || !parkingBoard || !orderClear
       || !makeSingleButton || !cancelButton || !revertButton || !saveButton || !status
     ) return;
 
@@ -713,11 +745,6 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       draft!.carousel.byViewport[selectedViewport] = { ...inherited, visible: [...inherited.visible], overridden: true };
     };
 
-    const cascadeTablet = () => {
-      if (selectedViewport !== 'tablet' || draft!.carousel.byViewport.mobile.overridden) return;
-      draft!.carousel.byViewport.mobile = { ...draft!.carousel.byViewport.tablet, visible: [...draft!.carousel.byViewport.tablet.visible], overridden: false };
-    };
-
     const visibleAtSelected = () => (type === 'imageGrid'
       ? resolveMultiImagePlacement(itemIds, { layouts: draft!.layouts })[selectedViewport].visible
       : bp().visible);
@@ -734,8 +761,9 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
           status.textContent = 'Keep at least one image in the carousel.';
           return;
         }
-        bp().visible = destination === 'parking' ? bp().visible.filter((entry) => entry !== id) : insertIdAt(bp().visible, id, beforeId);
-        cascadeTablet();
+        followCarouselOrder(draft!, selectedViewport, () => {
+          bp().visible = destination === 'parking' ? bp().visible.filter((entry) => entry !== id) : insertIdAt(bp().visible, id, beforeId);
+        });
       }
       renderDraft();
     };
@@ -813,6 +841,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
         pinnedInput.checked = live.scrollPinned;
         constrainedSelect.value = String(draft.constrained[selectedViewport]);
         aspectSelect.value = draft.aspect;
+        orderClear.hidden = !multiImageOwnsOrder(type, draft, selectedViewport);
         renderBoard();
         if (liveApply) setPanelTitle(panelTitle, titleWord(layout));
       }
@@ -986,6 +1015,8 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
         draft!.layout = next;
       }, true);
     });
+
+    pageScope.listen(orderClear, 'click', () => change(() => clearMultiImageOrder(type, draft!, selectedViewport, itemIds)));
 
     pageScope.listen(columnsSelect, 'change', () => change(() => {
       draft!.columns[selectedViewport] = Number(columnsSelect.value) || 1;
