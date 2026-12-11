@@ -12,6 +12,7 @@ import loadingSpinnerStyles from '../styles/loading-spinner.css?raw';
 import spinnerMarkup from '../components/ui/LoadingSpinner.svg?raw';
 import frameReadyScript from '../scripts/frameReady.js?raw';
 import initialRevealScript from '../scripts/initialReveal.js?raw';
+import multiImageLayoutScript from '../scripts/multiImageLayout.js?raw';
 import { FRAME_FADE_MS, REVEAL_GRACE_MS } from '../lib/frameReveal';
 import DevModeController from '../components/DevModeController.astro';
 import ThemeFollower from '../components/ThemeFollower.astro';
@@ -88,6 +89,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
 <html lang="en" data-frame-fade={FRAME_FADE_MS} data-frame-tuning={import.meta.env.DEV ? '' : undefined}>
   <head>
     <script is:inline set:html={frameReadyScript}></script>
+    <script is:inline set:html={multiImageLayoutScript}></script>
     {showDevTools && (
       <script is:inline data-canvas-resize-observer>
         if (window.name === 'vcd-canvas') {

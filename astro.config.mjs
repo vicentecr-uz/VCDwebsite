@@ -1195,6 +1195,92 @@ const applyCarouselChange = (data, change) => {
   return { ok: true };
 };
 
+const MULTI_IMAGE_LAYOUTS = new Set(['grid', 'carousel']);
+
+/** @param {any} carousel */
+const withoutCarouselVisibility = (carousel) => {
+  const { visible: _visible, breakpoints, ...rest } = carousel;
+  if (!breakpoints || typeof breakpoints !== 'object' || Array.isArray(breakpoints)) return { ...rest, breakpoints };
+  return {
+    ...rest,
+    breakpoints: Object.fromEntries(Object.entries(breakpoints).map(([key, value]) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return [key, value];
+      const { visible: _hidden, ...override } = value;
+      return [key, override];
+    })),
+  };
+};
+
+/**
+ * @param {any} data
+ * @param {any} change
+ * @returns {{ ok: true } | { ok: false, error: string }}
+ */
+export const applyMultiImageChange = (data, change) => {
+  const fieldPath = change.path;
+  if (!isSafeContentPath(fieldPath) || !fieldPath.length) {
+    return { ok: false, error: 'That image set is not editable.' };
+  }
+  let resolvedPath;
+  try { resolvedPath = resolveSavePath(data, change); } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'That image set is not editable.' };
+  }
+  const target = /** @type {any} */ (resolvePathTarget(data, resolvedPath));
+  if (target === null || typeof target !== 'object' || Array.isArray(target)
+    || (target.type !== 'imageGrid' && target.type !== 'imageCarousel')) {
+    return { ok: false, error: 'That image set path no longer exists.' };
+  }
+  const isGridType = target.type === 'imageGrid';
+
+  /** @type {Record<string, string>} */
+  const layout = {};
+  if (change.layout != null) {
+    if (typeof change.layout !== 'object' || Array.isArray(change.layout)) {
+      return { ok: false, error: 'Use grid or carousel for each display width.' };
+    }
+    for (const [viewport, value] of Object.entries(change.layout)) {
+      if (!IMAGE_VIEWPORTS.has(viewport) || !MULTI_IMAGE_LAYOUTS.has(value)) {
+        return { ok: false, error: 'Use grid or carousel for each display width.' };
+      }
+      layout[viewport] = value;
+    }
+  }
+  const holdsCarousel = isGridType && Array.isArray(target.items)
+    && target.items.some((/** @type {any} */ item) => item?.type === 'imageCarousel' && Array.isArray(item.items));
+  if (holdsCarousel && Object.values(layout).includes('carousel')) {
+    return { ok: false, error: 'This grid contains a carousel' };
+  }
+
+  const ownPart = isGridType ? change.grid : change.carousel;
+  if (!ownPart || typeof ownPart !== 'object') {
+    return { ok: false, error: `Send the ${isGridType ? 'grid' : 'carousel'} settings for this image set.` };
+  }
+  const shared = { path: change.path, target: change.target, constrained: change.constrained };
+  const otherPart = isGridType ? change.carousel : change.grid;
+  if (otherPart && typeof otherPart === 'object') {
+    const result = isGridType
+      ? applyCarouselChange(data, { ...withoutCarouselVisibility(otherPart), path: change.path, target: change.target })
+      : applyGridChange(data, { ...otherPart, ...shared, layouts: undefined, defaultAspectRatio: change.defaultAspectRatio });
+    if (!result.ok) return result;
+  }
+  const result = isGridType
+    ? applyGridChange(data, { ...ownPart, ...shared, defaultAspectRatio: change.defaultAspectRatio })
+    : applyCarouselChange(data, { ...ownPart, ...shared });
+  if (!result.ok) return result;
+
+  if (!isGridType && change.defaultAspectRatio !== undefined) {
+    const defaultAspectRatio = String(change.defaultAspectRatio || '');
+    if (!isAllowedAspectRatio(defaultAspectRatio)) {
+      return { ok: false, error: 'Use a supported default aspect ratio.' };
+    }
+    if (defaultAspectRatio !== (target.defaultAspectRatio ?? 'original')) target.defaultAspectRatio = defaultAspectRatio;
+  }
+
+  if (Object.keys(layout).length) target.layout = layout;
+  else delete target.layout;
+  return { ok: true };
+};
+
 /** @returns {{ ok: true } | { ok: false, error: string }} */
 const applyCaptionChange = (data, change) => {
   const fieldPath = change.path;
@@ -1382,8 +1468,7 @@ function contentBatchDevWriter() {
 
           const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
                     const crops = Array.isArray(body.crops) ? body.crops : [];
-          const grids = Array.isArray(body.grids) ? body.grids : [];
-          const carousels = Array.isArray(body.carousels) ? body.carousels : [];
+          const multiImages = Array.isArray(body.multiImages) ? body.multiImages : [];
           const captions = Array.isArray(body.captions) ? body.captions : [];
           const textChanges = Array.isArray(body.text) ? body.text : [];
           const spacingChanges = Array.isArray(body.spacing) ? body.spacing : [];
@@ -1391,8 +1476,7 @@ function contentBatchDevWriter() {
           if (
             !listChanges.length &&
             !crops.length &&
-            !grids.length &&
-            !carousels.length &&
+            !multiImages.length &&
             !captions.length &&
             !textChanges.length &&
             !spacingChanges.length
@@ -1401,7 +1485,7 @@ function contentBatchDevWriter() {
             return;
           }
 
-          /** @type {Map<string, { crops: any[], grids: any[], carousels: any[], captions: any[], text: any[], spacing: any[] }>} */
+          /** @type {Map<string, { crops: any[], multiImages: any[], captions: any[], text: any[], spacing: any[] }>} */
           const grouped = new Map();
           const resolveBatchChange = (documentKey, fieldPath, stableTarget) => {
             let target;
@@ -1413,7 +1497,7 @@ function contentBatchDevWriter() {
             if (!target?.relativeFile) return null;
             let group = grouped.get(target.relativeFile);
             if (!group) {
-              group = { crops: [], grids: [], carousels: [], captions: [], text: [], spacing: [] };
+              group = { crops: [], multiImages: [], captions: [], text: [], spacing: [] };
               grouped.set(target.relativeFile, group);
             }
             return { group, path: target.path, target: stableTarget };
@@ -1428,23 +1512,14 @@ function contentBatchDevWriter() {
             }
             resolved.group.crops.push({ ...change, path: resolved.path, target: resolved.target });
           }
-          for (const change of grids) {
+          for (const change of multiImages) {
             const documentKey = String(change?.document || '');
             const resolved = resolveBatchChange(documentKey, change?.path, change?.target);
             if (!resolved) {
-              send(400, { error: 'That grid is not editable.' });
+              send(400, { error: 'That image set is not editable.' });
               return;
             }
-            resolved.group.grids.push({ ...change, path: resolved.path, target: resolved.target });
-          }
-          for (const change of carousels) {
-            const documentKey = String(change?.document || '');
-            const resolved = resolveBatchChange(documentKey, change?.path, change?.target);
-            if (!resolved) {
-              send(400, { error: 'That carousel is not editable.' });
-              return;
-            }
-            resolved.group.carousels.push({ ...change, path: resolved.path, target: resolved.target });
+            resolved.group.multiImages.push({ ...change, path: resolved.path, target: resolved.target });
           }
           for (const change of captions) {
             const documentKey = String(change?.document || '');
@@ -1559,15 +1634,8 @@ function contentBatchDevWriter() {
                 return;
               }
             }
-            for (const change of group.grids) {
-              const result = applyGridChange(data, change);
-              if (!result.ok) {
-                send(400, { error: result.error });
-                return;
-              }
-            }
-            for (const change of group.carousels) {
-              const result = applyCarouselChange(data, change);
+            for (const change of group.multiImages) {
+              const result = applyMultiImageChange(data, change);
               if (!result.ok) {
                 send(400, { error: result.error });
                 return;
@@ -1696,8 +1764,7 @@ function contentBatchDevWriter() {
             ok: true,
             lists: listChanges.length,
             crops: crops.length,
-            grids: grids.length,
-            carousels: carousels.length,
+            multiImages: multiImages.length,
             captions: captions.length,
             text: textChanges.length,
             spacing: spacingChanges.length,

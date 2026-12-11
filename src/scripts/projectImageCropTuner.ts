@@ -20,6 +20,7 @@ import { isPlaceholderSrc, syncImageSourceDims, syncPlaceholderState } from '../
 import { cancelImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 import { bindFitPlaceholderLabel } from '../lib/placeholderLabel';
 import { pageHistory, registerHistoryScope } from '../lib/devHistory';
+import { multiImageItemBleed } from '../lib/multiImage';
 import lockIcon from 'lucide-static/icons/lock.svg?raw';
 import lockOpenIcon from 'lucide-static/icons/lock-open.svg?raw';
 import { sizeIcon } from '../lib/icons';
@@ -375,16 +376,12 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         if (flags.maxVh) target.dataset.maxVh = String(flags.maxVh);
         else delete target.dataset.maxVh;
         target.dataset.devMaxVh = flags.maxVh ? String(flags.maxVh) : '';
-        const rawConstrained = target.closest<HTMLElement>('[data-project-image-carousel]')?.dataset.devCarouselConstrained;
-        let constrained = flags.constrained;
-        if (rawConstrained) {
-          try { constrained = resolveImageGridConstrained(JSON.parse(rawConstrained) as never); } catch {}
-        }
-        target.dataset.mobileBleedEligible = constrained.mobile === 100 && !flags.maxVh ? 'true' : 'false';
+        const root = target.closest<HTMLElement>('[data-multi-image]');
+        target.dataset.mobileBleedEligible = root && multiImageItemBleed(root, target, flags.maxVh) ? 'true' : 'false';
         setMaxVhVar(target, flags.maxVh);
         announceFrameChange(target);
         window.dispatchEvent(new CustomEvent('vcd:carousel-refresh', {
-          detail: { block: target.closest('[data-project-image-carousel]') },
+          detail: { block: root },
         }));
         return;
       }
@@ -413,14 +410,8 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       if (isStandaloneMedia(target)) {
         return draftConstrained.mobile === 100 && !draftMaxVh;
       }
-      if (isCarouselItem(target)) {
-        const raw = target.closest<HTMLElement>('[data-project-image-carousel]')?.dataset.devCarouselConstrained;
-        let constrained = resolveImageGridConstrained(false);
-        if (raw) {
-          try { constrained = resolveImageGridConstrained(JSON.parse(raw) as never); } catch {}
-        }
-        return constrained.mobile === 100 && !draftMaxVh;
-      }
+      const root = target.closest<HTMLElement>('[data-multi-image]');
+      if (root && target.matches('[data-carousel-slide]')) return multiImageItemBleed(root, target, draftMaxVh);
       const owner = target.dataset.mobileBleedEligible
         ? target
         : target.closest<HTMLElement>('.project-grid__item');
@@ -436,7 +427,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       const owner = target.closest<HTMLElement>('.project-grid__item');
       if (owner && owner !== target) owner.dataset.mobileInset = String(inset);
       announceFrameChange(target);
-      const carousel = target.closest('[data-project-image-carousel]');
+      const carousel = target.closest('[data-multi-image]');
       if (carousel) {
         window.dispatchEvent(new CustomEvent('vcd:carousel-refresh', {
           detail: { block: carousel },
@@ -1971,7 +1962,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       closing.ghost.remove();
       closing.stage.remove();
       closing.target.classList.remove('dev-crop-stage-host');
-      const carousel = closing.target.closest('[data-project-image-carousel]');
+      const carousel = closing.target.closest('[data-multi-image]');
       const track = closing.target.closest<HTMLElement>('[data-carousel-track]');
       const clip = closing.target.closest<HTMLElement>('[data-carousel-clip]')
         ?? track?.parentElement;
@@ -2512,7 +2503,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         ghost.classList.add('is-visible');
         stage.classList.add('is-visible');
       });
-      const carousel = target.closest('[data-project-image-carousel]');
+      const carousel = target.closest('[data-multi-image]');
       if (carousel) {
         window.dispatchEvent(new CustomEvent('vcd:carousel-refresh', { detail: { block: carousel } }));
       }
@@ -3049,7 +3040,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         };
         if (editTarget === target) closePanel();
         if (reverse) {
-          const carouselPanel = document.querySelector<HTMLElement>('[data-dev-panel-key="carousel"]');
+          const carouselPanel = document.querySelector<HTMLElement>('[data-dev-panel-key="multi-image"]');
           if (carouselPanel) {
             carouselPanel.hidden = true;
             window.dispatchEvent(new CustomEvent('vcd:dev-edit-close', { detail: { panel: carouselPanel } }));

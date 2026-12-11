@@ -389,7 +389,8 @@ export const mountDevModeController = () => {
         if (editTrigger && devMode && !isSectionEditor()) {
           event.preventDefault();
           event.stopImmediatePropagation();
-          const panelKey = editTrigger.dataset.devEditTrigger;
+          const kind = editTrigger.dataset.devEditTrigger;
+          const panelKey = kind === 'grid' || kind === 'carousel' ? 'multi-image' : kind;
           const panel = devPanels().find((candidate) => candidate.dataset.devPanelKey === panelKey);
           if (!panel) return;
           removeLauncher();

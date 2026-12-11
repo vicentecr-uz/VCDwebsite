@@ -64,7 +64,7 @@ export function applyMediaSource(target: HTMLElement, state: Source) {
   syncPlaceholderState(target, state.src);
   window.dispatchEvent(new CustomEvent('vcd:dev-media-source-changed', { detail: { target, ...state } }));
   refreshProjectCropCovers(target.closest('.project-image-grid') ?? target);
-  window.dispatchEvent(new CustomEvent('vcd:carousel-refresh', { detail: { block: target.closest('[data-project-image-carousel]') } }));
+  window.dispatchEvent(new CustomEvent('vcd:carousel-refresh', { detail: { block: target.closest('[data-multi-image]') } }));
 }
 
 let bound = false;

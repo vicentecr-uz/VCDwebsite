@@ -74,7 +74,7 @@ test('trash deletion is an undoable command and redo deletes the same block repe
 test('deleting a section stashes its queued media edit and restores it on undo', async () => {
   const { deleteSectionAt, blocks, pageHistory, env } = setup();
   const pending = {
-    id: 'grid:home-index:1', kind: 'grid',
+    id: 'multiImage:home-index:1', kind: 'multiImage',
     payload: { document: 'home-index', path: ['sections', 1, 'images', 0] },
     revert: () => {},
   };

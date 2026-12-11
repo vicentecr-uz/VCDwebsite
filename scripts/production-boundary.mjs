@@ -30,9 +30,8 @@ export const authoringComponents = new Set([
   'home/HomeRowDevControls.astro',
   'home/StageMediaEditor.astro',
   'project/ProjectImageCaptionTuner.astro',
-  'project/ProjectImageCarouselTuner.astro',
   'project/ProjectImageCropTuner.astro',
-  'project/ProjectImageGridTuner.astro',
+  'project/ProjectMultiImageTuner.astro',
   'project/ProjectSectionNavEditor.astro',
 ].map((file) => fileURLToPath(new URL(`../src/components/${file}`, import.meta.url))));
 const canvasShellPage = fileURLToPath(new URL('../src/pages/dev/canvas-shell.astro', import.meta.url));
