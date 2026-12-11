@@ -1,6 +1,7 @@
 import { canConvertCarouselToImage, devEditPendingId } from './devEditTarget';
 import plusIcon from 'lucide-static/icons/plus.svg?raw';
 import { sizeIcon } from '../lib/icons';
+import { pinEditedBlock } from '../lib/editedBlockPin';
 import { refreshProjectCropCovers } from '../lib/projectCropCover';
 import { applyCarouselViewportSettings } from '../lib/projectImageCarousel';
 import {
@@ -357,6 +358,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
     let animateLayout = false;
     const localHistory = createHistory();
     let unregisterHistoryScope: (() => void) | null = null;
+    let unpinTarget: (() => void) | null = null;
     let historyReady = false;
     let lastHistorySnapshot: HistorySnapshot | null = null;
     let openingSnapshot: HistorySnapshot | null = null;
@@ -827,7 +829,9 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
 
     const selectTarget = (target: HTMLElement) => {
       if (editTarget && editTarget !== target) clearPreview(editTarget);
+      unpinTarget?.();
       editTarget = target;
+      unpinTarget = pinEditedBlock(target);
       type = multiImageTypeOf(target);
       nested = isNested(target);
       holdsCarousel = multiImageHoldsCarousel(target);
@@ -911,6 +915,8 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       unregisterHistoryScope = null;
       switchMultiImageLayout(target, layoutOf(target), false);
       clearPreview(target);
+      unpinTarget?.();
+      unpinTarget = null;
     };
 
     const change = (update: () => void, animate = false) => {
@@ -1060,6 +1066,8 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
     pageScope.add(() => {
       unregisterHistoryScope?.();
       unregisterHistoryScope = null;
+      unpinTarget?.();
+      unpinTarget = null;
       delete tuner.dataset.initialized;
     });
   };
