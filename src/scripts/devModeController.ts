@@ -3,6 +3,8 @@ import { bindEditorChipMediaInk } from './bindEditorChipMediaInk';
 import { devPanels, frontmostOpenPanel } from '../lib/devPanelStack';
 import { createPageScope, onPageLoad, pageSetupPending } from '../lib/pageLifecycle';
 import { authoringLease } from '../lib/devAuthoringLease';
+import { bindTouchSelection, clearTouchSelection } from '../lib/devTouchSelection';
+import { pageHistory } from '../lib/devHistory';
 
 export const mountDevModeController = () => {
   let scriptsRan = document.readyState === 'complete';
@@ -14,9 +16,7 @@ export const mountDevModeController = () => {
       const CHROME_FADE_MS = 280;
 
       const html = document.documentElement;
-      const remoteEditor = window.location.hostname === 'edit.vicentecr.uz';
-      html.classList.toggle('is-remote-editor', remoteEditor);
-      const restrictedMobileEditor = () => remoteEditor && window.matchMedia('(max-width: 40em)').matches;
+      html.classList.toggle('is-remote-editor', window.location.hostname === 'edit.vicentecr.uz');
       const lease = authoringLease();
       const sendAuthoring = (active: boolean, beacon = false) => {
         const body = JSON.stringify({ id: lease.id, active });
@@ -74,8 +74,6 @@ export const mountDevModeController = () => {
         [...document.querySelectorAll<HTMLButtonElement>('[data-dev-edit-trigger]')];
       const modeOnlyControls = () =>
         [...document.querySelectorAll<HTMLElement>('[data-dev-mode-only]')];
-      const imageTargets = () =>
-        [...document.querySelectorAll<HTMLElement>('[data-dev-image-target]')];
 
       const isSectionEditor = () =>
         html.classList.contains(SECTION_EDITOR_CLASS);
@@ -85,10 +83,34 @@ export const mountDevModeController = () => {
 
       let launcher: HTMLElement | null = null;
 
+      const moreButton = () => document.querySelector<HTMLButtonElement>('[data-dev-more]');
+
       const removeLauncher = () => {
         launcher?.remove();
         launcher = null;
+        moreButton()?.setAttribute('aria-expanded', 'false');
       };
+
+      const shortcut = (init: KeyboardEventInit) =>
+        document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+
+      const editCommands = () => {
+        const hasGrid = Boolean(document.querySelector('[data-dev-project-grid], [data-home-list]'));
+        return [
+          { label: 'Undo', enabled: pageHistory.canUndo, run: () => shortcut({ key: 'z', code: 'KeyZ', metaKey: true }) },
+          { label: 'Redo', enabled: pageHistory.canRedo, run: () => shortcut({ key: 'z', code: 'KeyZ', metaKey: true, shiftKey: true }) },
+          { label: 'Assets', run: () => shortcut({ code: 'KeyA', altKey: true }) },
+          ...(hasGrid ? [
+            { label: 'Pages', run: () => shortcut({ code: 'KeyP', altKey: true }) },
+            { label: 'New page', run: () => shortcut({ code: 'KeyN', altKey: true }) },
+          ] : []),
+          ...(document.querySelector('[data-site-annotation-document]') ? [{ label: 'Draw', run: () => shortcut({ code: 'KeyD', altKey: true }) }] : []),
+          ...(hasSectionNav() ? [{ label: 'Sections', run: () => window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-request', { detail: { active: true } })) }] : []),
+          { label: 'Log issue', run: () => shortcut({ code: 'KeyI', altKey: true }) },
+          { label: 'Exit Edit', run: () => window.dispatchEvent(new CustomEvent('vcd:dev-mode-request', { detail: { active: false } })) },
+        ] as Array<{ label: string; enabled?: boolean; run: () => void }>;
+      };
+      const COMMAND_PANELS = new Set(['asset-manager', 'gallery-pages', 'section-nav', 'log-issue', 'new-project']);
 
       const openLauncherPanel = (panel: HTMLElement) => {
         removeLauncher();
@@ -111,13 +133,13 @@ export const mountDevModeController = () => {
       const panelTitle = (panel: HTMLElement) =>
         panel.querySelector('.dev-overlay__title')?.textContent?.trim() || panel.dataset.devPanelKey || '';
 
-      const toggleLauncher = () => {
+      const toggleLauncher = (withCommands = false) => {
         if (launcher) {
           removeLauncher();
           return;
         }
-        const panels = devPanels();
-        if (!panels.length) return;
+        const panels = devPanels().filter((panel) => !withCommands || !COMMAND_PANELS.has(panel.dataset.devPanelKey ?? ''));
+        if (!panels.length && !withCommands) return;
 
         const menu = document.createElement('div');
         menu.className = 'dev-launcher dev-menu';
@@ -140,18 +162,29 @@ export const mountDevModeController = () => {
         field.append(value);
         menu.append(field);
 
-        const items = panels.map((panel) => {
+        const menuItem = (label: string, run: () => void, enabled = true) => {
           const item = document.createElement('button');
           item.type = 'button';
           item.className = 'dev-btn dev-btn--ghost dev-btn--align-start dev-btn--fill dev-menu__item';
           item.setAttribute('role', 'menuitem');
-          item.textContent = panelTitle(panel);
-          pageScope.listen(item, 'click', () => openLauncherPanel(panel));
+          item.textContent = label;
+          item.disabled = !enabled;
+          pageScope.listen(item, 'click', run);
           menu.append(item);
           return item;
-        });
+        };
+        const commandItems = withCommands
+          ? editCommands().map(({ label, enabled, run }) => menuItem(label, () => { removeLauncher(); run(); }, enabled ?? true))
+          : [];
+        if (commandItems.length && panels.length) {
+          const separator = document.createElement('span');
+          separator.className = 'dev-hairline';
+          separator.setAttribute('role', 'presentation');
+          menu.append(separator);
+        }
+        const items = [...commandItems, ...panels.map((panel) => menuItem(panelTitle(panel), () => openLauncherPanel(panel)))];
 
-        const shown = () => items.filter((item) => !item.hidden);
+        const shown = () => items.filter((item) => !item.hidden && !item.disabled);
         pageScope.listen(search, 'input', () => {
           const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
           items.forEach((item) => {
@@ -189,7 +222,8 @@ export const mountDevModeController = () => {
         document.body.appendChild(menu);
         menu.showPopover();
         launcher = menu;
-        search.focus();
+        moreButton()?.setAttribute('aria-expanded', 'true');
+        if (!withCommands) search.focus();
       };
 
       const chromeFadeMs = () => CHROME_FADE_MS;
@@ -225,7 +259,7 @@ export const mountDevModeController = () => {
             panel.hidden = true;
             window.dispatchEvent(new CustomEvent('vcd:dev-edit-close', { detail: { panel } }));
           });
-          imageTargets().forEach((target) => target.classList.remove('is-dev-image-selected'));
+          clearTouchSelection();
         }
         syncEditTriggers();
         window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-change', {
@@ -260,9 +294,7 @@ export const mountDevModeController = () => {
           devPanels().filter((panel) => !panel.hasAttribute('data-dev-panel-outside-edit')).forEach((panel) => {
             panel.hidden = true;
           });
-          imageTargets().forEach((target) => {
-            target.classList.remove('is-dev-image-selected');
-          });
+          clearTouchSelection();
         }
         syncTunerOpenClass();
       };
@@ -383,7 +415,14 @@ export const mountDevModeController = () => {
           return;
         }
 
-        if (restrictedMobileEditor() || target.closest('.dev-component-note-button')) return;
+        if (target.closest('.dev-component-note-button')) return;
+
+        if (target.closest('[data-dev-more]')) {
+          if (!devMode || isSectionEditor()) return;
+          event.preventDefault();
+          toggleLauncher(true);
+          return;
+        }
 
         const editTrigger = target.closest<HTMLButtonElement>('[data-dev-edit-trigger]');
         if (editTrigger && devMode && !isSectionEditor()) {
@@ -406,26 +445,9 @@ export const mountDevModeController = () => {
           }
           return;
         }
-
-        if (!devMode || isSectionEditor() || !window.matchMedia('(hover: none)').matches) return;
-
-        if (event.composedPath().some((node) => node instanceof HTMLElement && node.matches('video, media-controller'))) return;
-        const imageTarget = target.closest<HTMLElement>('[data-dev-image-target]');
-        if (imageTarget && !imageTarget.classList.contains('is-dev-image-selected')) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          imageTargets().forEach((candidate) => {
-            candidate.classList.toggle('is-dev-image-selected', candidate === imageTarget);
-          });
-          return;
-        }
-
-        if (!imageTarget) {
-          imageTargets().forEach((candidate) => {
-            candidate.classList.remove('is-dev-image-selected');
-          });
-        }
       }, true);
+
+      bindTouchSelection(pageScope, () => devMode && !isSectionEditor());
 
       const isTypingTarget = (target: HTMLElement | null) =>
         Boolean(target && (target.isContentEditable || target.closest('input, textarea')));
@@ -449,7 +471,7 @@ export const mountDevModeController = () => {
 
       pageScope.listen(document, 'keydown', (event) => {
         if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyM') {
-          if (!devMode || restrictedMobileEditor() || isSectionEditor() || isTypingTarget(event.target as HTMLElement | null)) return;
+          if (!devMode || isSectionEditor() || isTypingTarget(event.target as HTMLElement | null)) return;
           event.preventDefault();
           toggleLauncher();
           return;
@@ -467,7 +489,7 @@ export const mountDevModeController = () => {
         if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyE') {
           event.preventDefault();
 
-          if (!hasSectionNav() || restrictedMobileEditor()) {
+          if (!hasSectionNav()) {
             setSectionEditor(false);
             if (!devMode) setDevMode(true);
             return;
@@ -483,7 +505,6 @@ export const mountDevModeController = () => {
         }
 
         if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyN') {
-          if (restrictedMobileEditor()) return;
           const gridEl = document.querySelector<HTMLElement>('[data-dev-project-grid], [data-home-list]');
           if (!gridEl) return;
           if (isTypingTarget(event.target as HTMLElement | null)) return;
@@ -523,6 +544,11 @@ export const mountDevModeController = () => {
           return;
         }
 
+        if (clearTouchSelection()) {
+          event.preventDefault();
+          return;
+        }
+
         if (isSectionEditor()) {
           event.preventDefault();
           setSectionEditor(false);
@@ -545,6 +571,7 @@ export const mountDevModeController = () => {
         if (!launcher) return;
         const target = event.target as Node | null;
         if (target && launcher.contains(target)) return;
+        if (target instanceof Element && target.closest('[data-dev-more]')) return;
         removeLauncher();
       }, true);
 
@@ -552,16 +579,16 @@ export const mountDevModeController = () => {
         if (event.detail?.active === false) removeLauncher();
       }) as EventListener);
 
-      pageScope.listen(window, 'vcd:dev-edit-open', ((event: CustomEvent<{ panel?: HTMLElement }>) => {
-        if (!restrictedMobileEditor()) return;
-        if (event.detail?.panel) event.detail.panel.hidden = true;
-        event.stopImmediatePropagation();
-        syncTunerOpenClass();
-      }) as EventListener, true);
       pageScope.listen(window, 'vcd:dev-edit-open', syncTunerOpenClass);
       pageScope.listen(window, 'vcd:dev-edit-close', syncTunerOpenClass);
       syncTunerOpenClass();
       window.dispatchEvent(new Event('vcd:dev-mode-ready'));
+      const entryUrl = new URL(window.location.href);
+      if (entryUrl.searchParams.has('edit') && !document.querySelector('[data-remote-entry]')) {
+        entryUrl.searchParams.delete('edit');
+        window.history.replaceState(window.history.state, '', entryUrl);
+        setDevMode(true);
+      }
 
       return () => {
         abortChromeTransition();

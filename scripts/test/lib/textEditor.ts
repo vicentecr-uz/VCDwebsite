@@ -18,7 +18,7 @@ export const editorChrome = `
   <div data-dev-branch-update-actions hidden><button data-dev-branch-update>Update</button><span data-dev-branch-update-status></span></div>
   <div data-dev-text-format hidden>
     <div><div data-dev-format-inline><button data-dev-format="bold"></button></div></div>
-    <form data-dev-text-link-panel hidden><input data-dev-text-link-input><button data-dev-text-unlink></button></form>
+    <form data-dev-text-link-panel hidden><input data-dev-text-link-input><button data-dev-text-unlink></button><button data-dev-text-open-link></button></form>
     <button data-dev-add-inline-sidenote></button>
     <select data-dev-block-style></select>
     <div class="dev-text-format__emphasis-style"><select data-dev-emphasis-style></select></div>

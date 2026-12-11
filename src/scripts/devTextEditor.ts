@@ -52,6 +52,7 @@ import {
 } from '../lib/projectStack';
 import { restoreCarouselActiveItem } from '../lib/projectImageCarousel';
 import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+import { TOUCH_SELECTION_EVENT } from '../lib/devTouchSelection';
 import {
   spacingButtonsHtml, pinGapToolbar as pinGapToolbarTop, unpinGapToolbar,
   GAP_ENTRY_RADIUS as SPACING_ENTRY_RADIUS_PX, GAP_RETENTION_RADIUS as SPACING_RETENTION_RADIUS_PX,
@@ -168,6 +169,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     const linkPanel = formatBar?.querySelector<HTMLFormElement>('[data-dev-text-link-panel]');
     const linkInput = formatBar?.querySelector<HTMLInputElement>('[data-dev-text-link-input]');
     const unlinkButton = formatBar?.querySelector<HTMLButtonElement>('[data-dev-text-unlink]');
+    const openLinkButton = formatBar?.querySelector<HTMLButtonElement>('[data-dev-text-open-link]');
     const addInlineSidenoteButton = formatBar?.querySelector<HTMLButtonElement>('[data-dev-add-inline-sidenote]');
     const blockStyleSelect = formatBar?.querySelector<HTMLSelectElement>('[data-dev-block-style]');
     const emphasisStyleSelect = formatBar?.querySelector<HTMLSelectElement>('[data-dev-emphasis-style]');
@@ -206,8 +208,6 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     const phoneEditor = window.matchMedia('(max-width: 40em)');
     const siteHeader = document.querySelector<HTMLElement>('.site-header');
     let headerInertBeforeTyping: boolean | null = null;
-    const canEditText = (element: HTMLElement) =>
-      !phoneEditor.matches || element.dataset.devTextDocument !== 'header-settings';
     const syncFormatControlOrder = () => {
       const row = formatInline.parentElement;
       if (!row || (phoneEditor.matches ? row.firstElementChild : row.lastElementChild) === formatInline) return;
@@ -633,7 +633,15 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     }, { signal: editorSignal });
     syncPageTopSpacingControls();
     syncEmptyZoneState();
+    const syncTouchGap = () => {
+      const block = [...document.querySelectorAll<HTMLElement>('[data-dev-section-reorderable].is-dev-touch-selected')].at(-1);
+      const index = spacingStates.findIndex((state) => state.element === block);
+      const gap = index < 0 ? undefined : spacingStates.slice(index + 1).find((state) => state.element.parentElement === block?.parentElement && !state.control.hidden && isActiveSpacingState(state)) ?? spacingStates[index];
+      spacingStates.forEach((state) => state.control.classList.toggle('is-dev-touch-gap', state === gap));
+    };
+    window.addEventListener(TOUCH_SELECTION_EVENT, syncTouchGap, { signal: editorSignal });
     const scheduleEmptyZoneState = () => pageScope.frame(() => {
+      syncTouchGap();
       syncEmptyZoneState();
       syncIntroRunControls();
       spacingStates.forEach(syncSpacingControl);
@@ -807,6 +815,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       const suppressed = isDevTextCaretActive() || formatting;
       document.documentElement.classList.toggle('is-dev-text-caret', suppressed);
       const mobileTextFocus = phoneEditor.matches && isDevContentEditing()
+        && !(active instanceof HTMLElement && siteHeader?.contains(active))
         && (formatting || (active instanceof HTMLElement && active.isContentEditable));
       document.documentElement.classList.toggle('is-dev-mobile-text-focus', mobileTextFocus);
       if (siteHeader) {
@@ -1544,6 +1553,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     let styleEngineDirtyCount = 0;
 
     let publishKnown = false;
+    const remoteWritesBlocked = () => document.documentElement.classList.contains('is-remote-editor');
     let publishReadOnly = false;
 
     let actionsBusy = false;
@@ -2367,7 +2377,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
           state.savedValue = readValue(state);
           textStates.push(state);
           bindTextState(state);
-          if (isDevContentEditing() && canEditText(element)) {
+          if (isDevContentEditing()) {
             element.setAttribute('contenteditable', state.kind === 'paragraphs' ? 'true' : 'plaintext-only');
             element.setAttribute('spellcheck', 'true');
           } else {
@@ -4011,6 +4021,10 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       }, 150);
     };
 
+    const syncOpenLink = () => {
+      if (openLinkButton) openLinkButton.disabled = !normalizeHref(linkInput.value);
+    };
+
     const setLinkPanelOpen = (open: boolean) => {
       cancelAnimationFrame(linkInputFocusRaf);
       linkInputFocusRaf = 0;
@@ -4022,6 +4036,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         const anchors = savedFormatRange ? anchorsInRange(savedFormatRange) : [];
         const anchor = anchors.length === 1 ? anchors[0] : null;
         linkInput.value = anchor?.getAttribute('href') || '';
+        syncOpenLink();
         syncFormatSelectionOverlay();
         const generation = formatDismissGeneration;
         linkInputFocusRaf = pageScope.frame(() => {
@@ -4541,6 +4556,13 @@ export const mountDevTextEditor = () => onPageLoad(() => {
 
     linkInput.addEventListener('input', () => {
       linkInput.setCustomValidity('');
+      syncOpenLink();
+    }, { signal: editorSignal });
+
+    openLinkButton?.addEventListener('click', (event) => {
+      event.preventDefault();
+      const href = normalizeHref(linkInput.value);
+      if (href) window.open(href, '_blank', 'noopener');
     }, { signal: editorSignal });
 
     linkInput.addEventListener('keydown', (event) => {
@@ -4772,7 +4794,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
 
     const setEditingEnabled = (enabled: boolean) => {
       textStates.forEach(({ element, kind }) => {
-        const editable = enabled && !element.hidden && canEditText(element);
+        const editable = enabled && !element.hidden;
         if (!editable && document.activeElement === element) element.blur();
         if (editable) {
           element.setAttribute('contenteditable', kind === 'paragraphs' ? 'true' : 'plaintext-only');
@@ -4795,7 +4817,6 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       updateActions();
     };
 
-    phoneEditor.addEventListener('change', () => setEditingEnabled(isDevContentEditing()), { signal: editorSignal });
     window.addEventListener('resize', syncSpacingControlVisibility, { signal: editorSignal });
 
     textStates.forEach(bindTextState);
@@ -4892,7 +4913,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         const response = await fetch('/api/dev-branch-update', { cache: 'no-store' });
         if (!response.ok) throw new Error('unavailable');
         const state = await readApiJson(response);
-        branchUpdateAvailable = state.available === true;
+        branchUpdateAvailable = state.available === true && !remoteWritesBlocked();
       } catch {
         if (!branchUpdateBusy) branchUpdateAvailable = false;
       }
@@ -5432,8 +5453,8 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         const response = await fetch('/api/commit-engine');
         if (!response.ok) throw new Error('unavailable');
         const state = await readApiJson(response) as { files?: string[]; dirty?: boolean; readOnly?: boolean };
-        publishReadOnly = Boolean(state.readOnly);
-        styleEngineDirtyCount = state.readOnly
+        publishReadOnly = Boolean(state.readOnly) || remoteWritesBlocked();
+        styleEngineDirtyCount = publishReadOnly
           ? 0
           : (Array.isArray(state.files) ? state.files.length : (state.dirty ? 1 : 0));
       } catch {
@@ -5505,7 +5526,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         };
         if (request !== publishStatusRequest || editorSignal.aborted) return;
         publishKnown = true;
-        publishReadOnly = Boolean(state.readOnly);
+        publishReadOnly = Boolean(state.readOnly) || remoteWritesBlocked();
         unpublishedFiles = Array.isArray(state.files) ? state.files : [];
         unpublishedDetails = state.details ?? {};
         const behind = Array.isArray(state.behind) ? state.behind : [];

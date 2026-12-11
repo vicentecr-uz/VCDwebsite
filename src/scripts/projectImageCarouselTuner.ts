@@ -21,6 +21,7 @@ import {
   type ImageGridConstrainPercent,
 } from '../lib/responsiveImage';
 import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+import { bindPointerReorder } from '../lib/pointerReorder';
 
 interface CatalogItem {
   id: string;
@@ -174,7 +175,6 @@ export const mountProjectImageCarouselTuners = () => onPageLoad(() => {
     type HistorySnapshot = { draft: Draft; constrained: Record<ImageViewport, ImageGridConstrainPercent>; viewport: ImageViewport };
     let lastHistorySnapshot: HistorySnapshot | null = null;
     let openingSnapshot: HistorySnapshot | null = null;
-    let dragItemId: string | null = null;
     const diskBaselines = new Map<string, Draft>();
     const constrainedBaselines = new Map<string, Record<ImageViewport, ImageGridConstrainPercent>>();
 
@@ -383,7 +383,6 @@ export const mountProjectImageCarouselTuners = () => onPageLoad(() => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'project-carousel-tuner__thumb';
-      button.draggable = true;
       button.dataset.carouselItemId = item.id;
       button.title = item.alt || item.id;
       button.setAttribute('aria-label', item.alt || item.id);
@@ -392,18 +391,6 @@ export const mountProjectImageCarouselTuners = () => onPageLoad(() => {
       image.alt = '';
       image.draggable = false;
       button.append(image);
-      pageScope.listen(button, 'dragstart', (event) => {
-        dragItemId = item.id;
-        button.classList.add('is-dragging');
-        event.dataTransfer?.setData('text/plain', item.id);
-        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-      });
-      pageScope.listen(button, 'dragend', () => {
-        dragItemId = null;
-        button.classList.remove('is-dragging');
-        visibleBoard.classList.remove('is-drop-target');
-        parkingBoard.classList.remove('is-drop-target');
-      });
 
       const removeButton = document.createElement('button');
       removeButton.type = 'button';
@@ -590,43 +577,16 @@ export const mountProjectImageCarouselTuners = () => onPageLoad(() => {
       );
     };
 
-    const bindDropZone = (zone: HTMLElement, destination: 'visible' | 'parking') => {
-      pageScope.listen(zone, 'dragover', (event) => {
-        if (!dragItemId) return;
-        event.preventDefault();
-        zone.classList.add('is-drop-target');
-        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      });
-      pageScope.listen(zone, 'dragleave', (event) => {
-        if (event.target === zone) zone.classList.remove('is-drop-target');
-      });
-      pageScope.listen(zone, 'drop', (event) => {
-        event.preventDefault();
-        zone.classList.remove('is-drop-target');
-        const id = dragItemId || event.dataTransfer?.getData('text/plain');
-        if (!id) return;
-        const overThumb = (event.target as HTMLElement | null)
-          ?.closest<HTMLElement>('.project-carousel-tuner__thumb');
-
-        if (overThumb?.dataset.carouselItemId === id) return;
-
-        if (destination === 'parking') {
-          moveItem(id, 'parking', null);
-          return;
-        }
-
-        if (overThumb) {
-          moveItem(id, 'visible', overThumb.dataset.carouselItemId || null);
-          return;
-        }
-
-        if (bp().visible.includes(id)) return;
-        moveItem(id, 'visible', null);
-      });
-    };
-
-    bindDropZone(visibleBoard, 'visible');
-    bindDropZone(parkingBoard, 'parking');
+    bindPointerReorder({
+      scope: pageScope,
+      zones: [
+        { element: visibleBoard, destination: 'visible', ordered: true },
+        { element: parkingBoard, destination: 'parking' },
+      ],
+      itemSelector: '.project-carousel-tuner__thumb',
+      idOf: (item) => item.dataset.carouselItemId ?? null,
+      onDrop: (id, destination, beforeId) => moveItem(id, destination as 'visible' | 'parking', beforeId),
+    });
 
     const renderBoard = () => {
       const byId = new Map(catalog.map((item) => [item.id, item]));

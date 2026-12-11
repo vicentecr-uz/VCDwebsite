@@ -1643,7 +1643,7 @@ html:not(.is-dev-mode) .dev-crop-stage:not([data-crop-demo] *) {
 
 .dev-block-edit-target:hover .dev-block-edit-trigger,
 .dev-block-edit-target:focus-within .dev-block-edit-trigger,
-.dev-block-edit-target.is-dev-image-selected .dev-block-edit-trigger {
+.dev-block-edit-target.is-dev-touch-selected .dev-block-edit-trigger {
   opacity: 1;
   pointer-events: auto;
 }
@@ -1678,7 +1678,7 @@ html:not(.is-dev-mode) .dev-crop-stage:not([data-crop-demo] *) {
 
 .dev-block-edit-target:hover .dev-caption-add-trigger,
 .dev-block-edit-target:focus-within .dev-caption-add-trigger,
-.dev-block-edit-target.is-dev-image-selected .dev-caption-add-trigger {
+.dev-block-edit-target.is-dev-touch-selected .dev-caption-add-trigger {
   opacity: 1;
   pointer-events: auto;
 }
@@ -1718,9 +1718,25 @@ corner-shape: var(--squircle-shape);
 .dev-grid-edit-target:hover > .dev-grid-edit-trigger,
 .dev-grid-edit-target:focus-within > .dev-grid-edit-trigger,
 .dev-carousel-edit-target:hover > .dev-grid-edit-trigger,
-.dev-carousel-edit-target:focus-within > .dev-grid-edit-trigger {
+.dev-carousel-edit-target:focus-within > .dev-grid-edit-trigger,
+.dev-grid-edit-target.is-dev-touch-selected > .dev-grid-edit-trigger,
+.dev-carousel-edit-target.is-dev-touch-selected > .dev-grid-edit-trigger {
   opacity: 1;
   pointer-events: auto;
+}
+
+@media (max-width: 40em) {
+  .dev-component-note-target .dev-block-edit-trigger {
+    right: calc(0.75em + 44px);
+  }
+}
+
+@media (pointer: coarse) {
+  :is(.dev-block-edit-trigger, .dev-caption-add-trigger, .dev-grid-edit-trigger)::after {
+    content: '';
+    position: absolute;
+    inset: -11px -6px;
+  }
 }
 
 /* Editor media chips use the same adaptive palette as cover quick actions. */
@@ -1886,8 +1902,8 @@ h3.project-section-title {
 .project-details__actions:focus-visible { outline: 2px solid var(--sys-color-on-srf); outline-offset: 2px; }
 .is-dev-mode .project-details__actions { display: inline-flex; }
 .is-dev-mode .project-details__row:hover .project-details__actions,
-.is-dev-mode .project-details__row:focus-within .project-details__actions { opacity: 1; }
-@media (hover: none) { .is-dev-mode .project-details__actions { opacity: 1; } }
+.is-dev-mode .project-details__row:focus-within .project-details__actions,
+.is-dev-mode .project-details__row.is-dev-touch-selected .project-details__actions { opacity: 1; }
 @media (pointer: coarse) {
   .project-details__actions { padding: 10px; }
   .is-dev-mode .project-details__row::before { width: 44px; }
@@ -1943,7 +1959,13 @@ h3.project-section-title {
   color: var(--sys-color-srf);
   translate: -50% -50%;
 }
-.is-dev-mode .details-seam:is(:hover, :focus-visible) { opacity: 1; }
+.is-dev-mode .details-seam:is(:hover, :focus-visible),
+.is-dev-mode .project-details__row.is-dev-touch-selected .details-seam { opacity: 1; }
+@media (hover: none) {
+  .is-dev-mode .details-seam { pointer-events: none; }
+  .is-dev-mode .project-details__row.is-dev-touch-selected .details-seam { pointer-events: auto; }
+  .is-dev-mode .details-seam::after { content: ''; position: absolute; inset-inline: 0; inset-block: -16px; }
+}
 .details-seam:focus-visible { outline: none; }
 
 .project-body-text p {

@@ -1,5 +1,6 @@
 import { onPageLoad, createPageScope } from '../lib/pageLifecycle';
 import { createDevPanelCollapse } from '../lib/devPanelCollapse';
+import { SHEET_MOTION_MS, SHEET_QUERY, bindKeyboardInset, bindSheetSwipe, isSheet, scrollDeltaAboveSheet } from '../lib/devPanelSheet';
 
 export const mountDevPanels = () => onPageLoad(() => {
     const scope = createPageScope();
@@ -11,6 +12,44 @@ export const mountDevPanels = () => onPageLoad(() => {
   const MOTION_MS = 180;
   const EMBEDDED_RESTORE_MS = 1000;
   let overlayStackZ = 60;
+
+  const sheetStack: HTMLElement[] = [];
+  const sheetFor = (overlay: HTMLElement) => isSheet(overlay.ownerDocument.defaultView ?? window);
+  const syncSheetStack = () => {
+    const top = sheetStack.at(-1);
+    sheetStack.forEach((sheet) => {
+      const displaced = sheet !== top;
+      sheet.classList.toggle('is-sheet-displaced', displaced);
+      sheet.inert = displaced;
+    });
+    document.documentElement.style.setProperty('--dev-sheet-space', top ? `${top.offsetHeight}px` : '0px');
+    document.documentElement.classList.toggle('is-dev-sheet-open', Boolean(top));
+  };
+  const leaveSheetStack = (overlay: HTMLElement) => {
+    const index = sheetStack.indexOf(overlay);
+    if (index >= 0) sheetStack.splice(index, 1);
+    overlay.classList.remove('is-sheet-displaced');
+    overlay.inert = false;
+    syncSheetStack();
+  };
+  bindKeyboardInset(scope);
+  const sheetMedia = window.matchMedia(SHEET_QUERY);
+  scope.listen(sheetMedia, 'change', () => {
+    sheetStack.splice(0).forEach((sheet) => {
+      sheet.classList.remove('is-sheet-displaced');
+      sheet.inert = false;
+    });
+    if (sheetMedia.matches) {
+      sheetStack.push(...[...document.querySelectorAll<HTMLElement>('[data-dev-overlay]:not([data-embedded])')]
+        .filter((sheet) => !sheet.hidden && sheetFor(sheet))
+        .sort((a, b) => (Number.parseInt(a.style.zIndex, 10) || 0) - (Number.parseInt(b.style.zIndex, 10) || 0)));
+    }
+    syncSheetStack();
+  });
+  scope.add(() => {
+    document.documentElement.style.removeProperty('--dev-sheet-space');
+    document.documentElement.classList.remove('is-dev-sheet-open');
+  });
 
   const raiseOverlay = (overlay: HTMLElement) => {
     if (overlay.hasAttribute('data-embedded')) return;
@@ -33,6 +72,8 @@ export const mountDevPanels = () => onPageLoad(() => {
   const initDevOverlay = (overlay: HTMLElement) => {
 
     const embedded = overlay.hasAttribute('data-embedded');
+    const sheetNow = () => sheetFor(overlay);
+    const motionMs = () => (sheetNow() ? SHEET_MOTION_MS : MOTION_MS);
     const storageKeyRaw = overlay.dataset.storageKey?.trim() || 'default';
     const storageKey = `devOverlay:${storageKeyRaw}`;
     const positionStorageKey = `${storageKey}:position`;
@@ -49,7 +90,7 @@ export const mountDevPanels = () => onPageLoad(() => {
     let preferredPosition: { x: number; y: number } | null = null;
 
     const savePosition = (left: number, top: number) => {
-      if (embedded) return;
+      if (embedded || sheetNow()) return;
       preferredPosition = {
         x: clamp(left / (overlay.ownerDocument.defaultView ?? window).innerWidth, 0, 1),
         y: clamp(top / (overlay.ownerDocument.defaultView ?? window).innerHeight, 0, 1),
@@ -96,6 +137,7 @@ export const mountDevPanels = () => onPageLoad(() => {
     };
 
     const writeLocalFromViewport = (viewportLeft: number, viewportTop: number) => {
+      if (sheetNow()) return;
       overlay.style.translate = 'none';
       overlay.style.right = 'auto';
       overlay.style.bottom = 'auto';
@@ -107,6 +149,7 @@ export const mountDevPanels = () => onPageLoad(() => {
     };
 
     const applyPosition = (left: number, top: number, persist: boolean) => {
+      if (sheetNow()) return;
       const maxLeft = Math.max(0, (overlay.ownerDocument.defaultView ?? window).innerWidth - overlay.offsetWidth);
       const maxTop = Math.max(0, (overlay.ownerDocument.defaultView ?? window).innerHeight - overlay.offsetHeight);
       const nextLeft = clamp(left, 0, maxLeft);
@@ -280,6 +323,7 @@ export const mountDevPanels = () => onPageLoad(() => {
         scope.frame(() => {
           if (!wantVisible) return;
           overlay.classList.add('is-dev-overlay-open');
+          if (sheetStack.at(-1) === overlay) syncSheetStack();
           portraitScheduleConstrain?.();
         });
       });
@@ -287,6 +331,12 @@ export const mountDevPanels = () => onPageLoad(() => {
 
     const showOverlay = () => {
       raiseOverlay(overlay);
+      if (sheetNow() && !embedded) {
+        const index = sheetStack.indexOf(overlay);
+        if (index >= 0) sheetStack.splice(index, 1);
+        sheetStack.push(overlay);
+        syncSheetStack();
+      }
       if (embedded && overlay.classList.contains('is-minimized')) {
         setMinimized(false);
       }
@@ -319,6 +369,7 @@ export const mountDevPanels = () => onPageLoad(() => {
       if (!wantVisible && overlay.hasAttribute('hidden')) return;
       wantVisible = false;
       hideFinished = false;
+      leaveSheetStack(overlay);
       const generation = ++motionGeneration;
       clearMotionTimer();
       overlay.classList.remove('is-dev-overlay-open');
@@ -328,7 +379,7 @@ export const mountDevPanels = () => onPageLoad(() => {
         return;
       }
 
-      motionTimer = scope.timeout(() => finishHide(generation), MOTION_MS + 50);
+      motionTimer = scope.timeout(() => finishHide(generation), motionMs() + 50);
     };
 
     if (nativeHidden?.get && nativeHidden?.set) {
@@ -366,7 +417,7 @@ export const mountDevPanels = () => onPageLoad(() => {
       return defaultMinimized;
     };
 
-    setMinimized(embedded ? false : readMinimized(), false);
+    setMinimized(embedded || sheetNow() ? false : readMinimized(), false);
 
     const isPortrait = overlay.classList.contains('dev-overlay--portrait');
 
@@ -409,7 +460,7 @@ export const mountDevPanels = () => onPageLoad(() => {
       };
 
       const constrainPortraitHeight = () => {
-        if (collapse.animating) return;
+        if (collapse.animating || sheetNow()) return;
         if (!wantVisible || !overlay.classList.contains('is-dev-overlay-open')) return;
         if (overlay.classList.contains('is-minimized')) {
           overlay.style.maxHeight = '';
@@ -487,6 +538,10 @@ export const mountDevPanels = () => onPageLoad(() => {
       const previous = lastObservedHeight;
       lastObservedHeight = height;
       if (collapse.animating || !wantVisible || !overlay.classList.contains('is-dev-overlay-open')) return;
+      if (sheetNow()) {
+        if (sheetStack.at(-1) === overlay) syncSheetStack();
+        return;
+      }
       if (!embedded && overlay.ownerDocument.defaultView === window && !overlay.classList.contains('is-dragging') && !overlay.classList.contains('is-resizing')) {
         if (legacyCenter || legacyPosition) restorePosition();
         else {
@@ -550,7 +605,7 @@ export const mountDevPanels = () => onPageLoad(() => {
 
     if (!embedded) {
       scope.listen(dragHandle, 'pointerdown', (event) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || sheetNow()) return;
         if (overlay.classList.contains('is-resizing')) return;
         const target = event.target as HTMLElement | null;
         if (target?.closest('[data-drag-ignore]')) return;
@@ -674,7 +729,7 @@ export const mountDevPanels = () => onPageLoad(() => {
       };
 
       scope.listen(resizeLayer, 'pointerdown', (event) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || sheetNow()) return;
         if (overlay.classList.contains('is-minimized')) return;
         if (overlay.classList.contains('is-dragging')) return;
         const handle = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-resize]');
@@ -765,6 +820,7 @@ export const mountDevPanels = () => onPageLoad(() => {
       event.stopPropagation();
       hideOverlay();
     });
+    if (!embedded) bindSheetSwipe(scope, overlay, dragHandle, sheetNow, hideOverlay);
 
     if (!embedded) {
       let openTrigger: HTMLElement | null = null;
@@ -782,6 +838,14 @@ export const mountDevPanels = () => onPageLoad(() => {
         if (panel !== overlay || !(trigger instanceof HTMLElement)) return;
         openTrigger = trigger;
         if (overlay.classList.contains('is-minimized')) setMinimized(false, false);
+        scope.frame(() => scope.frame(() => {
+          if (!sheetNow()) return;
+          const target = trigger.closest<HTMLElement>('[data-dev-image-target], .dev-grid-edit-target, .dev-carousel-edit-target, .project-grid__item, [data-site-stage], .project-block') ?? trigger;
+          const viewport = window.visualViewport;
+          const sheetTop = (viewport ? viewport.offsetTop + viewport.height : window.innerHeight) - overlay.offsetHeight;
+          const delta = scrollDeltaAboveSheet(target.getBoundingClientRect(), sheetTop, 8);
+          if (delta) window.scrollBy({ top: delta, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+        }));
         const place = () => {
           const w = overlay.offsetWidth;
           const h = overlay.offsetHeight;

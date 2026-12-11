@@ -306,3 +306,31 @@ html.is-dev-mode .is-dev-ledger-text {
     from { opacity: 0; translate: 0 6px; }
   }
 }
+
+@media (hover: hover) {
+  .dev-text-actions[data-dev-more-actions] {
+    display: none;
+  }
+}
+
+.dev-text-actions[data-dev-more-actions] button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+@media (max-width: 40em) {
+  .dev-text-action-stack {
+    transition: opacity 0.28s ease, visibility 0s;
+  }
+
+  html.is-dev-mobile-text-focus .dev-text-action-stack {
+    bottom: max(max(1em, env(safe-area-inset-bottom)), var(--dev-mobile-format-space, 0px));
+  }
+
+  html.is-dev-sheet-open .dev-text-action-stack {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.28s ease, visibility 0s 0.28s;
+  }
+}

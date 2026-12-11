@@ -29,6 +29,7 @@ import undoIcon from 'lucide-static/icons/undo-2.svg?raw';
   :global(html.is-dev-mode button.reddit-board-height-grabber) { display: block; }
   :global(button.reddit-board-height-grabber)::after { content: ''; position: absolute; top: 10px; left: 50%; width: 32px; height: 4px; translate: -50% 0; border-radius: 999px; background: var(--sys-color-on-srf-subtle); opacity: 0; transition: opacity 150ms ease-out; }
   :global(.reddit-comment-board:hover .reddit-board-height-grabber)::after,
+  :global(.reddit-comment-board.is-dev-touch-selected .reddit-board-height-grabber)::after,
   :global(button.reddit-board-height-grabber[aria-expanded="true"])::after,
   :global(button.reddit-board-height-grabber:hover)::after, :global(button.reddit-board-height-grabber:focus-visible)::after, :global(button.reddit-board-height-grabber[data-dragging])::after { opacity: 1; }
 </style>

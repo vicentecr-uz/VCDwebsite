@@ -464,3 +464,97 @@
 .dev-overlay__body[hidden] {
   display: none;
 }
+
+@media (max-width: 40em) {
+  .dev-overlay:not([data-embedded]) {
+    --dev-overlay-motion-ms: 240ms;
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: var(--dev-sheet-kb, 0px) !important;
+    translate: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: min(calc(var(--vh-safe, 1svh) * 60), calc(var(--vh-safe, 1svh) * 100 - var(--dev-sheet-kb, 0px) - 24px)) !important;
+    padding: calc(var(--dev-panel-pad) + 10px) var(--dev-panel-pad) max(var(--dev-panel-pad), calc(env(safe-area-inset-bottom, 0px) - var(--dev-sheet-kb, 0px)));
+    border-radius: calc(var(--dev-radius-panel) * var(--continuous-corner-scale, 1)) calc(var(--dev-radius-panel) * var(--continuous-corner-scale, 1)) 0 0;
+    transform: translateY(100%);
+    transition:
+      opacity var(--dev-overlay-motion-ms) ease,
+      transform var(--dev-overlay-motion-ms) cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .dev-overlay.is-dev-overlay-open:not([data-embedded]) {
+    transform: translateY(var(--dev-sheet-drag, 0px));
+  }
+
+  .dev-overlay.is-sheet-displaced:not([data-embedded]) {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(100%);
+    transition:
+      opacity var(--dev-overlay-motion-ms) ease,
+      transform var(--dev-overlay-motion-ms) cubic-bezier(0.32, 0.72, 0, 1),
+      visibility 0s var(--dev-overlay-motion-ms);
+  }
+
+  .dev-overlay.is-sheet-dragging:not([data-embedded]) {
+    transition: none;
+  }
+
+  .dev-overlay:not([data-embedded])::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 36px;
+    height: 5px;
+    translate: -50% 0;
+    border-radius: 3px;
+    background: currentColor;
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  .dev-overlay:not([data-embedded]) .dev-overlay__resize,
+  .dev-overlay:not([data-embedded]) .dev-overlay__light--minimize {
+    display: none;
+  }
+
+  .dev-overlay:not([data-embedded]) .dev-overlay__body {
+    overflow-y: auto !important;
+  }
+
+  .dev-overlay:not([data-embedded]) .dev-overlay__light--hide {
+    background: var(--comp-traffic-light-hide-hover);
+    color: var(--comp-traffic-light-hide-icon);
+  }
+
+  .dev-overlay:not([data-embedded]) .dev-overlay__light--hide .dev-overlay__light-icon {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+
+  .dev-overlay:not([data-embedded]) .dev-overlay__light::before {
+    inset: -15px;
+  }
+
+  .dev-overlay:not([data-embedded]) :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button']), textarea) {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+
+  html.is-dev-sheet-open:not(.is-dev-mobile-text-focus) #site-wrapper {
+    padding-bottom: calc(var(--dev-sheet-space, 0px) + var(--dev-sheet-kb, 0px));
+  }
+}
+
+@media (max-width: 40em) and (prefers-reduced-motion: reduce) {
+  .dev-overlay:not([data-embedded]),
+  .dev-overlay.is-sheet-displaced:not([data-embedded]) {
+    transform: none;
+  }
+}

@@ -8,6 +8,7 @@ import trashIcon from 'lucide-static/icons/trash-2.svg?raw';
 import undoIcon from 'lucide-static/icons/undo-2.svg?raw';
 import chevronDownIcon from 'lucide-static/icons/chevron-down.svg?raw';
 import checkIcon from 'lucide-static/icons/check.svg?raw';
+import externalLinkIcon from 'lucide-static/icons/external-link.svg?raw';
 import pilcrowIcon from 'lucide-static/icons/pilcrow.svg?raw';
 import heading1Icon from 'lucide-static/icons/heading-1.svg?raw';
 import heading2Icon from 'lucide-static/icons/heading-2.svg?raw';
@@ -33,6 +34,7 @@ const formatUnderlineSvg = sizeIcon(underlineIcon, 16);
 const formatLinkSvg = sizeIcon(linkIcon, 16);
 const formatTrashSvg = sizeIcon(trashIcon, 16);
 const formatCheckSvg = sizeIcon(checkIcon, 16);
+const formatOpenLinkSvg = sizeIcon(externalLinkIcon, 16);
 const formatPilcrowSvg = sizeIcon(pilcrowIcon, 16);
 const formatHeading1Svg = sizeIcon(heading1Icon, 16);
 const formatHeading2Svg = sizeIcon(heading2Icon, 16);
@@ -55,6 +57,10 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 <template data-sidenotes-template><ProjectSidenotes documentKey="sidenotes-template" sectionPath={['sections', 0]} spacing="group" items={[{ paragraph: '', continuation: '', note: '' }]} /></template>
 
 <div class="dev-text-action-stack">
+  <SaveBar data-dev-more-actions data-dev-mode-only hidden>
+    <button type="button" data-dev-more aria-label="More" aria-haspopup="menu" aria-expanded="false"><span aria-hidden="true" set:html={sizeIcon(ellipsisIcon, 16)} /></button>
+  </SaveBar>
+
   <SaveBar data-dev-text-actions data-dev-ledger-projects={JSON.stringify(getProjectSlugsForBuild())} hidden>
       <span class="dev-text-actions__warn" data-dev-text-warn hidden set:html={publishWarnSvg} />
       <button type="button" data-dev-save-ledger aria-expanded="false" aria-controls="dev-save-ledger" hidden>
@@ -155,6 +161,9 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
         <span class="dev-text-format__icon" aria-hidden="true" set:html={formatTrashSvg} />
       </button>
       <TextField class="dev-text-format__link-input" label="Link URL" hideLabel inputmode="url" data-dev-text-link-input placeholder="google.com" autocomplete="off" spellcheck="false" />
+      <button type="button" data-dev-text-open-link title="Open link" aria-label="Open link">
+        <span class="dev-text-format__icon" aria-hidden="true" set:html={formatOpenLinkSvg} />
+      </button>
       <button type="submit" title="Apply link" aria-label="Apply link">
         <span class="dev-text-format__icon" aria-hidden="true" set:html={formatCheckSvg} />
       </button>
@@ -470,6 +479,35 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     min-width: var(--dev-control-height);
   }
 
+  .dev-text-format__link button[data-dev-text-open-link] {
+    display: none;
+    background: var(--comp-button-soft-container);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
+    color: var(--comp-button-label);
+  }
+
+  .dev-text-format__link button[data-dev-text-open-link]:disabled {
+    opacity: var(--dev-opacity-disabled);
+  }
+
+  @media (hover: none) {
+    .dev-text-format__link {
+      grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+    }
+
+    .dev-text-format__link button[data-dev-text-open-link] {
+      display: inline-flex;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .dev-text-format__link button {
+      width: 44px;
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+
   .dev-text-format__link button[data-dev-text-unlink] {
     background: var(--comp-button-soft-container);
     --on-surface-faint: var(--sys-color-on-srf-container-faint);
@@ -674,6 +712,11 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     pointer-events: auto;
   }
 
+  .is-dev-mode .dev-gap-toolbar.is-dev-touch-gap > .dev-gap-toolbar__pill {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
   /* Keep gap controls out of the way while editing text. */
   .is-dev-mode.is-dev-text-caret .dev-gap-toolbar__pill {
     opacity: 0;
@@ -714,12 +757,13 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     pointer-events: none !important;
   }
 
-  html.is-dev-tuner-open [data-dev-section-reorderable]:is(:hover, .is-dev-section-controls-visible) {
+  html.is-dev-tuner-open [data-dev-section-reorderable]:is(:hover, .is-dev-section-controls-visible, .is-dev-touch-selected) {
     z-index: auto;
   }
 
   html.is-dev-tuner-open [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-near-add),
   html.is-dev-tuner-open [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-near-spacing),
+  html.is-dev-tuner-open [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-dev-touch-gap),
   html.is-dev-tuner-open [data-dev-spacing-document].is-dev-spacing-dirty {
     z-index: auto;
   }

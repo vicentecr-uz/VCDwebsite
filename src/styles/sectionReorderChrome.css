@@ -6,7 +6,8 @@
     [data-dev-section-reorderable]:is(
       :hover,
       .is-section-lifted-session,
-      .is-dev-section-controls-visible
+      .is-dev-section-controls-visible,
+      .is-dev-touch-selected
     ) {
     z-index: 60;
   }
@@ -16,6 +17,7 @@
      (above), which would cover the pill. Lift the pill's host above 60. */
   .is-dev-mode [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-near-add),
   .is-dev-mode [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-near-spacing),
+  .is-dev-mode [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-dev-touch-gap),
   .is-dev-mode [data-dev-spacing-document].is-dev-spacing-dirty {
     position: relative;
     z-index: 65;
@@ -109,6 +111,9 @@
       box-shadow 0.15s ease,
       transform 0.15s ease;
     touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   /*
@@ -148,6 +153,7 @@
       :has(> .dev-gap-toolbar :hover, > .dev-gap-toolbar:focus-within)
     )
     > .dev-section-drag-handle,
+  .is-dev-mode [data-dev-section-reorderable].is-dev-touch-selected > .dev-section-drag-handle,
   .is-dev-mode .dev-section-drag-handle:hover,
   .is-dev-mode [data-dev-section-reorderable].is-section-lifted-session > .dev-section-drag-handle {
     opacity: 1;
