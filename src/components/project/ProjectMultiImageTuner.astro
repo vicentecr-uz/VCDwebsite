@@ -146,10 +146,10 @@ import Button from '../ui/Button.astro';
     />
 
     <div class="project-multi-image-tuner__board">
-      <p class="project-multi-image-tuner__board-label">Visible</p>
+      <span class="dev-field__label">Visible</span>
       <div class="project-multi-image-tuner__visible" data-mi-visible data-mi-drop="visible"></div>
 
-      <p class="project-multi-image-tuner__board-label">Parking Lot</p>
+      <span class="dev-field__label">Parking lot</span>
       <div class="project-multi-image-tuner__parking" data-mi-parking data-mi-drop="parking"></div>
     </div>
 
@@ -207,15 +207,6 @@ import Button from '../ui/Button.astro';
     display: flex;
     flex-direction: column;
     gap: 0.45em;
-  }
-
-  .project-multi-image-tuner__board-label {
-    margin: 0;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    color: var(--sys-color-on-srf-variant);
   }
 
   .project-multi-image-tuner__visible,
