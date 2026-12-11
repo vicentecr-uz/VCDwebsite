@@ -10,6 +10,7 @@ import { requestVpsAgent } from './vps-agent.mjs';
 
 const DEFAULT_SITE = 'https://vicentecr.uz';
 const MAX_PAGES = 100;
+const USER_AGENT = 'vcd-dev-image-descriptions';
 const MAX_HTML = 2 * 1024 * 1024;
 const MAX_IMAGE = 16 * 1024 * 1024;
 const MAX_DESCRIPTION = 300;
@@ -160,7 +161,7 @@ async function publicGraph({ fetchImpl, site, root = '/' }) {
     if (url.origin !== origin.origin || visited.has(requestKey)) continue;
     visited.add(requestKey);
     let response;
-    try { response = await fetchImpl(url, { credentials: 'omit', redirect: 'manual', signal: AbortSignal.timeout(15_000) }); } catch { continue; }
+    try { response = await fetchImpl(url, { credentials: 'omit', redirect: 'manual', headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(15_000) }); } catch { continue; }
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get('location');
       if (!location) continue;
@@ -295,7 +296,7 @@ export function createImageDescriptionsService(options = {}) {
     if (url.origin !== site.origin || !url.pathname.startsWith('/images/')) throw new Error('Invalid public image URL.');
     for (let attempt = 0; attempt < 5; attempt += 1) {
       if (url.origin !== site.origin || !url.pathname.startsWith('/images/')) throw new Error('Invalid public image URL.');
-      const response = await fetchImpl(url, { credentials: 'omit', redirect: 'manual', signal: AbortSignal.timeout(15_000) });
+      const response = await fetchImpl(url, { credentials: 'omit', redirect: 'manual', headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(15_000) });
       if (response.status >= 300 && response.status < 400) {
         const location = response.headers.get('location');
         if (!location) throw new Error('Public image redirect missing location.');
@@ -428,8 +429,7 @@ export function createImageDescriptionsService(options = {}) {
     check().catch(() => {});
     return { status: 202, payload: { rows: publicRows(), checking: true } };
   }
-  function hasAutoCandidates() { return rows.some((row) => row.intent === 'auto' && !row.alt.trim()); }
-  return { refresh, check, retry, save, rows: publicRows, isChecking: () => checking, hasAutoCandidates };
+  return { refresh, check, retry, save, rows: publicRows, isChecking: () => checking };
 }
 
 export function imageDescriptionsDevWriter(options = {}) {
@@ -452,10 +452,6 @@ export function imageDescriptionsDevWriter(options = {}) {
         try { const result = await service.save(await bodyJson(req)); sendJson(res, result.status, result.payload); }
         catch { sendJson(res, 400, { error: 'Could not save image description.' }); }
       });
-      const timer = setInterval(() => {
-        service.refresh().then(() => { if (service.hasAutoCandidates()) return service.check(); return null; }).catch(() => {});
-      }, 30_000);
-      server.httpServer?.once('close', () => clearInterval(timer));
     },
   };
 }
