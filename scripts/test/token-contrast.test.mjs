@@ -62,6 +62,7 @@ const PAIRS = [
   ['on-srf-variant', 'srf', 4.5],
   ['on-srf-variant', 'srf-container-low', 4.5],
   ['inverse-on-srf', 'inverse-srf', 4.5],
+  ['inverse-on-srf-subtle', 'inverse-srf', 4.5],
   ['on-error-container', 'error-container', 4.5],
   ['link', 'srf', 4.5],
   ['code-ink', 'srf-container-low', 4.5],
