@@ -114,8 +114,9 @@
     padding: 6px 8px;
     border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
     corner-shape: var(--squircle-shape);
-    background: var(--sys-color-inverse-srf);
-    color: var(--sys-color-inverse-on-srf-subtle);
+    background: var(--sys-color-srf);
+    color: var(--sys-color-on-srf);
+    box-shadow: var(--elevated-surface-shadow);
     font: var(--dev-text-label);
     pointer-events: none;
     opacity: 0;
