@@ -28,11 +28,17 @@ export const bindKeyboardInset = (scope: Scope) => {
   const viewport = window.visualViewport;
   if (!viewport) return;
   const root = document.documentElement;
-  const sync = () => root.style.setProperty('--dev-sheet-kb', `${keyboardInset(window.innerHeight, viewport)}px`);
+  const sync = () => {
+    root.style.setProperty('--dev-sheet-kb', `${keyboardInset(window.innerHeight, viewport)}px`);
+    root.style.setProperty('--dev-visible-height', `${viewport.height}px`);
+  };
   scope.listen(viewport, 'resize', sync);
   scope.listen(viewport, 'scroll', sync);
   sync();
-  scope.add(() => root.style.removeProperty('--dev-sheet-kb'));
+  scope.add(() => {
+    root.style.removeProperty('--dev-sheet-kb');
+    root.style.removeProperty('--dev-visible-height');
+  });
 };
 
 export const bindSheetSwipe = (scope: Scope, overlay: HTMLElement, head: HTMLElement, active: () => boolean, close: () => void) => {
@@ -48,7 +54,7 @@ export const bindSheetSwipe = (scope: Scope, overlay: HTMLElement, head: HTMLEle
     if (!cancelled && swipeCloses(distance, event.timeStamp - t)) close();
   };
   scope.listen(head, 'pointerdown', (event) => {
-    if (!active() || event.button !== 0 || (event.target as HTMLElement | null)?.closest('[data-drag-ignore]')) return;
+    if (drag || !active() || event.button !== 0 || (event.target as HTMLElement | null)?.closest('[data-drag-ignore]')) return;
     drag = { id: event.pointerId, y: event.clientY, t: event.timeStamp };
     overlay.classList.add('is-sheet-dragging');
     head.setPointerCapture(event.pointerId);
@@ -59,4 +65,5 @@ export const bindSheetSwipe = (scope: Scope, overlay: HTMLElement, head: HTMLEle
   });
   scope.listen(head, 'pointerup', (event) => end(event, false));
   scope.listen(head, 'pointercancel', (event) => end(event, true));
+  scope.listen(head, 'lostpointercapture', (event) => end(event, true));
 };

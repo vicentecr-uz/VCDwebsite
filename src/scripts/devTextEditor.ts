@@ -4454,6 +4454,14 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       scheduleFormatBarUpdate();
     };
 
+    formatBar.querySelector('[data-dev-text-done]')?.addEventListener('click', () => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && formatBar.contains(active)) active.blur();
+      hideFormatBar();
+      deselectDevTextCaret();
+      syncSpacingCaretSuppression();
+    }, { signal: editorSignal });
+
     formatBar.addEventListener('pointerdown', (event) => {
       if (event.target instanceof Element && event.target.closest('[data-dev-format]')) event.preventDefault();
     }, { signal: editorSignal });

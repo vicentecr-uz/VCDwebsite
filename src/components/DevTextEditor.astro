@@ -87,6 +87,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
 
 <div class="dev-text-format dev-surface" data-dev-text-format hidden>
   <div class="dev-text-format__surface">
+    <div class="dev-text-format__row">
     <div class="dev-text-format__buttons">
       <SelectField
         class="dev-text-format__block-style"
@@ -155,6 +156,8 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
           <span class="dev-text-format__icon" aria-hidden="true" set:html={formatSidenoteSvg} />
         </button>
       </div>
+    </div>
+    <button type="button" class="dev-btn dev-btn--ghost" data-dev-text-done>Done</button>
     </div>
     <form class="dev-text-format__link" data-dev-text-link-panel aria-hidden="true">
       <button type="button" data-dev-text-unlink title="Remove link" aria-label="Remove link">
@@ -373,10 +376,27 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     display: none;
   }
 
+  .dev-text-format [data-dev-text-done] {
+    display: none;
+  }
+
   @media (max-width: 40em) {
-    .dev-text-format__buttons {
-      flex-wrap: nowrap;
+    .dev-text-format__row {
+      display: flex;
       width: var(--dev-format-content-width, calc(100vw - 28px));
+      gap: var(--dev-panel-gap);
+    }
+
+    .dev-text-format [data-dev-text-done] {
+      display: inline-flex;
+      flex: none;
+      min-height: 44px;
+    }
+
+    .dev-text-format__buttons {
+      flex: 1;
+      min-width: 0;
+      flex-wrap: nowrap;
       overflow-x: auto;
       border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
       corner-shape: var(--squircle-shape);
@@ -718,7 +738,7 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
   }
 
   /* Keep gap controls out of the way while editing text. */
-  .is-dev-mode.is-dev-text-caret .dev-gap-toolbar__pill {
+  html.is-dev-mode.is-dev-text-caret .dev-gap-toolbar > .dev-gap-toolbar__pill {
     opacity: 0;
     pointer-events: none;
   }
@@ -968,7 +988,8 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     .dev-gap-toolbar__add,
     .dev-gap-toolbar .dev-spacing-control__btn {
       width: auto;
-      min-width: var(--dev-control-height);
+      min-width: 44px;
+      min-height: 44px;
     }
 
     .dev-gap-toolbar .dev-spacing-control__mark {

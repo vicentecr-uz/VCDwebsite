@@ -477,8 +477,8 @@
     min-width: 0 !important;
     max-width: none !important;
     height: auto !important;
-    max-height: min(calc(var(--vh-safe, 1svh) * 60), calc(var(--vh-safe, 1svh) * 100 - var(--dev-sheet-kb, 0px) - 24px)) !important;
-    padding: calc(var(--dev-panel-pad) + 10px) var(--dev-panel-pad) max(var(--dev-panel-pad), calc(env(safe-area-inset-bottom, 0px) - var(--dev-sheet-kb, 0px)));
+    max-height: min(calc(var(--vh-safe, 1svh) * 60), calc(var(--dev-visible-height, 100dvh) - 2 * var(--dev-panel-pad))) !important;
+    padding: 0 var(--dev-panel-pad) max(var(--dev-panel-pad), calc(env(safe-area-inset-bottom, 0px) - var(--dev-sheet-kb, 0px)));
     border-radius: calc(var(--dev-radius-panel) * var(--continuous-corner-scale, 1)) calc(var(--dev-radius-panel) * var(--continuous-corner-scale, 1)) 0 0;
     transform: translateY(100%);
     transition:
@@ -504,7 +504,12 @@
     transition: none;
   }
 
-  .dev-overlay:not([data-embedded])::before {
+  .dev-overlay:not([data-embedded]) > .dev-overlay__head {
+    position: relative;
+    padding-top: calc(2 * var(--dev-panel-pad));
+  }
+
+  .dev-overlay:not([data-embedded]) > .dev-overlay__head::before {
     content: '';
     position: absolute;
     top: 8px;
@@ -525,6 +530,7 @@
 
   .dev-overlay:not([data-embedded]) .dev-overlay__body {
     overflow-y: auto !important;
+    overscroll-behavior-y: contain;
   }
 
   .dev-overlay:not([data-embedded]) .dev-overlay__light--hide {

@@ -145,7 +145,9 @@ export const mountDevModeController = () => {
         menu.className = 'dev-launcher dev-menu';
         menu.popover = 'manual';
         menu.setAttribute('role', 'menu');
-        menu.setAttribute('aria-label', 'Panels');
+        menu.setAttribute('aria-label', withCommands ? 'More' : 'Panels');
+        const more = withCommands ? moreButton()?.closest<HTMLElement>('[data-dev-more-actions]') : null;
+        if (more) menu.style.setProperty('--dev-more-height', `${more.offsetHeight}px`);
 
         const field = document.createElement('div');
         field.className = 'dev-field dev-field--no-label';
@@ -154,8 +156,8 @@ export const mountDevModeController = () => {
         const search = document.createElement('input');
         search.type = 'search';
         search.className = 'dev-field__input';
-        search.placeholder = 'Panel';
-        search.setAttribute('aria-label', 'Panel');
+        search.placeholder = withCommands ? 'Search' : 'Panel';
+        search.setAttribute('aria-label', search.placeholder);
         search.autocomplete = 'off';
         search.spellcheck = false;
         value.append(search);

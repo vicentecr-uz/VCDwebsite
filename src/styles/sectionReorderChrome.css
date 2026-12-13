@@ -132,9 +132,22 @@
     }
   }
 
+  @media (hover: none) {
+    html.is-dev-mode [data-dev-section-reorderable]:not(.is-dev-touch-selected, .is-section-lifted-session, .is-section-dragging) > .dev-section-drag-handle:not(:focus-visible) {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .dev-section-drag-handle {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+
   @media (max-width: 40em) {
     [data-dev-section-reorderable].project-block--text > .dev-section-drag-handle {
       left: 0;
+      min-width: 0;
       width: var(--page-gutter, 2rem);
       height: 44px;
       padding: 0;

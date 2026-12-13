@@ -1039,9 +1039,14 @@
 
 @media (hover: none) {
   .dev-launcher[popover] {
-    top: max(16px, env(safe-area-inset-top));
-    width: min(18em, calc(100vw - 32px));
-    max-height: calc(var(--vh-safe, 1svh) * 100 - 32px);
+    --launcher-clearance: calc(max(1rem, env(safe-area-inset-bottom)) + var(--dev-more-height, 0px) + var(--dev-panel-gap));
+    top: auto;
+    left: auto;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(var(--launcher-clearance), var(--dev-sheet-kb, 0px));
+    transform: none;
+    width: min(18em, calc(100vw - 2rem));
+    max-height: calc(var(--dev-visible-height, 100dvh) - max(1rem, env(safe-area-inset-top)) - var(--launcher-clearance));
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -1079,11 +1084,6 @@ html.is-dev-mode :is([data-dev-image-target], .dev-grid-edit-target, .dev-carous
 }
 
 @media (max-width: 40em) {
-  html.is-dev-mode:not(.is-dev-text-caret) [data-dev-section-reorderable] > .dev-section-drag-handle {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
   html.is-dev-mode .site-header {
     transition: opacity 150ms ease-out, visibility 0s;
   }

@@ -83,3 +83,14 @@ test('the lights are not a grab area and a wide window has no sheet swipe', () =
   desktop.fire(desktop.title, 'pointerdown', 100, 0);
   assert.equal(desktop.sheet.classList.contains('is-sheet-dragging'), false);
 });
+
+test('an interrupted swipe releases the sheet without dismissing it', () => {
+  const h = mount(390);
+  h.fire(h.title, 'pointerdown', 100, 0);
+  h.fire(h.head, 'pointermove', 240, 100);
+  h.fire(h.head, 'lostpointercapture', 240, 110);
+  h.fire(h.head, 'pointerup', 240, 120);
+  assert.equal(h.closed(), 0);
+  assert.equal(h.sheet.classList.contains('is-sheet-dragging'), false);
+  assert.equal(h.sheet.style.getPropertyValue('--dev-sheet-drag'), '');
+});

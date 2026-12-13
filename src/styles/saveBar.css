@@ -324,10 +324,16 @@ html.is-dev-mode .is-dev-ledger-text {
     transition: opacity 0.28s ease, visibility 0s;
   }
 
-  html.is-dev-mobile-text-focus .dev-text-action-stack {
-    bottom: max(max(1em, env(safe-area-inset-bottom)), var(--dev-mobile-format-space, 0px));
+  .dev-text-actions__surface {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
+  .dev-text-actions button {
+    min-height: 44px;
+  }
+
+  html.is-dev-mobile-text-focus:has([data-dev-text-format]:not([hidden])) .dev-text-action-stack,
   html.is-dev-sheet-open .dev-text-action-stack {
     opacity: 0;
     visibility: hidden;

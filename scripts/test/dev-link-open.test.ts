@@ -21,3 +21,15 @@ test('the link panel opens the typed link in a new tab, so touch needs no modifi
   open.dispatchEvent(new h.win.MouseEvent('click', { bubbles: true, cancelable: true }) as unknown as Event);
   assert.equal(opened.length, 1);
 });
+
+test('Done leaves text editing without saving or losing the block selection', async () => {
+  const h = await mountTextEditor(`<main><section class="is-dev-touch-selected"><p data-dev-text-document="demo" data-dev-text-path='["p"]'>Words</p></section></main>`);
+  const text = h.document.querySelector<HTMLElement>('section p')!;
+  text.focus();
+  assert.equal(h.document.activeElement, text);
+  h.document.querySelector<HTMLButtonElement>('[data-dev-text-done]')!.click();
+  assert.notEqual(h.document.activeElement, text);
+  assert.equal(h.document.documentElement.classList.contains('is-dev-text-caret'), false);
+  assert.ok(h.document.querySelector('section.is-dev-touch-selected'));
+  assert.equal(h.requests.some(({ method }) => method === 'POST'), false);
+});
