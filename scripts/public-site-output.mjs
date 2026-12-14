@@ -289,8 +289,8 @@ export async function prunePublicOutput(distDir, options = {}) {
     await writeFile(file, /<head(?:\s[^>]*)?>/i.test(html) ? html.replace(/<head(?:\s[^>]*)?>/i, (head) => head + meta) : meta + html);
   }
   const retainedHtml = new Set([...reachable, ...technical, ...linkOnlyHtml]);
-  const noindexRoutes = [...retainedHtml]
-    .filter((file) => linkOnlyHtml.includes(file) || isNoindex(documents.get(file)))
+  const disallowRoutes = [...retainedHtml]
+    .filter((file) => !linkOnlyHtml.includes(file) && isNoindex(documents.get(file)))
     .map((file) => routeForFile(file, distDir))
     .filter((route) => route !== null)
     .sort();
@@ -301,7 +301,7 @@ export async function prunePublicOutput(distDir, options = {}) {
     .filter((route) => route !== null)
     .sort();
   const sitemap = new URL('/sitemap.xml', site);
-  await writeFile(path.join(distDir, 'robots.txt'), robotsTxt(noindexRoutes, sitemap));
+  await writeFile(path.join(distDir, 'robots.txt'), robotsTxt(disallowRoutes, sitemap));
   await writeFile(path.join(distDir, 'sitemap.xml'), sitemapXml(sitemapRoutes.map((route) => new URL(route, site))));
   const removedHtml = [];
   for (const file of allHtml) {
@@ -338,5 +338,5 @@ export async function prunePublicOutput(distDir, options = {}) {
   for (const file of assetFiles) {
     if (!retainedAssets.has(file)) { await unlink(file); removedAssets.push(path.relative(distDir, file)); }
   }
-  return { retainedHtml: [...retainedHtml].map((file) => path.relative(distDir, file)), linkOnlyHtml: linkOnlyHtml.map((file) => path.relative(distDir, file)), removedHtml, noindexRoutes, sitemapRoutes, retainedAssets: [...retainedAssets].map((file) => path.relative(distDir, file)), removedAssets };
+  return { retainedHtml: [...retainedHtml].map((file) => path.relative(distDir, file)), linkOnlyHtml: linkOnlyHtml.map((file) => path.relative(distDir, file)), removedHtml, disallowRoutes, sitemapRoutes, retainedAssets: [...retainedAssets].map((file) => path.relative(distDir, file)), removedAssets };
 }
