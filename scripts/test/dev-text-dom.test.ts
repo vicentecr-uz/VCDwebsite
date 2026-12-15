@@ -41,21 +41,21 @@ test('preserves and normalizes paragraph wrapping metadata', () => {
   assert.equal(paragraphTextWrap(el('<p>copy</p>').firstElementChild!, true), 'balance');
   assert.equal(resolveTextWrapHtml('<span data-text-wrap="pretty">copy</span>'), 'pretty');
   assert.equal(resolveTextWrapHtml('<span data-text-wrap="auto"><span class="text-emphasis">Heading</span></span>'), 'balance');
-  assert.equal(resolveTextWrapHtml('<span data-text-wrap="auto"><span class="text-emphasis">Heading</span> copy</span>'), 'normal');
+  assert.equal(resolveTextWrapHtml('<span data-text-wrap="auto"><span class="text-emphasis">Heading</span> copy</span>'), 'pretty');
   assert.equal(resolveTextWrapHtml('<span data-text-wrap="auto"><span class="text-emphasis"><span>Heading</span></span></span>'), 'balance');
-  assert.equal(resolveTextWrapHtml('<span data-text-wrap="auto"><span class="text-emphasis"><span>Heading</span></span> copy</span>'), 'normal');
-  assert.equal(resolveTextWrapHtml('<span data-text-wrap="auto"><span class="text-emphasis">Heading</span> <strong>copy</strong></span>'), 'normal');
+  assert.equal(resolveTextWrapHtml('<span data-text-wrap="auto"><span class="text-emphasis"><span>Heading</span></span> copy</span>'), 'pretty');
+  assert.equal(resolveTextWrapHtml('<span data-text-wrap="auto"><span class="text-emphasis">Heading</span> <strong>copy</strong></span>'), 'pretty');
 });
 
 test('static and live Auto wrapping classify the same inline content', () => {
   const cases: Array<[string, 'balance' | 'normal' | 'pretty', boolean?]> = [
     ['<span class="text-emphasis">Heading</span>', 'balance'],
-    ['<span class="text-emphasis">Heading</span> copy', 'normal'],
+    ['<span class="text-emphasis">Heading</span> copy', 'pretty'],
     ['<a href="/x"><span class="text-emphasis">Linked heading</span></a>', 'balance'],
     ['<span class="text-emphasis"><span>Nested heading</span></span>', 'balance'],
-    ['<span class="text-emphasis"><span class="text-subtle">Quiet heading</span></span>', 'normal'],
+    ['<span class="text-emphasis"><span class="text-subtle">Quiet heading</span></span>', 'pretty'],
     ['<span class="text-emphasis">Heading</span>&#xA0;', 'balance'],
-    ['<span class="text-emphasis">Heading</span>&nbsp;copy', 'normal'],
+    ['<span class="text-emphasis">Heading</span>&nbsp;copy', 'pretty'],
     ['<span data-text-wrap="pretty">A description</span>', 'pretty'],
     ['<span data-text-wrap="normal"><span class="text-emphasis">Heading</span></span>', 'normal'],
     ['<span data-text-wrap="balance">A paragraph</span>', 'balance'],
@@ -151,7 +151,7 @@ test('live wrapping changes preserve the caret and canonical Save markup', () =>
   paragraph.setAttribute('data-text-wrap', 'auto');
   paragraph.append(' ordinary');
   refreshParagraphWrapping(root, true);
-  assert.ok(paragraph.classList.contains('project-body-text__wrap-normal'));
+  assert.ok(paragraph.classList.contains('project-body-text__wrap-pretty'));
 });
 
 test('clears a text field left with only a break or whitespace after deleting its text', () => {
