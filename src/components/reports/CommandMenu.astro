@@ -141,8 +141,7 @@ const commands = contextual ? [
       let focusBeforePress: Element | null = null;
       const allowed = () => {
         const html = document.documentElement;
-        if (!html.classList.contains('is-dev-mode') || html.classList.contains('is-section-nav-editing')) return false;
-        return !(html.classList.contains('is-remote-editor') && matchMedia('(max-width: 40em)').matches);
+        return html.classList.contains('is-dev-mode') && !html.classList.contains('is-section-nav-editing');
       };
       const captionHasText = (image: HTMLElement) => {
         try {

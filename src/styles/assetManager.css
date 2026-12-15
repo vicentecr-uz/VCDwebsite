@@ -272,6 +272,7 @@ corner-shape: var(--squircle-shape);
 
 .dev-asset-manager__card:hover .dev-asset-manager__trash,
 .dev-asset-manager__card:focus-within .dev-asset-manager__trash,
+.dev-asset-manager__card.is-dev-touch-selected .dev-asset-manager__trash,
 .dev-asset-manager__trash:focus-visible {
   opacity: 1;
 }

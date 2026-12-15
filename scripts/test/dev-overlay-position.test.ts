@@ -20,8 +20,8 @@ test('persists top-left fractions and restores proportional position without pan
   expect(JSON.parse(f.stored()!)).toEqual({ x: 0.3, y: 0.3 });
   expect(f.rect().left).toBe(300);
   expect(f.rect().top).toBe(240);
-  f.resizeViewport(600, 400);
-  expect(f.rect().left).toBe(180);
+  f.resizeViewport(800, 400);
+  expect(f.rect().left).toBe(240);
   expect(f.rect().top).toBe(120);
   expect(JSON.parse(f.stored()!)).toEqual({ x: 0.3, y: 0.3 });
 });
@@ -45,8 +45,8 @@ test('viewport clamping does not overwrite the stored proportional preference', 
   const f = mountDevPanel({ stored: '{"x":0.9,"y":0.9}' });
   expect(f.rect().left).toBe(800);
   expect(f.rect().top).toBe(640);
-  f.resizeViewport(300, 250);
-  expect(f.rect().left).toBe(100);
+  f.resizeViewport(700, 250);
+  expect(f.rect().left).toBe(500);
   expect(f.rect().top).toBe(90);
   expect(JSON.parse(f.stored()!)).toEqual({ x: 0.9, y: 0.9 });
 });
@@ -95,13 +95,22 @@ test('hoisted overlay ignores page resize and unrelated chrome moves but follows
   process.env.DEV = 'true';
   const f = mountDevPanel({ stored: '{"x":0.3,"y":0.3}' });
   const shell = new Window();
-  Object.defineProperties(shell, { innerWidth: { value: 500 }, innerHeight: { value: 400 } });
+  Object.defineProperties(shell, { innerWidth: { value: 700 }, innerHeight: { value: 400 } });
   shell.document.body.append(f.overlay as unknown as Parameters<typeof shell.document.body.append>[0]);
   f.win.dispatchEvent(new f.win.Event('vcd:canvas-chrome-moved'));
   f.overlay.style.left = '10px';
-  f.resizeViewport(600, 400);
+  f.resizeViewport(800, 400);
   f.win.dispatchEvent(new f.win.Event('vcd:canvas-chrome-moved'));
   expect(f.overlay.style.left).toBe('10px');
   shell.dispatchEvent(new shell.Event('resize'));
-  expect(f.rect().left).toBe(150);
+  expect(f.rect().left).toBe(210);
+});
+
+test('below 40em the panel docks as a sheet: no drag, no placement and no stored position change', () => {
+  const f = mountDevPanel({ stored: '{"x":0.3,"y":0.3}', viewport: { width: 390, height: 800 } });
+  expect(f.overlay.style.left).toBe('');
+  f.drag([10, 10], [310, 250]);
+  expect(f.overlay.style.left).toBe('');
+  expect(f.overlay.style.top).toBe('');
+  expect(JSON.parse(f.stored()!)).toEqual({ x: 0.3, y: 0.3 });
 });

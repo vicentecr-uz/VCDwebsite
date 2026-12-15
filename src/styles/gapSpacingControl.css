@@ -119,4 +119,6 @@ html.is-section-reorder-dragging.is-dev-mode :is([data-dev-spacing-document], [d
 
 @media (pointer: coarse) {
   vcd-gap-spacing-demo .dev-spacing-control__btn { min-width: 44px; min-height: 44px; }
+  .dev-gap-toolbar :is(.dev-gap-toolbar__add, .dev-spacing-control__btn) { position: relative; }
+  .dev-gap-toolbar :is(.dev-gap-toolbar__add, .dev-spacing-control__btn)::after { content: ''; position: absolute; inset: -6px -2px; }
 }

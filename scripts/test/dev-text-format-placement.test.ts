@@ -1,11 +1,15 @@
-import { expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { createFormatBarPositioner } from '../../src/scripts/devFormatBarPosition';
+import { installGlobals } from './lib/globals';
+
+const restores: Array<() => void> = [];
+afterEach(() => restores.splice(0).reverse().forEach((restore) => restore()));
 
 function place({ mobile = true, link = false, reveal = false, caretTop = 170, viewport = { offsetLeft: 0, offsetTop: 100, width: 393, height: 300 } } = {}) {
   const window = new Window({ width: 1200, height: 900 });
   const document = window.document;
-  document.body.innerHTML = '<div id="bar"><div class="dev-text-format__surface"><div class="dev-text-format__buttons"></div></div></div>';
+  document.body.innerHTML = '<div id="bar"><div class="dev-text-format__surface"><div class="dev-text-format__row"><div class="dev-text-format__buttons"></div><button>Done</button></div></div></div>';
   const bar = document.getElementById('bar') as unknown as HTMLElement;
   const body = document.body as unknown as HTMLElement;
   const surface = bar.firstElementChild as HTMLElement;
@@ -13,11 +17,11 @@ function place({ mobile = true, link = false, reveal = false, caretTop = 170, vi
   buttons.getBoundingClientRect = () => ({ width: mobile ? 365 : 600, height: mobile ? 44 : 32 }) as DOMRect;
   const rect = { left: 32, width: 0, top: caretTop, bottom: caretTop + 20, height: 20 };
   const scrolls: number[] = [];
-  Object.assign(globalThis, {
+  restores.push(installGlobals({
     window: { visualViewport: viewport, innerWidth: 1200, innerHeight: 900, matchMedia: () => ({ matches: mobile }), scrollBy: ({ top }: { top: number }) => scrolls.push(top) },
     document,
     getComputedStyle: () => ({ paddingLeft: '6', paddingRight: '6', paddingTop: '6', paddingBottom: '6', borderLeftWidth: '0', borderRightWidth: '0', borderTopWidth: '0', borderBottomWidth: '0', rowGap: '4' }),
-  });
+  }));
   const position = createFormatBarPositioner({
     formatBar: bar, addInlineSidenoteButton: null, gap: 8,
     isLinkPanelOpen: () => link, focusEdge: () => 'end',

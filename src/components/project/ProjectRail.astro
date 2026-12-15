@@ -122,7 +122,7 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     mask-image: none;
   }
 
-  .is-dev-mode .project-rail__body:is(:hover, :focus-within) {
+  .is-dev-mode .project-rail__body:is(:hover, :focus-within, :has(.is-dev-touch-selected)) {
     z-index: 26;
   }
 
@@ -230,8 +230,8 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     translate: 0 -50%;
   }
 
-  .is-dev-mode [data-rail-empty]:hover > .project-rail__details-add,
-  .is-dev-mode .project-rail__detail:hover > .project-rail__row-actions,
+  .is-dev-mode [data-rail-empty]:is(:hover, .is-dev-touch-selected) > .project-rail__details-add,
+  .is-dev-mode .project-rail__detail:is(:hover, .is-dev-touch-selected) > .project-rail__row-actions,
   .is-dev-mode :is(.project-rail__details-add, .project-rail__row-actions):is(:focus-visible, [aria-expanded='true']) {
     opacity: 1;
   }

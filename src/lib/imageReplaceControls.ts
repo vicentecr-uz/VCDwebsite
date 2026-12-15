@@ -13,7 +13,11 @@ export function bindImageReplaceControls(root: HTMLElement, options: { onFile: (
     }
     input.click();
   };
-  drop.addEventListener('click', (event) => { if (!isControl(event)) drop.focus(); }, { signal });
+  drop.addEventListener('click', (event) => {
+    if (isControl(event)) return;
+    drop.focus();
+    if ((drop.ownerDocument.defaultView ?? window).matchMedia('(hover: none)').matches) openPicker();
+  }, { signal });
   drop.addEventListener('dblclick', (event) => { if (!isControl(event)) openPicker(); }, { signal });
   drop.addEventListener('keydown', (event) => { if (!isControl(event) && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openPicker(); } }, { signal });
   drop.addEventListener('paste', (event) => { const file = [...(event.clipboardData?.items ?? [])].map((item) => item.kind === 'file' ? item.getAsFile() : null).find((item): item is File => Boolean(item && isAcceptedImageFile(item))); if (!file) return; event.preventDefault(); onFile(file); }, { signal });

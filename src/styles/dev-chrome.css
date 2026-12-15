@@ -1115,6 +1115,25 @@
   width: 18em;
 }
 
+@media (hover: none) {
+  .dev-launcher[popover] {
+    --launcher-clearance: calc(max(1rem, env(safe-area-inset-bottom)) + var(--dev-more-height, 0px) + var(--dev-panel-gap));
+    top: auto;
+    left: auto;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(var(--launcher-clearance), var(--dev-sheet-kb, 0px));
+    transform: none;
+    width: min(18em, calc(100vw - 2rem));
+    max-height: calc(var(--dev-visible-height, 100dvh) - max(1rem, env(safe-area-inset-top)) - var(--launcher-clearance));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dev-launcher input {
+    font-size: 16px;
+  }
+}
+
 .dev-field .dev-field-overflow {
   overflow-x: auto;
   overflow-y: hidden;
@@ -1132,20 +1151,17 @@ html.is-dev-mode.is-dev-text-caret #main-content :is(button, [role="button"], se
   pointer-events: none;
 }
 
+:where(html.is-dev-mode) :where([data-dev-image-target], .dev-grid-edit-target, .dev-carousel-edit-target, .project-grid__item, [data-site-row], .project-details__row, .project-rail__detail) {
+  outline: 1px solid transparent;
+  outline-offset: 0.25em;
+  transition: outline-color 0.15s ease;
+}
+
+html.is-dev-mode :is([data-dev-image-target], .dev-grid-edit-target, .dev-carousel-edit-target, .project-grid__item, [data-site-row], .project-details__row, .project-rail__detail).is-dev-touch-selected:not(:has(.is-dev-touch-selected)) {
+  outline-color: var(--dev-edit-dash-color);
+}
+
 @media (max-width: 40em) {
-  html.is-dev-mode.is-remote-editor :is(
-    [data-dev-mode-only], [data-dev-edit-trigger], [data-dev-panel-key],
-    .project-grid__item--new,
-    .site-draw-controls
-  ) {
-    display: none !important;
-  }
-
-  html.is-dev-mode:not(.is-dev-text-caret) [data-dev-section-reorderable] > .dev-section-drag-handle {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
   html.is-dev-mode .site-header {
     transition: opacity 150ms ease-out, visibility 0s;
   }

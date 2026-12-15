@@ -53,6 +53,7 @@ let launcherDragStart: { pointerId: number; x: number; y: number; left: number; 
 let launcherSelection: ReturnType<typeof drawingSelection> | null = null;
 
 const readLauncherPosition = () => {
+  if (window.matchMedia('(hover: none)').matches) launcherPosition = 3;
   try {
     const stored = window.localStorage.getItem(launcherPositionKey);
     if (stored !== null && /^(?:[0-7])$/.test(stored)) launcherPosition = Number(stored);

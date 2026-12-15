@@ -75,7 +75,7 @@ export const createFormatBarPositioner = ({
   formatBar.dataset.linkOpen = isLinkPanelOpen() ? 'true' : 'false';
   if (addInlineSidenoteButton) addInlineSidenoteButton.hidden = !inlineSidenoteBlockForRange(range);
 
-  const buttons = formatBar.querySelector<HTMLElement>('.dev-text-format__buttons');
+  const buttons = formatBar.querySelector<HTMLElement>('.dev-text-format__row');
   const surface = formatBar.querySelector<HTMLElement>('.dev-text-format__surface');
   const surfaceStyle = surface ? getComputedStyle(surface) : null;
   const padX = surfaceStyle

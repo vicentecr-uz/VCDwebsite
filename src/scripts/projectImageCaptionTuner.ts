@@ -33,6 +33,7 @@ import { refreshProjectCropCovers } from '../lib/projectCropCover';
 import type { ImageViewport } from '../lib/responsiveImage';
 import { IMAGE_VIEWPORTS } from '../lib/responsiveImage';
 import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+import { isTap } from '../lib/devTouchSelection';
 
 type CaptionBaseline = {
   captions: ImageCaptions;
@@ -1081,32 +1082,41 @@ export function bindProjectImageCaptionTuners() {
       });
     }) as EventListener);
 
-    pageScope.listen(document,
-      'pointerdown',
-      (event) => {
-        if (!document.documentElement.classList.contains('is-dev-mode') || window.matchMedia('(max-width: 40em)').matches) return;
-        const node = event.target as HTMLElement | null;
-        if (!node) return;
-        if (node.closest('[data-dev-edit-trigger]')) return;
-        if (node.closest('[data-dev-panel-key="caption"]')) return;
-        const captionNode = node.closest<HTMLElement>('[data-project-image-caption]');
-        if (!captionNode) return;
-        const target = resolveCaptionEditTarget(captionNode);
-        if (!target) return;
+    const openCaptionAt = (node: HTMLElement | null) => {
+      if (!document.documentElement.classList.contains('is-dev-mode') || !node) return;
+      if (node.closest('[data-dev-edit-trigger]')) return;
+      if (node.closest('[data-dev-panel-key="caption"]')) return;
+      const captionNode = node.closest<HTMLElement>('[data-project-image-caption]');
+      if (!captionNode) return;
+      const target = resolveCaptionEditTarget(captionNode);
+      if (!target) return;
 
-        selectTarget(target);
-        window.dispatchEvent(new CustomEvent('vcd:dev-edit-open', {
-          detail: {
-            trigger: captionNode,
-            panel: tuner.closest('[data-dev-panel-key]'),
-          },
-        }));
-        const live = matchImageCaptionViewport();
-        selectedViewport = live;
-        renderFields();
-      },
-      true,
-    );
+      selectTarget(target);
+      window.dispatchEvent(new CustomEvent('vcd:dev-edit-open', {
+        detail: {
+          trigger: captionNode,
+          panel: tuner.closest('[data-dev-panel-key]'),
+        },
+      }));
+      const live = matchImageCaptionViewport();
+      selectedViewport = live;
+      renderFields();
+    };
+
+    let touchPress: { x: number; y: number; t: number } | null = null;
+    pageScope.listen(document, 'pointerdown', (event) => {
+      if (event.pointerType === 'touch') {
+        touchPress = { x: event.clientX, y: event.clientY, t: event.timeStamp };
+        return;
+      }
+      openCaptionAt(event.target as HTMLElement | null);
+    }, true);
+    pageScope.listen(document, 'pointerup', (event) => {
+      const press = touchPress;
+      touchPress = null;
+      if (!press || event.pointerType !== 'touch' || !isTap(press, { x: event.clientX, y: event.clientY, t: event.timeStamp })) return;
+      openCaptionAt(event.target as HTMLElement | null);
+    }, true);
 
     pageScope.listen(window, 'vcd:dev-pending-committed', ((event: CustomEvent<{ ids?: string[] }>) => {
       for (const id of event.detail?.ids ?? [...diskBaselines.keys()]) diskBaselines.delete(id);

@@ -51,6 +51,9 @@ html[data-site-draw-mode='drawing'] .site-draw-controls {
   background: transparent;
   cursor: grab;
   touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .site-draw-launcher__grip:active { cursor: grabbing; }
@@ -144,10 +147,6 @@ html[data-site-draw-mode='drawing'] .site-draw-controls {
 }
 
 @media (max-width: 40em) {
-  .site-draw-launcher {
-    display: none;
-  }
-
   .site-draw-stage__controls {
     left: 4.5rem;
     right: .5rem;

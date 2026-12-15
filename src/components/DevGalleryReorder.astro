@@ -610,6 +610,9 @@
     opacity: 0;
     pointer-events: none;
     touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
     transition:
       opacity 0.15s ease,
       background-color 0.15s ease,
@@ -621,7 +624,7 @@
     position: relative;
   }
 
-  :is(.project-grid__item, [data-site-row]).is-grid-handle-revealed > .dev-grid-drag-handle,
+  :is(.project-grid__item, [data-site-row]):is(.is-grid-handle-revealed, .is-dev-touch-selected) > .dev-grid-drag-handle,
   .dev-grid-drag-handle:focus-visible {
     opacity: 1;
     pointer-events: auto;

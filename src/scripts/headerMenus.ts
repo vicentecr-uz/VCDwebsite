@@ -336,7 +336,7 @@ export function mountHeaderMenus() {
       (event) => {
         if (isDevEditing()) {
           const target = event.target as Element | null;
-          if (target?.closest('.header-menu__link') && !window.matchMedia('(max-width: 40em)').matches) {
+          if (target?.closest('.header-menu__link')) {
             event.preventDefault();
             return;
           }
