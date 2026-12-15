@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'bun:test';
+import { afterEach, test } from 'node:test';
 import { Window } from 'happy-dom';
 import { createPageScope } from '../../src/lib/pageLifecycle';
 import { bindTouchSelection, clearTouchSelection, isTap, touchSelectionChain } from '../../src/lib/devTouchSelection';
