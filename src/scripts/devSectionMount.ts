@@ -22,7 +22,17 @@ import {
   resolveInlineImageCrop,
   resolveMaxVh,
 } from '../lib/projectImageFrame';
-import { resolveMultiImagePlacement, type MultiImageLayout } from '../lib/multiImage';
+import {
+  holdsNestedCarousel,
+  isMixedMultiImageLayout,
+  multiImageCarouselSource,
+  multiImageMobileBleed,
+  multiImageUses,
+  resolveMultiImageLayout,
+  resolveMultiImagePlacement,
+  sanitizeMultiImageLayout,
+  type ResolvedMultiImageLayout,
+} from '../lib/multiImage';
 import { bindProjectCropCovers } from '../lib/projectCropCover';
 import {
   appendPlaceholderLabel,
@@ -35,7 +45,6 @@ import {
 } from '../lib/projectImageCarousel';
 import {
   resolveCarouselSettings,
-  serializeCarouselSettings,
   type CarouselSettingsSource,
 } from '../lib/projectImageCarouselSettings';
 import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../lib/projectStack';
@@ -214,15 +223,21 @@ function mountMultiImageSection(
   nestedBleedEligible = true,
 ): HTMLElement {
   const isGridType = section.type === 'imageGrid';
-  const layout: MultiImageLayout = isGridType ? 'grid' : 'carousel';
-  const isGrid = layout === 'grid';
+  const layoutSet = nested ? {} : sanitizeMultiImageLayout(section.layout);
+  const resolvedLayout: ResolvedMultiImageLayout = nested
+    ? { desktop: 'carousel', tablet: 'carousel', mobile: 'carousel' }
+    : resolveMultiImageLayout(String(section.type), layoutSet, holdsNestedCarousel(String(section.type), section.items));
+  const mixed = isMixedMultiImageLayout(resolvedLayout);
+  const usesGrid = multiImageUses(resolvedLayout, 'grid');
+  const usesCarousel = multiImageUses(resolvedLayout, 'carousel');
+  const isGrid = resolvedLayout.desktop === 'grid';
   const spacing = (section.spacing ?? 'group') as ProjectStackSpacing;
   const items = Array.isArray(section.items) ? section.items as MountedSection[] : [];
   const columns = resolveImageGridColumns(section.columns as never);
   const gap = resolveImageGridGap(section.gap);
   const constrained = resolveImageGridConstrained(section.constrained as never);
   const defaultAspectRatio = String(section.defaultAspectRatio ?? (isGridType ? '4:3' : 'original'));
-  const matchHeight = isGridType && section.matchHeight === true;
+  const matchHeight = section.matchHeight === true;
   const layouts = (isGridType && section.layouts && typeof section.layouts === 'object')
     ? section.layouts as Record<string, { visible?: string[] }>
     : {};
@@ -254,7 +269,7 @@ function mountMultiImageSection(
   );
   const resolved = resolveCarouselSettings(settingsSource, itemIds);
   const live = resolved.byViewport.desktop;
-  const settingsJson = serializeCarouselSettings(resolved.orientation, resolved.byViewport, itemIds);
+  const settingsJson = multiImageCarouselSource(String(section.type), settingsSource, itemIds, placement);
   const visibleIds = placement.desktop.visible;
   const visibleCount = visibleIds.length;
   const mobileVisible = placement.mobile.visible;
@@ -277,20 +292,32 @@ function mountMultiImageSection(
   block.className = [
     'project-multi-image',
     isGrid ? 'project-image-grid' : 'project-image-carousel',
-    matchHeight && 'project-image-grid--match-height',
+    isGrid && matchHeight && 'project-image-grid--match-height',
     !nested && projectStackClass(spacing),
-    isGridType ? 'dev-grid-edit-target' : 'dev-carousel-edit-target',
+    isGrid ? 'dev-grid-edit-target' : 'dev-carousel-edit-target',
   ].filter(Boolean).join(' ');
-  block.style.cssText = isGridType
-    ? `${[imageGridColumnsStyle(columns), imageGridGapStyle(gap), imageGridConstrainedStyle(constrained)].filter(Boolean).join(';')};`
-    : [imageGridConstrainedStyle(constrained), live.maxHeightVh ? `--project-carousel-max-vh:${live.maxHeightVh}` : '']
+  const maxVhVar = usesCarousel && live.maxHeightVh ? `--project-carousel-max-vh:${live.maxHeightVh}` : '';
+  block.style.cssText = usesGrid
+    ? `${[imageGridColumnsStyle(columns), imageGridGapStyle(gap), imageGridConstrainedStyle(constrained)].filter(Boolean).join(';')};${maxVhVar}`
+    : [imageGridConstrainedStyle(constrained), maxVhVar]
       .filter(Boolean)
       .join(';');
   block.setAttribute('data-multi-image', '');
+  if (mixed) block.setAttribute('data-multi-image-layout', JSON.stringify(resolvedLayout));
   block.setAttribute('data-dev-document', documentKey);
-  if (isGridType) {
-    block.setAttribute('data-match-height', matchHeight ? 'true' : 'false');
-    block.setAttribute('data-dev-grid-target', 'grid');
+  block.setAttribute('data-dev-multi-image-type', String(section.type));
+  block.setAttribute(isGrid ? 'data-dev-grid-target' : 'data-dev-carousel-target', isGrid ? 'grid' : 'carousel');
+  if (usesGrid) block.setAttribute('data-match-height', matchHeight ? 'true' : 'false');
+  if (!isGrid) block.setAttribute('data-project-image-carousel', '');
+  if (usesCarousel) {
+    block.setAttribute('data-carousel-settings', JSON.stringify(settingsJson));
+    block.setAttribute('data-orientation', resolved.orientation);
+    block.setAttribute('data-height-mode', live.heightMode);
+    block.setAttribute('data-scroll-pinned', live.scrollPinned ? 'true' : 'false');
+    block.setAttribute('data-dots-placement', live.dotsPlacement);
+  }
+  if (!nested) {
+    block.setAttribute('data-dev-layout', JSON.stringify(layoutSet));
     block.setAttribute('data-dev-grid-path', JSON.stringify(sectionPath));
     block.setAttribute('data-dev-grid-columns', JSON.stringify(columns));
     block.setAttribute('data-dev-grid-gap', JSON.stringify(gap));
@@ -299,26 +326,18 @@ function mountMultiImageSection(
     block.setAttribute('data-dev-grid-match-height', matchHeight ? 'true' : 'false');
     block.setAttribute('data-dev-grid-layouts', JSON.stringify(layouts));
     block.setAttribute('data-dev-grid-items', JSON.stringify(editorItems));
-  } else {
-    block.setAttribute('data-project-image-carousel', '');
-    block.setAttribute('data-carousel-settings', JSON.stringify(settingsJson));
-    block.setAttribute('data-orientation', resolved.orientation);
-    block.setAttribute('data-height-mode', live.heightMode);
-    block.setAttribute('data-scroll-pinned', live.scrollPinned ? 'true' : 'false');
-    block.setAttribute('data-dots-placement', live.dotsPlacement);
-    block.setAttribute('data-dev-carousel-target', 'carousel');
-    block.setAttribute('data-dev-carousel-path', JSON.stringify(sectionPath));
-    block.setAttribute('data-dev-carousel-orientation', resolved.orientation);
-    block.setAttribute('data-dev-carousel-height-mode', live.heightMode);
-    block.setAttribute('data-dev-carousel-max-vh', String(live.maxHeightVh ?? ''));
-    block.setAttribute('data-dev-carousel-scroll-pinned', live.scrollPinned ? 'true' : 'false');
-    block.setAttribute('data-dev-carousel-dots-placement', live.dotsPlacement);
-    block.setAttribute('data-dev-carousel-constrained', JSON.stringify(constrained));
-    block.setAttribute('data-dev-carousel-default-aspect', defaultAspectRatio);
-    block.setAttribute('data-dev-carousel-items', JSON.stringify(editorItems));
-    block.setAttribute('data-dev-carousel-visible', JSON.stringify(visibleIds));
-    block.setAttribute('data-dev-carousel-settings', JSON.stringify(settingsJson));
   }
+  block.setAttribute('data-dev-carousel-path', JSON.stringify(sectionPath));
+  block.setAttribute('data-dev-carousel-orientation', resolved.orientation);
+  block.setAttribute('data-dev-carousel-height-mode', live.heightMode);
+  block.setAttribute('data-dev-carousel-max-vh', String(live.maxHeightVh ?? ''));
+  block.setAttribute('data-dev-carousel-scroll-pinned', live.scrollPinned ? 'true' : 'false');
+  block.setAttribute('data-dev-carousel-dots-placement', live.dotsPlacement);
+  block.setAttribute('data-dev-carousel-constrained', JSON.stringify(constrained));
+  block.setAttribute('data-dev-carousel-default-aspect', defaultAspectRatio);
+  block.setAttribute('data-dev-carousel-items', JSON.stringify(editorItems));
+  block.setAttribute('data-dev-carousel-visible', JSON.stringify(visibleIds));
+  block.setAttribute('data-dev-carousel-settings', JSON.stringify(settingsJson));
   if (!nested) {
     if (typeof section.sectionId === 'string' && section.sectionId) {
       block.id = section.sectionId;
@@ -331,11 +350,11 @@ function mountMultiImageSection(
   const editTrigger = document.createElement('button');
   editTrigger.type = 'button';
   editTrigger.className = 'dev-grid-edit-trigger';
-  editTrigger.setAttribute('data-dev-edit-trigger', isGridType ? 'grid' : 'carousel');
+  editTrigger.setAttribute('data-dev-edit-trigger', isGrid ? 'grid' : 'carousel');
   editTrigger.setAttribute('data-dev-corner', 'top-left');
   editTrigger.setAttribute('data-dev-mode-only', '');
   editTrigger.hidden = true;
-  editTrigger.textContent = isGridType ? 'Edit grid' : 'Edit carousel';
+  editTrigger.textContent = isGrid ? 'Edit grid' : 'Edit carousel';
   block.append(editTrigger);
 
   const media = document.createElement('div');
@@ -367,13 +386,16 @@ function mountMultiImageSection(
     const id = itemIds[itemIndex];
     const itemPath = [...sectionPath, 'items', itemIndex];
     const maxVh = resolveMaxVh(item);
-    const mobileIndex = mobileVisible.indexOf(id);
-    const bleed = constrained.mobile === 100 && (isGrid
-      ? columns.mobile === 1
-        || (matchHeight && columns.mobile > 1
-          && mobileVisible.length % columns.mobile === 1
-          && mobileIndex === mobileVisible.length - 1)
-      : nestedBleedEligible && !maxVh);
+    const bleed = multiImageMobileBleed({
+      layout: resolvedLayout.mobile,
+      constrainedMobile: constrained.mobile,
+      columnsMobile: columns.mobile,
+      matchHeight,
+      mobileVisible,
+      id,
+      maxVh,
+      nestedBleedEligible,
+    });
     const displayIndex = visibleIds.indexOf(id);
     const layoutStyle = gridItemLayoutStyle(id, placement);
 

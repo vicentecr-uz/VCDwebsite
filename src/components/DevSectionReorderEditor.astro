@@ -1005,8 +1005,8 @@ import '../styles/sectionReorderChrome.css';
     const tops: number[] = [];
     const visible = (el: Element) => !el.closest(SECTION_CHROME_SELECTOR) && el.getBoundingClientRect().height > 0;
     if (frame !== root) tops.push(frame.getBoundingClientRect().top + halfLine);
-    const media = [...root.querySelectorAll('img, video, canvas, iframe')].find(visible);
-    if (media) tops.push(Math.max(rootRect.top, media.getBoundingClientRect().top) + halfLine);
+    [...root.querySelectorAll('img, video, canvas, iframe')].filter(visible)
+      .forEach((media) => tops.push(Math.max(rootRect.top, media.getBoundingClientRect().top) + halfLine));
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {

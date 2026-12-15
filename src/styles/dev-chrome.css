@@ -239,12 +239,89 @@
   width: 100%;
 }
 
-/* A readout beside the label is set like the label and sits at the row's trailing edge. */
-.dev-field__label-row > output {
-  margin-left: auto;
+.dev-field__label-trail {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--dev-hit-inset) * 3);
+  margin-inline-start: auto;
+  color: var(--sys-color-on-srf-variant);
+}
+
+.dev-field__label-trail:empty {
+  display: none;
+}
+
+.dev-field__label-trail > output {
   font: var(--dev-text-field-label);
   font-variant-numeric: tabular-nums;
+}
+
+.dev-label-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1lh;
+  min-width: 1lh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--dev-radius-checkbox) / 2);
+  background: none;
   color: var(--sys-color-on-srf-variant);
+  font: var(--dev-text-field-label);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color 150ms ease-out, transform var(--motion-press-duration) ease-out;
+}
+
+.dev-label-action::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(var(--dev-hit-inset) * -2) calc(var(--dev-hit-inset) * -1);
+  inset-inline: calc(var(--dev-hit-inset) * -1.5);
+}
+
+.dev-label-action svg {
+  display: block;
+  width: 1lh;
+  height: 1lh;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dev-label-action:hover {
+    color: var(--sys-color-on-srf);
+  }
+}
+
+.dev-label-action::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(var(--dev-panel-label-gap) / -2);
+  border-block-end: 1px solid currentColor;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+
+.dev-label-action:focus-visible {
+  outline: none;
+  color: var(--sys-color-on-srf);
+}
+
+.dev-label-action:focus-visible::after {
+  opacity: 1;
+}
+
+.dev-label-action:active:not(:disabled) {
+  color: var(--sys-color-on-srf);
+  transform: scale(var(--motion-press-scale));
+}
+
+.dev-label-action:disabled {
+  opacity: var(--dev-opacity-disabled);
+  cursor: not-allowed;
 }
 
 .dev-field__value {
@@ -338,7 +415,7 @@
   opacity: var(--dev-opacity-disabled);
 }
 
-.dev-field:has(:is(input, select, textarea, button):disabled, [aria-disabled='true']) :where(.dev-field__value, .dev-field__value *) {
+.dev-field:not(.dev-field--quiet):has(:is(input, select, textarea, button):disabled, [aria-disabled='true']) :where(.dev-field__value, .dev-field__value *) {
   cursor: not-allowed;
 }
 
@@ -1014,6 +1091,7 @@
    One guard here beats one per panel. */
 .dev-btn[hidden],
 .dev-btn__icon[hidden],
+.dev-label-action[hidden],
 .dev-field[hidden],
 .dev-field__value[hidden],
 .dev-toggle[hidden],

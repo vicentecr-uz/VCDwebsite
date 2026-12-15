@@ -45,24 +45,32 @@ export function mountCanvasShell() {
     const doc = frame.contentDocument;
     if (!win || !doc || win.scrollY <= 0) return undefined;
     const middle = win.innerHeight / 2;
+    const topOf = (element: Element) => ({ element, within: 0, ratio: element.getBoundingClientRect().top / win.innerHeight });
+    const edited = doc.querySelector('main [data-dev-editing]');
+    const box = edited?.getBoundingClientRect();
+    if (edited && box && box.height && box.bottom > 0 && box.top < win.innerHeight) return topOf(edited);
     let element: Element | undefined;
     let nearest = Infinity;
-    const clips = new Map<Element, boolean>();
-    const clipping = (box: Element) => {
-      let known = clips.get(box);
-      if (known === undefined) {
-        const style = win.getComputedStyle(box);
-        known = style.overflowX !== 'visible' || style.overflowY !== 'visible';
-        clips.set(box, known);
-      }
-      return known;
+    const styles = new Map<Element, CSSStyleDeclaration>();
+    const styleOf = (node: Element) => {
+      let style = styles.get(node);
+      if (!style) { style = win.getComputedStyle(node); styles.set(node, style); }
+      return style;
     };
+    const clipping = (box: Element) => styleOf(box).overflowX !== 'visible' || styleOf(box).overflowY !== 'visible';
     const main = doc.querySelector('main');
+    const scrollsWithPage = (node: Element) => {
+      for (let parent: Element | null = node; parent && parent !== main; parent = parent.parentElement) {
+        const position = styleOf(parent).position;
+        if (position === 'fixed' || position === 'sticky') return false;
+      }
+      return true;
+    };
     const shown = (media: Element) => {
       let candidate = media;
       let rect = media.getBoundingClientRect();
       for (let parent = media.parentElement; parent && parent !== main && parent !== doc.body; parent = parent.parentElement) {
-        if (!clipping(parent)) continue;
+        if (styleOf(parent).display === 'contents' || !clipping(parent)) continue;
         const box = parent.getBoundingClientRect();
         if (box.height > win.innerHeight * 2) continue;
         const scrolls = parent.scrollHeight > parent.clientHeight + 1 || parent.scrollWidth > parent.clientWidth + 1;
@@ -74,7 +82,7 @@ export function mountCanvasShell() {
     for (const selector of ['main :is(img, video, p, h2, h3, figcaption, li)', '.project-block']) {
       for (const media of doc.querySelectorAll(selector)) {
         const raw = media.getBoundingClientRect();
-        if (!raw.height || !raw.width || raw.bottom < 0 || raw.top > win.innerHeight) continue;
+        if (!raw.height || !raw.width || raw.bottom < 0 || raw.top > win.innerHeight || !scrollsWithPage(media)) continue;
         const candidate = shown(media);
         const rect = candidate.getBoundingClientRect();
         if (!rect.height || !rect.width || rect.bottom < 0 || rect.top > win.innerHeight || rect.right < 0 || rect.left > win.innerWidth) continue;
@@ -85,6 +93,8 @@ export function mountCanvasShell() {
       if (element) break;
     }
     if (!element) return undefined;
+    const flips = element.closest('[data-multi-image-layout]');
+    if (flips) return topOf(flips);
     const rect = element.getBoundingClientRect();
     const point = Math.min(rect.bottom, Math.max(rect.top, middle));
     return { element, within: (point - rect.top) / rect.height, ratio: point / win.innerHeight };

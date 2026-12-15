@@ -6,6 +6,7 @@ import SegmentedControl from './ui/SegmentedControl.astro';
 import PanelActions from './ui/PanelActions.astro';
 import Field from './ui/Field.astro';
 import Button from './ui/Button.astro';
+import LabelAction from './ui/LabelAction.astro';
 import { sizeIcon } from '../lib/icons';
 import volume2Icon from 'lucide-static/icons/volume-2.svg?raw';
 import volumeXIcon from 'lucide-static/icons/volume-x.svg?raw';
@@ -27,7 +28,7 @@ import volumeXIcon from 'lucide-static/icons/volume-x.svg?raw';
           { value: '2:3', label: '2:3' }, { value: '10:16', label: '10:16' }, { value: '9:16', label: '9:16' },
         ] },
       ]}>
-        <Button slot="labelAccessory" emphasis="ghost" label="Reset" data-video-aspect-reset />
+        <LabelAction slot="labelAccessory" label="Reset" data-video-aspect-reset />
       </SelectField>
       <Field label="Audio" class="dev-video-editor__audio-field">
         <SegmentedControl label="Audio" data-video-audio-control>

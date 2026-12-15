@@ -174,7 +174,7 @@ const commands = contextual ? [
           }
           if (!image) continue;
           if (key === 'carousel') {
-            const carousel = image.closest<HTMLElement>('[data-dev-carousel-target]');
+            const carousel = image.closest<HTMLElement>('[data-multi-image][data-dev-multi-image-type="imageCarousel"]');
             if (carousel && canConvertCarouselToImage(carousel)) {
               item.querySelector('.command__label')!.textContent = 'Make single image';
               item.dataset.label = 'Make single image';
