@@ -9,7 +9,7 @@
     position: relative;
     top: auto;
     z-index: auto;
-    margin-top: var(--space-group);
+    margin-top: 0;
     margin-bottom: 0;
     padding-top: 0;
     background: none;
@@ -25,6 +25,7 @@
   }
 
   .home-shell[data-variant='split'] .home-stage__frame {
+    display: flow-root;
     width: auto;
     aspect-ratio: auto;
     overflow: visible;

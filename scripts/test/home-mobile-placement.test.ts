@@ -40,3 +40,30 @@ test('compact home places every slide in its section strip before the page repor
   assert.deepEqual(slides.map((slide) => slide.parentElement?.classList.contains('home-proto-strip')), [true, true]);
   destroy();
 });
+
+test('compact carousels use their own list spacing and return controls on teardown', async () => {
+  window.document.body.innerHTML = `
+    <div data-site-page="home" data-variant="split">
+      <section data-home-list data-dev-spacing-document="home-index" class="project-stack--group"><button data-dev-spacing-control></button></section>
+      <section data-home-list data-dev-spacing-document="home-index" class="project-stack--section project-stack--mobile-half"></section>
+      <div class="home-stage"><div class="home-stage__stack"></div></div>
+    </div>`;
+  const root = window.document.querySelector('[data-site-page="home"]')!;
+  const [first, second] = root.querySelectorAll('[data-home-list]');
+  const control = first.querySelector('button')!;
+  const destroy = mountHomeMobileProto(root as unknown as HTMLElement);
+  const [above, below] = root.querySelectorAll('.home-proto-group');
+  assert.equal(control.parentElement, above);
+  assert.ok(below.classList.contains('project-stack--mobile-half'));
+  const late = window.document.createElement('button');
+  late.setAttribute('data-dev-spacing-control', '');
+  second.append(late);
+  second.className = 'project-stack--major';
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(late.parentElement, below);
+  assert.ok(below.classList.contains('project-stack--major'));
+  assert.ok(!below.classList.contains('project-stack--mobile-half'));
+  destroy();
+  assert.equal(control.parentElement, first);
+  assert.equal(late.parentElement, second);
+});
