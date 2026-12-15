@@ -423,6 +423,34 @@ test('Hide parks an image, Show returns it to the end of Visible, both undo, and
   }
 }));
 
+test('touch can scroll the visible carousel row while the grip still starts a drag', async () => withWindow(async (window) => {
+  window.document.documentElement.classList.add('is-dev-mode');
+  const { target, tuner } = mount(window, 'carousel');
+  tuner.closest('[data-dev-panel-key]')!.hidden = false;
+  const captures: number[] = [];
+  tuner.setPointerCapture = (id: number) => captures.push(id);
+  const dispose = mountProjectMultiImageTuners();
+  const press = (element: Element, pointerType: string) => element.dispatchEvent(
+    new window.PointerEvent('pointerdown', { bubbles: true, button: 0, isPrimary: true, pointerType, pointerId: 1 }),
+  );
+  const cancel = () => tuner.dispatchEvent(new window.PointerEvent('pointercancel', { pointerId: 1 }));
+  try {
+    open(window, target);
+    const thumbnail = tuner.querySelector('[data-mi-visible] [data-mi-item-id="a"] .project-multi-image-tuner__handle')!;
+    const grip = thumbnail.querySelector('.project-multi-image-tuner__grip')!;
+    press(thumbnail, 'touch');
+    expect(captures).toEqual([]);
+    press(grip, 'touch');
+    expect(captures).toEqual([1]);
+    cancel();
+    press(thumbnail, 'mouse');
+    expect(captures).toEqual([1, 1]);
+    cancel();
+  } finally {
+    dispose?.();
+  }
+}));
+
 test('a thumbnail action cancels a keyboard move before changing the draft', async () => withWindow(async (window) => {
   window.document.documentElement.classList.add('is-dev-mode');
   const { target, tuner } = mount(window, 'grid');

@@ -183,7 +183,7 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     display: flex;
     flex-direction: column;
     gap: 0.7em;
-    min-width: 18em;
+    min-width: 0;
     max-width: 24em;
   }
 
@@ -211,6 +211,7 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
 
   .project-multi-image-tuner__image-set {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--dev-panel-gap);
     padding: var(--dev-field-padding);
     border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
@@ -241,16 +242,18 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
   .project-multi-image-tuner__board[data-mi-board-layout='carousel'] {
     display: flex;
     align-items: start;
+  }
+
+  [data-mi-visible][data-mi-board-layout='carousel'] {
     overflow-x: auto;
     overscroll-behavior-x: contain;
     border-radius: calc(var(--dev-radius-checkbox) * var(--continuous-corner-scale, 1));
     corner-shape: var(--squircle-shape);
-    scrollbar-width: none;
+    scrollbar-width: thin;
   }
 
   .project-multi-image-tuner__parking[data-mi-board-layout='carousel'] {
     flex-wrap: wrap;
-    overflow: visible;
   }
 
   .project-multi-image-tuner__board:empty::before {
@@ -295,6 +298,10 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
   .project-multi-image-tuner__board[data-mi-board-layout='carousel'] > .project-multi-image-tuner__thumb {
     flex: none;
     height: var(--mi-row-height);
+  }
+
+  [data-mi-visible][data-mi-board-layout='carousel'] > .project-multi-image-tuner__thumb {
+    touch-action: auto;
   }
 
   .project-multi-image-tuner__thumb.is-slot {
@@ -407,6 +414,20 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
   .project-multi-image-tuner__tool:disabled {
     color: var(--sys-color-on-srf-subtle);
     cursor: not-allowed;
+  }
+
+  .project-multi-image-tuner__handle > .project-multi-image-tuner__grip {
+    display: none;
+    position: absolute;
+    inset-inline-start: var(--dev-hit-inset);
+    inset-block-end: var(--dev-hit-inset);
+    touch-action: none;
+  }
+
+  @media (any-pointer: coarse) {
+    [data-mi-visible][data-mi-board-layout='carousel'] .project-multi-image-tuner__grip {
+      display: grid;
+    }
   }
 
   .project-multi-image-tuner__thumb:focus-within > .project-multi-image-tuner__tools {

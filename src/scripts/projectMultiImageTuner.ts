@@ -1,5 +1,6 @@
 import { canConvertCarouselToImage, devEditPendingId } from './devEditTarget';
 import xIcon from 'lucide-static/icons/x.svg?raw';
+import gripIcon from 'lucide-static/icons/grip-vertical.svg?raw';
 import eyeIcon from 'lucide-static/icons/eye.svg?raw';
 import eyeOffIcon from 'lucide-static/icons/eye-off.svg?raw';
 import { sizeIcon } from '../lib/icons';
@@ -1001,7 +1002,11 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       const image = document.createElement('img');
       image.alt = '';
       image.draggable = false;
-      handle.append(image);
+      const grip = document.createElement('span');
+      grip.className = 'project-multi-image-tuner__tool project-multi-image-tuner__grip';
+      grip.setAttribute('aria-hidden', 'true');
+      grip.innerHTML = sizeIcon(gripIcon, 12);
+      handle.append(image, grip);
       const tool = (label: string, icon: string, onClick: () => void) => {
         const button = document.createElement('button');
         button.type = 'button';
@@ -1032,7 +1037,10 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       node.append(handle, tools);
       pageScope.listen(node, 'pointerdown', (event) => {
         if (drag || grab || event.button !== 0 || !event.isPrimary) return;
-        if ((event.target as Element).closest('.project-multi-image-tuner__tools')) return;
+        const target = event.target as Element;
+        if (tools.contains(target)) return;
+        const scrollableRow = node.parentElement === visibleBoard && visibleBoard.dataset.miBoardLayout === 'carousel';
+        if (event.pointerType === 'touch' && scrollableRow && !grip.contains(target)) return;
         settling.get(node)?.finish();
         drag = {
           node, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY,
