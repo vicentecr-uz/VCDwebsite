@@ -1,5 +1,5 @@
 import { canConvertCarouselToImage, devEditPendingId } from './devEditTarget';
-import plusIcon from 'lucide-static/icons/plus.svg?raw';
+import xIcon from 'lucide-static/icons/x.svg?raw';
 import { sizeIcon } from '../lib/icons';
 import { pinEditedBlock } from '../lib/editedBlockPin';
 import { refreshProjectCropCovers } from '../lib/projectCropCover';
@@ -26,6 +26,16 @@ import {
   type ImageGridLayouts,
   type ImageViewport,
 } from '../lib/responsiveImage';
+import {
+  BOARD_GAP_SHARE,
+  boardStep,
+  insertIndexAtPoint,
+  isBoardKey,
+  parkingIndex,
+  type BoardSpot,
+  type BoardZone,
+} from '../lib/multiImageBoard';
+import { REORDER_TIMING, resolveInsertIndexInGrid } from './sectionReorder';
 import {
   applyMultiImageLayout,
   applyMultiImagePlacement,
@@ -77,6 +87,8 @@ type HistorySnapshot = MultiImageDraft & { viewport: ImageViewport };
 
 const MAX_VH_STEPS = [90, 80, 70, 60, 50, 40, 30];
 const FADE_EASING = 'cubic-bezier(0, 0, 0.2, 1)';
+const BOARD_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const BOARD_LIFT_DISTANCE = 4;
 
 const parse = <T>(raw: string | undefined, fallback: T): T => {
   try {
@@ -350,6 +362,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
     const layoutButtons = queryAll<HTMLButtonElement>('[data-mi-layout]');
     const layoutClear = query<HTMLButtonElement>('[data-mi-layout-clear]');
     const orderClear = query<HTMLButtonElement>('[data-mi-order-clear]');
+    const addButton = query<HTMLButtonElement>('[data-mi-add]');
     const gridGroup = query('[data-mi-group="grid"]');
     const carouselGroup = query('[data-mi-group="carousel"]');
     const columnsSelect = query<HTMLSelectElement>('[data-mi-columns]');
@@ -372,7 +385,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
     if (
       !viewportButtons.length || !layoutField || layoutButtons.length !== 2 || !layoutClear || !gridGroup || !carouselGroup
       || !columnsSelect || !gapButtons.length || !matchHeightInput || !orientationButtons.length || !dotsSelect || !maxSelect
-      || !heightSelect || !pinnedInput || !constrainedSelect || !aspectSelect || !visibleBoard || !parkingBoard || !orderClear
+      || !heightSelect || !pinnedInput || !constrainedSelect || !aspectSelect || !visibleBoard || !parkingBoard || !orderClear || !addButton
       || !makeSingleButton || !cancelButton || !revertButton || !saveButton || !status
     ) return;
 
@@ -394,7 +407,6 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
     let historyReady = false;
     let lastHistorySnapshot: HistorySnapshot | null = null;
     let openingSnapshot: HistorySnapshot | null = null;
-    let dragItemId: string | null = null;
     const diskBaselines = new Map<string, MultiImageDraft>();
 
     const pendingIdFor = (target: HTMLElement) => devEditPendingId('multiImage', target);
@@ -669,68 +681,6 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       }));
     };
 
-    const makeThumb = (item: CatalogItem) => {
-      const wrap = document.createElement('div');
-      wrap.className = 'project-multi-image-tuner__thumb-wrap';
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'project-multi-image-tuner__thumb';
-      button.draggable = true;
-      button.dataset.miItemId = item.id;
-      button.title = item.alt || item.id;
-      button.setAttribute('aria-label', item.alt || item.id);
-      const image = document.createElement('img');
-      image.src = item.src;
-      image.alt = '';
-      image.draggable = false;
-      button.append(image);
-      pageScope.listen(button, 'dragstart', (event) => {
-        dragItemId = item.id;
-        button.classList.add('is-dragging');
-        event.dataTransfer?.setData('text/plain', item.id);
-        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-      });
-      pageScope.listen(button, 'dragend', () => {
-        dragItemId = null;
-        button.classList.remove('is-dragging');
-        visibleBoard.classList.remove('is-drop-target');
-        parkingBoard.classList.remove('is-drop-target');
-      });
-      const removeButton = document.createElement('button');
-      removeButton.type = 'button';
-      removeButton.className = 'project-multi-image-tuner__remove';
-      removeButton.setAttribute('aria-label', `Remove ${item.alt || item.id} from page`);
-      removeButton.textContent = 'Remove';
-      pageScope.listen(removeButton, 'click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        removeFromPage(item.id);
-      });
-      wrap.append(button, removeButton);
-      return wrap;
-    };
-
-    const makeAddThumb = () => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'project-multi-image-tuner__add';
-      button.setAttribute('aria-label', 'Add image');
-      button.innerHTML = sizeIcon(plusIcon, 18);
-      pageScope.listen(button, 'pointerdown', (event) => event.stopPropagation());
-      pageScope.listen(button, 'click', () => {
-        const target = editTarget;
-        if (!target || !draft) return;
-        const documentKey = target.dataset.devDocument || '';
-        const path = pathOf(target);
-        if (!documentKey || !path.length) return;
-        stage(target, draft);
-        saved = cloneDraft(draft);
-        const event = layoutOf(target) === 'grid' ? 'vcd:dev-grid-image-picker-open' : 'vcd:dev-carousel-image-picker-open';
-        window.dispatchEvent(new CustomEvent(event, { detail: { documentKey, path, target } }));
-      });
-      return button;
-    };
-
     const insertIdAt = (list: string[], id: string, beforeId: string | null) => {
       const without = list.filter((entry) => entry !== id);
       const index = beforeId ? without.indexOf(beforeId) : -1;
@@ -749,7 +699,18 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       ? resolveMultiImagePlacement(itemIds, { layouts: draft!.layouts })[selectedViewport].visible
       : bp().visible);
 
-    const moveItem = (id: string, destination: 'visible' | 'parking', beforeId: string | null) => {
+    const canPark = (id: string) => {
+      if (type === 'imageGrid') return true;
+      const visible = visibleAtSelected();
+      return !(visible.length <= 1 && visible.includes(id));
+    };
+
+    const moveItem = (id: string, destination: BoardZone, beforeId: string | null) => {
+      if (destination === 'parking' && !canPark(id)) {
+        status.textContent = 'Keep at least one image in the carousel.';
+        renderBoard();
+        return;
+      }
       if (type === 'imageGrid') {
         const current = visibleAtSelected();
         draft!.layouts[selectedViewport] = {
@@ -757,62 +718,355 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
         };
       } else {
         ensureCarouselOverride();
-        if (destination === 'parking' && bp().visible.length <= 1 && bp().visible.includes(id)) {
-          status.textContent = 'Keep at least one image in the carousel.';
-          return;
-        }
         followCarouselOrder(draft!, selectedViewport, () => {
           bp().visible = destination === 'parking' ? bp().visible.filter((entry) => entry !== id) : insertIdAt(bp().visible, id, beforeId);
         });
       }
+      localHistory.breakGroup();
       renderDraft();
     };
 
-    const bindDropZone = (zone: HTMLElement, destination: 'visible' | 'parking') => {
-      pageScope.listen(zone, 'dragover', (event) => {
-        if (!dragItemId) return;
-        event.preventDefault();
-        zone.classList.add('is-drop-target');
-        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      });
-      pageScope.listen(zone, 'dragleave', (event) => {
-        if (event.target === zone) zone.classList.remove('is-drop-target');
-      });
-      pageScope.listen(zone, 'drop', (event) => {
-        event.preventDefault();
-        zone.classList.remove('is-drop-target');
-        const id = dragItemId || event.dataTransfer?.getData('text/plain');
-        if (!id || !draft) return;
-        const overThumb = (event.target as HTMLElement | null)?.closest<HTMLElement>('.project-multi-image-tuner__thumb');
-        if (overThumb?.dataset.miItemId === id) return;
-        const beforeId = destination === 'visible' && overThumb ? overThumb.dataset.miItemId || null : null;
-        if (destination === 'visible' && !beforeId && visibleAtSelected().includes(id)) return;
-        moveItem(id, destination, beforeId);
-      });
+    const thumbs = new Map<string, HTMLElement>();
+    const boardOf = (zone: BoardZone) => (zone === 'visible' ? visibleBoard : parkingBoard);
+    const thumbsIn = (zone: BoardZone) => [...boardOf(zone).children] as HTMLElement[];
+    const idOf = (node: HTMLElement) => node.dataset.miItemId || '';
+    const zoneOf = (node: HTMLElement): BoardZone => (node.parentElement === parkingBoard ? 'parking' : 'visible');
+    const spotOf = (node: HTMLElement): BoardSpot => ({ zone: zoneOf(node), index: thumbsIn(zoneOf(node)).indexOf(node) });
+    const parkSpot = (node: HTMLElement): BoardSpot => ({
+      zone: 'parking',
+      index: parkingIndex(itemIds, thumbsIn('parking').map(idOf), idOf(node)),
+    });
+
+    const keepFocus = (mutate: () => void) => {
+      const active = tuner.ownerDocument.activeElement as HTMLElement | null;
+      mutate();
+      if (active && tuner.contains(active) && tuner.ownerDocument.activeElement !== active) active.focus({ preventScroll: true });
     };
-    bindDropZone(visibleBoard, 'visible');
-    bindDropZone(parkingBoard, 'parking');
+
+    const flip = (mutate: () => void) => {
+      const nodes = () => [...thumbsIn('visible'), ...thumbsIn('parking')];
+      const first = new Map(nodes().map((node) => [node, node.getBoundingClientRect()]));
+      first.forEach((_rect, node) => {
+        node.style.transition = 'none';
+        node.style.transform = '';
+      });
+      keepFocus(mutate);
+      if (reducedMotion()) return;
+      const moving = nodes().filter((node) => {
+        const from = first.get(node);
+        if (!from || node.classList.contains('is-slot')) return false;
+        const to = node.getBoundingClientRect();
+        const dx = from.left - to.left;
+        const dy = from.top - to.top;
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return false;
+        node.style.transform = `translate(${dx}px, ${dy}px)`;
+        return true;
+      });
+      if (!moving.length) return;
+      void visibleBoard.offsetWidth;
+      requestAnimationFrame(() => moving.forEach((node) => {
+        node.style.transition = `transform ${REORDER_TIMING.FLIP_REPOSITION_MS}ms ${BOARD_EASING}`;
+        node.style.transform = '';
+      }));
+    };
+
+    const place = (node: HTMLElement, spot: BoardSpot) => {
+      const board = boardOf(spot.zone);
+      const before = thumbsIn(spot.zone).filter((entry) => entry !== node)[spot.index] ?? null;
+      if (node.parentElement === board && node.nextElementSibling === before) return false;
+      flip(() => board.insertBefore(node, before));
+      return true;
+    };
+
+    const commitMove = (node: HTMLElement, origin: BoardSpot) => {
+      const spot = spotOf(node);
+      if (spot.zone === origin.zone && (spot.zone === 'parking' || spot.index === origin.index)) return false;
+      const next = node.nextElementSibling as HTMLElement | null;
+      moveItem(idOf(node), spot.zone, spot.zone === 'visible' && next ? idOf(next) : null);
+      return true;
+    };
+
+    const announceSpot = (node: HTMLElement) => {
+      const spot = spotOf(node);
+      status.textContent = spot.zone === 'parking'
+        ? 'Parking lot'
+        : `Position ${spot.index + 1} of ${thumbsIn('visible').length}`;
+    };
+
+    const settling = new Map<HTMLElement, Animation>();
+
+    const settle = (node: HTMLElement, avatar: HTMLElement) => {
+      const done = () => {
+        settling.delete(node);
+        avatar.remove();
+        node.classList.remove('is-slot');
+      };
+      const to = node.getBoundingClientRect();
+      if (reducedMotion() || typeof avatar.animate !== 'function' || !to.width) {
+        done();
+        return;
+      }
+      const base = { left: parseFloat(avatar.style.left), top: parseFloat(avatar.style.top), width: parseFloat(avatar.style.width), height: parseFloat(avatar.style.height) };
+      const scale = getComputedStyle(avatar).scale;
+      const translate = avatar.style.translate || '0px 0px';
+      avatar.style.transition = 'none';
+      avatar.classList.remove('is-lifted');
+      const landing = `${to.left + to.width / 2 - (base.left + base.width / 2)}px ${to.top + to.height / 2 - (base.top + base.height / 2)}px`;
+      const animation = avatar.animate([
+        { translate, scale: scale === 'none' ? '1' : scale },
+        { translate: landing, scale: `${to.width / base.width} ${to.height / base.height}` },
+      ], { duration: REORDER_TIMING.FLIP_REPOSITION_MS, easing: BOARD_EASING, fill: 'forwards' });
+      settling.set(node, animation);
+      animation.finished.then(done, done);
+    };
+
+    type PointerDrag = {
+      node: HTMLElement;
+      pointerId: number;
+      startX: number;
+      startY: number;
+      x: number;
+      y: number;
+      origin: BoardSpot;
+      originNext: Element | null;
+      avatar: HTMLElement | null;
+      frame: number;
+    };
+    let drag: PointerDrag | null = null;
+    let grab: { node: HTMLElement; origin: BoardSpot; originNext: Element | null } | null = null;
+
+    const markDropTarget = (zone: BoardZone | null) => {
+      visibleBoard.classList.toggle('is-drop-target', zone === 'visible');
+      parkingBoard.classList.toggle('is-drop-target', zone === 'parking');
+    };
+
+    const zoneAt = (x: number, y: number, id: string): BoardZone | null => {
+      const inside = (board: HTMLElement) => {
+        const rect = (board.parentElement ?? board).getBoundingClientRect();
+        return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+      };
+      if (inside(visibleBoard)) return 'visible';
+      if (inside(parkingBoard) && canPark(id)) return 'parking';
+      return null;
+    };
+
+    const dragSpot = (node: HTMLElement, zone: BoardZone, x: number, y: number): BoardSpot => {
+      if (zone === 'parking') return parkSpot(node);
+      const others = thumbsIn('visible').filter((entry) => entry !== node);
+      const row = visibleBoard.dataset.miBoardLayout === 'carousel';
+      if (zoneOf(node) !== 'visible') {
+        const board = visibleBoard.getBoundingClientRect();
+        return { zone, index: insertIndexAtPoint(others.map((entry) => entry.getBoundingClientRect()), x, row ? board.top + board.height / 2 : y) };
+      }
+      const slot = node.getBoundingClientRect();
+      const current = thumbsIn('visible').indexOf(node);
+      return { zone, index: resolveInsertIndexInGrid(others, x, row ? slot.top + slot.height / 2 : y, current, node) };
+    };
+
+    const track = (session: PointerDrag) => {
+      if (!session.avatar) return;
+      cancelAnimationFrame(session.frame);
+      session.frame = 0;
+      session.avatar.style.translate = `${session.x - session.startX}px ${session.y - session.startY}px`;
+      const zone = zoneAt(session.x, session.y, idOf(session.node));
+      markDropTarget(zone);
+      if (!zone) return;
+      const rect = session.avatar.getBoundingClientRect();
+      if (place(session.node, dragSpot(session.node, zone, rect.left + rect.width / 2, rect.top + rect.height / 2))) announceSpot(session.node);
+    };
+
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !drag?.avatar) return;
+      event.preventDefault();
+      event.stopPropagation();
+      endDrag(false);
+    };
+
+    const lift = (session: PointerDrag) => {
+      const rect = session.node.getBoundingClientRect();
+      const avatar = tuner.ownerDocument.createElement('div');
+      avatar.className = 'project-multi-image-tuner__avatar';
+      avatar.setAttribute('popover', 'manual');
+      const image = session.node.querySelector('img');
+      if (image) avatar.append(image.cloneNode());
+      Object.assign(avatar.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+      tuner.append(avatar);
+      avatar.showPopover();
+      session.avatar = avatar;
+      session.node.classList.add('is-slot');
+      new Set([document, tuner.ownerDocument]).forEach((doc) => doc.addEventListener('keydown', onEscape, true));
+      requestAnimationFrame(() => avatar.classList.add('is-lifted'));
+    };
+
+    const endDrag = (commit: boolean) => {
+      const session = drag;
+      if (!session) return;
+      drag = null;
+      cancelAnimationFrame(session.frame);
+      if (tuner.hasPointerCapture?.(session.pointerId)) tuner.releasePointerCapture(session.pointerId);
+      new Set([document, tuner.ownerDocument]).forEach((doc) => doc.removeEventListener('keydown', onEscape, true));
+      markDropTarget(null);
+      if (!session.avatar) return;
+      if (commit) {
+        track(session);
+        commitMove(session.node, session.origin);
+      } else {
+        flip(() => boardOf(session.origin.zone).insertBefore(session.node, session.originNext));
+        status.textContent = 'Move cancelled';
+      }
+      settle(session.node, session.avatar);
+    };
+
+    const endGrab = (commit: boolean) => {
+      const session = grab;
+      if (!session) return;
+      grab = null;
+      session.node.classList.remove('is-grabbed');
+      if (commit) {
+        keepFocus(() => commitMove(session.node, session.origin));
+        status.textContent = 'Dropped';
+        return;
+      }
+      flip(() => boardOf(session.origin.zone).insertBefore(session.node, session.originNext));
+      status.textContent = 'Move cancelled';
+    };
+
+    const onThumbKey = (node: HTMLElement, event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || drag) return;
+      if ((event.target as Element).closest('.project-multi-image-tuner__remove')) return;
+      const { key } = event;
+      const toggle = key === ' ' || key === 'Enter';
+      if (!grab) {
+        if (!toggle) return;
+        event.preventDefault();
+        grab = { node, origin: spotOf(node), originNext: node.nextElementSibling };
+        node.classList.add('is-grabbed');
+        status.textContent = 'Picked up';
+        return;
+      }
+      if (grab.node !== node) return;
+      if (toggle || key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        endGrab(toggle);
+        return;
+      }
+      if (!isBoardKey(key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const visibleCount = thumbsIn('visible').length;
+      const rowLength = visibleBoard.dataset.miBoardLayout === 'grid' ? Number(visibleBoard.dataset.miBoardColumns) || 1 : Math.max(visibleCount, 1);
+      const next = boardStep(spotOf(node), key, { visibleCount, rowLength, parkIndex: parkSpot(node).index });
+      if (!next || (next.zone === 'parking' && !canPark(idOf(node)))) return;
+      if (place(node, next)) announceSpot(node);
+    };
+
+    const makeThumb = (item: CatalogItem) => {
+      const node = document.createElement('div');
+      node.className = 'project-multi-image-tuner__thumb';
+      node.dataset.miItemId = item.id;
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'project-multi-image-tuner__handle';
+      const image = document.createElement('img');
+      image.alt = '';
+      image.draggable = false;
+      handle.append(image);
+      const removeButton = document.createElement('button');
+      removeButton.type = 'button';
+      removeButton.className = 'project-multi-image-tuner__remove';
+      removeButton.setAttribute('aria-label', 'Remove image');
+      removeButton.innerHTML = sizeIcon(xIcon, 10);
+      node.append(handle, removeButton);
+      pageScope.listen(removeButton, 'click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        removeFromPage(item.id);
+      });
+      pageScope.listen(node, 'pointerdown', (event) => {
+        if (drag || grab || event.button !== 0 || !event.isPrimary) return;
+        if ((event.target as Element).closest('.project-multi-image-tuner__remove')) return;
+        settling.get(node)?.finish();
+        drag = {
+          node, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY,
+          origin: spotOf(node), originNext: node.nextElementSibling, avatar: null, frame: 0,
+        };
+        tuner.setPointerCapture(event.pointerId);
+      });
+      pageScope.listen(node, 'keydown', (event) => onThumbKey(node, event));
+      pageScope.listen(node, 'focusout', () => queueMicrotask(() => {
+        if (grab?.node === node && !node.contains(tuner.ownerDocument.activeElement)) endGrab(false);
+      }));
+      return node;
+    };
+
+    pageScope.listen(tuner, 'pointermove', (event) => {
+      const session = drag;
+      if (!session || event.pointerId !== session.pointerId) return;
+      session.x = event.clientX;
+      session.y = event.clientY;
+      if (!session.avatar) {
+        if (Math.hypot(session.x - session.startX, session.y - session.startY) < BOARD_LIFT_DISTANCE) return;
+        lift(session);
+      }
+      event.preventDefault();
+      if (!session.frame) session.frame = requestAnimationFrame(() => track(session));
+    });
+    pageScope.listen(tuner, 'pointerup', (event) => {
+      if (drag && event.pointerId === drag.pointerId) endDrag(true);
+    });
+    pageScope.listen(tuner, 'pointercancel', (event) => {
+      if (drag && event.pointerId === drag.pointerId) endDrag(false);
+    });
+    pageScope.listen(tuner, 'lostpointercapture', (event) => {
+      if (drag && event.pointerId === drag.pointerId) endDrag(false);
+    });
+
+    const thumbFor = (item: CatalogItem) => {
+      const node = thumbs.get(item.id) ?? makeThumb(item);
+      thumbs.set(item.id, node);
+      const image = node.querySelector('img')!;
+      if (image.getAttribute('src') !== item.src) image.src = item.src;
+      node.querySelector('.project-multi-image-tuner__handle')!.setAttribute('aria-label', item.alt || item.id);
+      return node;
+    };
+
+    const frameRatio = (id: string) => {
+      const item = editTarget && multiImageItems(editTarget).find((entry) => entry.dataset.gridItemId === id);
+      if (!item) return 1;
+      const style = getComputedStyle(item);
+      const chain = IMAGE_VIEWPORTS.slice(0, IMAGE_VIEWPORTS.indexOf(selectedViewport) + 1).reverse();
+      for (const viewport of chain) {
+        const ratio = Number.parseFloat(style.getPropertyValue(`--project-image-ratio-num-${viewport}`));
+        if (ratio > 0) return ratio;
+      }
+      return 1;
+    };
+
+    const syncChildren = (board: HTMLElement, nodes: HTMLElement[]) => {
+      nodes.forEach((node, index) => {
+        if (board.children[index] !== node) board.insertBefore(node, board.children[index] ?? null);
+      });
+      while (board.children.length > nodes.length) board.lastElementChild!.remove();
+    };
 
     const renderBoard = () => {
       const byId = new Map(catalog.map((item) => [item.id, item]));
+      [...thumbs.keys()].forEach((id) => { if (!byId.has(id)) thumbs.delete(id); });
       const visible = visibleAtSelected();
       const visibleSet = new Set(visible);
-      const gridAtSelected = layoutAtSelected() === 'grid';
       const columns = String(draft!.columns[selectedViewport]);
-      visibleBoard.toggleAttribute('data-mi-columns', gridAtSelected);
-      if (gridAtSelected) {
-        visibleBoard.dataset.miColumns = columns;
-        visibleBoard.style.setProperty('--project-multi-image-tuner-columns', columns);
-      } else {
-        visibleBoard.style.removeProperty('--project-multi-image-tuner-columns');
-      }
-      visibleBoard.replaceChildren(
-        makeAddThumb(),
-        ...visible.map((id) => byId.get(id)).filter((item): item is CatalogItem => !!item).map(makeThumb),
-      );
-      parkingBoard.replaceChildren(
-        ...itemIds.filter((id) => !visibleSet.has(id)).map((id) => byId.get(id)).filter((item): item is CatalogItem => !!item).map(makeThumb),
-      );
+      const share = BOARD_GAP_SHARE[selectedViewport] * (draft!.gap[selectedViewport] === 'half' ? 0.5 : 1);
+      visibleBoard.dataset.miBoardLayout = layoutAtSelected();
+      visibleBoard.dataset.miBoardColumns = columns;
+      visibleBoard.style.setProperty('--mi-columns', columns);
+      [visibleBoard, parkingBoard].forEach((board) => board.style.setProperty('--mi-gap', `calc(var(--dev-panel-width) * ${share})`));
+      const items = (ids: string[]) => ids.map((id) => byId.get(id)).filter((item): item is CatalogItem => !!item).map(thumbFor);
+      keepFocus(() => {
+        syncChildren(visibleBoard, items(visible));
+        syncChildren(parkingBoard, items(itemIds.filter((id) => !visibleSet.has(id))));
+      });
+      thumbs.forEach((node, id) => node.style.setProperty('--mi-ratio', String(frameRatio(id))));
     };
 
     const pressed = (button: HTMLButtonElement, on: boolean, className = 'is-active') => {
@@ -842,10 +1096,10 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
         constrainedSelect.value = String(draft.constrained[selectedViewport]);
         aspectSelect.value = draft.aspect;
         orderClear.hidden = !multiImageOwnsOrder(type, draft, selectedViewport);
-        renderBoard();
         if (liveApply) setPanelTitle(panelTitle, titleWord(layout));
       }
       applyLive();
+      if (repaint) renderBoard();
       const snapshot = snapshotDraft();
       if (historyReady && !localHistory.replaying && lastHistorySnapshot
         && JSON.stringify(lastHistorySnapshot) !== JSON.stringify(snapshot)) {
@@ -1014,6 +1268,19 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
         delete next[selectedViewport];
         draft!.layout = next;
       }, true);
+    });
+
+    pageScope.listen(addButton, 'pointerdown', (event) => event.stopPropagation());
+    pageScope.listen(addButton, 'click', () => {
+      const target = editTarget;
+      if (!target || !draft) return;
+      const documentKey = target.dataset.devDocument || '';
+      const path = pathOf(target);
+      if (!documentKey || !path.length) return;
+      stage(target, draft);
+      saved = cloneDraft(draft);
+      const event = layoutOf(target) === 'grid' ? 'vcd:dev-grid-image-picker-open' : 'vcd:dev-carousel-image-picker-open';
+      window.dispatchEvent(new CustomEvent(event, { detail: { documentKey, path, target } }));
     });
 
     pageScope.listen(orderClear, 'click', () => change(() => clearMultiImageOrder(type, draft!, selectedViewport, itemIds)));

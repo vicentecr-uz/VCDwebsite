@@ -47,7 +47,7 @@ const PANEL = `<p class="dev-overlay__title">Grid</p><div data-project-multi-ima
     <input data-mi-scroll-pinned type="checkbox"></div>
   <select data-mi-constrained><option value="100">100</option></select>
   <select data-mi-aspect-ratio><option value="4:3">4:3</option><option value="original">original</option></select>
-  <button data-mi-order-clear hidden></button><div data-mi-visible></div><div data-mi-parking></div>
+  <button data-mi-order-clear hidden></button><button data-mi-add></button><div data-mi-visible></div><div data-mi-parking></div>
   <button data-mi-make-single hidden></button><button data-mi-cancel></button><button data-mi-revert></button>
   <button data-mi-save></button><p data-mi-status></p></div>`;
 
@@ -292,7 +292,7 @@ test('a removed image comes back in place from the toast Undo or Cmd-Z, and Cmd-
   const dispose = mountProjectMultiImageTuners();
   const ids = () => [...target.querySelectorAll('[data-grid-item-id]')].map((node: any) => node.dataset.gridItemId);
   const board = () => [...tuner.querySelectorAll('[data-mi-visible] [data-mi-item-id]')].map((node: any) => node.dataset.miItemId);
-  const removeFirst = () => tuner.querySelector('[data-mi-item-id="a"] + .project-multi-image-tuner__remove')!.click();
+  const removeFirst = () => tuner.querySelector('[data-mi-item-id="a"] .project-multi-image-tuner__remove')!.click();
   const press = async (shiftKey = false) => {
     tuner.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
     tuner.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey, bubbles: true, cancelable: true }));
@@ -323,6 +323,52 @@ test('a removed image comes back in place from the toast Undo or Cmd-Z, and Cmd-
     await press();
     expect(ids()).toEqual(['a', 'b']);
     expect(board()).toEqual(['a', 'b']);
+  } finally {
+    abort.abort();
+    dispose?.();
+  }
+}));
+
+test('a picked-up image moves with the arrow keys, parks below the last row, drops as one undoable edit and Escape puts it back', async () => withWindow(async (window) => {
+  window.document.documentElement.classList.add('is-dev-mode');
+  const { target, tuner } = mount(window, 'grid');
+  tuner.closest('[data-dev-panel-key]')!.hidden = false;
+  const abort = new AbortController();
+  installHistoryShortcuts(abort.signal);
+  const dispose = mountProjectMultiImageTuners();
+  const ids = (zone: string) => [...tuner.querySelectorAll(`[data-mi-${zone}] [data-mi-item-id]`)].map((node: any) => node.dataset.miItemId);
+  const key = (id: string, name: string) => tuner.querySelector(`[data-mi-item-id="${id}"] .project-multi-image-tuner__handle`)!
+    .dispatchEvent(new window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+  const undo = async () => {
+    tuner.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    tuner.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }));
+    await settle();
+  };
+  try {
+    open(window, target);
+    expect(ids('visible')).toEqual(['a', 'b']);
+
+    key('a', ' ');
+    key('a', 'ArrowRight');
+    expect(ids('visible')).toEqual(['b', 'a']);
+    key('a', 'Escape');
+    expect(ids('visible')).toEqual(['a', 'b']);
+
+    key('a', 'Enter');
+    key('a', 'ArrowRight');
+    key('a', ' ');
+    expect(ids('visible')).toEqual(['b', 'a']);
+    expect(JSON.parse(target.dataset.devGridLayouts).desktop.visible).toEqual(['b', 'a']);
+
+    key('a', ' ');
+    key('a', 'ArrowDown');
+    key('a', ' ');
+    expect([ids('visible'), ids('parking')]).toEqual([['b'], ['a']]);
+
+    await undo();
+    expect([ids('visible'), ids('parking')]).toEqual([['b', 'a'], []]);
+    await undo();
+    expect(ids('visible')).toEqual(['a', 'b']);
   } finally {
     abort.abort();
     dispose?.();
