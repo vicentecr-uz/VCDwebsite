@@ -26,6 +26,7 @@ type PreviewKey =
   | 'ui-dev-panel-title'
   | 'ui-dev-card'
   | 'ui-field'
+  | 'ui-label-action'
   | 'ui-range-field'
   | 'ui-filmstrip'
   | 'ui-text-field'
@@ -338,9 +339,20 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     purpose: 'Shared label-over-value shell mirroring the Figma Field Base — every field-like control composes on top of it.',
     classRef: '.dev-field / .dev-field__value',
     source: 'src/components/ui/Field.astro',
-    props: 'label, ...rest (value content via default slot)',
-    usedOn: ['Not yet adopted — Stage 1 primitive'],
+    props: 'label, labelFor?, labelId?, ...rest (value content via default slot; labelAccessory slot at the label row\'s trailing edge for LabelAction and <output> readouts; labelAnnotation slot beside the label for a Keycap size="label" or status icon)',
+    usedOn: ['Every dev panel field'],
     preview: 'ui-field',
+  },
+  {
+    id: 'component-ui-label-action',
+    name: 'LabelAction',
+    category: 'ui-primitives',
+    purpose: 'A compact text or icon action in a field\'s label row, one label line tall, set in the label type, at the row\'s trailing edge.',
+    classRef: '.dev-label-action / .dev-field__label-trail',
+    source: 'src/components/ui/LabelAction.astro, src/components/ui/FieldLabel.astro',
+    props: 'label (text, or the accessible name when icon is set), icon? (raw lucide svg), ...rest (hidden, disabled, data-*)',
+    usedOn: ['Multi image (Clear, Add image)', 'Image crop (Reset)', 'Video (Reset)', 'Reddit board height (Reset)'],
+    preview: 'ui-label-action',
   },
   {
     id: 'component-ui-range-field',

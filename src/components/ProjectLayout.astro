@@ -4,8 +4,7 @@ import Footer from './Footer.astro';
 import WriteupBacklink from './WriteupBacklink.astro';
 import ProjectRail from './project/ProjectRail.astro';
 import ProjectPager from './project/ProjectPager.astro';
-import ProjectImageGridTuner from './project/ProjectImageGridTuner.astro';
-import ProjectImageCarouselTuner from './project/ProjectImageCarouselTuner.astro';
+import ProjectMultiImageTuner from './project/ProjectMultiImageTuner.astro';
 import ProjectImageCaptionTuner from './project/ProjectImageCaptionTuner.astro';
 import ProjectSectionNavEditor from './project/ProjectSectionNavEditor.astro';
 import { deriveNavFromOutline, type OutlineEntry } from '../lib/projectOutline';
@@ -108,8 +107,7 @@ const railContext = {
       </div>
     </div>
   </div>
-  {showDevTools && <ProjectImageGridTuner />}
-  {showDevTools && <ProjectImageCarouselTuner />}
+  {showDevTools && <ProjectMultiImageTuner />}
   {showDevTools && <ProjectImageCaptionTuner />}
   {hasOutlineEditor && <ProjectSectionNavEditor />}
 </Layout>

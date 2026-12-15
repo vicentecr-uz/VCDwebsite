@@ -1,22 +1,5 @@
-  .tapico-crop-tuner__pair .dev-field__label-row,
-  .dev-field__label-row:has(> .tapico-crop-tuner__setting-meta) {
-    min-block-size: var(--dev-control-height);
-  }
-
-  .tapico-crop-tuner__setting-meta:has(> [data-crop-reset-setting]:not([hidden])) > [data-crop-setting-source] {
-    display: none;
-  }
-
-  .tapico-crop-tuner__setting-meta {
-    display: inline-flex;
-    align-items: center;
-    margin-left: auto;
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
-  .tapico-crop-tuner__setting-meta [data-inheritance="local"] { color: var(--ref-palette-blue-400); }
-  .tapico-crop-tuner__setting-meta [data-inheritance="inherited"] { color: var(--ref-palette-orange-400); }
+  [data-crop-setting-source][data-inheritance="local"] { color: var(--ref-palette-blue-400); }
+  [data-crop-setting-source][data-inheritance="inherited"] { color: var(--ref-palette-orange-400); }
   .tapico-crop-tuner__crop-label { margin-bottom: -0.5rem; }
 
   .tapico-crop-tuner__background-value {

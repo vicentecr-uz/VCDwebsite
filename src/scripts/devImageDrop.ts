@@ -1,6 +1,7 @@
 import { onPageLoad, createPageScope } from '../lib/pageLifecycle';
 import { bindVideoReplacement } from './devVideoReplacement';
 import { devEditPendingId, withDevEditTarget } from './devEditTarget';
+import { multiImageRootChange } from '../lib/multiImage';
 import { getLastPointerPosition } from '../lib/lastPointer';
 import { dropZoneRect, getDropZone } from './devSectionPaths';
 import { isAcceptedImageFile, isAcceptedVideoFile } from '../lib/imageUpload.mjs';
@@ -522,40 +523,14 @@ export const mountDevImageDrop = () => onPageLoad(() => {
       ? activeSlide.dataset.gridItemId || undefined
       : undefined;
     await flushPendingEdits(target.documentKey);
-    let source: Record<string, unknown> = {};
-    let itemIds: string[] = [];
-    try {
-      const parsedSource = JSON.parse(
-        target.target.dataset.devCarouselSettings
-        || target.target.dataset.carouselSettings
-        || '{}',
-      );
-      source = parsedSource && typeof parsedSource === 'object' && !Array.isArray(parsedSource)
-        ? parsedSource
-        : {};
-      const items = JSON.parse(target.target.dataset.devCarouselItems || '[]');
-      if (Array.isArray(items)) {
-        itemIds = items.map((item) => String(item?.id || '')).filter(Boolean);
-      }
-    } catch {
-      throw new Error('Could not read the current carousel settings.');
-    }
     const settingsResponse = await pageFetch('/api/content-batch', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        carousels: [withDevEditTarget({
+        multiImages: [withDevEditTarget({
           document: target.documentKey,
           path: target.path,
-          orientation: source.orientation === 'vertical' ? 'vertical' : 'horizontal',
-          heightMode: source.heightMode === 'tallest' ? 'tallest' : 'dynamic',
-          maxHeightVh: Number(source.maxHeightVh) || 0,
-          scrollPinned: source.scrollPinned === true,
-          dotsPlacement: source.dotsPlacement === 'over' || source.dotsPlacement === 'hidden'
-            ? source.dotsPlacement
-            : 'outside',
-          visible: Array.isArray(source.visible) ? source.visible : itemIds,
-          breakpoints: source.breakpoints ?? null,
+          ...multiImageRootChange(target.target),
         }, target.target)],
       }),
     });
@@ -566,7 +541,7 @@ export const mountDevImageDrop = () => onPageLoad(() => {
     }
     window.dispatchEvent(new CustomEvent('vcd:dev-pending-remove', {
       detail: {
-        id: devEditPendingId('carousel', target.target),
+        id: devEditPendingId('multiImage', target.target),
       },
     }));
     window.dispatchEvent(new CustomEvent('vcd:dev-carousel-prepare-append', {
@@ -597,40 +572,18 @@ export const mountDevImageDrop = () => onPageLoad(() => {
   const appendToGrid = async (filenames: string[] = [], srcs: string[] = [], target = targetedGrid, placeholder = false) => {
     if (!target) throw new Error('Could not find that grid.');
     await flushPendingEdits(target.documentKey);
-    let columns;
-    let gap;
-    let constrained;
-    let layouts;
-    try {
-      columns = JSON.parse(target.target.dataset.devGridColumns || '{}');
-      gap = JSON.parse(target.target.dataset.devGridGap || '{}');
-      constrained = JSON.parse(target.target.dataset.devGridConstrained || '{}');
-      layouts = JSON.parse(target.target.dataset.devGridLayouts || '{}');
-    } catch {
-      throw new Error('Could not read the current grid settings.');
-    }
-    if (!columns || typeof columns !== 'object' || Array.isArray(columns)
-      || !constrained || typeof constrained !== 'object' || Array.isArray(constrained)
-      || !layouts || typeof layouts !== 'object' || Array.isArray(layouts)) {
-      throw new Error('Could not read the current grid settings.');
-    }
     const settingsResponse = await pageFetch('/api/content-batch', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ grids: [withDevEditTarget({
+      body: JSON.stringify({ multiImages: [withDevEditTarget({
         document: target.documentKey,
         path: target.path,
-        columns,
-        gap,
-        constrained,
-        defaultAspectRatio: target.target.dataset.devGridDefaultAspect || '4:3',
-        matchHeight: target.target.dataset.devGridMatchHeight === 'true',
-        layouts,
+        ...multiImageRootChange(target.target),
       }, target.target)] }),
     });
     const settingsResult = await settingsResponse.json();
       scope.signal.throwIfAborted();
     if (!settingsResponse.ok) throw new Error(settingsResult.error || 'Could not save the current grid settings.');
-    const pendingId = devEditPendingId('grid', target.target);
+    const pendingId = devEditPendingId('multiImage', target.target);
     window.dispatchEvent(new CustomEvent('vcd:dev-pending-remove', { detail: { id: pendingId } }));
     window.dispatchEvent(new CustomEvent('vcd:dev-pending-committed', { detail: { ids: [pendingId] } }));
     const response = await pageFetch('/api/content-section', {

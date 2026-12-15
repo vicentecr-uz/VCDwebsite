@@ -1,0 +1,16 @@
+---
+import '../../styles/dev-chrome.css';
+import type { HTMLAttributes } from 'astro/types';
+import { sizeIcon } from '../../lib/icons';
+
+interface Props extends Omit<HTMLAttributes<'button'>, 'type'> {
+  label: string;
+  icon?: string;
+}
+
+const { label, icon, class: className, ...rest } = Astro.props;
+---
+
+<button type="button" class:list={['dev-label-action', className]} aria-label={icon ? label : undefined} {...rest}>
+  {icon ? <Fragment set:html={sizeIcon(icon, 12)} /> : label}
+</button>

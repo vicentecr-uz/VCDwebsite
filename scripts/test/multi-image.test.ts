@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 import { Window } from 'happy-dom';
-import { resolveMultiImagePlacement } from '../../src/lib/multiImage';
 
 const window = new Window({ url: 'http://localhost/' });
 Object.assign(globalThis, {
@@ -11,10 +10,18 @@ Object.assign(globalThis, {
   MutationObserver: window.MutationObserver,
   CustomEvent: window.CustomEvent,
   CSS: window.CSS,
+  getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
 });
 
+const {
+  holdsNestedCarousel,
+  isMixedMultiImageLayout,
+  resolveMultiImageLayout,
+  resolveMultiImagePlacement,
+  sanitizeMultiImageLayout,
+} = await import('../../src/lib/multiImage');
 const { mountInsertedSection } = await import('../../src/scripts/devSectionMount');
 const { applyCarouselViewportSettings, bindProjectImageCarousels, restoreCarouselActiveItem } = await import('../../src/lib/projectImageCarousel');
 
@@ -189,4 +196,91 @@ test('a per-size visible order never moves a slide or dot node', () => {
   assert.deepEqual(slides.map((slide) => slide.dataset.gridHiddenDesktop), ['false', 'false', 'false']);
   assert.deepEqual(slides.map((slide) => slide.dataset.gridHiddenMobile), ['false', 'true', 'false']);
   moves.disconnect();
+});
+
+test('the layout resolves per size with downward inheritance and the type as default', () => {
+  assert.deepEqual(resolveMultiImageLayout('imageGrid', undefined), { desktop: 'grid', tablet: 'grid', mobile: 'grid' });
+  assert.deepEqual(resolveMultiImageLayout('imageCarousel', {}), { desktop: 'carousel', tablet: 'carousel', mobile: 'carousel' });
+  assert.deepEqual(resolveMultiImageLayout('imageGrid', { mobile: 'carousel' }), { desktop: 'grid', tablet: 'grid', mobile: 'carousel' });
+  assert.deepEqual(resolveMultiImageLayout('imageCarousel', { desktop: 'grid' }), { desktop: 'grid', tablet: 'grid', mobile: 'grid' });
+  assert.deepEqual(resolveMultiImageLayout('imageCarousel', { desktop: 'grid', mobile: 'carousel' }), { desktop: 'grid', tablet: 'grid', mobile: 'carousel' });
+  assert.deepEqual(resolveMultiImageLayout('imageGrid', { tablet: 'carousel', mobile: 'grid' }), { desktop: 'grid', tablet: 'carousel', mobile: 'grid' });
+  assert.deepEqual(sanitizeMultiImageLayout({ desktop: 'list', phone: 'grid', mobile: 'carousel' }), { mobile: 'carousel' });
+  assert.equal(isMixedMultiImageLayout(resolveMultiImageLayout('imageCarousel', { desktop: 'grid' })), false);
+  assert.equal(isMixedMultiImageLayout(resolveMultiImageLayout('imageGrid', { mobile: 'carousel' })), true);
+});
+
+test('a grid that holds a carousel in a cell is a grid at every size', () => {
+  const nestedItems = [{ id: 'a', src: 'a.jpg' }, { id: 'n', type: 'imageCarousel', items: [{ id: 'x', src: 'x.jpg' }] }];
+  assert.equal(holdsNestedCarousel('imageGrid', nestedItems), true);
+  assert.equal(holdsNestedCarousel('imageCarousel', nestedItems), false);
+  assert.equal(holdsNestedCarousel('imageGrid', items), false);
+  assert.deepEqual(resolveMultiImageLayout('imageGrid', { desktop: 'carousel', mobile: 'carousel' }, true), { desktop: 'grid', tablet: 'grid', mobile: 'grid' });
+  setWidth(500);
+  const root = mountInsertedSection({ id: 'set', type: 'imageGrid', layout: { mobile: 'carousel' }, items: nestedItems }, 'fixture', 0);
+  document.body.append(root);
+  bindProjectImageCarousels(root);
+  assert.equal(root.classList.contains('project-image-grid'), true);
+  assert.equal(root.hasAttribute('data-multi-image-layout'), false);
+  const nested = root.querySelector<HTMLElement>('.project-image-grid__item > [data-multi-image]')!;
+  assert.equal(nested.classList.contains('project-image-carousel'), true);
+  assert.equal(nested.hasAttribute('data-multi-image-layout'), false);
+});
+
+const resize = (width: number) => {
+  setWidth(width);
+  window.dispatchEvent(new window.Event('resize'));
+};
+
+test('crossing a breakpoint switches the layout on the same DOM, with carousel behaviour only in carousel layout', () => {
+  setWidth(1440);
+  const { root, track, slides, scrolls } = mount({ type: 'imageGrid', layout: { mobile: 'carousel' } });
+  const caption = document.createElement('span');
+  caption.className = 'project-caption project-image-grid__caption project-caption--below';
+  caption.dataset.carouselItemId = 'b';
+  caption.dataset.projectImageCaption = '';
+  slides[1].querySelector('.project-image-grid__below-slot')!.append(caption);
+  bindProjectImageCarousels(root);
+  assert.deepEqual(JSON.parse(root.dataset.multiImageLayout!), { desktop: 'grid', tablet: 'grid', mobile: 'carousel' });
+  assert.equal(root.classList.contains('project-image-grid'), true);
+  assert.equal(press(track, 'ArrowRight'), false);
+  assert.equal(mouseDown(track), false);
+
+  resize(500);
+  assert.equal(root.classList.contains('project-image-carousel'), true);
+  assert.equal(root.hasAttribute('data-project-image-carousel'), true);
+  assert.equal(root.dataset.devCarouselTarget, 'carousel');
+  assert.equal(root.dataset.devGridTarget, undefined);
+  assert.equal(root.querySelector(':scope > [data-dev-edit-trigger]')!.getAttribute('data-dev-edit-trigger'), 'carousel');
+  assert.equal(track.tabIndex, 0);
+  assert.equal(slides.every((slide) => slide.classList.contains('project-image-carousel__slide')), true);
+  assert.equal(caption.parentElement, root.querySelector('[data-carousel-caption-slot]'));
+  assert.equal(root.dataset.activeIndex, '0');
+  assert.equal(press(track, 'ArrowRight'), true);
+  assert.equal(mouseDown(track), true);
+  const scrolled = scrolls.length;
+
+  track.scrollLeft = 240;
+  track.style.height = '300px';
+  resize(1440);
+  assert.equal(root.classList.contains('project-image-grid'), true);
+  assert.equal(root.hasAttribute('data-project-image-carousel'), false);
+  assert.equal(caption.parentElement, slides[1].querySelector('.project-image-grid__below-slot'));
+  assert.equal(track.scrollLeft, 0);
+  assert.equal(track.style.height, '');
+  assert.equal(root.dataset.activeIndex, undefined);
+  assert.equal(press(track, 'ArrowRight'), false);
+  assert.equal(scrolls.length, scrolled);
+});
+
+test('mobile bleed eligibility follows the mobile layout', () => {
+  const base = { type: 'imageGrid', columns: { desktop: 2, tablet: 2, mobile: 2 } };
+  const gridEverywhere = mount(base);
+  assert.deepEqual(gridEverywhere.slides.map((slide) => slide.dataset.mobileBleedEligible), ['false', 'false', 'false']);
+  document.body.replaceChildren();
+  const carouselOnMobile = mount({ ...base, layout: { mobile: 'carousel' } });
+  assert.deepEqual(carouselOnMobile.slides.map((slide) => slide.dataset.mobileBleedEligible), ['true', 'true', 'true']);
+  document.body.replaceChildren();
+  const gridOnMobile = mount({ type: 'imageCarousel', layout: { mobile: 'grid' } });
+  assert.deepEqual(gridOnMobile.slides.map((slide) => slide.dataset.mobileBleedEligible), ['false', 'false', 'false']);
 });

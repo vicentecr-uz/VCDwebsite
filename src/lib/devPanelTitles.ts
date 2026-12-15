@@ -5,6 +5,7 @@ export const DEV_PANEL_TITLES = {
   caption: 'Caption',
   grid: 'Grid',
   carousel: 'Carousel',
+  'multi-image': 'Grid',
   'add-image': 'Add image',
   'project-settings': 'Page settings',
   'stage-media': 'Stage media',

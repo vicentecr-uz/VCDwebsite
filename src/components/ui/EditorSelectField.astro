@@ -34,6 +34,7 @@ const selected = flatOptions.find((option) => option.value === value)?.value ?? 
 ---
 
 <Field label={label} labelId={`${triggerId}-label`} labelFor={triggerId} class={['base-ui-field', className, hideLabel ? 'dev-field--no-label' : null]} hidden={hidden} {...fieldRest}>
+  <slot name="labelAnnotation" slot="labelAnnotation" />
   <slot name="labelAccessory" slot="labelAccessory" />
   <select disabled={disabled} class="dev-select__native" data-dev-editor-select tabindex="-1" aria-hidden="true" {...selectRest}>
     {options.map((item) => isGroup(item) ? (

@@ -8,13 +8,15 @@ import Button from '../ui/Button.astro';
 import fullWidthIcon from 'lucide-static/icons/move-horizontal.svg?raw';
 import insetIcon from 'lucide-static/icons/fold-horizontal.svg?raw';
 import matchTextIcon from 'lucide-static/icons/text-align-center.svg?raw';
+import FieldLabel from '../ui/FieldLabel.astro';
+import LabelAction from '../ui/LabelAction.astro';
 import circleAlertIcon from 'lucide-static/icons/circle-alert.svg?raw';
 import { sizeIcon } from '../../lib/icons';
 import ImageCropControls from './ImageCropControls.astro';
 import ImageReplaceControls from './ImageReplaceControls.astro';
 import ToggleRow from '../ui/ToggleRow.astro';
 
-const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
+const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 12);
 ---
 
 <DevPanel
@@ -43,7 +45,7 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
     </SegmentedControl>
 
     <ImageCropControls>
-      <Fragment slot="aspectAccessory">
+      <Fragment slot="aspectAnnotation">
         <button
           type="button"
           class="tapico-crop-tuner__linked-aspect-hint"
@@ -54,10 +56,10 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
           <span class="tapico-crop-tuner__linked-aspect-icon" aria-hidden="true" set:html={linkedAspectAlertSvg} />
           <span id="crop-linked-aspect-tooltip" class="tapico-crop-tuner__linked-aspect-tooltip" role="tooltip"></span>
         </button>
-        <span class="tapico-crop-tuner__setting-meta">
-          <span data-crop-setting-source="aspect"></span>
-          <Button emphasis="ghost" label="Reset" data-crop-reset-setting="aspect" hidden aria-label="Reset aspect ratio to inherited value" />
-        </span>
+      </Fragment>
+      <Fragment slot="aspectAccessory">
+        <output data-crop-setting-source="aspect"></output>
+        <LabelAction label="Reset" data-crop-reset-setting="aspect" hidden aria-label="Reset aspect ratio to inherited value" />
       </Fragment>
       <Fragment slot="frameSettings">
         <div class="tapico-crop-tuner__pair">
@@ -78,10 +80,8 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
               },
             ]}
           >
-            <span slot="labelAccessory" class="tapico-crop-tuner__setting-meta">
-              <span data-crop-setting-source="width"></span>
-              <Button emphasis="ghost" label="Reset" data-crop-reset-setting="width" hidden aria-label="Reset width to inherited value" />
-            </span>
+            <output slot="labelAccessory" data-crop-setting-source="width"></output>
+            <LabelAction slot="labelAccessory" label="Reset" data-crop-reset-setting="width" hidden aria-label="Reset width to inherited value" />
           </SelectField>
 
           <SelectField
@@ -103,13 +103,10 @@ const linkedAspectAlertSvg = sizeIcon(circleAlertIcon, 14);
         </div>
       </Fragment>
       <Fragment slot="cropLabel">
-        <div class="tapico-crop-tuner__crop-label dev-field__label-row" data-crop-setting-wrap="crop">
-          <span class="dev-field__label" data-crop-setting-label="crop">Crop</span>
-          <span class="tapico-crop-tuner__setting-meta">
-            <span data-crop-setting-source="crop"></span>
-            <Button emphasis="ghost" label="Reset" data-crop-reset-setting="crop" hidden aria-label="Reset crop to inherited value" />
-          </span>
-        </div>
+        <FieldLabel label="Crop" class="tapico-crop-tuner__crop-label" data-crop-setting-wrap="crop">
+          <output slot="accessory" data-crop-setting-source="crop"></output>
+          <LabelAction slot="accessory" label="Reset" data-crop-reset-setting="crop" hidden aria-label="Reset crop to inherited value" />
+        </FieldLabel>
       </Fragment>
     </ImageCropControls>
 
