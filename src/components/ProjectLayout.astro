@@ -115,6 +115,7 @@ const railContext = {
 <style>
   .case-study {
     --case-study-column: 37.5rem;
+    --case-study-title-gap: calc(var(--space-unit) * 2);
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
@@ -151,7 +152,7 @@ const railContext = {
     align-items: baseline;
     justify-content: space-between;
     gap: calc(var(--space-unit) * 2);
-    margin-bottom: calc(var(--space-unit) * 2);
+    margin-bottom: var(--case-study-title-gap);
   }
 
   .case-study__title {
