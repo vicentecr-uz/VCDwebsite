@@ -34,6 +34,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
   const faded = () => [icon(summary), icon(full), ...panes.flatMap((pane) => pane.lines.flat())].filter((element): element is HTMLElement | SVGElement => Boolean(element));
 
   const unsplitPane = (pane: Pane) => {
+    if (!pane.split.length) pane.lines.flat().forEach((part) => part.style.removeProperty('opacity'));
     pane.split.forEach(({ node, parts }) => {
       parts[0].replaceWith(node);
       parts.slice(1).forEach((part) => part.remove());
@@ -47,10 +48,12 @@ export function mountHomeBio(root: HTMLElement): () => void {
   const splitPane = (pane: Pane) => {
     const before = pane.element.getBoundingClientRect().height;
     const nodes: Text[] = [];
+    const breaks = new Set<number>();
     pane.element.querySelectorAll('[data-bio-text]').forEach((text) => {
-      const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+      const walker = document.createTreeWalker(text, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (node.textContent?.trim()) nodes.push(node as Text);
+        if (node.nodeName === 'BR') breaks.add(nodes.length);
+        if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) nodes.push(node as Text);
       }
     });
     const range = document.createRange();
@@ -67,11 +70,11 @@ export function mountHomeBio(root: HTMLElement): () => void {
     let cursor = 0;
     let lastLine: number | undefined;
     let lastBlock: Element | null = null;
-    nodes.forEach((node) => {
+    nodes.forEach((node, index) => {
       const data = node.data;
       if (!data) return;
       const block = node.parentElement?.closest('p, div, [data-bio-text]') ?? null;
-      if (block !== lastBlock) lastLine = undefined;
+      if (block !== lastBlock || breaks.has(index)) lastLine = undefined;
       lastBlock = block;
       const parts: ChildNode[] = [];
       let start = 0;
@@ -100,7 +103,10 @@ export function mountHomeBio(root: HTMLElement): () => void {
       cursor += data.length;
     });
     pane.lines = pane.lines.filter(Boolean);
-    if (Math.abs(pane.element.getBoundingClientRect().height - before) > 0.5) unsplitPane(pane);
+    if (Math.abs(pane.element.getBoundingClientRect().height - before) > 0.5) {
+      unsplitPane(pane);
+      pane.lines = [[...pane.element.querySelectorAll<HTMLElement>('[data-bio-text]')]];
+    }
   };
 
   const splitLines = () => {
