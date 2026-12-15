@@ -212,11 +212,23 @@ export function mountHomeMobileProto(root: HTMLElement) {
       const track = Object.assign(document.createElement('div'), { className: 'home-stage__stack home-proto-strip' });
       head.append(label, count);
       group.append(head, track);
+      const syncSpacing = () => {
+        const spacing = [...list.classList].filter((name) => name.startsWith('project-stack--'));
+        group.className = ['home-proto-group', ...spacing].join(' ');
+        const source = strip() ? list : group;
+        const toolbar = source.querySelector(':scope > [data-dev-spacing-control]');
+        if (toolbar) (strip() ? group : list).append(toolbar);
+      };
+      const observer = list.hasAttribute('data-dev-spacing-document') ? new MutationObserver(syncSpacing) : null;
+      observer?.observe(list, { childList: true, attributes: true, attributeFilter: ['class'] });
       scope.add(() => {
+        observer?.disconnect();
+        const toolbar = group.querySelector(':scope > [data-dev-spacing-control]');
+        if (toolbar) list.append(toolbar);
         group.remove();
         list.removeAttribute('data-proto-split');
       });
-      return { list, group, ...rig(track, count) };
+      return { list, group, syncSpacing, ...rig(track, count) };
     });
   stack.after(...groups.map(({ group }) => group));
   const tracks = () => [main, ...groups];
@@ -417,7 +429,10 @@ export function mountHomeMobileProto(root: HTMLElement) {
       if (slide.parentElement !== target) target.append(slide);
     });
     order.forEach((slide) => slide.parentElement?.append(slide));
-    groups.forEach(({ list }) => list.toggleAttribute('data-proto-split', strip()));
+    groups.forEach(({ list, syncSpacing }) => {
+      list.toggleAttribute('data-proto-split', strip());
+      syncSpacing();
+    });
     tracks().forEach((track) => track.shown().forEach((slide, index) => slide.style.setProperty('--home-flow-index', String(index))));
     tracks().forEach(({ track, shown: members }) => {
       track.querySelectorAll('.home-proto-stop').forEach((stop) => stop.remove());

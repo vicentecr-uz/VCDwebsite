@@ -158,7 +158,7 @@
 .project-stack--group { --project-stack-margin: var(--space-group); }
 .project-stack--section { --project-stack-margin: var(--space-section); }
 .project-stack--major { --project-stack-margin: var(--space-major); }
-.project-stack--none { --project-stack-margin: 0; }
+.project-stack--none { --project-stack-margin: 0px; }
 
 /* Related gaps around text are 2u (half gaps 1u), measured from the ink: a line's cap top and
    baseline, never its box. A line adds (line-height - 0.697em) / 2 above the
@@ -231,7 +231,7 @@
   .project-stack--tablet-group { --project-stack-margin: var(--space-group); }
   .project-stack--tablet-section { --project-stack-margin: var(--space-section); }
   .project-stack--tablet-major { --project-stack-margin: var(--space-major); }
-  .project-stack--tablet-none { --project-stack-margin: 0; }
+  .project-stack--tablet-none { --project-stack-margin: 0px; }
 }
 
 @media (max-width: 767px) {
@@ -240,7 +240,7 @@
   .project-stack--mobile-group { --project-stack-margin: var(--space-group); }
   .project-stack--mobile-section { --project-stack-margin: var(--space-section); }
   .project-stack--mobile-major { --project-stack-margin: var(--space-major); }
-  .project-stack--mobile-none { --project-stack-margin: 0; }
+  .project-stack--mobile-none { --project-stack-margin: 0px; }
 }
 
 

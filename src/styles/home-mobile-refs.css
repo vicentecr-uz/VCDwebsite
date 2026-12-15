@@ -8,11 +8,9 @@
   }
 
   .home-shell[data-variant='split'] .home-proto-group {
-    display: block;
-  }
-
-  .home-shell[data-variant='split'] .home-proto-group + .home-proto-group {
-    margin-top: var(--space-group);
+    display: flow-root;
+    position: relative;
+    margin-top: var(--project-stack-margin, var(--space-group));
   }
 
   .home-shell[data-variant='split'] .home-stage__frame > .home-stage__stack:not(.home-proto-strip) {

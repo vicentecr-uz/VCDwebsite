@@ -159,3 +159,22 @@ test('wheel cancellation clears pending reveal intent', async () => {
   await sleep(GAP_INTENT_DELAY + 10);
   assert.equal(h.near(h.first), false);
 });
+
+test('hidden pills ignore outer edges and the closest center wins overlapping gaps', async () => {
+  const h = await createHarness();
+  for (const [index, state] of [h.first, h.second].entries()) {
+    const pill = state.control.querySelector<HTMLElement>('.dev-gap-toolbar__pill')!;
+    pill.getBoundingClientRect = () => new h.win.DOMRect(100, 20 + index * 20, 300, 44);
+  }
+  h.move(150, 23, 100);
+  await sleep(GAP_INTENT_DELAY + 10);
+  assert.equal(h.near(h.first), false);
+  h.move(150, 53, 300);
+  await sleep(GAP_INTENT_DELAY + 10);
+  assert.equal(h.near(h.first), false);
+  assert.equal(h.near(h.second), true);
+  h.move(150, 42, 500);
+  await sleep(GAP_INTENT_DELAY + 10);
+  assert.equal(h.near(h.first), false);
+  assert.equal(h.near(h.second), true);
+});

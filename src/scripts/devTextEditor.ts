@@ -849,6 +849,8 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       return Math.hypot(dx, dy);
     };
 
+    const gapEntryHalfHeight = 12;
+
     const distanceToToolbarPill = (
       state: EditableSpacingState,
       clientX: number,
@@ -1048,15 +1050,25 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         if (overHeader && !isPageTopGapControl(state.control)) continue;
         if (isAddControlPinned(state) || isSpacingControlPinned(state)) continue;
 
-        const distance = distanceToToolbarPill(state, clientX, clientY);
+        const pill = state.control.querySelector<HTMLElement>('.dev-gap-toolbar__pill');
+        if (!pill) continue;
+        const rect = pill.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        const distance = distanceToRect(rect, clientX, clientY);
         const alreadyVisible =
           state.control.classList.contains('is-near-add') ||
           state.control.classList.contains('is-near-spacing') ||
           state.control.classList.contains('is-menu-open');
         const radius = alreadyVisible ? SPACING_RETENTION_RADIUS_PX : SPACING_ENTRY_RADIUS_PX;
-        if (distance <= radius && distance < nearestDistance) {
+        const centerDistance = Math.abs(clientY - (rect.top + rect.bottom) / 2);
+        if (!alreadyVisible && centerDistance > gapEntryHalfHeight) continue;
+        if (alreadyVisible && distance === 0) {
           nearest = state;
-          nearestDistance = distance;
+          break;
+        }
+        if (distance <= radius && centerDistance < nearestDistance) {
+          nearest = state;
+          nearestDistance = centerDistance;
         }
       }
 

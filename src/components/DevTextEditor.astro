@@ -603,6 +603,12 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
     }
   }
 
+  .is-dev-mode .home-rail-body > [data-dev-spacing-document] > .dev-gap-toolbar[data-page-top='true'] {
+    top: calc((var(--page-masthead-gap) + var(--project-stack-margin, 0px)) / -2);
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
   @media (width < 56em) {
     .is-dev-mode .case-study__content [data-dev-spacing-document] > .dev-gap-toolbar[data-page-top='true'] {
       top: calc(var(--space-group) / -2);
@@ -624,6 +630,13 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
   .dev-gap-toolbar.is-media-choice-open,
   .is-dev-mode [data-dev-spacing-document]:has(> .dev-gap-toolbar.is-media-choice-open) {
     z-index: 90;
+  }
+
+  .home-rail-body > [data-dev-spacing-document] > .dev-gap-toolbar,
+  .home-proto-group > .dev-gap-toolbar {
+    top: calc(var(--project-stack-margin, var(--space-group)) / -2);
+    left: 50%;
+    transform: translate(-50%, -50%);
   }
 
   [data-dev-spacing-document].project-stack--half > .dev-gap-toolbar {
