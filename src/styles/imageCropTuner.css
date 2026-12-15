@@ -1,3 +1,4 @@
+  [data-crop-setting-source]:has(~ [data-crop-reset-setting]:not([hidden])) { display: none; }
   [data-crop-setting-source][data-inheritance="local"] { color: var(--ref-palette-blue-400); }
   [data-crop-setting-source][data-inheritance="inherited"] { color: var(--ref-palette-orange-400); }
   .tapico-crop-tuner__crop-label { margin-bottom: -0.5rem; }
