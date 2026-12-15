@@ -3,7 +3,7 @@ import { Window } from 'happy-dom';
 import { mountHomeBio } from '../../src/scripts/homeBio';
 import { currentHomeStage, mountHomeStage } from '../../src/scripts/homeStage';
 
-const globals = ['window', 'document', 'Element', 'Node', 'HTMLElement', 'Event', 'CustomEvent', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle'];
+const globals = ['window', 'document', 'Element', 'Node', 'NodeFilter', 'HTMLElement', 'Event', 'CustomEvent', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle'];
 const windows: Window[] = [];
 const cleanups: Array<() => void> = [];
 let originals: Map<string, PropertyDescriptor | undefined> | undefined;
@@ -18,7 +18,7 @@ function fixture(options: { url?: string; desktop?: boolean; from?: string; redu
     removeEventListener() {},
   })) as never;
   const animations = recordAnimations(win);
-  for (const key of ['window', 'document', 'Element', 'Node', 'HTMLElement', 'Event', 'CustomEvent']) {
+  for (const key of ['window', 'document', 'Element', 'Node', 'NodeFilter', 'HTMLElement', 'Event', 'CustomEvent']) {
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: key === 'window' ? win : (win as never)[key] });
   }
   Object.assign(globalThis, {
@@ -461,4 +461,31 @@ test('reduced motion sets the slide ratio without a frame animation', () => {
   stage.activate('knife');
   expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('16 / 9');
   expect(animations.some((entry) => entry.target === frame)).toBe(false);
+});
+
+test('the bio keeps authored breaks and fades the whole text if wrapping changes', () => {
+  const { win, root } = fixture({ url: 'https://vcd.test/#bio' });
+  const bio = root.querySelector<HTMLElement>('[data-home-bio]')!;
+  const summary = bio.querySelector<HTMLElement>('[data-bio-summary]')!;
+  const text = summary.querySelector<HTMLElement>('[data-bio-text]')!;
+  text.innerHTML = '<p>First<br><a>Second</a></p>';
+  const createRange = win.document.createRange.bind(win.document);
+  win.document.createRange = () => {
+    const range = createRange();
+    Object.defineProperty(range, 'getClientRects', {
+      value: () => [{ width: 8, top: range.startContainer.textContent === 'Second' ? 24 : 0 }],
+    });
+    return range;
+  };
+  const full = bio.querySelector<HTMLElement>('[data-bio-full]')!;
+  full.getBoundingClientRect = () => new win.DOMRect(0, 0, 300, full.querySelector('.home-bio__line') ? 80 : 60);
+  const destroy = mountHomeBio(bio);
+  full.querySelector('button')!.click();
+  expect(text.querySelectorAll('br')).toHaveLength(1);
+  expect([...text.querySelectorAll<HTMLElement>('.home-bio__line')].map((line) => line.style.opacity)).toEqual(['0', '0']);
+  const fullText = full.querySelector<HTMLElement>('[data-bio-text]')!;
+  expect(fullText.style.opacity).toBe('1');
+  destroy();
+  expect(fullText.style.opacity).toBe('');
+  expect(text.innerHTML).toBe('<p>First<br><a>Second</a></p>');
 });
