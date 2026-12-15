@@ -142,7 +142,10 @@ test('page history restores mobile inset and background together', async () => {
   const h = tuner('<figure id="combined" class="project-media" data-dev-image-target data-dev-document="d" data-dev-image-path=\'["s",2]\'><img src="/images/combined.jpg"></figure>', 500);
   h.open('combined');
   h.control<HTMLButtonElement>('[data-crop-viewport="mobile"]').click();
-  h.control<HTMLButtonElement>('[data-crop-mobile-inset-value="true"]').click();
+  const width = h.control<HTMLSelectElement>('[data-crop-width-constrain]');
+  expect(h.control('[data-crop-mobile-inset]').hidden).toBe(true);
+  width.value = 'inset';
+  width.dispatchEvent(new h.dom.Event('change'));
   h.background('#123456');
   h.save();
   expect(h.target('combined').dataset.mobileInset).toBe('true');
@@ -150,4 +153,38 @@ test('page history restores mobile inset and background together', async () => {
   await pageHistory.undo();
   expect(h.target('combined').dataset.mobileInset).toBe('false');
   expect(h.target('combined').dataset.devImageBackground).toBe('transparent');
+});
+
+test('mobile Width resets an inherited inset and follows viewport and height changes', () => {
+  const h = tuner('<figure id="photo" class="project-media" data-mobile-inset="true" data-dev-image-target data-dev-document="d" data-dev-image-path=\'["s",0]\'><img src="/images/photo.jpg"></figure>', 500);
+  h.open('photo');
+  const width = h.control<HTMLSelectElement>('[data-crop-width-constrain]');
+  const inset = h.control<HTMLOptionElement>('[data-crop-width-constrain] [value="inset"]');
+  const reset = h.control<HTMLButtonElement>('[data-crop-reset-setting="width"]');
+  const choose = (select: HTMLSelectElement, value: string) => {
+    select.value = value;
+    select.dispatchEvent(new h.dom.Event('change'));
+  };
+  h.control<HTMLButtonElement>('[data-crop-viewport="mobile"]').click();
+  expect(width.value).toBe('inset');
+  expect(reset.hidden).toBe(false);
+  reset.click();
+  expect(width.value).toBe('100');
+  expect(h.target('photo').dataset.mobileInset).toBe('false');
+  expect(reset.hidden).toBe(true);
+  choose(width, '80');
+  expect(inset.hidden).toBe(false);
+  choose(width, 'inset');
+  expect(JSON.parse(h.target('photo').dataset.devConstrained!).mobile).toBe(100);
+  expect(h.target('photo').dataset.mobileInset).toBe('true');
+  const height = h.control<HTMLSelectElement>('[data-crop-max-vh]');
+  choose(height, '80');
+  expect(inset.hidden).toBe(true);
+  expect(width.value).toBe('100');
+  choose(height, '');
+  expect(width.value).toBe('inset');
+  h.control<HTMLButtonElement>('[data-crop-viewport="desktop"]').click();
+  expect(inset.hidden).toBe(true);
+  expect(width.value).toBe('100');
+  expect(h.errors).toEqual([]);
 });

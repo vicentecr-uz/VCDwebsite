@@ -23,7 +23,7 @@ export function setupCropTuner(target: string, config: { width?: number; loaded?
       <div data-crop-background-wrap><input data-crop-background><button data-crop-background-swatch></button><button data-crop-background-none></button><div data-crop-background-picker></div></div>
       <div data-crop-appearance-wrap hidden>${toggle('data-crop-outline')}${toggle('data-crop-rounded')}</div>
       <select data-crop-aspect-ratio>${options(['original', '4:3', '16:9', '1:1'])}</select>
-      <div data-crop-width-constrain-wrap><select data-crop-width-constrain>${options(['100', '80'])}</select></div>
+      <div data-crop-width-constrain-wrap><button data-crop-reset-setting="width" hidden></button><select data-crop-width-constrain>${options(['100', 'inset', 'text', '80'])}</select></div>
       <div data-crop-height-constrain-wrap><select data-crop-max-vh>${options(['', '80'])}</select></div>
       <input data-crop-zoom type="range" min="0.01" max="100" step="0.005" value="1"><output data-crop-zoom-output></output>
       <div data-crop-readout></div><p data-crop-status></p>
