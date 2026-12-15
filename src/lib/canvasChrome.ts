@@ -1,4 +1,5 @@
 import type { createPageScope } from './pageLifecycle';
+import { applyColorPickerStyles } from './colorPicker';
 
 export function inspectorWantsShellViewport(stack: string): boolean {
   return /(?:handleMouseMove|constrainPosition)\b[^\n]*agentation/i.test(stack)
@@ -240,6 +241,7 @@ export function hoistCanvasChrome(scope: ReturnType<typeof createPageScope>) {
   };
   const move = (node: Element) => {
     if (!node.isConnected || closingToolbars.has(node) || node.matches('[data-reddit-board-height-panel]') || moved.has(node) || layer.contains(node)) return;
+    node.querySelectorAll<HTMLElement>('color-picker').forEach(applyColorPickerStyles);
     const focused = node.contains(node.ownerDocument.activeElement) ? node.ownerDocument.activeElement as HTMLElement : null;
     const open = node.hasAttribute('popover') && node.matches(':popover-open');
     const placeholder = document.createComment('canvas chrome');
