@@ -40,7 +40,11 @@ try {
   const extra = document.createElement('option');
   extra.value = 'long';
   extra.textContent = 'A long status';
+  extra.hidden = true;
   select.append(extra);
+  await window.happyDOM.waitUntilComplete();
+  assert.equal(snapshots.at(-1)?.options.some(option => option.value === 'long'), false);
+  extra.hidden = false;
   await window.happyDOM.waitUntilComplete();
   assert.equal(snapshots.at(-1)?.options.at(-1)?.label, 'A long status', 'dynamic options are observed');
   extra.disabled = true;

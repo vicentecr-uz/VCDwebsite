@@ -14,7 +14,7 @@ export type EditorSelectSnapshot = {
 };
 
 const readSnapshot = (select: HTMLSelectElement): EditorSelectSnapshot => ({
-  options: [...select.options].map((option) => ({
+  options: [...select.options].filter(option => !option.hidden).map((option) => ({
     value: option.value,
     label: option.getAttribute('label') ?? option.textContent ?? '',
     iconSvg: option.dataset.iconSvg,
@@ -61,7 +61,7 @@ export const initEditorSelectBridge = (
   form?.addEventListener('reset', () => queueMicrotask(() => { if (!disposed) sync(); }), { signal });
   select.addEventListener('change', sync, { signal });
   const observer = new MutationObserver(sync);
-  observer.observe(select, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'label', 'value', 'selected', 'data-icon-svg', 'data-empty-label'] });
+  observer.observe(select, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'label', 'value', 'selected', 'data-icon-svg', 'data-empty-label'] });
   sync();
 
   return () => {

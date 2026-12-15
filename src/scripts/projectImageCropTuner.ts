@@ -438,7 +438,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     };
 
     const syncMobileInsetUi = () => {
-      const visible = selectedViewport === 'mobile' && mobileBleedEligible(editTarget);
+      const visible = !isStandaloneMedia(editTarget) && selectedViewport === 'mobile' && mobileBleedEligible(editTarget);
       mobileInsetControl.hidden = !visible;
       mobileInsetButtons.forEach((button) => {
         const active = button.dataset.cropMobileInsetValue === String(draftMobileInset);
@@ -450,7 +450,13 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     const syncWidthConstrainUi = () => {
       const show = isStandaloneMedia(editTarget);
       widthConstrainWrap.hidden = !show;
-      widthConstrainSelect.value = String(draftConstrained[selectedViewport]);
+      const mobile = selectedViewport === 'mobile' && !draftMaxVh;
+      const width = draftConstrained[selectedViewport];
+      const full = widthConstrainSelect.querySelector<HTMLOptionElement>('[value="100"]');
+      const inset = widthConstrainSelect.querySelector<HTMLOptionElement>('[value="inset"]');
+      if (full) full.label = mobile ? 'Full bleed' : 'Full width';
+      if (inset) inset.hidden = !mobile;
+      widthConstrainSelect.value = mobile && width === 100 && draftMobileInset ? 'inset' : String(width);
       heightConstrainWrap.hidden = !supportsMaxVh(editTarget);
       maxVhSelect.value = draftMaxVh ? String(draftMaxVh) : '';
       syncMobileInsetUi();
@@ -653,9 +659,13 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       authorship.commit(activeSlot === 'hover' ? 'hover' : 'cover', selectedViewport, draft, isListingCover(editTarget));
       resolveAuthoredDraft();
     };
+    const settingSource = (setting: ImageVariantSetting | 'width') => {
+      if (setting === 'width' && selectedViewport === 'mobile' && draftMobileInset && mobileBleedEligible(editTarget)) return 'mobile';
+      return authorship.source(activeSlot, selectedViewport, setting);
+    };
     const syncInheritanceUi = () => {
       for (const setting of ['aspect', 'crop', 'width'] as const) {
-        const source = authorship.source(activeSlot, selectedViewport, setting);
+        const source = settingSource(setting);
         const local = source === selectedViewport;
         const text = tuner.querySelector<HTMLElement>(`[data-crop-setting-source="${setting}"]`);
         if (setting === 'aspect' && isStageTarget(editTarget)) {
@@ -2654,9 +2664,13 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     });
     const resetSetting = (setting: ImageVariantSetting | 'width') => {
       if (selectedViewport === 'desktop') return;
-      if (authorship.source(activeSlot, selectedViewport, setting) !== selectedViewport) return;
+      if (settingSource(setting) !== selectedViewport) return;
       pushUndo();
       authorship.reset(activeSlot, selectedViewport, setting, isListingCover(editTarget));
+      if (setting === 'width' && selectedViewport === 'mobile') {
+        draftMobileInset = false;
+        applyMobileInsetLive(editTarget, false);
+      }
       if (setting !== 'width') beginLiveEdits();
       resolveAuthoredDraft();
       syncAuthorship(editTarget, authored);
@@ -2821,7 +2835,13 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         return;
       }
       pushUndo();
-      authorship.setWidth(selectedViewport, widthConstrainSelect.value === 'text' ? 'text' : Number(widthConstrainSelect.value) as ImageGridConstrainPercent);
+      const value = widthConstrainSelect.value;
+      const width = value === 'inset' ? 100 : value === 'text' ? 'text' : Number(value) as ImageGridConstrainPercent;
+      authorship.setWidth(selectedViewport, width);
+      if (selectedViewport === 'mobile') {
+        draftMobileInset = value === 'inset';
+        applyMobileInsetLive(editTarget, draftMobileInset);
+      }
       draftConstrained = authorship.resolveConstrained();
       syncAuthorship(editTarget, authored);
       syncInheritanceUi();
@@ -2829,13 +2849,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         constrained: draftConstrained,
         maxVh: draftMaxVh,
       });
-      const percent = draftConstrained[selectedViewport];
-      status.textContent = percent === 100
-        ? `Full width on ${selectedViewport} — unsaved changes.`
-        : percent === 'text'
-          ? `Width matched to text on ${selectedViewport} — unsaved changes.`
-          : `Width constrained to ${percent}% on ${selectedViewport} — unsaved changes.`;
-      syncMobileInsetUi();
+      status.textContent = `${widthConstrainSelect.selectedOptions[0].label} on ${selectedViewport} — unsaved changes.`;
       syncDraftDirty();
     });
 
@@ -2853,7 +2867,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       status.textContent = draftMaxVh
         ? `Height constrained to ${draftMaxVh}% view height — unsaved changes.`
         : 'Full height — unsaved changes.';
-      syncMobileInsetUi();
+      syncWidthConstrainUi();
       syncDraftDirty();
     });
 
