@@ -218,11 +218,7 @@ function resolveAssetFile(raw, file, distDir, site, assetsDir, knownFiles) {
 
 /** @param {string} contents */
 function codeReferences(contents) {
-  const refs = [];
-  for (const match of contents.matchAll(/url\(\s*["']?([^"')\s]+)["']?\s*\)/gi)) refs.push(match[1]);
-  for (const match of contents.matchAll(/(['"`])([^'"`\n]+)\1/g)) refs.push(match[2]);
-  for (const match of contents.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) refs.push(match[1]);
-  return refs;
+  return (contents.match(/[^\s'"`()<>,;={}[\]\\]+/g) || []).filter((token) => token.includes('/'));
 }
 
 /** @param {string} distDir @param {{site?: string|URL, assetsDir?: string, publicRoutes?: string[], hiddenRoutes?: string[]}} options */
