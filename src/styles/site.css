@@ -83,6 +83,10 @@
   width: fit-content;
 }
 
+html.is-dev-mode .site-masthead {
+  z-index: 1;
+}
+
 .site-masthead__name {
   margin: 0;
   font-size: var(--text-body-size);
