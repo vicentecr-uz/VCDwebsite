@@ -1,14 +1,5 @@
-  .tapico-crop-tuner__setting-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    margin-left: auto;
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
-  .tapico-crop-tuner__setting-meta [data-inheritance="local"] { color: var(--ref-palette-blue-400); }
-  .tapico-crop-tuner__setting-meta [data-inheritance="inherited"] { color: var(--ref-palette-orange-400); }
+  [data-crop-setting-source][data-inheritance="local"] { color: var(--ref-palette-blue-400); }
+  [data-crop-setting-source][data-inheritance="inherited"] { color: var(--ref-palette-orange-400); }
   .tapico-crop-tuner__crop-label { margin-bottom: -0.5rem; }
 
   .tapico-crop-tuner__background-value {

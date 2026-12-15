@@ -7,7 +7,7 @@ import SegmentedControl from '../ui/SegmentedControl.astro';
 import ToggleRow from '../ui/ToggleRow.astro';
 import PanelActions from '../ui/PanelActions.astro';
 import Button from '../ui/Button.astro';
-import { sizeIcon } from '../../lib/icons';
+import LabelAction from '../ui/LabelAction.astro';
 import plusIcon from 'lucide-static/icons/plus.svg?raw';
 ---
 
@@ -20,7 +20,7 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     <ViewportSelector dataAttr="data-mi-viewport" />
 
     <Field label="Layout" data-mi-layout-field>
-      <Button slot="labelAccessory" emphasis="ghost" label="Clear" aria-label="Clear layout override" hidden data-mi-layout-clear />
+      <LabelAction slot="labelAccessory" label="Clear" aria-label="Clear layout override" hidden data-mi-layout-clear />
       <SegmentedControl label="Layout">
         <Button emphasis="ghost" width="fill" label="Grid" data-mi-layout="grid" />
         <Button emphasis="ghost" width="fill" label="Carousel" data-mi-layout="carousel" />
@@ -147,15 +147,17 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
       ]}
     />
 
-    <Field label="Visible" class="dev-field--quiet">
-      <Button slot="labelAccessory" emphasis="ghost" label="Clear" aria-label="Clear image order override" hidden data-mi-order-clear />
-      <Button slot="labelAccessory" emphasis="ghost" label="" aria-label="Add image" class="project-multi-image-tuner__add" data-mi-add><span slot="icon" set:html={sizeIcon(plusIcon, 16)} /></Button>
-      <div class="project-multi-image-tuner__board" data-mi-visible></div>
-    </Field>
+    <div class="project-multi-image-tuner__image-set" role="group" aria-label="Image order and visibility">
+      <Field label="Visible" class="dev-field--quiet">
+        <LabelAction slot="labelAccessory" label="Clear" aria-label="Clear image order override" hidden data-mi-order-clear />
+        <LabelAction slot="labelAccessory" label="Add image" icon={plusIcon} data-mi-add />
+        <div class="project-multi-image-tuner__board" data-mi-visible></div>
+      </Field>
 
-    <Field label="Parking lot" class="dev-field--quiet">
-      <div class="project-multi-image-tuner__board project-multi-image-tuner__parking" data-mi-parking></div>
-    </Field>
+      <Field label="Parking lot" class="dev-field--quiet">
+        <div class="project-multi-image-tuner__board project-multi-image-tuner__parking" data-mi-parking></div>
+      </Field>
+    </div>
 
     <PanelActions>
       <Button emphasis="ghost" label="Make single image" data-mi-make-single hidden />
@@ -207,12 +209,14 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     min-width: 0;
   }
 
-  .project-multi-image-tuner .dev-field__label-row > .dev-btn {
-    margin-block: calc(var(--dev-control-height) / -2);
-  }
-
-  .project-multi-image-tuner__add {
-    margin-inline-start: auto;
+  .project-multi-image-tuner__image-set {
+    display: grid;
+    gap: var(--dev-panel-gap);
+    padding: var(--dev-field-padding);
+    border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
+    corner-shape: var(--squircle-shape);
+    background: var(--comp-field-container);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
   }
 
   .project-multi-image-tuner__board {
@@ -234,12 +238,9 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     grid-template-columns: minmax(0, 50%);
   }
 
-  .project-multi-image-tuner__board:is([data-mi-board-layout='carousel'], .project-multi-image-tuner__parking) {
+  .project-multi-image-tuner__board[data-mi-board-layout='carousel'] {
     display: flex;
     align-items: start;
-  }
-
-  .project-multi-image-tuner__board[data-mi-board-layout='carousel'] {
     overflow-x: auto;
     overscroll-behavior-x: contain;
     border-radius: calc(var(--dev-radius-checkbox) * var(--continuous-corner-scale, 1));
@@ -247,12 +248,38 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     scrollbar-width: none;
   }
 
-  .project-multi-image-tuner__parking {
+  .project-multi-image-tuner__parking[data-mi-board-layout='carousel'] {
     flex-wrap: wrap;
-    min-height: calc(var(--dev-control-height) - 2 * var(--dev-field-padding));
+    overflow: visible;
   }
 
-  .dev-field__value:has(> .project-multi-image-tuner__board.is-drop-target) {
+  .project-multi-image-tuner__board:empty::before {
+    content: '';
+    aspect-ratio: var(--mi-ratio, 1);
+    min-width: 0;
+    max-width: calc(var(--mi-row-height) * var(--mi-ratio, 1));
+    border: var(--dev-edit-dash);
+    border-radius: calc(var(--dev-radius-checkbox) * var(--continuous-corner-scale, 1));
+    corner-shape: var(--squircle-shape);
+    box-sizing: border-box;
+  }
+
+  .project-multi-image-tuner__board[data-mi-board-layout='carousel']:empty::before {
+    height: var(--mi-row-height);
+  }
+
+  .project-multi-image-tuner__image-set .dev-field__value {
+    background: transparent;
+    outline: 1px dashed transparent;
+    outline-offset: calc(var(--dev-hit-inset) * -1);
+    transition: background-color 150ms ease-out, outline-color 150ms ease-out;
+  }
+
+  .project-multi-image-tuner__image-set .dev-field__value:has(> .is-drop-available) {
+    outline: var(--dev-edit-dash);
+  }
+
+  .project-multi-image-tuner__image-set .dev-field__value:has(> .is-drop-target) {
     background: var(--comp-button-soft-container-hover);
   }
 
@@ -265,7 +292,7 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     touch-action: none;
   }
 
-  .project-multi-image-tuner__board:is([data-mi-board-layout='carousel'], .project-multi-image-tuner__parking) > .project-multi-image-tuner__thumb {
+  .project-multi-image-tuner__board[data-mi-board-layout='carousel'] > .project-multi-image-tuner__thumb {
     flex: none;
     height: var(--mi-row-height);
   }
@@ -335,10 +362,18 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     cursor: grabbing;
   }
 
-  .project-multi-image-tuner__remove {
+  .project-multi-image-tuner__tools {
     position: absolute;
     top: var(--dev-hit-inset);
     right: var(--dev-hit-inset);
+    display: flex;
+    gap: calc(var(--dev-hit-inset) * 2);
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+  }
+
+  .project-multi-image-tuner__tool {
+    position: relative;
     display: grid;
     place-items: center;
     width: calc(var(--dev-control-height) / 2);
@@ -351,31 +386,35 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     color: var(--sys-color-on-srf);
     box-shadow: var(--elevated-surface-shadow);
     cursor: pointer;
-    opacity: 0;
-    transition: opacity 150ms ease-out, color 150ms ease-out, transform var(--motion-press-duration) ease-out;
+    transition: color 150ms ease-out, transform var(--motion-press-duration) ease-out;
   }
 
-  .project-multi-image-tuner__remove::before {
+  .project-multi-image-tuner__tool::before {
     content: '';
     position: absolute;
     inset: calc(var(--dev-hit-inset) * -1);
   }
 
-  .project-multi-image-tuner__remove:active {
+  .project-multi-image-tuner__tool:active:not(:disabled) {
     transform: scale(var(--motion-press-scale));
   }
 
-  .project-multi-image-tuner__remove:focus-visible {
+  .project-multi-image-tuner__tool:focus-visible {
     outline: 2px solid var(--sys-color-outline);
     outline-offset: 2px;
   }
 
-  .project-multi-image-tuner__thumb:focus-within > .project-multi-image-tuner__remove {
+  .project-multi-image-tuner__tool:disabled {
+    color: var(--sys-color-on-srf-subtle);
+    cursor: not-allowed;
+  }
+
+  .project-multi-image-tuner__thumb:focus-within > .project-multi-image-tuner__tools {
     opacity: 1;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .project-multi-image-tuner__thumb:hover > .project-multi-image-tuner__remove {
+    .project-multi-image-tuner__thumb:hover > .project-multi-image-tuner__tools {
       opacity: 1;
     }
 
@@ -385,7 +424,7 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
   }
 
   @media (hover: none) {
-    .project-multi-image-tuner__remove {
+    .project-multi-image-tuner__tools {
       opacity: 1;
     }
   }
@@ -396,7 +435,7 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     }
   }
 
-  html:has(.project-multi-image-tuner__avatar:popover-open) .project-multi-image-tuner__remove {
+  html:has(.project-multi-image-tuner__avatar:popover-open) .project-multi-image-tuner__tools {
     opacity: 0;
   }
 

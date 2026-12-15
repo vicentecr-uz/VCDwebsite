@@ -13,7 +13,7 @@ const OWNED: Array<{ component: string; classes: string[]; props: RegExp }> = [
   { component: 'Menu', classes: ['dev-menu', 'dev-menu__item'], props: SPACING },
   { component: 'DevPanel', classes: ['dev-overlay', 'dev-overlay__head', 'dev-overlay__body'], props: SPACING },
   { component: 'DevCard', classes: ['dev-panel', 'dev-panel__header', 'dev-panel__body'], props: SPACING },
-  { component: 'Field', classes: ['dev-field', 'dev-field__label-row', 'dev-field__value', 'dev-field__input', 'dev-text-field', 'dev-range-field', 'dev-color-field__trail', 'dev-color-field__swatch', 'dev-image-field__trigger', 'dev-image-field__grid', 'dev-image-field__option'], props: SPACING },
+  { component: 'Field', classes: ['dev-field', 'dev-field__label-row', 'dev-field__label-trail', 'dev-field__value', 'dev-field__input', 'dev-text-field', 'dev-range-field', 'dev-color-field__trail', 'dev-color-field__swatch', 'dev-image-field__trigger', 'dev-image-field__grid', 'dev-image-field__option'], props: SPACING },
   { component: 'FieldGroup', classes: ['dev-field-group', 'dev-field-group__body'], props: SPACING },
   { component: 'VersionMenu', classes: ['dev-version-menu', 'dev-version-menu__list'], props: SPACING },
   { component: 'PanelActions', classes: ['dev-panel-actions'], props: SPACING },
@@ -24,14 +24,15 @@ const OWNED: Array<{ component: string; classes: string[]; props: RegExp }> = [
   { component: 'Button', classes: ['dev-btn'], props: SPACING },
   { component: 'Badge', classes: ['dev-badge'], props: SPACING },
   { component: 'Keycap', classes: ['dev-keycap'], props: SPACING },
+  { component: 'LabelAction', classes: ['dev-label-action'], props: SPACING_AND_MARGIN },
 ];
 
 const TAG_OWNER: Record<string, string> = {
   Menu: 'Menu', DevPanel: 'DevPanel', DevPanelFrame: 'DevPanel', DevCard: 'DevCard',
-  Field: 'Field', RangeField: 'Field', TextField: 'Field', TextArea: 'Field', EditorSelectField: 'Field', SelectField: 'Field', ColorField: 'Field', ImageField: 'Field',
+  Field: 'Field', FieldLabel: 'Field', RangeField: 'Field', TextField: 'Field', TextArea: 'Field', EditorSelectField: 'Field', SelectField: 'Field', ColorField: 'Field', ImageField: 'Field',
   FieldGroup: 'FieldGroup', VersionMenu: 'VersionMenu',
   PanelActions: 'PanelActions', SegmentedControl: 'SegmentedControl', ViewportSelector: 'SegmentedControl',
-  Hairline: 'Hairline', ToggleRow: 'ToggleRow', SaveBar: 'SaveBar', Button: 'Button', Badge: 'Badge', Keycap: 'Keycap',
+  Hairline: 'Hairline', ToggleRow: 'ToggleRow', SaveBar: 'SaveBar', Button: 'Button', Badge: 'Badge', Keycap: 'Keycap', LabelAction: 'LabelAction',
 };
 
 const OWNED_TOKEN = /^--dev-(menu-|panel-pad$|panel-gap$|panel-spacing$|panel-content-gap$|panel-label-gap$|field-padding$|radius-|control-padding$|control-height$)/;
@@ -167,4 +168,14 @@ test('the guards catch a sample override', () => {
   expect(ownershipOffences([fixture], [fixture]).map((offence) => offence.key)).toEqual([
     'scripts/test/fixtures/dev-chrome-ownership.astro .dev-menu gap',
   ]);
+});
+
+test('a label row holds LabelAction, output or an annotation, never a control-sized Button', () => {
+  const offenders = astroFiles().flatMap((absolute) => {
+    const source = read(absolute);
+    return [...source.matchAll(/<Button\b/g)]
+      .filter((match) => /\bslot=["'](labelAccessory|accessory|labelAnnotation|annotation)["']/.test(tagAt(source, match.index!)))
+      .map((match) => `${rel(absolute)}:${source.slice(0, match.index!).split('\n').length}`);
+  });
+  expect(offenders).toEqual([]);
 });

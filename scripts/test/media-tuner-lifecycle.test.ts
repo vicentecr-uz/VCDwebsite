@@ -361,9 +361,17 @@ test('a picked-up image moves with the arrow keys, parks below the last row, dro
     expect(JSON.parse(target.dataset.devGridLayouts).desktop.visible).toEqual(['b', 'a']);
 
     key('a', ' ');
+    expect(tuner.querySelector('[data-mi-parking].is-drop-available')).not.toBeNull();
     key('a', 'ArrowDown');
+    expect(tuner.querySelector('[data-mi-parking].is-drop-target')).not.toBeNull();
     key('a', ' ');
     expect([ids('visible'), ids('parking')]).toEqual([['b'], ['a']]);
+    expect(tuner.querySelector('.is-drop-available, .is-drop-target')).toBeNull();
+
+    key('a', ' ');
+    expect(tuner.querySelector('[data-mi-visible].is-drop-available')).not.toBeNull();
+    key('a', 'Escape');
+    expect(tuner.querySelector('.is-drop-available, .is-drop-target')).toBeNull();
 
     await undo();
     expect([ids('visible'), ids('parking')]).toEqual([['b', 'a'], []]);
@@ -371,6 +379,68 @@ test('a picked-up image moves with the arrow keys, parks below the last row, dro
     expect(ids('visible')).toEqual(['a', 'b']);
   } finally {
     abort.abort();
+    dispose?.();
+  }
+}));
+
+test('Hide parks an image, Show returns it to the end of Visible, both undo, and the last carousel image cannot be hidden', async () => withWindow(async (window) => {
+  window.document.documentElement.classList.add('is-dev-mode');
+  const { target, tuner } = mount(window, 'carousel');
+  tuner.closest('[data-dev-panel-key]')!.hidden = false;
+  const abort = new AbortController();
+  installHistoryShortcuts(abort.signal);
+  const dispose = mountProjectMultiImageTuners();
+  const ids = (zone: string) => [...tuner.querySelectorAll(`[data-mi-${zone}] [data-mi-item-id]`)].map((node: any) => node.dataset.miItemId);
+  const toggle = (id: string) => tuner.querySelector(`[data-mi-item-id="${id}"] [data-mi-toggle]`)!;
+  const undo = async () => {
+    tuner.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    tuner.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }));
+    await settle();
+  };
+  try {
+    open(window, target);
+    expect(ids('visible')).toEqual(['a', 'b']);
+    expect([toggle('a').getAttribute('aria-label'), toggle('a').disabled]).toEqual(['Hide a', false]);
+
+    toggle('a').click();
+    expect([ids('visible'), ids('parking')]).toEqual([['b'], ['a']]);
+    expect(toggle('a').getAttribute('aria-label')).toBe('Show a');
+    expect(toggle('b').disabled).toBe(true);
+    toggle('b').click();
+    expect(ids('visible')).toEqual(['b']);
+
+    toggle('a').click();
+    expect([ids('visible'), ids('parking')]).toEqual([['b', 'a'], []]);
+    expect([toggle('a').getAttribute('aria-label'), toggle('b').disabled]).toEqual(['Hide a', false]);
+
+    await undo();
+    expect([ids('visible'), ids('parking')]).toEqual([['b'], ['a']]);
+    await undo();
+    expect([ids('visible'), ids('parking')]).toEqual([['a', 'b'], []]);
+  } finally {
+    abort.abort();
+    dispose?.();
+  }
+}));
+
+test('a thumbnail action cancels a keyboard move before changing the draft', async () => withWindow(async (window) => {
+  window.document.documentElement.classList.add('is-dev-mode');
+  const { target, tuner } = mount(window, 'grid');
+  tuner.closest('[data-dev-panel-key]')!.hidden = false;
+  const dispose = mountProjectMultiImageTuners();
+  const handle = () => tuner.querySelector('[data-mi-item-id="a"] .project-multi-image-tuner__handle')!;
+  const key = (name: string) => handle().dispatchEvent(new window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+  try {
+    open(window, target);
+    key(' ');
+    key('ArrowDown');
+    const toggle = tuner.querySelector('[data-mi-parking] [data-mi-item-id="a"] [data-mi-toggle]')!;
+    expect(toggle.getAttribute('aria-label')).toBe('Hide a');
+    toggle.click();
+    expect(JSON.parse(target.dataset.devGridLayouts).desktop.visible).toEqual(['b']);
+    expect(tuner.querySelector('[data-mi-parking] [data-mi-item-id="a"]')).not.toBeNull();
+    expect(tuner.querySelector('.is-grabbed, .is-drop-available, .is-drop-target')).toBeNull();
+  } finally {
     dispose?.();
   }
 }));

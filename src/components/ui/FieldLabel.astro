@@ -1,0 +1,22 @@
+---
+import '../../styles/dev-chrome.css';
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'div'> {
+  label: string;
+  labelId?: string;
+  labelFor?: string;
+}
+
+const { label, labelId, labelFor, class: className, ...rest } = Astro.props;
+---
+
+<div class:list={['dev-field__label-row', className]} {...rest}>
+  {labelFor ? (
+    <label class="dev-field__label" id={labelId} for={labelFor}>{label}</label>
+  ) : (
+    <span class="dev-field__label" id={labelId}>{label}</span>
+  )}
+  <slot name="annotation" />
+  <span class="dev-field__label-trail"><slot name="accessory" /></span>
+</div>

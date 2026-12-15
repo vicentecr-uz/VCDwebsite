@@ -20,6 +20,7 @@ A dashed hairline means **editable**, and nothing else in dev chrome may use one
 
 - Text fields show it while `contenteditable`.
 - Media frames show it during image drag, inset and rounded so it reads as the receiving slot rather than the frame border.
+- A board that can receive a dragged thumb shows it the same way, inset on its surface, and an empty board draws one thumb-sized dashed slot (the multi image Parking lot).
 - Solid rules and fills communicate state: selected, lifted, span frame, or dropping.
 - Use `--dev-edit-dash` and `--dev-edit-dash-color` from `global.css`. When touching a legacy hand-rolled `color-mix`, converge that instance; do not sweep unrelated code.
 

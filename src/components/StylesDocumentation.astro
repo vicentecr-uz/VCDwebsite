@@ -29,6 +29,8 @@ import ImageField from './ui/ImageField.astro';
 import PanelActions from './ui/PanelActions.astro';
 import Badge from './ui/Badge.astro';
 import Keycap from './ui/Keycap.astro';
+import LabelAction from './ui/LabelAction.astro';
+import labelActionPlusIcon from 'lucide-static/icons/plus.svg?raw';
 import Hairline from './ui/Hairline.astro';
 import FieldGroup from './ui/FieldGroup.astro';
 import Menu from './ui/Menu.astro';
@@ -371,6 +373,24 @@ const legacyLinks = Object.fromEntries(links.filter(({ slug }) => slug)
                       {component.preview === 'ui-field' && (
                         <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em;">
                           <Field label="Label">Value</Field>
+                        </div>
+                      )}
+                      {component.preview === 'ui-label-action' && (
+                        <div style="background: var(--sys-color-srf); border-radius: calc(var(--radius-control) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); padding: 1em; display: flex; flex-direction: column; gap: var(--dev-panel-content-gap); max-width: 22em;">
+                          <Field label="Order">
+                            <LabelAction slot="labelAccessory" label="Clear" />
+                            <LabelAction slot="labelAccessory" label="Add image" icon={labelActionPlusIcon} />
+                            Value
+                          </Field>
+                          <Field label="Width">
+                            <output slot="labelAccessory">48px</output>
+                            <LabelAction slot="labelAccessory" label="Reset" />
+                            Value
+                          </Field>
+                          <Field label="Disabled">
+                            <LabelAction slot="labelAccessory" label="Clear" disabled />
+                            Value
+                          </Field>
                         </div>
                       )}
                       {component.preview === 'ui-range-field' && (

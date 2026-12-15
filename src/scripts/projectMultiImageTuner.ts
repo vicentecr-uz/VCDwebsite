@@ -1,5 +1,7 @@
 import { canConvertCarouselToImage, devEditPendingId } from './devEditTarget';
 import xIcon from 'lucide-static/icons/x.svg?raw';
+import eyeIcon from 'lucide-static/icons/eye.svg?raw';
+import eyeOffIcon from 'lucide-static/icons/eye-off.svg?raw';
 import { sizeIcon } from '../lib/icons';
 import { pinEditedBlock } from '../lib/editedBlockPin';
 import { refreshProjectCropCovers } from '../lib/projectCropCover';
@@ -737,6 +739,20 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       index: parkingIndex(itemIds, thumbsIn('parking').map(idOf), idOf(node)),
     });
 
+    const syncToggle = (node: HTMLElement) => {
+      const button = node.querySelector<HTMLButtonElement>('[data-mi-toggle]');
+      if (!button) return;
+      const parked = zoneOf(node) === 'parking';
+      const imageName = node.querySelector('.project-multi-image-tuner__handle')?.getAttribute('aria-label') || idOf(node);
+      const label = `${parked ? 'Show' : 'Hide'} ${imageName}`;
+      if (button.getAttribute('aria-label') !== label) {
+        button.setAttribute('aria-label', label);
+        button.innerHTML = sizeIcon(parked ? eyeIcon : eyeOffIcon, 10);
+      }
+      button.disabled = !parked && !canPark(idOf(node));
+    };
+    const syncToggles = () => thumbs.forEach(syncToggle);
+
     const keepFocus = (mutate: () => void) => {
       const active = tuner.ownerDocument.activeElement as HTMLElement | null;
       mutate();
@@ -840,6 +856,12 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       parkingBoard.classList.toggle('is-drop-target', zone === 'parking');
     };
 
+    const markDropAvailable = (node: HTMLElement | null) => {
+      const origin = node && zoneOf(node);
+      visibleBoard.classList.toggle('is-drop-available', origin === 'parking');
+      parkingBoard.classList.toggle('is-drop-available', !!node && origin === 'visible' && canPark(idOf(node)));
+    };
+
     const zoneAt = (x: number, y: number, id: string): BoardZone | null => {
       const inside = (board: HTMLElement) => {
         const rect = (board.parentElement ?? board).getBoundingClientRect();
@@ -893,6 +915,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       tuner.append(avatar);
       avatar.showPopover();
       session.avatar = avatar;
+      markDropAvailable(session.node);
       session.node.classList.add('is-slot');
       new Set([document, tuner.ownerDocument]).forEach((doc) => doc.addEventListener('keydown', onEscape, true));
       requestAnimationFrame(() => avatar.classList.add('is-lifted'));
@@ -905,7 +928,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       cancelAnimationFrame(session.frame);
       if (tuner.hasPointerCapture?.(session.pointerId)) tuner.releasePointerCapture(session.pointerId);
       new Set([document, tuner.ownerDocument]).forEach((doc) => doc.removeEventListener('keydown', onEscape, true));
-      markDropTarget(null);
+      markDropAvailable(null);
       if (!session.avatar) return;
       if (commit) {
         track(session);
@@ -914,6 +937,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
         flip(() => boardOf(session.origin.zone).insertBefore(session.node, session.originNext));
         status.textContent = 'Move cancelled';
       }
+      markDropTarget(null);
       settle(session.node, session.avatar);
     };
 
@@ -921,6 +945,8 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       const session = grab;
       if (!session) return;
       grab = null;
+      markDropTarget(null);
+      markDropAvailable(null);
       session.node.classList.remove('is-grabbed');
       if (commit) {
         keepFocus(() => commitMove(session.node, session.origin));
@@ -933,13 +959,14 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
 
     const onThumbKey = (node: HTMLElement, event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || drag) return;
-      if ((event.target as Element).closest('.project-multi-image-tuner__remove')) return;
+      if ((event.target as Element).closest('.project-multi-image-tuner__tools')) return;
       const { key } = event;
       const toggle = key === ' ' || key === 'Enter';
       if (!grab) {
         if (!toggle) return;
         event.preventDefault();
         grab = { node, origin: spotOf(node), originNext: node.nextElementSibling };
+        markDropAvailable(node);
         node.classList.add('is-grabbed');
         status.textContent = 'Picked up';
         return;
@@ -958,7 +985,10 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       const rowLength = visibleBoard.dataset.miBoardLayout === 'grid' ? Number(visibleBoard.dataset.miBoardColumns) || 1 : Math.max(visibleCount, 1);
       const next = boardStep(spotOf(node), key, { visibleCount, rowLength, parkIndex: parkSpot(node).index });
       if (!next || (next.zone === 'parking' && !canPark(idOf(node)))) return;
-      if (place(node, next)) announceSpot(node);
+      if (place(node, next)) {
+        markDropTarget(next.zone);
+        announceSpot(node);
+      }
     };
 
     const makeThumb = (item: CatalogItem) => {
@@ -972,20 +1002,37 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       image.alt = '';
       image.draggable = false;
       handle.append(image);
-      const removeButton = document.createElement('button');
-      removeButton.type = 'button';
-      removeButton.className = 'project-multi-image-tuner__remove';
-      removeButton.setAttribute('aria-label', 'Remove image');
-      removeButton.innerHTML = sizeIcon(xIcon, 10);
-      node.append(handle, removeButton);
-      pageScope.listen(removeButton, 'click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        removeFromPage(item.id);
+      const tool = (label: string, icon: string, onClick: () => void) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'project-multi-image-tuner__tool';
+        button.setAttribute('aria-label', label);
+        button.innerHTML = sizeIcon(icon, 10);
+        pageScope.listen(button, 'click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (drag) return;
+          endGrab(false);
+          onClick();
+        });
+        return button;
+      };
+      const tools = document.createElement('div');
+      tools.className = 'project-multi-image-tuner__tools';
+      const toggle = tool('Hide', eyeOffIcon, () => {
+        const destination: BoardZone = zoneOf(node) === 'visible' ? 'parking' : 'visible';
+        if (destination === 'parking' && !canPark(item.id)) return;
+        flip(() => moveItem(item.id, destination, null));
+        announceSpot(node);
       });
+      toggle.dataset.miToggle = '';
+      const removeButton = tool('Remove image', xIcon, () => removeFromPage(item.id));
+      removeButton.classList.add('project-multi-image-tuner__remove');
+      tools.append(toggle, removeButton);
+      node.append(handle, tools);
       pageScope.listen(node, 'pointerdown', (event) => {
         if (drag || grab || event.button !== 0 || !event.isPrimary) return;
-        if ((event.target as Element).closest('.project-multi-image-tuner__remove')) return;
+        if ((event.target as Element).closest('.project-multi-image-tuner__tools')) return;
         settling.get(node)?.finish();
         drag = {
           node, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY,
@@ -1057,16 +1104,22 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       const visibleSet = new Set(visible);
       const columns = String(draft!.columns[selectedViewport]);
       const share = BOARD_GAP_SHARE[selectedViewport] * (draft!.gap[selectedViewport] === 'half' ? 0.5 : 1);
-      visibleBoard.dataset.miBoardLayout = layoutAtSelected();
-      visibleBoard.dataset.miBoardColumns = columns;
-      visibleBoard.style.setProperty('--mi-columns', columns);
-      [visibleBoard, parkingBoard].forEach((board) => board.style.setProperty('--mi-gap', `calc(var(--dev-panel-width) * ${share})`));
+      const layout = layoutAtSelected();
+      const slotRatio = String(frameRatio(visible[0] ?? itemIds[0] ?? ''));
+      for (const board of [visibleBoard, parkingBoard]) {
+        board.dataset.miBoardLayout = layout;
+        board.dataset.miBoardColumns = columns;
+        board.style.setProperty('--mi-columns', columns);
+        board.style.setProperty('--mi-gap', `calc(var(--dev-panel-width) * ${share})`);
+        board.style.setProperty('--mi-ratio', slotRatio);
+      }
       const items = (ids: string[]) => ids.map((id) => byId.get(id)).filter((item): item is CatalogItem => !!item).map(thumbFor);
       keepFocus(() => {
         syncChildren(visibleBoard, items(visible));
         syncChildren(parkingBoard, items(itemIds.filter((id) => !visibleSet.has(id))));
       });
       thumbs.forEach((node, id) => node.style.setProperty('--mi-ratio', String(frameRatio(id))));
+      syncToggles();
     };
 
     const pressed = (button: HTMLButtonElement, on: boolean, className = 'is-active') => {

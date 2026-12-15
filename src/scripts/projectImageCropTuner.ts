@@ -2669,7 +2669,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     for (const [setting, label] of [
       ['aspect', tuner.querySelector('[data-crop-aspect-ratio-wrap] .dev-field__label')],
       ['width', widthConstrainWrap.querySelector('.dev-field__label')],
-      ['crop', tuner.querySelector('[data-crop-setting-label="crop"]')],
+      ['crop', tuner.querySelector('[data-crop-setting-wrap="crop"] .dev-field__label')],
     ] as const) {
       if (!(label instanceof HTMLElement)) continue;
       label.title = 'Option/Alt-click to reset to inherited value';

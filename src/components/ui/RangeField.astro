@@ -19,7 +19,8 @@ const labelId = `${id}-label`;
 ---
 
 <Field label={label} labelId={labelId} labelFor={id} class:list={['dev-field--range', compact && 'dev-field--no-label', className]}>
-  <Fragment slot="labelAccessory">{!compact && shortcutKey && <Keycap data-range-keycap>{shortcutKey.toUpperCase()}</Keycap>}<slot name="labelAccessory" /></Fragment>
+  <Fragment slot="labelAnnotation">{!compact && shortcutKey && <Keycap size="label" data-range-keycap>{shortcutKey.toUpperCase()}</Keycap>}</Fragment>
+  <slot name="labelAccessory" slot="labelAccessory" />
   <div class:list={['dev-range-field', compact && 'dev-range-field--compact']} data-dev-range-field>
     {compact && <span class="dev-range-field__label" aria-hidden="true">{label}{shortcutKey && <Keycap data-range-keycap>{shortcutKey.toUpperCase()}</Keycap>}</span>}
     <output class="dev-range-field__output" for={id} data-range-output>{unit}</output>
