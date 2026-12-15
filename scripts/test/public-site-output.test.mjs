@@ -124,6 +124,18 @@ test('retains reachable Astro island component and renderer assets through their
   assert.ok(result.removedHtml.includes('draft/index.html'));
 });
 
+test('retains assets a bundle names after a string that holds the other quote', async () => {
+  const { root, put } = await fixture();
+  await put('index.html', '<script type="module" src="/_astro/stage.js"></script>');
+  await put('_astro/stage.js', `const arrow="data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%3e%3c/svg%3e",hand="/_astro/pointing.svg",open='/_astro/open.svg',quote=/["']/;`);
+  await put('_astro/pointing.svg', '<svg/>');
+  await put('_astro/open.svg', '<svg/>');
+  await put('_astro/orphan.svg', '<svg/>');
+  const result = await prunePublicOutput(root, { site });
+  for (const asset of ['_astro/stage.js', '_astro/pointing.svg', '_astro/open.svg']) assert.ok(result.retainedAssets.includes(asset), asset);
+  assert.deepEqual(result.removedAssets, ['_astro/orphan.svg']);
+});
+
 test('ships the unlinked owner-only analytics page with its assets', async () => {
   const { root, put } = await fixture();
   await put('index.html', 'home');
