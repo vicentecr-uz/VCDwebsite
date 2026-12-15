@@ -1,4 +1,5 @@
 export function initFieldOverflow(field, { manageMarkup = true } = {}) {
+  if (field.hasAttribute('data-native-field-overflow')) return;
   const value = field.querySelector('.dev-field__value');
   if (!value) return;
   const controller = new AbortController();

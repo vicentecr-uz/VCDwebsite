@@ -148,13 +148,13 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     />
 
     <div class="project-multi-image-tuner__image-set" role="group" aria-label="Image order and visibility">
-      <Field label="Visible" class="dev-field--quiet">
+      <Field label="Visible" class="dev-field--quiet" data-native-field-overflow>
         <LabelAction slot="labelAccessory" label="Clear" aria-label="Clear image order override" hidden data-mi-order-clear />
         <LabelAction slot="labelAccessory" label="Add image" icon={plusIcon} data-mi-add />
         <div class="project-multi-image-tuner__board" data-mi-visible></div>
       </Field>
 
-      <Field label="Parking lot" class="dev-field--quiet">
+      <Field label="Parking lot" class="dev-field--quiet" data-native-field-overflow>
         <div class="project-multi-image-tuner__board project-multi-image-tuner__parking" data-mi-parking></div>
       </Field>
     </div>
@@ -212,6 +212,7 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
   .project-multi-image-tuner__image-set {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    isolation: isolate;
     gap: var(--dev-panel-gap);
     padding: var(--dev-field-padding);
     border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
@@ -288,6 +289,7 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
 
   .project-multi-image-tuner__thumb {
     position: relative;
+    z-index: 1;
     aspect-ratio: var(--mi-ratio, 1);
     min-width: 0;
     border-radius: calc(var(--dev-radius-checkbox) * var(--continuous-corner-scale, 1));
