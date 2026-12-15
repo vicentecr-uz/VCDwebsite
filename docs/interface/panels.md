@@ -25,7 +25,7 @@ When a panel's controls are short (toggles, small fields) and two fit across wit
 - **Inline feedback, when asked for, lives in the button.** The Save button's label blur-fades to `Saved` and back (the icon-swap tokens in `global.css`); the panel's height does not change.
 - **A panel that saves has Revert.** A ghost `Revert` button beside Save returns every control in the panel, and whatever it previews on the page, to the last save. Unsaved tuning may sit in browser storage until then; Save clears it.
 - **Panel and page move together.** A preview in the panel and the thing it edits on the page update in the same gesture, before Save, as the image crop panel does.
-- **Text beside a label matches the label.** A readout in a field's label row uses the label's type and sits at the row's trailing edge; `Field` styles an `<output slot="labelAccessory">` this way, so do not size or place it at the call site.
+- **Text beside a label matches the label.** A readout or action in a field's label row uses the label's type and sits at the row's trailing edge: an `<output slot="labelAccessory">` or a `LabelAction`, never a `Button` or a sized span; see [fields](fields.md).
 
 ## Check it
 

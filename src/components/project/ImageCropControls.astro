@@ -1,6 +1,7 @@
 ---
 import '../../styles/imageCropTuner.css';
 import SelectField from '../ui/EditorSelectField.astro';
+import FieldLabel from '../ui/FieldLabel.astro';
 import alignCenterVerticalIcon from 'lucide-static/icons/align-center-vertical.svg?raw';
 import alignCenterHorizontalIcon from 'lucide-static/icons/align-center-horizontal.svg?raw';
 import maximizeIcon from 'lucide-static/icons/maximize.svg?raw';
@@ -49,15 +50,14 @@ const lockSvg = sizeIcon(lockIcon, 14);
     },
   ]}
 >
+  <slot name="aspectAnnotation" slot="labelAnnotation" />
   <slot name="aspectAccessory" slot="labelAccessory" />
 </SelectField>
 <slot name="frameSettings" />
 {Astro.slots.has('cropLabel') ? (
   <slot name="cropLabel" />
 ) : (
-  <div class="tapico-crop-tuner__crop-label dev-field__label-row">
-    <span class="dev-field__label">Crop</span>
-  </div>
+  <FieldLabel label="Crop" class="tapico-crop-tuner__crop-label" />
 )}
 
 <div class="tapico-crop-tuner__stage">

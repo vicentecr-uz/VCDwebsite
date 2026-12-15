@@ -1,14 +1,6 @@
-  .tapico-crop-tuner__setting-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    margin-left: auto;
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
-  .tapico-crop-tuner__setting-meta [data-inheritance="local"] { color: var(--ref-palette-blue-400); }
-  .tapico-crop-tuner__setting-meta [data-inheritance="inherited"] { color: var(--ref-palette-orange-400); }
+  [data-crop-setting-source]:has(~ [data-crop-reset-setting]:not([hidden])) { display: none; }
+  [data-crop-setting-source][data-inheritance="local"] { color: var(--ref-palette-blue-400); }
+  [data-crop-setting-source][data-inheritance="inherited"] { color: var(--ref-palette-orange-400); }
   .tapico-crop-tuner__crop-label { margin-bottom: -0.5rem; }
 
   .tapico-crop-tuner__background-value {
@@ -48,13 +40,6 @@
     width: 0;
     height: 0;
     overflow: visible;
-    --font: var(--font-sans);
-    --bg-primary: var(--sys-color-srf);
-    --bg-secondary: var(--sys-color-srf-container-low);
-    --bg-header: var(--sys-color-srf-container-high);
-    --border-color-primary: var(--sys-color-outline-variant);
-    --border-color-secondary: var(--sys-color-on-srf);
-    --txt-color-primary: var(--sys-color-on-srf);
   }
 
 
@@ -114,8 +99,9 @@
     padding: 6px 8px;
     border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
     corner-shape: var(--squircle-shape);
-    background: var(--sys-color-inverse-srf);
-    color: var(--sys-color-inverse-on-srf-subtle);
+    background: var(--sys-color-srf);
+    color: var(--sys-color-on-srf);
+    box-shadow: var(--elevated-surface-shadow);
     font: var(--dev-text-label);
     pointer-events: none;
     opacity: 0;

@@ -39,28 +39,34 @@ const cards = (Array.isArray(items) ? items : []).flatMap((item, index) => {
 ---
 
 {cards.length > 0 && (
-  <ul
+  <div
     id={sectionId}
     class:list={['project-block', 'benefit-cards', projectStackClass(spacing), sectionId && 'section-block']}
-    role="list"
     {...(spacingDevAttrs(documentKey, sectionPath, spacing, { contentId }) ?? {})}
   >
-    {cards.map(({ index, title, description, icon }) => (
-      <li>
-        {icon && <span class="benefit-cards__icon" aria-hidden="true" set:html={sizeIcon(icon, 20)} />}
-        <h3 {...textAttrs(index, 'title')}>{title}</h3>
-        <p {...textAttrs(index, 'description')}>{description}</p>
-      </li>
-    ))}
-  </ul>
+    <ul class="benefit-cards__list" role="list">
+      {cards.map(({ index, title, description, icon }) => (
+        <li>
+          {icon && <span class="benefit-cards__icon" aria-hidden="true" set:html={sizeIcon(icon, 20)} />}
+          <h3 {...textAttrs(index, 'title')}>{title}</h3>
+          <p {...textAttrs(index, 'description')}>{description}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
 )}
 
 <style>
   .benefit-cards {
     --section-content-radius: var(--radius-card);
+  }
+
+  .benefit-cards__list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, max(16rem, (100% - var(--space-unit)) / 2)), 1fr));
     gap: var(--space-unit);
+    width: calc(100% * var(--media-optical-overshoot));
+    margin: 0 calc(50% * (1 - var(--media-optical-overshoot)));
     padding: 0;
     list-style: none;
   }

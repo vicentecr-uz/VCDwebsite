@@ -27,5 +27,5 @@ export const resolveTextWrapHtml = (html: string, legacyBalance = false) => {
     if ('childNodes' in node) node.childNodes.forEach((child) => visit(child, emphasized));
   };
   fragment.childNodes.forEach((node) => visit(node));
-  return hasText && allEmphasized ? 'balance' : 'normal';
+  return hasText && allEmphasized ? 'balance' : 'pretty';
 };

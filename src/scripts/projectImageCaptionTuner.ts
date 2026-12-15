@@ -269,7 +269,7 @@ export function bindProjectImageCaptionTuners() {
     };
 
     const findCaptionHost = (target: HTMLElement): HTMLElement | null => {
-      const carousel = target.closest<HTMLElement>('[data-project-image-carousel]');
+      const carousel = target.closest<HTMLElement>('[data-multi-image]');
       const id = target.dataset.gridItemId;
       if (carousel && id) {
         const fromSlot = carousel.querySelector<HTMLElement>(
@@ -285,7 +285,7 @@ export function bindProjectImageCaptionTuners() {
       if (nested) return nested;
 
       const id = captionNode.dataset.carouselItemId;
-      const carousel = captionNode.closest<HTMLElement>('[data-project-image-carousel]');
+      const carousel = captionNode.closest<HTMLElement>('[data-multi-image]');
       if (!carousel || !id) return null;
 
       return carousel.querySelector<HTMLElement>(
@@ -322,7 +322,7 @@ export function bindProjectImageCaptionTuners() {
         });
       }
 
-      const carousel = target.closest<HTMLElement>('[data-project-image-carousel]');
+      const carousel = target.closest<HTMLElement>('[data-multi-image]');
       const isCarouselSlide = !!carousel && target.classList.contains('project-image-carousel__slide');
       const isBelow = isBelowImageCaptionStyle(captionStyle);
 
@@ -451,7 +451,7 @@ export function bindProjectImageCaptionTuners() {
       if (!imageCaptionsHaveText(captions) && !retainEmpty) {
         const existing = findCaptionHost(target);
         existing?.remove();
-        const carousel = target.closest<HTMLElement>('[data-project-image-carousel]');
+        const carousel = target.closest<HTMLElement>('[data-multi-image]');
         if (carousel) {
           window.dispatchEvent(new CustomEvent('vcd:carousel-sync-captions', { detail: { block: carousel } }));
         }
@@ -486,7 +486,7 @@ export function bindProjectImageCaptionTuners() {
         }
       });
 
-      const carousel = target.closest<HTMLElement>('[data-project-image-carousel]');
+      const carousel = target.closest<HTMLElement>('[data-multi-image]');
       if (carousel) {
         window.dispatchEvent(new CustomEvent('vcd:carousel-sync-captions', { detail: { block: carousel } }));
       }
@@ -527,7 +527,7 @@ export function bindProjectImageCaptionTuners() {
       if (imageCaptionsHaveText(captions)) return false;
       disableInlineEditing(target);
       findCaptionHost(target)?.remove();
-      const carousel = target.closest<HTMLElement>('[data-project-image-carousel]');
+      const carousel = target.closest<HTMLElement>('[data-multi-image]');
       if (carousel) {
         window.dispatchEvent(new CustomEvent('vcd:carousel-sync-captions', { detail: { block: carousel } }));
       }
@@ -645,7 +645,7 @@ export function bindProjectImageCaptionTuners() {
     };
 
     const notifyCarouselCaptions = (target: HTMLElement | null) => {
-      const carousel = target?.closest<HTMLElement>('[data-project-image-carousel]');
+      const carousel = target?.closest<HTMLElement>('[data-multi-image]');
       if (!carousel) return;
       window.dispatchEvent(new CustomEvent('vcd:carousel-sync-captions', { detail: { block: carousel } }));
     };

@@ -1,5 +1,6 @@
 ---
 import '../../styles/dev-chrome.css';
+import FieldLabel from './FieldLabel.astro';
 
 interface Props {
   label: string;
@@ -14,14 +15,10 @@ const { label, labelId, labelFor, class: className, ...rest } = Astro.props;
 ---
 
 <div class:list={['dev-field', className]} data-dev-field {...rest}>
-  <div class="dev-field__label-row">
-    {labelFor ? (
-      <label class="dev-field__label" id={labelId} for={labelFor}>{label}</label>
-    ) : (
-      <span class="dev-field__label" id={labelId}>{label}</span>
-    )}
-    <slot name="labelAccessory" />
-  </div>
+  <FieldLabel label={label} labelId={labelId} labelFor={labelFor}>
+    <slot name="labelAnnotation" slot="annotation" />
+    <slot name="labelAccessory" slot="accessory" />
+  </FieldLabel>
   <div class="dev-field__value">
     <slot />
   </div>

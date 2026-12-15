@@ -8,10 +8,10 @@ import {
 import './base-ui.css';
 
 const grouped = (options: EditorSelectOption[]) => {
-  const groups: Array<{ label: string; options: EditorSelectOption[] }> = [];
+  const groups: Array<{ label?: string; options: EditorSelectOption[] }> = [];
   for (const option of options) {
-    const label = option.group || '';
-    if (groups.at(-1)?.label !== label) groups.push({ label, options: [] });
+    const label = option.group;
+    if (!groups.length || groups.at(-1)?.label !== label) groups.push({ label, options: [] });
     groups.at(-1)!.options.push(option);
   }
   return groups;
@@ -104,6 +104,7 @@ export default function EditorSelect({
             <Select.List>
               {grouped(snapshot.options).map(({ label: group, options }, index) => (
                 <Select.Group className="base-ui-select-group" key={index}>
+                  {group === '' && <span className="dev-hairline" aria-hidden="true" />}
                   {group && <Select.GroupLabel className="base-ui-select-group-label">{group}</Select.GroupLabel>}
                   {options.map((option) => (
                     <Select.Item key={option.value} value={encodeValue(option.value)!} className="base-ui-select-item" disabled={option.disabled}>

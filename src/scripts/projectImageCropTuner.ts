@@ -14,12 +14,14 @@ import { homeStageRatioVars } from '../lib/homeStageRatio.mjs';
 import { syncLightboxImage } from '../lib/imageLightbox';
 import { createCropAuthorship, setImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload, type CropAuthorship, type ImageVariantSetting } from '../lib/imageVariantInheritance';
 import 'color-dialog-box';
+import { applyColorPickerStyles } from '../lib/colorPicker';
 import { normalizeImageBackground } from '../lib/imageBackground.mjs';
 import { applyImageAppearance, IMAGE_APPEARANCE_DEFAULTS, readImageAppearance } from '../lib/imageAppearance.mjs';
 import { isPlaceholderSrc, syncImageSourceDims, syncPlaceholderState } from '../lib/projectImageFrame';
 import { cancelImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 import { bindFitPlaceholderLabel } from '../lib/placeholderLabel';
 import { pageHistory, registerHistoryScope } from '../lib/devHistory';
+import { multiImageItemBleed } from '../lib/multiImage';
 import lockIcon from 'lucide-static/icons/lock.svg?raw';
 import lockOpenIcon from 'lucide-static/icons/lock-open.svg?raw';
 import { sizeIcon } from '../lib/icons';
@@ -55,6 +57,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     const backgroundSwatch = tuner.querySelector<HTMLButtonElement>('[data-crop-background-swatch]');
     const backgroundNone = tuner.querySelector<HTMLButtonElement>('[data-crop-background-none]');
     const backgroundPicker = tuner.querySelector<HTMLElement>('[data-crop-background-picker]');
+    if (backgroundPicker) applyColorPickerStyles(backgroundPicker);
     const appearanceWrap = tuner.querySelector<HTMLElement>('[data-crop-appearance-wrap]');
     const outlineInput = tuner.querySelector<HTMLInputElement>('[data-crop-outline]');
     const roundedInput = tuner.querySelector<HTMLInputElement>('[data-crop-rounded]');
@@ -375,16 +378,12 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         if (flags.maxVh) target.dataset.maxVh = String(flags.maxVh);
         else delete target.dataset.maxVh;
         target.dataset.devMaxVh = flags.maxVh ? String(flags.maxVh) : '';
-        const rawConstrained = target.closest<HTMLElement>('[data-project-image-carousel]')?.dataset.devCarouselConstrained;
-        let constrained = flags.constrained;
-        if (rawConstrained) {
-          try { constrained = resolveImageGridConstrained(JSON.parse(rawConstrained) as never); } catch {}
-        }
-        target.dataset.mobileBleedEligible = constrained.mobile === 100 && !flags.maxVh ? 'true' : 'false';
+        const root = target.closest<HTMLElement>('[data-multi-image]');
+        target.dataset.mobileBleedEligible = root && multiImageItemBleed(root, target, flags.maxVh) ? 'true' : 'false';
         setMaxVhVar(target, flags.maxVh);
         announceFrameChange(target);
         window.dispatchEvent(new CustomEvent('vcd:carousel-refresh', {
-          detail: { block: target.closest('[data-project-image-carousel]') },
+          detail: { block: root },
         }));
         return;
       }
@@ -413,14 +412,8 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       if (isStandaloneMedia(target)) {
         return draftConstrained.mobile === 100 && !draftMaxVh;
       }
-      if (isCarouselItem(target)) {
-        const raw = target.closest<HTMLElement>('[data-project-image-carousel]')?.dataset.devCarouselConstrained;
-        let constrained = resolveImageGridConstrained(false);
-        if (raw) {
-          try { constrained = resolveImageGridConstrained(JSON.parse(raw) as never); } catch {}
-        }
-        return constrained.mobile === 100 && !draftMaxVh;
-      }
+      const root = target.closest<HTMLElement>('[data-multi-image]');
+      if (root && target.matches('[data-carousel-slide]')) return multiImageItemBleed(root, target, draftMaxVh);
       const owner = target.dataset.mobileBleedEligible
         ? target
         : target.closest<HTMLElement>('.project-grid__item');
@@ -436,7 +429,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       const owner = target.closest<HTMLElement>('.project-grid__item');
       if (owner && owner !== target) owner.dataset.mobileInset = String(inset);
       announceFrameChange(target);
-      const carousel = target.closest('[data-project-image-carousel]');
+      const carousel = target.closest('[data-multi-image]');
       if (carousel) {
         window.dispatchEvent(new CustomEvent('vcd:carousel-refresh', {
           detail: { block: carousel },
@@ -445,7 +438,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     };
 
     const syncMobileInsetUi = () => {
-      const visible = selectedViewport === 'mobile' && mobileBleedEligible(editTarget);
+      const visible = !isStandaloneMedia(editTarget) && selectedViewport === 'mobile' && mobileBleedEligible(editTarget);
       mobileInsetControl.hidden = !visible;
       mobileInsetButtons.forEach((button) => {
         const active = button.dataset.cropMobileInsetValue === String(draftMobileInset);
@@ -457,7 +450,13 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     const syncWidthConstrainUi = () => {
       const show = isStandaloneMedia(editTarget);
       widthConstrainWrap.hidden = !show;
-      widthConstrainSelect.value = String(draftConstrained[selectedViewport]);
+      const mobile = selectedViewport === 'mobile' && !draftMaxVh;
+      const width = draftConstrained[selectedViewport];
+      const full = widthConstrainSelect.querySelector<HTMLOptionElement>('[value="100"]');
+      const inset = widthConstrainSelect.querySelector<HTMLOptionElement>('[value="inset"]');
+      if (full) full.label = mobile ? 'Full bleed' : 'Full width';
+      if (inset) inset.hidden = !mobile;
+      widthConstrainSelect.value = mobile && width === 100 && draftMobileInset ? 'inset' : String(width);
       heightConstrainWrap.hidden = !supportsMaxVh(editTarget);
       maxVhSelect.value = draftMaxVh ? String(draftMaxVh) : '';
       syncMobileInsetUi();
@@ -660,9 +659,13 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       authorship.commit(activeSlot === 'hover' ? 'hover' : 'cover', selectedViewport, draft, isListingCover(editTarget));
       resolveAuthoredDraft();
     };
+    const settingSource = (setting: ImageVariantSetting | 'width') => {
+      if (setting === 'width' && selectedViewport === 'mobile' && draftMobileInset && mobileBleedEligible(editTarget)) return 'mobile';
+      return authorship.source(activeSlot, selectedViewport, setting);
+    };
     const syncInheritanceUi = () => {
       for (const setting of ['aspect', 'crop', 'width'] as const) {
-        const source = authorship.source(activeSlot, selectedViewport, setting);
+        const source = settingSource(setting);
         const local = source === selectedViewport;
         const text = tuner.querySelector<HTMLElement>(`[data-crop-setting-source="${setting}"]`);
         if (setting === 'aspect' && isStageTarget(editTarget)) {
@@ -1971,7 +1974,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       closing.ghost.remove();
       closing.stage.remove();
       closing.target.classList.remove('dev-crop-stage-host');
-      const carousel = closing.target.closest('[data-project-image-carousel]');
+      const carousel = closing.target.closest('[data-multi-image]');
       const track = closing.target.closest<HTMLElement>('[data-carousel-track]');
       const clip = closing.target.closest<HTMLElement>('[data-carousel-clip]')
         ?? track?.parentElement;
@@ -2512,7 +2515,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         ghost.classList.add('is-visible');
         stage.classList.add('is-visible');
       });
-      const carousel = target.closest('[data-project-image-carousel]');
+      const carousel = target.closest('[data-multi-image]');
       if (carousel) {
         window.dispatchEvent(new CustomEvent('vcd:carousel-refresh', { detail: { block: carousel } }));
       }
@@ -2661,9 +2664,13 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     });
     const resetSetting = (setting: ImageVariantSetting | 'width') => {
       if (selectedViewport === 'desktop') return;
-      if (authorship.source(activeSlot, selectedViewport, setting) !== selectedViewport) return;
+      if (settingSource(setting) !== selectedViewport) return;
       pushUndo();
       authorship.reset(activeSlot, selectedViewport, setting, isListingCover(editTarget));
+      if (setting === 'width' && selectedViewport === 'mobile') {
+        draftMobileInset = false;
+        applyMobileInsetLive(editTarget, false);
+      }
       if (setting !== 'width') beginLiveEdits();
       resolveAuthoredDraft();
       syncAuthorship(editTarget, authored);
@@ -2678,7 +2685,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     for (const [setting, label] of [
       ['aspect', tuner.querySelector('[data-crop-aspect-ratio-wrap] .dev-field__label')],
       ['width', widthConstrainWrap.querySelector('.dev-field__label')],
-      ['crop', tuner.querySelector('[data-crop-setting-label="crop"]')],
+      ['crop', tuner.querySelector('[data-crop-setting-wrap="crop"] .dev-field__label')],
     ] as const) {
       if (!(label instanceof HTMLElement)) continue;
       label.title = 'Option/Alt-click to reset to inherited value';
@@ -2828,7 +2835,13 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         return;
       }
       pushUndo();
-      authorship.setWidth(selectedViewport, widthConstrainSelect.value === 'text' ? 'text' : Number(widthConstrainSelect.value) as ImageGridConstrainPercent);
+      const value = widthConstrainSelect.value;
+      const width = value === 'inset' ? 100 : value === 'text' ? 'text' : Number(value) as ImageGridConstrainPercent;
+      authorship.setWidth(selectedViewport, width);
+      if (selectedViewport === 'mobile') {
+        draftMobileInset = value === 'inset';
+        applyMobileInsetLive(editTarget, draftMobileInset);
+      }
       draftConstrained = authorship.resolveConstrained();
       syncAuthorship(editTarget, authored);
       syncInheritanceUi();
@@ -2836,13 +2849,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         constrained: draftConstrained,
         maxVh: draftMaxVh,
       });
-      const percent = draftConstrained[selectedViewport];
-      status.textContent = percent === 100
-        ? `Full width on ${selectedViewport} — unsaved changes.`
-        : percent === 'text'
-          ? `Width matched to text on ${selectedViewport} — unsaved changes.`
-          : `Width constrained to ${percent}% on ${selectedViewport} — unsaved changes.`;
-      syncMobileInsetUi();
+      status.textContent = `${widthConstrainSelect.selectedOptions[0].label} on ${selectedViewport} — unsaved changes.`;
       syncDraftDirty();
     });
 
@@ -2860,7 +2867,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       status.textContent = draftMaxVh
         ? `Height constrained to ${draftMaxVh}% view height — unsaved changes.`
         : 'Full height — unsaved changes.';
-      syncMobileInsetUi();
+      syncWidthConstrainUi();
       syncDraftDirty();
     });
 
@@ -3049,7 +3056,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         };
         if (editTarget === target) closePanel();
         if (reverse) {
-          const carouselPanel = document.querySelector<HTMLElement>('[data-dev-panel-key="carousel"]');
+          const carouselPanel = document.querySelector<HTMLElement>('[data-dev-panel-key="multi-image"]');
           if (carouselPanel) {
             carouselPanel.hidden = true;
             window.dispatchEvent(new CustomEvent('vcd:dev-edit-close', { detail: { panel: carouselPanel } }));

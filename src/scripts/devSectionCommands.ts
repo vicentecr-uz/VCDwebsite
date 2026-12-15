@@ -57,7 +57,7 @@ export interface EditableIntroHeightState {
 
 export type PendingMediaChange = {
   id: string;
-  kind: 'crop' | 'grid' | 'carousel' | 'caption' | 'listing-order' | 'section-order' | 'placeholder-fill' | 'style-token' | 'section-nav' | 'media-remove' | 'project-settings' | 'gallery-membership' | 'project-details-rows' | 'annotation' | 'layout-field';
+  kind: 'crop' | 'multiImage' | 'caption' | 'listing-order' | 'section-order' | 'placeholder-fill' | 'style-token' | 'section-nav' | 'media-remove' | 'project-settings' | 'gallery-membership' | 'project-details-rows' | 'annotation' | 'layout-field';
   payload: Record<string, unknown>;
   revert: () => void;
   prepare?: () => Record<string, unknown>;
@@ -193,8 +193,7 @@ export const createSectionCommands = ({
 
   const isPathPendingMediaChange = (change: PendingMediaChange) =>
     change.kind === 'crop'
-    || change.kind === 'grid'
-    || change.kind === 'carousel'
+    || change.kind === 'multiImage'
     || change.kind === 'caption'
     || change.kind === 'layout-field';
   const readPendingMediaPath = (change: PendingMediaChange) => {

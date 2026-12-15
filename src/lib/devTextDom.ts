@@ -17,7 +17,7 @@ export const explicitParagraphTextWrap = (paragraph: ParentNode): TextWrap | nul
 export const paragraphTextWrap = (paragraph: ParentNode, legacyBalance = false): TextWrap =>
   explicitParagraphTextWrap(paragraph) ?? (legacyBalance ? 'balance' : 'auto');
 
-export const resolveAutoTextWrap = (paragraph: ParentNode): 'balance' | 'normal' => {
+export const resolveAutoTextWrap = (paragraph: ParentNode): 'balance' | 'pretty' => {
   let hasVisibleText = false;
   let allEmphasized = true;
   const visit = (node: Node, emphasized = false) => {
@@ -36,7 +36,7 @@ export const resolveAutoTextWrap = (paragraph: ParentNode): 'balance' | 'normal'
     node.childNodes.forEach((child) => visit(child, emphasized));
   };
   paragraph.childNodes.forEach((node) => visit(node));
-  return hasVisibleText && allEmphasized ? 'balance' : 'normal';
+  return hasVisibleText && allEmphasized ? 'balance' : 'pretty';
 };
 
 export const DASH_LINE_HTML = /^(?:<[^>]+>)*-[ \u00a0]/;
