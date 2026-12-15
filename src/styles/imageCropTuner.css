@@ -48,13 +48,6 @@
     width: 0;
     height: 0;
     overflow: visible;
-    --font: var(--font-sans);
-    --bg-primary: var(--sys-color-srf);
-    --bg-secondary: var(--sys-color-srf-container-low);
-    --bg-header: var(--sys-color-srf-container-high);
-    --border-color-primary: var(--sys-color-outline-variant);
-    --border-color-secondary: var(--sys-color-on-srf);
-    --txt-color-primary: var(--sys-color-on-srf);
   }
 
 

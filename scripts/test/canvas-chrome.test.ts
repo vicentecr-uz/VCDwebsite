@@ -59,6 +59,42 @@ function fixture(cookies = 'default', editing = true, configure?: (frame: Window
     async dispose() { cleanup(); restoreGlobals(); await frame.happyDOM.abort(); await shell.happyDOM.abort(); } };
 }
 
+test('keeps the colour picker base styles and theme on initial Edit and re-entry', async () => {
+  const f = fixture('default', true, (frame, shell) => {
+    const picker = frame.document.createElement('color-picker');
+    const shadow = picker.attachShadow({ mode: 'open' });
+    const sheet = new frame.CSSStyleSheet();
+    sheet.replaceSync('[part="header"] { touch-action: none; }');
+    shadow.adoptedStyleSheets = [sheet];
+    const panel = frame.document.getElementById('image-panel')!;
+    panel.append(picker);
+    const chrome = shell.document.querySelector('[data-canvas-chrome]')!;
+    const append = chrome.append.bind(chrome);
+    chrome.append = (...nodes) => {
+      if (nodes.includes(panel)) shadow.adoptedStyleSheets = [];
+      append(...nodes);
+    };
+  });
+  try {
+    const picker = f.shell.document.querySelector('color-picker')!;
+    const shadow = picker.shadowRoot!;
+    const style = shadow.querySelector('style');
+    expect(style?.textContent).toContain('touch-action: none');
+    expect(style?.textContent).toContain('var(--dev-text-panel-title)');
+    expect(shadow.adoptedStyleSheets).toHaveLength(0);
+
+    f.document.documentElement.classList.remove('is-dev-mode');
+    await flush();
+    expect(picker.ownerDocument).toBe(f.document);
+
+    f.document.documentElement.classList.add('is-dev-mode');
+    await flush();
+    expect(picker.ownerDocument).toBe(f.shell.document);
+    expect(shadow.querySelectorAll('style')).toHaveLength(1);
+    expect(shadow.querySelector('style')).toBe(style);
+  } finally { await f.dispose(); }
+});
+
 test('moves both actual roots, preserves element listeners, restores exact positions and re-enters Edit', async () => {
   const f = fixture('both', false);
   try {

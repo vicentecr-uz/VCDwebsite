@@ -14,6 +14,7 @@ import { homeStageRatioVars } from '../lib/homeStageRatio.mjs';
 import { syncLightboxImage } from '../lib/imageLightbox';
 import { createCropAuthorship, setImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload, type CropAuthorship, type ImageVariantSetting } from '../lib/imageVariantInheritance';
 import 'color-dialog-box';
+import { applyColorPickerStyles } from '../lib/colorPicker';
 import { normalizeImageBackground } from '../lib/imageBackground.mjs';
 import { applyImageAppearance, IMAGE_APPEARANCE_DEFAULTS, readImageAppearance } from '../lib/imageAppearance.mjs';
 import { isPlaceholderSrc, syncImageSourceDims, syncPlaceholderState } from '../lib/projectImageFrame';
@@ -55,6 +56,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     const backgroundSwatch = tuner.querySelector<HTMLButtonElement>('[data-crop-background-swatch]');
     const backgroundNone = tuner.querySelector<HTMLButtonElement>('[data-crop-background-none]');
     const backgroundPicker = tuner.querySelector<HTMLElement>('[data-crop-background-picker]');
+    if (backgroundPicker) applyColorPickerStyles(backgroundPicker);
     const appearanceWrap = tuner.querySelector<HTMLElement>('[data-crop-appearance-wrap]');
     const outlineInput = tuner.querySelector<HTMLInputElement>('[data-crop-outline]');
     const roundedInput = tuner.querySelector<HTMLInputElement>('[data-crop-rounded]');
