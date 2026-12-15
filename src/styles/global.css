@@ -552,7 +552,7 @@
    The page gutter is widened separately below so content stays off the edge. */
 @media (max-width: 40em) {
   :root {
-    --page-top-offset: max(env(safe-area-inset-top, 0px), 2rem);
+    --page-top-offset: calc(env(safe-area-inset-top, 0px) + 3rem);
     --text-body-size: 1rem;
     --text-body-leading: 1.6;
     --text-grid-title-size: 1.05rem;

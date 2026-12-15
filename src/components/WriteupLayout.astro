@@ -161,6 +161,12 @@ const [assets, body] = splitLeadingAssets(await Astro.slots.render('default'));
     color: var(--sys-color-on-srf-variant);
   }
 
+  @media (width < 56em) {
+    .writeup__column :global([data-site-title] + *) {
+      margin-top: calc(var(--space-unit) * 2);
+    }
+  }
+
   .writeup__footer {
     margin-top: auto;
     padding-top: var(--space-group);
