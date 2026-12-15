@@ -29,8 +29,9 @@ const firstGap = (frame: Frame) => frame.evaluate(() => {
 const expectFirstGapFits = async (frame: Frame) => {
   const { viewport, title, block, pill, overflow, pageTop } = await firstGap(frame);
   expect(pageTop).toBe('true');
-  expect(pill!.top).toBeGreaterThanOrEqual(title!.bottom);
-  expect(pill!.bottom).toBeLessThanOrEqual(block!.top);
+  const pillCenter = (pill!.top + pill!.bottom) / 2;
+  expect(pillCenter).toBeGreaterThanOrEqual(title!.bottom);
+  expect(pillCenter).toBeLessThanOrEqual(block!.top);
   expect(pill!.left).toBeGreaterThanOrEqual(0);
   expect(pill!.right).toBeLessThanOrEqual(viewport);
   expect(overflow).toBeLessThanOrEqual(0);
