@@ -985,10 +985,17 @@ const formatSidenoteSvg = sizeIcon(superscriptIcon, 16);
       width: min(var(--page-max-width), calc(100vw - 4rem));
     }
 
+    .dev-gap-toolbar__pill > .dev-gap-toolbar__spacing {
+      min-width: 0;
+      flex-shrink: 1;
+    }
+
     .dev-gap-toolbar__add,
     .dev-gap-toolbar .dev-spacing-control__btn {
-      width: auto;
-      min-width: 44px;
+      width: 44px;
+      flex-shrink: 1;
+      min-width: min-content;
+      padding-inline: 0;
       min-height: 44px;
     }
 
