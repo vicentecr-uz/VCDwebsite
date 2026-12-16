@@ -47,6 +47,7 @@ export function initializeDemo(host: HTMLElement) {
   let loading = false;
   let activeImage = thumbnail;
   let frame = 0;
+  let following = false;
   type Breakpoint = 'mobile' | 'tablet' | 'desktop';
   type LensConfig = { diameter: number; zoom: number; zRadius: number; bevelWidth: number; rimWidth: number; sheen: number; sheenInset: number; sheenWidth: number; colourPickup: number; glowStrength: number; glowSpread: number; refraction: number; edgeHighlight: number; specular: number; shadowOpacity: number; hintX: number; hintY: number };
   const presetDefaults: Record<Breakpoint, LensConfig> = {
@@ -350,15 +351,11 @@ export function initializeDemo(host: HTMLElement) {
   }
 
   function followReveal() {
-    cancelAnimationFrame(frame);
-    const tick = () => {
-      if (signal.aborted) return;
-      syncBadges();
-      if (currentImage()?.dataset.imageUpgraded && status.textContent !== 'High-resolution image loaded') status.textContent = 'High-resolution image loaded';
-      drawSource();
-      if (stack.querySelector('[data-preview-reveal]') || lowBadge.getAnimations().length || highBadge.getAnimations().length) frame = requestAnimationFrame(tick);
-    };
-    tick();
+    if (signal.aborted) return;
+    syncBadges();
+    if (currentImage()?.dataset.imageUpgraded && status.textContent !== 'High-resolution image loaded') status.textContent = 'High-resolution image loaded';
+    drawSource();
+    following = Boolean(stack.querySelector('[data-preview-reveal]') || lowBadge.getAnimations().length || highBadge.getAnimations().length);
   }
 
   function place() {
@@ -908,7 +905,7 @@ export function initializeDemo(host: HTMLElement) {
     }
     ++generation;
     upgrade?.destroy();
-    cancelAnimationFrame(frame);
+    following = false;
     setLoadingState(false);
     if (activeImage !== thumbnail) activeImage.remove();
     activeImage = thumbnail;
@@ -928,6 +925,12 @@ export function initializeDemo(host: HTMLElement) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { configure(); }
   }, { signal });
+  const revealLoop = () => {
+    if (signal.aborted) return;
+    if (following) followReveal();
+    frame = requestAnimationFrame(revealLoop);
+  };
+  frame = requestAnimationFrame(revealLoop);
   const observer = new MutationObserver(followReveal);
   observer.observe(stack, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'data-image-upgraded', 'class'] });
   const resize = new ResizeObserver(() => { configure(); });
