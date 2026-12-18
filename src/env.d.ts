@@ -16,7 +16,6 @@ interface Window {
   __vcdEnableCardEditing?: unknown;
   __vcdFontRevealPrototype?: unknown;
   __vcdGalleryPages?: unknown;
-  __vcdHeaderTitleTransition?: (pending: Record<string, unknown>) => { finished?: Promise<boolean>; cleanup: () => void } | null | undefined;
   __vcdIsAcceptedImageFile?: unknown;
   __vcdIsHeicUpload?: unknown;
   __vcdListingCover?: unknown;
@@ -31,6 +30,5 @@ interface Window {
   __vcdSafeVhBound?: boolean;
   __vcdSyncStatusChip?: unknown;
   __vcdTabRecovery?: unknown;
-  __vcdTitleTransition?: unknown;
   __vcdTrackedEvents?: Set<string>;
 }

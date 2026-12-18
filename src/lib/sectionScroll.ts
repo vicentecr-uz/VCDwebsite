@@ -73,7 +73,7 @@ export function revealScrollTop(block: HTMLElement) {
   const root = document.documentElement;
   const token = getComputedStyle(root).getPropertyValue('--space-group').trim();
   const margin = (parseFloat(token) * (token.endsWith('rem') ? parseFloat(getComputedStyle(root).fontSize) : 1)) || 64;
-  const edge = Math.max(0, document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0);
+  const edge = 0;
   const rect = block.getBoundingClientRect();
   const viewport = window.innerHeight;
   if (rect.top >= edge && rect.bottom <= viewport) return window.scrollY;

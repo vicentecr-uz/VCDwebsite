@@ -708,19 +708,6 @@ test('navigation cancels a staged incoming fade before its first paint', async (
   assert.equal(f.overlay.hidden, false);
 });
 
-test('hovered menus start underneath the fully opaque paused veil', async () => {
-  const f = fixture();
-  let revealTime: number | null = null;
-  f.document.addEventListener('header:navigation-reveal', () => {
-    revealTime = f.animations[0].currentTime;
-    assert.equal(f.animations[0].playState, 'paused');
-    assert.equal(Number(f.overlay.style.opacity), 1);
-    assert.equal(f.upgrades, 0);
-  });
-  await f.paint();
-  assert.equal(revealTime, 0);
-});
-
 test('visible transition upgrade failure still releases the veil', async () => {
   const f = fixture({ visible: true, failUpgrade: true });
   await f.paint();
@@ -886,25 +873,6 @@ test('visible transition diagnostics never activate the activity indicator', asy
   await f.paint();
   assert.equal(f.overlay.dataset.loading, undefined);
 });
-
-for (const options of [{}, { visible: true }, { failTween: true }, { failUpgrade: true }]) {
-  test(`menu reveal notification starts with unveiling, after readiness: ${JSON.stringify(options)}`, async () => {
-    const image = new ImageFixture();
-    const f = fixture({ ...options, images: [image] });
-    const notices: Array<{ opacity: number; tweens: number }> = [];
-    f.document.addEventListener('header:navigation-reveal', () => {
-      notices.push({ opacity: Number(f.overlay.style.opacity), tweens: f.tweens.length });
-    });
-    await f.paint();
-    assert.equal(notices.length, 0);
-    image.load(); image.decoded.resolve(); await flush(); await f.paint();
-    assert.equal(notices.length, 1);
-    assert.equal(notices[0].tweens, 0);
-    if (!options.visible) assert.equal(notices[0].opacity, 1);
-    if (options.visible || options.failUpgrade) assert.equal(Number(f.overlay.style.opacity), 0);
-    else assert.equal(Number(f.overlay.style.opacity), 1);
-  });
-}
 
 for (const options of [
   {}, { initialController: true }, { visible: true }, { failTween: true }, { failUpgrade: true },
