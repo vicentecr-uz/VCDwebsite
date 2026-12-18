@@ -690,12 +690,6 @@ import '../styles/sectionReorderChrome.css';
         });
       }
     }
-    if (active) {
-      document.querySelector('.site-header')?.classList.toggle(
-        'is-scrolled-hidden',
-        window.scrollY > 8,
-      );
-    }
   };
 
   const setSectionHolding = (active: boolean) => {

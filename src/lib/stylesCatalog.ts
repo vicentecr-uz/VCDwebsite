@@ -80,17 +80,6 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'contents[]', usedOn: ['/sabi/introduction', '/sabi/api', '/sabi/styling'], preview: 'documentation-contents',
   },
   {
-    id: 'component-header',
-    name: 'Header',
-    category: 'site',
-    purpose: 'Global nav, wordmark swap on inner pages, menu overlay.',
-    classRef: '.site-header / .site-header--nav-menu',
-    source: 'src/components/Header.astro',
-    props: 'title?, navMenu? (default true)',
-    usedOn: ['All pages'],
-    preview: 'header',
-  },
-  {
     id: 'component-footer',
     name: 'Footer',
     category: 'site',

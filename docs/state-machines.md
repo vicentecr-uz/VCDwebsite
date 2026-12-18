@@ -6,20 +6,15 @@ Functions and events are named instead of line numbers, so `rg` finds them. Last
 
 ## Navigation contract
 
-Astro's ClientRouter swaps pages, but the shell (`#site-wrapper`, the header slot, the menu backdrop, matching `.documentation-sidebar` navigation on documentation pages, and `#transition-overlay`) persists across swaps. Unified pages (`[data-page-shell][data-site-page]`: home, case study, write-up) have no header and join the swap whatever islands they hold. Three scripts coordinate through events:
+Astro's ClientRouter swaps pages, but the shell (`#site-wrapper`, matching `.documentation-sidebar` navigation on documentation pages, and `#transition-overlay`) persists across swaps. Unified pages (`[data-page-shell][data-site-page]`: home, case study, write-up) join the swap whatever islands they hold. Two scripts coordinate through events:
 
 | Order | Event | Dispatched by | Listeners |
 |---|---|---|---|
 | 1 | `astro:before-preparation` | Astro | `installPersistentNavigation` (`src/scripts/persistentNavigation.ts`): records the navigation, clears `data-site-from`, may call `hooks.cover()`, and wraps the loader that picks a site transition, the veil or a full-document load |
-| 2 | `header:navigation-start` | `announceTitle` (persistentNavigation) | Header menu, wordmark and scroll mode: lock the menu, start the title bridge, dock a partly visible header |
-| 3 | `astro:before-swap` | Astro | persistentNavigation replaces `event.swap` with `swapPageContent`, sets `data-site-from` to the path being left, and either ties the site transition to `viewTransition.finished` or skips the view transition; `onPageLoad` unmounts page controllers and drops a mount still waiting for a site transition to end |
-| 4 | `header:navigation-commit` | the custom swap | Header: install the incoming title and links, reset the story notes |
-| 5 | `astro:after-swap` | Astro | persistentNavigation calls the site transition's `arrive()` |
-| 6 | `astro:page-load` | Astro | persistentNavigation calls `hooks.reveal()` only if this navigation swapped; `onPageLoad` mounts controllers. While `data-site-transition` is set both wait for `site:transition-end` |
-| 7 | `site:transition-end` | the site transition's `finish()` | Deferred `onPageLoad` mounts and the silent `hooks.reveal()` run |
-| 8 | `header:navigation-reveal` | `revealPage` (`src/layouts/Layout.astro`) | Header menu: unlock, then reopen if hovered or focused, otherwise close |
-| — | `header:navigation-cancel` | `clearHeaderNavigationState` (Layout) | Header: release every navigation lock |
-| — | `header:force-close` | `forceCloseMenus` (Header) | Header menu and wordmark: close instantly, used for the tap-mode media-query change and for pagehide/pageshow |
+| 2 | `astro:before-swap` | Astro | persistentNavigation replaces `event.swap` with `swapPageContent`, sets `data-site-from` to the path being left, and either ties the site transition to `viewTransition.finished` or skips the view transition; `onPageLoad` unmounts page controllers and drops a mount still waiting for a site transition to end |
+| 3 | `astro:after-swap` | Astro | persistentNavigation calls the site transition's `arrive()` |
+| 4 | `astro:page-load` | Astro | persistentNavigation calls `hooks.reveal()` only if this navigation swapped; `onPageLoad` mounts controllers. While `data-site-transition` is set both wait for `site:transition-end` |
+| 5 | `site:transition-end` | the site transition's `finish()` | Deferred `onPageLoad` mounts and the silent `hooks.reveal()` run |
 
 The loader decides the mechanism once the destination is parsed:
 
@@ -33,10 +28,9 @@ The loader decides the mechanism once the destination is parsed:
 Invariants:
 
 - **The newest navigation owns the veil.** A superseded navigation never calls `cancel()`, because its abort microtask checks `navigation === event`.
-- **Every `navigation-start` ends** in exactly one `navigation-reveal` or `navigation-cancel`. Otherwise the header menu stays locked (`navigationClosing`/`navigationOutgoing`).
 - **The newest site transition owns the names and flags.** A superseded one is released by its own abort if its view transition never started, otherwise by that view transition finishing or being skipped; its `arrive` and `finish` are no-ops once a newer one has prepared, so `site:transition-end` fires once per transition that owned the flags.
 - **`history.state` belongs to the router.** Astro ignores `popstate` for entries with a null state, so any `replaceState` must pass `history.state` through.
-- **The header is document-lifetime.** Page controllers mount per `#main-content` through `onPageLoad` and `createPageScope` (`src/lib/pageLifecycle.ts`), and anything they start must be owned by that scope.
+- **Page controllers are `#main-content`-lifetime.** They mount through `onPageLoad` and `createPageScope` (`src/lib/pageLifecycle.ts`), and anything they start must be owned by that scope.
 
 ## Page veil
 
@@ -75,37 +69,6 @@ Lifecycle, one token per navigation (`active`):
 3. **arrive** (`astro:after-swap`): release the outgoing names, assign the incoming counterparts of those names only.
 4. **finish** (`viewTransition.finished`, including a skip; or the abort of a navigation that never swapped): release every name, remove the flags, dispatch `site:transition-end`.
 5. **mount** (`site:transition-end`): page controllers registered through `onPageLoad` mount, then the silent reveal opens preview upgrades. Nothing mounts while the animation runs, so it keeps the main thread; anything the first frame needs (the stage slide, the bio state) is set before the swap or by inline script.
-
-## Header menu
-
-Each `.header-trigger` (`mountHeaderMenus` in `src/scripts/headerMenus.ts`) has a menu with two state carriers:
-
-- **Logical:** `data-menu-open` (`isOpen()`).
-- **Layout:** `.is-menu-open`, which keeps the closing menu laid out under the pointer. It is also what the scroll machine reads.
-
-| State | `data-menu-open` | `.is-menu-open` | Note |
-|---|---|---|---|
-| Closed | – | – | |
-| Open | ✓ | ✓ | |
-| Closing | – | ✓ | `closeTimer` pending (about 212 ms) |
-| ClosedHeld | – | ✓ | hover (desktop) or keyboard focus still holds it |
-| NavLocked | any | any | between `navigation-start` and reveal/cancel |
-
-**Invariant:** only `releaseOpenClass()` removes the class. It runs from the close timer, `mouseleave` and `focusout`, so ClosedHeld always exits once hover and focus leave. Tap mode never holds the class, because sticky `:hover` and focus-on-tap are incidental. If the class sticks, the scroll machine sees an open menu forever.
-
-## Header scroll mode
-
-Uses `mode ∈ flow | docked | riding` in Header.astro.
-
-- **Freeze rule:** the mode stops changing while the header is engaged (tap mode, hover, or focus inside) and the menu is open or was scroll-closed (`menuScrollClosed`). A downward scroll then dispatches `header:request-close` once.
-- **Transitions:** docked → riding on scroll down. riding → docked when it comes back into view. riding → flow once it's off screen for 350 ms. Up-scroll past 4 px while fully off screen → docked with a fade. `astro:after-swap` → flow.
-- **Narrow widths:** at 767 px and below the header is always docked.
-
-## Header wordmark and title swap
-
-`mountHeaderWordmark` in `src/scripts/headerWordmark.ts`. Every run takes a `wordmarkRunToken`. `data-header-title-pending` is the lock `openMenu` respects. It is set on `navigation-start` and released when the commit's bridge finishes, on cancel, or on force-close.
-
-**Open edge:** if a bridge animation is cancelled externally (`finish(false)`), the lock stays until the next navigation. No public path does this today.
 
 ## Section outline
 

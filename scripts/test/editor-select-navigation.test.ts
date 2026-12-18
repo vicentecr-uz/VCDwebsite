@@ -29,7 +29,7 @@ test('React selectors mount and release their bridge across persistent page swap
     } });
     await import('../../node_modules/astro/dist/runtime/server/astro-island.js');
 
-    const shell = (content: string) => `<body><div id="transition-overlay"></div><div id="site-wrapper"><div data-page-shell><div class="header-menu-backdrop"></div><div class="site-header-slot"><header>Play</header></div><main id="main-content">${content}</main></div></div></body>`;
+    const shell = (content: string) => `<body><div id="transition-overlay"></div><div id="site-wrapper"><div data-page-shell data-site-page="home"><main id="main-content">${content}</main></div></div></body>`;
     win.document.write(shell('Play'));
     const header = win.document.querySelector('header');
     for (let visit = 0; visit < 3; visit++) {

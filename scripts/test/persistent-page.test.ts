@@ -33,13 +33,13 @@ afterEach(async () => {
   }
 });
 
-const html = (name: string) => `<body><div id="transition-overlay"></div><div class="page-loading-indicator" role="status"></div><dialog data-image-lightbox>${name}</dialog><div id="site-wrapper" style="--page-header-width: ${name === 'Home' ? 40 : 50}em"><div data-page-shell class="${name}" ${name === 'Home' ? 'data-site-page="home"' : ''}><div class="header-menu-backdrop"></div><div class="site-header-slot"><header><span class="live-letter" style="animation: title-in 1s both">${name}</span></header></div><main id="main-content">${name}</main><footer>${name}</footer></div></div><script data-page-script>${name}</script></body>`;
+const html = (name: string) => `<body><div id="transition-overlay"></div><div class="page-loading-indicator" role="status"></div><dialog data-image-lightbox>${name}</dialog><div id="site-wrapper" style="--page-header-width: ${name === 'Home' ? 40 : 50}em"><div data-page-shell class="${name}" data-site-page="${name === 'Home' ? 'home' : 'case-study'}"><main id="main-content">${name}</main><footer>${name}</footer></div></div><script data-page-script>${name}</script></body>`;
 
-test('swaps page and body siblings while header, letters and every ancestor remain continuously attached', () => {
+test('swaps page and body siblings while shell, overlay and every ancestor remain continuously attached', () => {
   const win = fixture(); const doc = win.document;
   doc.write(html('About'));
   const incoming = new win.DOMParser().parseFromString(html('Home'), 'text/html');
-  const stable = [doc.body, doc.getElementById('site-wrapper'), doc.querySelector('[data-page-shell]'), doc.querySelector('.site-header-slot'), doc.querySelector('header'), doc.querySelector('.live-letter'), doc.querySelector('.header-menu-backdrop'), doc.getElementById('transition-overlay'), doc.querySelector('.page-loading-indicator')];
+  const stable = [doc.body, doc.getElementById('site-wrapper'), doc.querySelector('[data-page-shell]'), doc.getElementById('transition-overlay'), doc.querySelector('.page-loading-indicator')];
   const oldMain = doc.getElementById('main-content');
   const observer = new win.MutationObserver(() => {});
   observer.observe(doc.documentElement, { subtree: true, childList: true });
@@ -47,14 +47,11 @@ test('swaps page and body siblings while header, letters and every ancestor rema
   const removed = observer.takeRecords().flatMap((record) => [...record.removedNodes]);
   expect(stable.every((node) => node?.isConnected)).toBe(true);
   expect(removed.some((node) => stable.includes(node as any))).toBe(false);
-  expect(doc.querySelector('.live-letter')).toBe(stable[5]);
-  expect((stable[5] as any).style.animation).toBe('title-in 1s both');
   expect(oldMain?.isConnected).toBe(false);
   expect(doc.getElementById('main-content')?.textContent).toBe('Home');
   expect(doc.querySelector('dialog')?.textContent).toBe('Home');
   expect(doc.querySelector('[data-page-shell]')?.getAttribute('data-site-page')).toBe('home');
   expect(doc.getElementById('site-wrapper')?.getAttribute('style')).toContain('40em');
-  expect(doc.querySelectorAll('header').length).toBe(1);
   observer.disconnect();
 });
 
@@ -220,7 +217,7 @@ test('annotation editor styles survive the native head swap', () => {
 
 test('EditorSelect islands navigate persistently while unsupported islands remain document surfaces', () => {
   const win = fixture();
-  const doc = new win.DOMParser().parseFromString(html('About'), 'text/html');
+  const doc = new win.DOMParser().parseFromString(docsHtml('About'), 'text/html');
   const island = doc.createElement('astro-island');
   island.setAttribute('component-url', '/src/components/base-ui/EditorSelect.tsx');
   doc.body.append(island);
@@ -271,16 +268,14 @@ test('EditorSelect islands navigate persistently while unsupported islands remai
 test('navigation to Home completes the persistent swap and records the page being left', async () => {
   const win = fixture(); const doc = win.document;
   doc.head.innerHTML = '<meta name="astro-view-transitions-enabled" content="true">';
-  doc.body.innerHTML = '<div id="site-wrapper"><div data-page-shell><div class="site-header-slot"><header class="site-header"><span class="header-trigger__wordmark" aria-hidden="false">Digital</span></header></div><div class="header-menu-backdrop"></div><main id="main-content">Digital</main><footer>Digital</footer></div></div><div id="transition-overlay"></div>';
-  const header = doc.querySelector('.site-header')!;
-  Object.defineProperty(header, 'getBoundingClientRect', { value: () => ({ width: 100, height: 48, top: 10, bottom: 58 }) });
+  doc.body.innerHTML = '<div id="site-wrapper"><div data-page-shell data-site-page="case-study"><main id="main-content">Digital</main><footer>Digital</footer></div></div><div id="transition-overlay"></div>';
   const incoming = new win.DOMParser().parseFromString(html('Home'), 'text/html');
   const reveals: number[] = [];
   installPersistentNavigation({ cover: () => Promise.resolve(), reveal: () => { reveals.push(1); }, cancel() {}, beforeSwap() {}, holdFrames() {} });
   const preparation = new win.Event('astro:before-preparation', { cancelable: true }) as any;
   Object.assign(preparation, {
     to: new URL('https://vcd.test/'), newDocument: incoming, signal: new AbortController().signal,
-    loader: async () => {}, sourceElement: { dataset: { headerNavigationTitle: 'Home' } },
+    loader: async () => {},
   });
   doc.dispatchEvent(preparation);
   await preparation.loader();
@@ -293,106 +288,6 @@ test('navigation to Home completes the persistent swap and records the page bein
   expect(doc.getElementById('main-content')?.textContent).toBe('Home');
   expect(doc.documentElement.dataset.siteFrom).toBe('/tapico');
   expect(reveals).toEqual([1]);
-});
-
-function navigationVisibilityFixture({ rect = { width: 100, height: 48, top: 10, bottom: 58 }, hiddenClass = false, ancestorOpacity = '', cover = (_doc: any) => Promise.resolve() } = {}) {
-  const win = fixture(); const doc = win.document;
-  doc.head.innerHTML = '<meta name="astro-view-transitions-enabled" content="true">';
-  doc.body.innerHTML = '<div id="site-wrapper"><div data-page-shell><div class="site-header-slot"><header class="site-header"><span class="header-trigger__wordmark" aria-hidden="false">Project</span></header></div><div class="header-menu-backdrop"></div></div><main></main></div><div id="transition-overlay"></div>';
-  const header = doc.querySelector<HTMLElement>('.site-header')!;
-  const wrapper = doc.getElementById('site-wrapper')!;
-  Object.defineProperty(header, 'getBoundingClientRect', { value: () => rect, configurable: true });
-  if (hiddenClass) header.classList.add('is-scrolled-hidden');
-  wrapper.style.opacity = ancestorOpacity;
-  const starts: Array<{ animateTitle?: boolean }> = [];
-  doc.addEventListener('header:navigation-start', (event) => starts.push((event as CustomEvent).detail));
-  installPersistentNavigation({ cover: () => cover(doc), reveal() {}, cancel() {}, beforeSwap() {}, holdFrames() {} });
-  const prepare = (path: string, sourceTitle?: string, load = async (_event: any) => {}) => {
-    const event = new win.Event('astro:before-preparation', { cancelable: true }) as any;
-    Object.assign(event, {
-      to: new URL(path, 'https://vcd.test'), signal: new AbortController().signal,
-      loader: () => load(event), sourceElement: sourceTitle ? { dataset: { headerNavigationTitle: sourceTitle } } : { dataset: {} },
-      newDocument: doc,
-    });
-    doc.dispatchEvent(event);
-    return event;
-  };
-  return { doc, header, starts, prepare };
-}
-
-test('unannotated navigation to a headerless write-up lowers the header before covering and waits before fallback', async () => {
-  const covered: boolean[] = [];
-  let finishCover!: () => void;
-  const f = navigationVisibilityFixture({ cover: (doc) => {
-    covered.push(doc.documentElement.hasAttribute('data-header-navigation'));
-    return new Promise<void>(resolve => { finishCover = resolve; });
-  } });
-  const next = f.doc.implementation.createHTMLDocument('Research paper');
-  next.body.innerHTML = '<div id="site-wrapper"><div data-page-shell data-writeup-page><main>Research</main></div></div><div id="transition-overlay"></div>';
-  const event = f.prepare('/tapico-research-paper');
-  event.newDocument = next;
-  expect(covered).toEqual([]);
-  const loading = event.loader();
-  await Promise.resolve();
-  expect(covered).toEqual([false]);
-  expect(f.starts.at(-1)?.animateTitle).toBe(false);
-  expect(event.defaultPrevented).toBe(false);
-  finishCover();
-  await loading;
-  expect(event.defaultPrevented).toBe(true);
-  f.prepare('/about', 'About');
-  expect(f.starts.at(-1)?.animateTitle).toBe(true);
-});
-
-test('Astro opting out of routing to a write-up still waits for the white cover before full-page navigation', async () => {
-  const covered: boolean[] = [];
-  let finishCover!: () => void;
-  const f = navigationVisibilityFixture({ cover: (doc) => {
-    covered.push(doc.documentElement.hasAttribute('data-header-navigation'));
-    return new Promise<void>(resolve => { finishCover = resolve; });
-  } });
-  const next = f.doc.implementation.createHTMLDocument('Research paper');
-  next.body.innerHTML = '<div id="site-wrapper"><div data-page-shell data-writeup-page><main>Research</main></div></div><div id="transition-overlay"></div>';
-  const event = f.prepare('/tapico-research-paper', undefined, async event => {
-    await Promise.resolve();
-    event.newDocument = next;
-    event.preventDefault();
-  });
-  let finished = false;
-  const loading = event.loader().then(() => { finished = true; });
-  for (let i = 0; i < 4; i++) await Promise.resolve();
-  expect(event.defaultPrevented).toBe(true);
-  expect(covered).toEqual([false]);
-  expect(f.starts.at(-1)?.animateTitle).toBe(false);
-  expect(finished).toBe(false);
-  finishCover();
-  await loading;
-  expect(finished).toBe(true);
-});
-
-for (const [name, options, expected] of [
-  ['hidden above the viewport', { rect: { width: 100, height: 48, top: -80, bottom: -32 } }, false],
-  ['partially visible', { rect: { width: 100, height: 48, top: -12, bottom: 36 } }, true],
-  ['docked and scrolled hidden', { hiddenClass: true }, false],
-  ['covered by a transparent ancestor', { ancestorOpacity: '0' }, false],
-] as const) {
-  test(`persistent title motion detects a ${name} header`, () => {
-    const f = navigationVisibilityFixture(options);
-    f.prepare('/about', 'About');
-    expect(f.starts.at(-1)?.animateTitle).toBe(expected);
-    expect(f.doc.documentElement.hasAttribute('data-header-navigation')).toBe(expected);
-  });
-}
-
-test('persistent title motion snapshots hidden Back navigation and recovers on the next navigation', async () => {
-  const f = navigationVisibilityFixture({ rect: { width: 100, height: 48, top: -80, bottom: -32 } });
-  const back = f.prepare('/about');
-  Object.defineProperty(f.header, 'getBoundingClientRect', { value: () => ({ width: 100, height: 48, top: 10, bottom: 58 }), configurable: true });
-  await back.loader();
-  expect(f.starts.map(({ animateTitle }) => animateTitle)).toEqual([false, false]);
-  expect(f.starts.at(-1)?.animateTitle).toBe(false);
-  f.prepare('/about', 'About');
-  expect(f.starts.at(-1)?.animateTitle).toBe(true);
 });
 
 const docsHtml = (name: string) => `<head><title>${name}</title><meta name="astro-view-transitions-enabled" content="true"></head><body><div id="transition-overlay" hidden style="opacity:0"></div><div id="site-wrapper"><div data-page-shell data-documentation-page><aside><a href="/${name}">${name}</a></aside><main id="main-content">${name}</main><nav aria-label="On this page">${name}</nav></div></div></body>`;
@@ -445,17 +340,17 @@ test('docs swap without a cover, retain shell and hidden overlay, and replace he
   expect(mounts).toBe(4); expect(unmounts).toBe(3);
 });
 
-test('docs leaving for a standard page defer the cover until the destination is known', async () => {
+test('docs leaving for a site page defer the cover until the destination is known', async () => {
   const f = docsNavigationFixture();
   const nav = f.prepare(html('About'));
   expect(f.covers).toEqual([]);
   await nav.preparation.loader(); expect(f.covers).toEqual([1]);
   nav.swap(); await Promise.resolve();
   expect(f.reveals).toEqual([false]);
-  expect(f.doc.querySelector('.site-header-slot')).toBeTruthy();
+  expect(f.doc.querySelector('[data-page-shell]')?.getAttribute('data-site-page')).toBe('case-study');
 });
 
-test('unannotated links from standard pages entering docs cover after loading and remove the old header', async () => {
+test('site pages entering docs cover after loading and swap to the documentation shell', async () => {
   const f = docsNavigationFixture(html('About'));
   const nav = f.prepare(docsHtml('API'));
   expect(f.covers).toEqual([]);
@@ -463,7 +358,7 @@ test('unannotated links from standard pages entering docs cover after loading an
   expect(f.covers).toEqual([1]);
   nav.swap(); await Promise.resolve();
   expect(f.reveals).toEqual([false]);
-  expect(f.doc.querySelector('.site-header-slot')).toBeNull();
+  expect(f.doc.querySelector('[data-documentation-page]')).toBeTruthy();
 });
 
 test('headerless non-doc pages remain unsupported and leaving docs covers their fallback', async () => {
@@ -562,9 +457,9 @@ test('navigating between different documentation sidebars replaces documentation
 function sitePageNavigation(motion: boolean) {
   const win = fixture(); const doc = win.document;
   doc.head.innerHTML = '<meta name="astro-view-transitions-enabled" content="true">';
-  doc.body.innerHTML = '<div id="site-wrapper"><div data-page-shell data-site-page="home"><div class="site-header-slot"><header class="site-header"></header></div><main id="main-content">Home</main></div></div><div id="transition-overlay"></div>';
+  doc.body.innerHTML = '<div id="site-wrapper"><div data-page-shell data-site-page="home"><main id="main-content">Home</main></div></div><div id="transition-overlay"></div>';
   (doc as any).startViewTransition = () => {};
-  const incoming = new win.DOMParser().parseFromString(html('About').replace('<div data-page-shell class="About"', '<div data-page-shell data-site-page="writeup" class="About"').replace('<body>', '<head><meta name="astro-view-transitions-enabled" content="true"></head><body>'), 'text/html');
+  const incoming = new win.DOMParser().parseFromString(html('About').replace('data-site-page="case-study"', 'data-site-page="writeup"').replace('<body>', '<head><meta name="astro-view-transitions-enabled" content="true"></head><body>'), 'text/html');
   const log: string[] = [];
   const hooks = { cover: () => { log.push('cover'); return Promise.resolve(); }, reveal: (skip?: boolean) => { log.push(`reveal:${skip}`); }, cancel: (skip?: boolean) => { log.push(`cancel:${skip}`); }, beforeSwap() {}, holdFrames() {} };
   transitions.motion = motion;

@@ -50,8 +50,6 @@ const BASELINE: string[] = [
   'src/components/reports/InheritedValues.astro .dev-btn gap',
   'src/components/reports/InheritedValues.astro .inherited__reset padding',
   'src/components/reports/ChangeLedger.astro .ledger__count gap',
-  'src/components/Header.astro .header-menu__edit-link padding',
-  'src/components/Header.astro --dev-control-height',
   'src/styles/project.css .project-details__actions padding',
   'src/components/project/demos/ProgressiveImageDemo.astro .image-quality-badge padding',
 ];

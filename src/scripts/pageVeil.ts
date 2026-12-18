@@ -256,7 +256,6 @@ export function mountPageVeil() {
     invalidate();
     const current = generation;
     const controller = new AbortController();
-    let revealAnnounced = false;
     let incomingAnimation: Animation | null = null;
     readinessAbort = controller;
     overlay.style.animation = 'none';
@@ -289,8 +288,6 @@ export function mountPageVeil() {
       emitTransitionMilestone('opaque-paint');
       emitTransitionMilestone('fade-authorized');
       if (visibleTransition) delete overlay.dataset.loading;
-      revealAnnounced = true;
-      document.dispatchEvent(new Event('header:navigation-reveal'));
       if (incomingAnimation) {
         delete overlay.dataset.loading;
         incomingAnimation.play();
@@ -335,7 +332,6 @@ export function mountPageVeil() {
         readinessCleanup = null;
         readinessAbort = null;
         delete overlay.dataset.loading;
-        if (!revealAnnounced) document.dispatchEvent(new Event('header:navigation-reveal'));
         overlay.style.opacity = '0';
         overlay.hidden = true;
         overlay.dataset.vcdInitialReveal = 'complete';
@@ -345,11 +341,6 @@ export function mountPageVeil() {
   };
 
   if (!initialRevealState) void revealPage();
-
-  const clearHeaderNavigationState = () => {
-    document.dispatchEvent(new CustomEvent('header:navigation-cancel'));
-    document.documentElement.removeAttribute('data-header-navigation');
-  };
 
   window.addEventListener('vcd:initial-reveal-complete', () => {
     document.documentElement.removeAttribute('data-site-masthead-veiled');
@@ -389,7 +380,7 @@ export function mountPageVeil() {
       });
     },
     reveal: (skipVeil = false) => { if (skipVeil) revealWithoutVeil(); else { bindImagePreviewUpgrade(); void revealPage(); } },
-    cancel: (skipVeil = false) => { clearHeaderNavigationState(); if (skipVeil) revealWithoutVeil(); else void revealPage(); },
+    cancel: (skipVeil = false) => { if (skipVeil) revealWithoutVeil(); else void revealPage(); },
     beforeSwap: resetImagePreviewUpgrade,
     holdFrames: () => Array.from(document.querySelectorAll('img')).filter(isInViewport).forEach((img) => {
       img.loading = 'eager';
@@ -434,12 +425,10 @@ export function mountPageVeil() {
           try {
             navigationWatchdog = setTimeout(() => {
               if (current !== generation) return;
-              clearHeaderNavigationState();
               void revealPage();
             }, MAX_WAIT_MS);
             window.location.href = target.href;
           } catch {
-            clearHeaderNavigationState();
             void revealPage();
           }
         };
@@ -459,7 +448,6 @@ export function mountPageVeil() {
             onComplete: finishExit,
           });
         } catch {
-          clearHeaderNavigationState();
           navigate();
         }
       });

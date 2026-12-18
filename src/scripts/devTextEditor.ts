@@ -204,8 +204,6 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     editorAbortController = new AbortController();
     const editorSignal = editorAbortController.signal;
     const phoneEditor = window.matchMedia('(max-width: 40em)');
-    const siteHeader = document.querySelector<HTMLElement>('.site-header');
-    let headerInertBeforeTyping: boolean | null = null;
     const canEditText = (element: HTMLElement) =>
       !phoneEditor.matches || element.dataset.devTextDocument !== 'header-settings';
     const syncFormatControlOrder = () => {
@@ -809,22 +807,12 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       const mobileTextFocus = phoneEditor.matches && isDevContentEditing()
         && (formatting || (active instanceof HTMLElement && active.isContentEditable));
       document.documentElement.classList.toggle('is-dev-mobile-text-focus', mobileTextFocus);
-      if (siteHeader) {
-        if (mobileTextFocus) {
-          headerInertBeforeTyping ??= siteHeader.inert;
-          siteHeader.inert = true;
-        } else if (headerInertBeforeTyping !== null) {
-          siteHeader.inert = headerInertBeforeTyping;
-          headerInertBeforeTyping = null;
-        }
-      }
       if (!mobileTextFocus) document.documentElement.style.removeProperty('--dev-mobile-format-space');
       if (suppressed) clearGapProximityAll();
     };
     editorSignal.addEventListener('abort', () => {
       document.documentElement.classList.remove('is-dev-mobile-text-focus');
       document.documentElement.style.removeProperty('--dev-mobile-format-space');
-      if (siteHeader && headerInertBeforeTyping !== null) siteHeader.inert = headerInertBeforeTyping;
     }, { once: true });
     phoneEditor.addEventListener('change', syncSpacingCaretSuppression, { signal: editorSignal });
 
@@ -957,25 +945,6 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       syncPageTopGapStacking();
     };
 
-    const isPointerOverHeaderChrome = (clientX: number, clientY: number) => {
-      const header = document.querySelector('.site-header');
-      if (!header || header.closest('[hidden], [inert]')) return false;
-      return [...header.querySelectorAll<HTMLElement>('.header-trigger')].some((trigger) => {
-        if (trigger.closest('[hidden], [inert]')) return false;
-        const panel = trigger.querySelector<HTMLElement>('.header-trigger__panel');
-        const box =
-          trigger.classList.contains('is-menu-open') && panel
-            ? panel.getBoundingClientRect()
-            : trigger.getBoundingClientRect();
-        return (
-          clientX >= box.left &&
-          clientX <= box.right &&
-          clientY >= box.top &&
-          clientY <= box.bottom
-        );
-      });
-    };
-
     const gapsSuppressed = () =>
       isDevTextCaretActive()
       || document.documentElement.classList.contains('is-section-reorder-dragging')
@@ -1040,14 +1009,11 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         return;
       }
 
-      const overHeader = isPointerOverHeaderChrome(clientX, clientY);
-
       let nearest: EditableSpacingState | null = null;
       let nearestDistance = Infinity;
 
       for (const state of spacingStates) {
         if (state.control.hidden || !isActiveSpacingState(state)) continue;
-        if (overHeader && !isPageTopGapControl(state.control)) continue;
         if (isAddControlPinned(state) || isSpacingControlPinned(state)) continue;
 
         const pill = state.control.querySelector<HTMLElement>('.dev-gap-toolbar__pill');
@@ -1090,7 +1056,6 @@ export const mountDevTextEditor = () => onPageLoad(() => {
           clearGapProximity(control);
           return;
         }
-        const allowNear = !overHeader || isPageTopGapControl(control);
         const alreadyVisible =
           control.classList.contains('is-near-add') ||
           control.classList.contains('is-near-spacing') ||
@@ -1100,7 +1065,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         const near = isAddControlPinned(state)
           || isSpacingControlPinned(state)
           || overHitbox
-          || (allowNear && state === nearest && (alreadyVisible || settledReveal));
+          || (state === nearest && (alreadyVisible || settledReveal));
         control.classList.toggle('is-near-add', near);
         control.classList.toggle('is-near-spacing', near);
         const keepPinned =
@@ -1934,11 +1899,10 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       if (!entry || !hasLedgerTarget(entry.target)) return;
       closeLedger(true);
       const targets = highlightLedgerRow(entry);
-      const headerBottom = Math.max(0, siteHeader?.getBoundingClientRect().bottom ?? 0);
       const visibleBottom = Math.min((actions.ownerDocument.defaultView ?? window).innerHeight, actions.getBoundingClientRect().top);
       const visible = targets.some((target) => {
         const bounds = target.getBoundingClientRect();
-        return bounds.bottom > headerBottom && bounds.top < visibleBottom;
+        return bounds.bottom > 0 && bounds.top < visibleBottom;
       });
       if (!visible) scrollToEditorBlock(targets[0] ?? entry.target, editorSignal);
       revealTimer = window.setTimeout(clearLedgerHighlight, 1600);
