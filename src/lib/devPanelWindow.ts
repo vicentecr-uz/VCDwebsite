@@ -36,7 +36,7 @@ export function createDevPanelWindow(panel: HTMLElement, options: PanelWindowOpt
   let heightBeforeResize: string | null = null;
 
   const savePosition = (left: number, top: number) => {
-    if (embedded || !positionKey) return;
+    if (embedded || !positionKey || docked()) return;
     preferredPosition = {
       x: clamp(left / view().innerWidth, 0, 1),
       y: clamp(top / view().innerHeight, 0, 1),
@@ -73,6 +73,7 @@ export function createDevPanelWindow(panel: HTMLElement, options: PanelWindowOpt
   };
 
   const writeLocalFromViewport = (viewportLeft: number, viewportTop: number) => {
+    if (docked()) return;
     panel.style.translate = 'none';
     panel.style.right = 'auto';
     panel.style.bottom = 'auto';
@@ -179,6 +180,11 @@ export function createDevPanelWindow(panel: HTMLElement, options: PanelWindowOpt
         dragRaf = 0;
         panel.style.translate = `${pendingDx}px ${pendingDy}px`;
       }
+      if (docked()) {
+        panel.classList.remove('is-dragging');
+        clearPosition();
+        return;
+      }
       const visual = panel.getBoundingClientRect();
       writeLocalFromViewport(visual.left, visual.top);
       panel.classList.remove('is-dragging');
@@ -201,7 +207,7 @@ export function createDevPanelWindow(panel: HTMLElement, options: PanelWindowOpt
       dragHandle.setPointerCapture(event.pointerId);
     });
     listen(dragHandle, 'pointermove', (event) => {
-      if (dragPointerId !== event.pointerId) return;
+      if (dragPointerId !== event.pointerId || docked()) return;
       scheduleDragTranslate(event.clientX - dragStartX, event.clientY - dragStartY);
     });
     listen(dragHandle, 'pointerup', endDrag);
@@ -238,7 +244,7 @@ export function createDevPanelWindow(panel: HTMLElement, options: PanelWindowOpt
     let resizeMaxHeight = 0;
 
     const writeResizeRect = (left: number, top: number, width: number, height: number) => {
-      if (!embedded) {
+      if (!embedded && !docked()) {
         panel.style.left = `${left - resizeOriginLeft}px`;
         panel.style.top = `${top - resizeOriginTop}px`;
         panel.style.right = 'auto';
@@ -299,7 +305,7 @@ export function createDevPanelWindow(panel: HTMLElement, options: PanelWindowOpt
 
     listen(resizeLayer, 'pointerdown', (event) => {
       if (event.button !== 0) return;
-      if (panel.classList.contains('is-minimized') || panel.classList.contains('is-dragging')) return;
+      if (docked() || panel.classList.contains('is-minimized') || panel.classList.contains('is-dragging')) return;
       const handle = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-resize]');
       if (!handle || !resizeLayer.contains(handle)) return;
       event.preventDefault();
@@ -312,10 +318,10 @@ export function createDevPanelWindow(panel: HTMLElement, options: PanelWindowOpt
 
       const visual = panel.getBoundingClientRect();
       heightBeforeResize = panel.style.height || `${visual.height}px`;
+      if (!embedded) writeLocalFromViewport(visual.left, visual.top);
       if (!portrait) panel.style.width = `${visual.width}px`;
       panel.style.height = `${visual.height}px`;
       if (!embedded) {
-        writeLocalFromViewport(visual.left, visual.top);
         resizeOriginLeft = visual.left - Number.parseFloat(panel.style.left);
         resizeOriginTop = visual.top - Number.parseFloat(panel.style.top);
       } else {
@@ -375,7 +381,6 @@ export function createDevPanelWindow(panel: HTMLElement, options: PanelWindowOpt
 
   return {
     applyPosition,
-    applyPreferredPosition,
     restorePosition,
     keepInWindow,
     onViewportResize,

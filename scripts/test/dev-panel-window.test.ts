@@ -28,13 +28,14 @@ function setup(docked: { value: boolean }) {
   const panelWindow = createDevPanelWindow(panel, { storageKey: 'test', docked: () => docked.value });
   cleanups.push(() => panelWindow.destroy());
   const pointer = (type: string, x: number, y: number) => handle.dispatchEvent(new win.PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: y, bubbles: true, cancelable: true }) as unknown as Event);
+  const step = () => frames.splice(0).forEach((callback) => callback(0));
   const drag = (from: [number, number], to: [number, number]) => {
     pointer('pointerdown', ...from);
     pointer('pointermove', ...to);
-    frames.splice(0).forEach((callback) => callback(0));
+    step();
     pointer('pointerup', ...to);
   };
-  return { win, panel, panelWindow, drag };
+  return { win, panel, panelWindow, drag, pointer, step };
 }
 
 test('drags, keeps the panel in the window and remembers where it was left', () => {
@@ -73,4 +74,20 @@ test('remembers the minimised state under the storage key', () => {
   panelWindow.saveMinimized(false);
   assert.equal(win.localStorage.getItem('test:minimized'), 'false');
   assert.equal(panelWindow.readMinimized(true), false);
+});
+
+test('docking mid-drag drops the drag without saving it', () => {
+  const docked = { value: false };
+  const { win, panel, panelWindow, drag, pointer, step } = setup(docked);
+  drag([10, 10], [310, 250]);
+  pointer('pointerdown', 300, 240);
+  pointer('pointermove', 500, 500);
+  docked.value = true;
+  panelWindow.onViewportResize();
+  step();
+  pointer('pointerup', 500, 500);
+  assert.equal(panel.classList.contains('is-dragging'), false);
+  assert.equal(panel.style.translate, '');
+  assert.equal(panel.style.left, '');
+  assert.deepEqual(JSON.parse(win.localStorage.getItem('test:position')!), { x: 0.3, y: 0.3 });
 });
