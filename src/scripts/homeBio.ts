@@ -1,3 +1,4 @@
+import { trackEvent } from '../lib/analytics';
 import { createPageScope } from '../lib/pageLifecycle';
 import { BIO_REVEAL_DURATION, bioCollapseProgress, bioLineAlpha, bioLineEnvelope, bioLineIndexes, bioMaskFade, bioRevealEnd, easeOutCubic } from '../lib/homeMotion';
 
@@ -214,8 +215,14 @@ export function mountHomeBio(root: HTMLElement): () => void {
     if (refocus) toggle(expanded ? full : summary)?.focus({ preventScroll: true });
   };
 
+  const open = (source: 'toggle' | 'link', animate: boolean) => {
+    if (isExpanded()) return;
+    setExpanded(true, animate);
+    trackEvent('home-bio-open', { source });
+  };
+
   const openFromHash = (animate: boolean) => {
-    if (root.id && window.location.hash === `#${root.id}`) setExpanded(true, animate);
+    if (root.id && window.location.hash === `#${root.id}`) open('link', animate);
   };
 
   summary.inert = isExpanded();
@@ -244,7 +251,8 @@ export function mountHomeBio(root: HTMLElement): () => void {
   scope.listen(root, 'click', (event) => {
     if (!(event.target instanceof Element && event.target.closest('[data-bio-toggle]'))) return;
     stopNudge();
-    setExpanded(!isExpanded(), true);
+    if (isExpanded()) setExpanded(false, true);
+    else open('toggle', true);
   });
   scope.listen(window, 'resize', () => {
     if (frame) settle();

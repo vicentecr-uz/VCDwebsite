@@ -1,3 +1,4 @@
+import { trackEvent } from '../lib/analytics';
 import { createPageScope } from '../lib/pageLifecycle';
 import {
   focalRowIndex,
@@ -27,6 +28,7 @@ const ENTER_FILTER = 'blur(12px) brightness(1.18) contrast(0.86)';
 const DECODE_WAIT_MS = 400;
 const AUTO_ADVANCE_MS = 5000;
 const HOVER_INTENT_MS = 80;
+const PREVIEW_DWELL_MS = 600;
 const HOVER_GROUP_MS = 300;
 const TOUCH_HOVER_MS = 50;
 const SCROLL_HOVER_MS = 120;
@@ -69,6 +71,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   let mediaTicket = 0;
   let autoTimer = 0;
   let hoverTimer = 0;
+  let previewTimer = 0;
   let hoveredRow: HTMLElement | null = null;
   let hoverGroupUntil = 0;
   let hoverSuspended = false;
@@ -393,7 +396,13 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   const clearHoverIntent = () => {
     window.clearTimeout(hoverTimer);
+    window.clearTimeout(previewTimer);
     hoverTimer = 0;
+  };
+
+  const preview = (slug: string | undefined) => {
+    follow(slug);
+    if (slug) previewTimer = scope.timeout(() => trackEvent('home-project-preview', { project: slug }), PREVIEW_DWELL_MS);
   };
 
   const enterRow = (row: HTMLElement) => {
@@ -404,13 +413,13 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const slug = row.dataset.siteRow;
     if (now < hoverGroupUntil) {
       hoverGroupUntil = now + HOVER_GROUP_MS;
-      follow(slug);
+      preview(slug);
       return;
     }
     hoverTimer = window.setTimeout(() => {
       hoverTimer = 0;
       hoverGroupUntil = performance.now() + HOVER_GROUP_MS;
-      follow(slug);
+      preview(slug);
     }, HOVER_INTENT_MS);
   };
 

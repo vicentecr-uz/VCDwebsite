@@ -145,6 +145,28 @@ These links all go to the homepage with `utm_medium=social&utm_campaign=profile`
 
 Both trailing-slash variants are reserved for each referral link, so these slugs cannot be used for project pages. Other existing page and project routes remain unavailable: New page and rename already reject an existing `src/pages/{slug}.astro` file or project JSON. The source of truth is `public/_redirects` plus the fallback pages in `src/pages`; update this table whenever a referral is added, renamed, or removed.
 
+### Tracking who opened a shared write-up
+
+To see whether one recipient opened a write-up, send them the link with its own source: `https://vicentecr.uz/<slug>?utm_source=<recipient-tag>&utm_medium=direct&utm_campaign=<slug>`. Umami lists it under UTM / Campaigns, and `read-end` for that slug shows whether a visit reached the end. The recipient can see the tag, so use a neutral one.
+
+## Umami custom events
+
+Custom events go through `trackEvent` in `src/lib/analytics.ts`, which applies the domain, `/analytics`, `/dev` and `umami.disabled` exclusions. Each event and value pair counts once per page load. Umami lists them under Events.
+
+| Event | Properties | Fires when |
+| --- | --- | --- |
+| `home-bio-open` | `source`: `toggle` or `link` | The home bio expands from its button or a `/#bio` link |
+| `home-project-preview` | `project` | A mouse settles on a home list row for 600 ms |
+| `project-open` | `project`, `from` | A listing row link is clicked |
+| `contact-click` | `channel`: `email`, `phone`, `linkedin`, `x`, `instagram`, `github`, `threads` | A contact or social link is clicked |
+| `outbound-click` | `host` | Any other off-site link is clicked |
+| `read-end` | `page`, `layout`: `case-study` or `writeup` | The end of a project page scrolls into view (not when it is visible on load) |
+| `video-play` | `page`, `video` | A visitor starts a video player that does not autoplay |
+| `video-unmute` | `page`, `video` | A visitor turns a video's sound on |
+| `video-halfway` | `page`, `video` | A played or unmuted video passes 50% |
+| `not-found` | `path`, `from` | A 404 renders; `from` is the linking page, an external host, or `direct` |
+| `header-story-<sequence>-<stage>` | `sequence`, `stage` | The header current-page story reaches a stage |
+
 ## Analytics opt-out page
 
 `/analytics` is an owner-only tool used to exclude the owner's own browsers from Umami by setting `localStorage['umami.disabled']`, so testing visits do not count in the stats. It is not for public visitors: do not link it from navigation, menus, the footer, or any content, and do not list it in a sitemap. `src/components/Analytics.astro` marks it `noindex,nofollow` and skips tracking on it.
