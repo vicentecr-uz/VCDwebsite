@@ -20,7 +20,7 @@ const { label, slide = true, class: className, ...rest } = Astro.props;
   document.addEventListener('click', (event) => {
     const button = event.target instanceof Element && event.target.closest<HTMLButtonElement>('button.dev-btn');
     if (button && button.ownerDocument !== document) return;
-    const group = button && button.parentElement;
+    const group = button ? button.parentElement : null;
     if (!group?.matches('.dev-segmented[data-slide-selection]')) return;
     if (!event.detail) return cancelSlide(group);
 

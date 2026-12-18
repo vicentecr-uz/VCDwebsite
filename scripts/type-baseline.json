@@ -176,7 +176,6 @@
   "src/components/project/SiteAnnotationLayer.astro": 3,
   "src/components/reports/CommandMenu.astro": 1,
   "src/components/ui/Field.astro": 1,
-  "src/components/ui/SegmentedControl.astro": 4,
   "src/components/VideoSideClip.astro": 7,
   "src/layouts/Layout.astro": 2,
   "src/lib/lapseDev.ts": 2,
