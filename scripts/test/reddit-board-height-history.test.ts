@@ -17,7 +17,7 @@ function setup(initial = { desktop: 20, tablet: null, mobile: 26 }) {
   const { document } = win;
   document.body.innerHTML = `<div id="main-content">
     <div data-reddit-board-height-panel hidden>
-      <input type="range" min="8" max="60" data-reddit-board-height-value data-dev-history-text>
+      <div data-dev-range-field><input type="range" min="8" max="60" data-reddit-board-height-value data-dev-history-text></div>
       <button data-reddit-board-reset></button><p data-reddit-board-status></p>
       <button data-reddit-board-viewport="desktop"></button><button data-reddit-board-viewport="tablet"></button><button data-reddit-board-viewport="mobile"></button>
     </div>
@@ -64,7 +64,7 @@ function setup(initial = { desktop: 20, tablet: null, mobile: 26 }) {
   const pointer = (target: EventTarget, type: string, clientY = 0) => target.dispatchEvent(new win.PointerEvent(type, { button: 0, pointerId: 1, clientY, bubbles: true }));
   const change = (value: number) => { input.value = String(value); input.dispatchEvent(new win.Event('input')); };
   const slider = (...values: number[]) => {
-    pointer(input, 'pointerdown');
+    pointer(input.parentElement!, 'pointerdown');
     values.forEach(change);
     pointer(document, 'pointerup');
   };
@@ -89,7 +89,7 @@ function setup(initial = { desktop: 20, tablet: null, mobile: 26 }) {
 test('one slider drag records one command; undo and redo restore authored heights and save without recording', async () => {
   const h = setup();
   try {
-    h.pointer(h.input, 'pointerdown');
+    h.pointer(h.input.parentElement!, 'pointerdown');
     h.change(28);
     h.change(35);
     expect(h.commands).toHaveLength(0);

@@ -103,6 +103,9 @@ const labelId = `${id}-label`;
   // Pressing anywhere on the track grips the thumb where it is; the value moves by how far the pointer travels.
   // Let go while moving and it carries on, losing speed at UIKit's fast deceleration rate (0.99 per millisecond).
   const bindGrip = (input: HTMLInputElement, scope: ReturnType<typeof createPageScope>) => {
+    const field = input.parentElement;
+    if (!field) return;
+    const editing = (event: Event) => event.target instanceof Element && Boolean(event.target.closest('[data-range-edit]'));
     let grip: { id: number; x: number; value: number; changed: boolean; trail: Array<[number, number]> } | undefined;
     let coast = 0;
     const emit = (type: string) => input.dispatchEvent(new (input.ownerDocument.defaultView ?? window).Event(type, { bubbles: true }));
@@ -119,20 +122,19 @@ const labelId = `${id}-label`;
     grips.set(input, { place, perPixel, step: () => limits().step, emit });
     const stopCoast = () => { cancelAnimationFrame(coast); coast = 0; };
     scope.add(stopCoast);
-    // The native control would jump the thumb to the pointer.
-    scope.listen(input, 'mousedown', (event) => { if (event.button === 0) event.preventDefault(); });
-    scope.listen(input, 'pointerdown', (event) => {
-      if (event.button !== 0 || input.disabled) return;
+    scope.listen(field, 'mousedown', (event) => { if (event.button === 0 && !editing(event)) event.preventDefault(); });
+    scope.listen(field, 'pointerdown', (event) => {
+      if (event.button !== 0 || input.disabled || editing(event)) return;
       const coasting = coast !== 0;
       stopCoast();
       grip = { id: event.pointerId, x: event.clientX, value: Number(input.value), changed: coasting, trail: [[event.timeStamp, event.clientX]] };
-      input.setPointerCapture(event.pointerId);
+      field.setPointerCapture(event.pointerId);
       // Focus taken by the pointer shows no ring; the keyboard still gets one.
-      input.parentElement?.setAttribute('data-pointer-focus', '');
-      input.parentElement?.classList.add('is-gripped');
+      field.setAttribute('data-pointer-focus', '');
+      field.classList.add('is-gripped');
       input.focus({ preventScroll: true });
     });
-    const keyboardFocus = () => input.parentElement?.removeAttribute('data-pointer-focus');
+    const keyboardFocus = () => field.removeAttribute('data-pointer-focus');
     scope.listen(input, 'blur', keyboardFocus);
     scope.listen(input, 'keydown', (event) => {
       keyboardFocus();
@@ -142,7 +144,7 @@ const labelId = `${id}-label`;
       const direction = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : -1;
       if (place(Number(input.value) + direction * limits().step * 10)) emit('change');
     });
-    scope.listen(input, 'pointermove', (event) => {
+    scope.listen(field, 'pointermove', (event) => {
       if (!grip || event.pointerId !== grip.id) return;
       grip.trail.push([event.timeStamp, event.clientX]);
       while (grip.trail.length > 2 && event.timeStamp - grip.trail[0][0] > 100) grip.trail.shift();
@@ -152,7 +154,7 @@ const labelId = `${id}-label`;
       if (!grip || event.pointerId !== grip.id) return;
       const { changed, trail } = grip;
       grip = undefined;
-      input.parentElement?.classList.remove('is-gripped');
+      field.classList.remove('is-gripped');
       const [firstAt, firstX] = trail[0];
       const [lastAt, lastX] = trail[trail.length - 1];
       // Pixels per millisecond over the last tenth of a second; none if the pointer had come to rest.
@@ -174,8 +176,8 @@ const labelId = `${id}-label`;
       };
       coast = requestAnimationFrame(step);
     };
-    scope.listen(input, 'pointerup', release);
-    scope.listen(input, 'pointercancel', release);
+    scope.listen(field, 'pointerup', release);
+    scope.listen(field, 'pointercancel', release);
 
     let wheel: { raw: number; at: number; changed: boolean; settle: number } | undefined;
     const settleWheel = () => {
@@ -185,9 +187,9 @@ const labelId = `${id}-label`;
       wheel = undefined;
     };
     scope.add(settleWheel);
-    scope.listen(input, 'wheel', (event) => {
+    scope.listen(field, 'wheel', (event) => {
       const live = wheel !== undefined && event.timeStamp - wheel.at <= 200;
-      if (input.disabled || event.ctrlKey || (!live && Math.abs(event.deltaX) <= Math.abs(event.deltaY))) return;
+      if (input.disabled || editing(event) || event.ctrlKey || (!live && Math.abs(event.deltaX) <= Math.abs(event.deltaY))) return;
       event.preventDefault();
       if (coast) { stopCoast(); emit('change'); }
       const { min, max, step } = limits();
@@ -357,6 +359,8 @@ const labelId = `${id}-label`;
        corners. The fill runs one inset past the thumb and meets the far edge at the maximum. */
     --range-fill-end: calc(100% * var(--range-progress, 0));
     background: linear-gradient(to right, var(--range-fill-color) var(--range-fill-end), var(--comp-field-container) var(--range-fill-end));
+    cursor: ew-resize;
+    touch-action: pan-y;
   }
 
   .dev-range-field::after {
@@ -459,8 +463,7 @@ const labelId = `${id}-label`;
     border-radius: inherit;
     outline: 0;
     background: transparent;
-    cursor: ew-resize;
-    touch-action: pan-y;
+    pointer-events: none;
   }
 
   .dev-range-field__input::-webkit-slider-runnable-track { background: transparent; }
@@ -470,5 +473,5 @@ const labelId = `${id}-label`;
   /* Drawn inside the field: a ring outside it is clipped by the panel body. */
   .dev-range-field:has(.dev-range-field__input:focus-visible):not([data-pointer-focus]) { outline: 2px solid var(--sys-color-on-srf); outline-offset: -2px; }
   .dev-range-field:has(.dev-range-field__input:disabled) { opacity: var(--dev-opacity-disabled); }
-  .dev-range-field__input:disabled { cursor: not-allowed; }
+  .dev-range-field:has(.dev-range-field__input:disabled) { cursor: not-allowed; }
 </style>
