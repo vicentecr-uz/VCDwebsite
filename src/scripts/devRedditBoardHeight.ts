@@ -296,8 +296,9 @@ export const initDevRedditBoardHeight = () => {
     sync();
   }, { signal }));
   input.addEventListener('input', () => { if (input.validity.valid) setHeight(input.valueAsNumber); }, { signal });
-  input.addEventListener('pointerdown', beginSliderInteraction, { signal });
-  input.addEventListener('lostpointercapture', endSliderInteraction, { signal });
+  const sliderField = input.closest<HTMLElement>('[data-dev-range-field]') ?? input;
+  sliderField.addEventListener('pointerdown', beginSliderInteraction, { signal });
+  sliderField.addEventListener('lostpointercapture', endSliderInteraction, { signal });
   scope.listen(document, 'pointerup', endSliderInteraction as EventListener, true);
   scope.listen(document, 'pointercancel', endSliderInteraction as EventListener, true);
   reset.addEventListener('click', () => { pageHistory.breakGroup(); setHeight(null, false); }, { signal });

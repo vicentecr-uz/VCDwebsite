@@ -106,7 +106,7 @@ export const mountDevViewportPreview = () => onPageLoad(() => {
           easing = requestAnimationFrame(step);
         };
         scope.add(() => cancelAnimationFrame(easing));
-        scope.listen(range, 'pointerdown', () => { byPointer = true; cancelAnimationFrame(easing); easing = 0; });
+        scope.listen(range.closest<HTMLElement>('[data-dev-range-field]') ?? range, 'pointerdown', () => { byPointer = true; cancelAnimationFrame(easing); easing = 0; });
         scope.listen(range, 'input', () => ask(Number(range.value)));
         scope.listen(range, 'change', () => {
           let width = Number(range.value);

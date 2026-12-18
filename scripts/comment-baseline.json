@@ -70,7 +70,7 @@
   "src/components/ui/Field.astro": 2,
   "src/components/ui/Filmstrip.astro": 5,
   "src/components/ui/Menu.astro": 3,
-  "src/components/ui/RangeField.astro": 13,
+  "src/components/ui/RangeField.astro": 12,
   "src/components/ui/ToastStack.astro": 1,
   "src/components/ui/ViewportSelector.astro": 1,
   "src/scripts/adaptiveMediaInk.ts": 5,
