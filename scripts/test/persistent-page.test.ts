@@ -610,3 +610,33 @@ test('desktop site navigation keeps the pinned view-transition flow without a co
   await f.swap();
   expect(f.log).toEqual(['load', 'prepare', 'reveal:true']);
 });
+
+test('formData preparation does not steal ownership from an in-flight navigation', async () => {
+  const f = sitePageNavigation(false);
+  const formEvent = new (globalThis as any).Event('astro:before-preparation', { cancelable: true }) as any;
+  formEvent.formData = new FormData();
+  f.doc.dispatchEvent(formEvent);
+  expect(formEvent.defaultPrevented).toBe(true);
+  f.controller.abort();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(f.log).toEqual(['cover', 'cancel:false']);
+  expect(f.doc.documentElement.hasAttribute('data-site-veil')).toBe(false);
+});
+
+test('deferred setup pauses draining if a new site transition starts before an idle step runs', async () => {
+  const win = fixture(); const doc = win.document; const root = doc.documentElement;
+  root.dataset.siteTransition = 'pinned';
+  let ran = 0;
+  afterSiteTransition(() => { ran++; });
+  root.removeAttribute('data-site-transition');
+  doc.dispatchEvent(new win.Event('site:transition-end'));
+  root.dataset.siteTransition = 'pinned';
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(ran).toBe(0);
+  expect(pageSetupPending()).toBe(true);
+  root.removeAttribute('data-site-transition');
+  doc.dispatchEvent(new win.Event('site:transition-end'));
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(ran).toBe(1);
+  expect(pageSetupPending()).toBe(false);
+});

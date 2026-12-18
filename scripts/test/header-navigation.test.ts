@@ -21,7 +21,7 @@ async function mountHeader(options: { linkCount?: number; tap?: boolean; pageTit
   const startHtml = `<div class="header-trigger header-trigger--start${pageTitle === 'Home' ? ' header-trigger--home' : ''}" data-header-title-swap="${pageTitle !== 'Home'}"><div class="header-trigger__panel-bg"></div><a href="/" class="header-trigger__brand-link">${brandHtml}</a>${linksHtml}</div>`;
   doc.body.innerHTML = `<div id="transition-overlay" data-vcd-initial-reveal="running"></div>${pageTitle === undefined ? startHtml
     : `<div class="site-header-slot"><header class="site-header">${startHtml}<div class="header-trigger--end"><a class="header-trigger__brand-link" href="/">Logo</a></div></header></div>`}`;
-  const start = doc.querySelector<HTMLElement>('.header-trigger')!;
+  const start = doc.querySelector('.header-trigger') as unknown as HTMLElement;
   const brand = start.querySelector<HTMLElement>('.header-trigger__brand-link')!;
   const links = [...start.querySelectorAll<HTMLElement>('.header-menu__link')];
   let hovered = false;
@@ -156,6 +156,23 @@ test('cancellation releases the outgoing menu lock', async () => {
   f.doc.dispatchEvent(new f.win.CustomEvent('header:navigation-cancel'));
   expect(f.links.every((link) => link.dataset.navigationCurrent === undefined)).toBe(true);
   [...f.timers.values()].forEach((timer) => timer.callback());
+  f.start.dispatchEvent(new f.win.MouseEvent('mouseenter'));
+  expect(f.start.dataset.menuOpen).toBe('true');
+});
+
+test('force-close clears a pending close timer so the next navigation reveal unlocks the menu', async () => {
+  const f = await menuFixture();
+  f.setHovered(true);
+  f.start.dispatchEvent(new f.win.MouseEvent('mouseenter'));
+  f.setHovered(false);
+  f.start.dispatchEvent(new f.win.MouseEvent('mouseleave'));
+  expect(f.timers.size).toBe(1);
+  f.win.dispatchEvent(new f.win.Event('pageshow'));
+  f.doc.dispatchEvent(new f.win.CustomEvent('header:force-close'));
+  expect(f.timers.size).toBe(0);
+  f.doc.dispatchEvent(new f.win.CustomEvent('header:navigation-start'));
+  f.doc.dispatchEvent(new f.win.CustomEvent('header:navigation-reveal'));
+  f.setHovered(true);
   f.start.dispatchEvent(new f.win.MouseEvent('mouseenter'));
   expect(f.start.dataset.menuOpen).toBe('true');
 });

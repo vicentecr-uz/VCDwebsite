@@ -55,6 +55,7 @@ export function installPersistentNavigation(hooks: Hooks) {
   };
   document.addEventListener('astro:before-preparation', ((event: TransitionBeforePreparationEvent) => {
     if (event.defaultPrevented) return;
+    if (event.formData) { event.preventDefault(); return; }
     dropReveal();
     navigation = event;
     swapped = false;
@@ -63,7 +64,6 @@ export function installPersistentNavigation(hooks: Hooks) {
     const fadeHeader = event.sourceElement instanceof HTMLElement && event.sourceElement.hasAttribute('data-header-navigation-fade');
     const preserveTitleMotionForNavigation = !fadeHeader && headerVisibleForTitleMotion();
     preserveTitleMotion = preserveTitleMotionForNavigation;
-    if (event.formData) { event.preventDefault(); return; }
     if (document.documentElement.dataset.devTransition === 'visible') event.to.searchParams.set('dev-transition', 'visible');
     if (preserveTitleMotionForNavigation) document.documentElement.dataset.headerNavigation = '';
     else document.documentElement.removeAttribute('data-header-navigation');
