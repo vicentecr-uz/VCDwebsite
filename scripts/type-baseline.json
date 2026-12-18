@@ -155,7 +155,6 @@
   "scripts/test/video-replacement.test.ts": 3,
   "scripts/test/writeup-share-card.test.ts": 1,
   "scripts/test/writeup-title-block.test.ts": 1,
-  "src/components/archive/ArchivedDevPanels.astro": 1,
   "src/components/dev/DevCarouselDragTool.astro": 2,
   "src/components/DevAssetManager.astro": 32,
   "src/components/DevGalleryPages.astro": 34,
