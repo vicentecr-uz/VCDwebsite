@@ -233,6 +233,7 @@ export function mountHeaderMenus() {
     }
 
     document.addEventListener('header:force-close', () => {
+      clearCloseTimer();
       navigationClosing = false;
       navigationOutgoing = false;
       menuWasOpenAtNavigationStart = false;
