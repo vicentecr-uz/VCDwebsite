@@ -189,7 +189,7 @@ const labelId = `${id}-label`;
     scope.add(settleWheel);
     scope.listen(field, 'wheel', (event) => {
       const live = wheel !== undefined && event.timeStamp - wheel.at <= 200;
-      if (input.disabled || event.ctrlKey || (!live && Math.abs(event.deltaX) <= Math.abs(event.deltaY))) return;
+      if (input.disabled || editing(event) || event.ctrlKey || (!live && Math.abs(event.deltaX) <= Math.abs(event.deltaY))) return;
       event.preventDefault();
       if (coast) { stopCoast(); emit('change'); }
       const { min, max, step } = limits();

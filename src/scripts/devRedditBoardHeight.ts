@@ -228,7 +228,7 @@ export const initDevRedditBoardHeight = () => {
     if (panel.hidden) open();
   };
   const beginSliderInteraction = (event: PointerEvent) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || (event.target as HTMLElement | null)?.closest('[data-range-edit]')) return;
     beginGesture();
     sliderPointerId = event.pointerId;
   };
