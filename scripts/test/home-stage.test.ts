@@ -356,6 +356,24 @@ test('the bio opens from its hash with the collapsed pane inert, and toggles bac
   expect([summary.inert, full.inert]).toEqual([false, true]);
 });
 
+test('a hovered project counts as previewed only after the pointer settles on it', async () => {
+  const { win, root, rows } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  const over = (index: number) => {
+    const event = new win.Event('pointerover', { bubbles: true });
+    Object.assign(event, { pointerType: 'mouse' });
+    rows[index].querySelector('a')!.dispatchEvent(event as never);
+  };
+  over(1);
+  await wait(110);
+  over(2);
+  await wait(30);
+  over(3);
+  await wait(700);
+  expect(tracked).toEqual([['home-project-preview', { project: 'loader' }]]);
+});
+
 test('opening the bio is tracked with its source, closing is not', () => {
   const { win, root } = fixture();
   const bio = root.querySelector<HTMLElement>('[data-home-bio]')!;

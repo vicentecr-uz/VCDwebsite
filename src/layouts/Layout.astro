@@ -132,6 +132,10 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
       import { runLayoutInitializer } from '../scripts/layoutInitializer';
       runLayoutInitializer();
     </script>
+    <script>
+      import { mountSiteAnalytics } from '../scripts/siteAnalytics';
+      if (import.meta.env.PROD) mountSiteAnalytics();
+    </script>
     <Analytics />
     {persistentNavigation && <ClientRouter fallback="swap" />}
     <meta charset="UTF-8" />

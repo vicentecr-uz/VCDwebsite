@@ -96,7 +96,7 @@ function createHarness({
   const values = stored ? { 'vcd:header-current-page-message-complete': 'true' } : {};
   if (analyticsDisabled) values['umami.disabled'] = '1';
   const analyticsEvents = [];
-  const analyticsScript = analytics ? { dataset: { websiteId: 'test', domains: analyticsDomains } } : null;
+  const analyticsScript = analytics ? { dataset: { websiteId: 'test', domains: analyticsDomains }, addEventListener() {} } : null;
   const documentListeners = {};
   globalThis.document = {
     hidden: false,

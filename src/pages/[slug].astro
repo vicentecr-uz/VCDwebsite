@@ -77,6 +77,8 @@ const layoutProps = isWriteup
       <div data-dev-project-drop-zone data-page-document={slug}>
         <ProjectSections documentKey={slug} sections={sections} />
         <div
+          data-read-end={slug}
+          data-read-layout={isWriteup ? 'writeup' : 'case-study'}
           class:list={[projectStackClass(project.trailingSpacing ?? 'none')]}
           {...(spacingDevAttrs(slug, ['sections', sections.length], project.trailingSpacing ?? 'none', { writePath: ['trailingSpacing'] }) ?? {})}
         />
