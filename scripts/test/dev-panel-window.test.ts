@@ -85,6 +85,7 @@ test('docking mid-drag drops the drag without saving it', () => {
   docked.value = true;
   panelWindow.onViewportResize();
   step();
+  assert.equal(panel.style.translate, '');
   pointer('pointerup', 500, 500);
   assert.equal(panel.classList.contains('is-dragging'), false);
   assert.equal(panel.style.translate, '');

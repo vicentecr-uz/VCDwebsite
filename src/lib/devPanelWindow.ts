@@ -168,7 +168,7 @@ export function createDevPanelWindow(panel: HTMLElement, options: PanelWindowOpt
       if (dragRaf) return;
       dragRaf = frame(() => {
         dragRaf = 0;
-        panel.style.translate = `${pendingDx}px ${pendingDy}px`;
+        if (!docked()) panel.style.translate = `${pendingDx}px ${pendingDy}px`;
       });
     };
 
@@ -178,17 +178,17 @@ export function createDevPanelWindow(panel: HTMLElement, options: PanelWindowOpt
       if (dragRaf) {
         cancelFrame(dragRaf);
         dragRaf = 0;
-        panel.style.translate = `${pendingDx}px ${pendingDy}px`;
+        if (!docked()) panel.style.translate = `${pendingDx}px ${pendingDy}px`;
       }
       if (docked()) {
         panel.classList.remove('is-dragging');
         clearPosition();
-        return;
+      } else {
+        const visual = panel.getBoundingClientRect();
+        writeLocalFromViewport(visual.left, visual.top);
+        panel.classList.remove('is-dragging');
+        savePosition(visual.left, visual.top);
       }
-      const visual = panel.getBoundingClientRect();
-      writeLocalFromViewport(visual.left, visual.top);
-      panel.classList.remove('is-dragging');
-      savePosition(visual.left, visual.top);
       if (dragHandle.hasPointerCapture(event.pointerId)) dragHandle.releasePointerCapture(event.pointerId);
     };
 
