@@ -1,6 +1,8 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { mountHomeBio } from '../../src/scripts/homeBio';
+const tracked: Array<[string, Record<string, string> | undefined]> = [];
+mock.module('../../src/lib/analytics', () => ({ trackEvent: (name: string, data?: Record<string, string>) => tracked.push([name, data]) }));
+const { mountHomeBio } = await import('../../src/scripts/homeBio');
 import { currentHomeStage, mountHomeStage } from '../../src/scripts/homeStage';
 
 const globals = ['window', 'document', 'Element', 'Node', 'NodeFilter', 'HTMLElement', 'Event', 'CustomEvent', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle'];
@@ -62,6 +64,7 @@ function fixture(options: { url?: string; desktop?: boolean; from?: string; redu
 }
 
 afterEach(async () => {
+  tracked.length = 0;
   cleanups.splice(0).forEach((cleanup) => cleanup());
   await Promise.all(windows.splice(0).map((win) => win.happyDOM.close()));
   for (const [key, descriptor] of originals ?? []) {
@@ -351,6 +354,22 @@ test('the bio opens from its hash with the collapsed pane inert, and toggles bac
   expect(bio.dataset.expanded).toBe('false');
   expect(bio.dataset.animating).toBe('true');
   expect([summary.inert, full.inert]).toEqual([false, true]);
+});
+
+test('opening the bio is tracked with its source, closing is not', () => {
+  const { win, root } = fixture();
+  const bio = root.querySelector<HTMLElement>('[data-home-bio]')!;
+  cleanups.push(mountHomeBio(bio));
+  const click = (pane: string) => bio.querySelector<HTMLElement>(`${pane} [data-bio-toggle]`)!.dispatchEvent(new win.Event('click', { bubbles: true }) as never);
+  click('[data-bio-summary]');
+  click('[data-bio-full]');
+  expect(tracked).toEqual([['home-bio-open', { source: 'toggle' }]]);
+});
+
+test('arriving on the bio link tracks a link open', () => {
+  const { root } = fixture({ url: 'https://vcd.test/#bio' });
+  cleanups.push(mountHomeBio(root.querySelector<HTMLElement>('[data-home-bio]')!));
+  expect(tracked).toEqual([['home-bio-open', { source: 'link' }]]);
 });
 
 test('a renamed active slide stays the active slug for editors', () => {
