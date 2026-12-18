@@ -23,7 +23,7 @@ const inputProps = {
 
 <Field label={label} labelFor={inputId} class={[className, hideLabel ? 'dev-field--no-label' : null]}>
   {enhanced ? (
-    <sabi-input class="dev-text-field" data-dev-text-field>
+    <sabi-input class="dev-text-field" data-dev-text-field stable-input>
       {prefix && <span class="dev-text-field__prefix" aria-hidden="true">{prefix}</span>}
       <input {...inputProps} />
       <slot name="trail" />

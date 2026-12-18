@@ -392,6 +392,10 @@
   padding-block: 0;
 }
 
+.dev-text-field[data-stable-input] > .dev-field__input {
+  width: auto;
+}
+
 .dev-text-field__prefix {
   color: var(--sys-color-on-srf-variant);
   opacity: 1;

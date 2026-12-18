@@ -54,6 +54,7 @@ test('shared fields wrap supported inputs, fade read-only values and select labe
     for (const input of controls) {
       if (supported.includes(input.type)) {
         expect(input.parentElement?.localName).toBe('sabi-input');
+        expect(input.parentElement?.hasAttribute('stable-input')).toBe(true);
         input.style.width = '500px';
       } else {
         expect(input.parentElement).toBe(value);
