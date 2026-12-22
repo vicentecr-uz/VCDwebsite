@@ -4,6 +4,7 @@ import { draw, prepare, release, type EdgeHandle, type EdgeJob } from './caption
 const EDGE_BANDS = 6;
 const EDGE_REACH = 3.5;
 const MIRROR_REACH = 96;
+const EDGE_BLEED = 1;
 const COMPACT_FRAME_REM = 15;
 const MIRROR_SOURCE = 'img.project-image-grid__image, img.project-media__img, img.project-image__img, video[poster]';
 
@@ -44,13 +45,18 @@ const mirrorHostFor = (frame: HTMLElement) => {
   return parent && paintsOutside(parent) && parent.matches('.project-image-grid__item') ? parent : null;
 };
 
+const clipTo = (host: HTMLElement, hostRect: DOMRect, frameRect: DOMRect, radius: string) => {
+  const inset = [frameRect.top - hostRect.top, hostRect.right - frameRect.right, hostRect.bottom - frameRect.bottom, frameRect.left - hostRect.left];
+  host.dataset.captionClip = '';
+  host.style.setProperty('--caption-clip', `inset(${inset.map((v) => `${v}px`).join(' ')} round ${radius})`);
+};
+
 const removeMirror = (frame: HTMLElement) => {
   [frame, frame.parentElement].forEach((host) => {
-    const mirror = host?.querySelector(':scope > .project-caption-mirror');
-    if (!host || !mirror) return;
-    mirror.remove();
-    delete host.dataset.captionMirror;
-    host.style.removeProperty('--caption-mirror-clip');
+    if (!host) return;
+    host.querySelector(':scope > .project-caption-mirror')?.remove();
+    delete host.dataset.captionClip;
+    host.style.removeProperty('--caption-clip');
   });
 };
 
@@ -165,12 +171,13 @@ const layoutPlans = (plans: Plan[]) => {
     const sourced = plan.source && (plan.shader || plan.mirrorHost);
     return {
       frameRect: paintedOf(plan.frame).getBoundingClientRect(),
+      outerRect: paintsOutside(plan.frame) ? plan.frame.getBoundingClientRect() : null,
       captionRect: plan.caption.getBoundingClientRect(),
       captionWidth: parseFloat(getComputedStyle(plan.caption).width),
       hostRect: plan.mirrorHost?.getBoundingClientRect() ?? null,
       sourceRect: sourced ? plan.source!.getBoundingClientRect() : null,
       sourceStyle: sourced ? getComputedStyle(plan.source!) : null,
-      radius: plan.mirrorHost
+      radius: sourced
         ? getComputedStyle(plan.frame.querySelector<HTMLElement>(':scope > .project-crop-clip') ?? plan.source!).borderRadius
         : '',
       strength: plan.shader ? strengthOf(plan.edge!) : 0,
@@ -178,27 +185,20 @@ const layoutPlans = (plans: Plan[]) => {
   });
 
   plans.forEach((plan, index) => {
-    const { frameRect, captionRect, captionWidth, hostRect, sourceRect, sourceStyle, radius, strength } = measured[index];
+    const { frameRect, outerRect, captionRect, captionWidth, hostRect, sourceRect, sourceStyle, radius, strength } = measured[index];
     const { edge, atTop, atRight } = plan;
     const inset = atRight ? frameRect.right - captionRect.right : captionRect.left - frameRect.left;
     const height = Math.min(frameRect.height, captionRect.height + inset * EDGE_REACH);
     const local = (captionRect.width && captionWidth / captionRect.width) || 1;
-    const bleed = plan.shader && !paintsOutside(plan.frame) ? 1 : 0;
-    const top = atTop ? frameRect.top - bleed : frameRect.bottom - height;
+    const top = atTop ? frameRect.top - EDGE_BLEED : frameRect.bottom - height;
     edge!.dataset.edge = atTop ? 'top' : 'bottom';
-    Object.assign(edge!.style, {
-      left: `${(frameRect.left - bleed - captionRect.left) * local}px`,
-      width: `${(frameRect.width + 2 * bleed) * local}px`,
-      height: `${(height + bleed) * local}px`,
-      top: `${(top - captionRect.top) * local}px`,
-    });
 
     const image = plan.source;
     let shaded = false;
     if (!plan.shader) dropEdge(edge!);
     else if (image instanceof HTMLImageElement && sourceRect && sourceStyle && image.complete && image.naturalWidth) {
       const box = {
-        x: sourceRect.left - frameRect.left + bleed,
+        x: sourceRect.left - frameRect.left + EDGE_BLEED,
         y: sourceRect.top - top,
         width: sourceRect.width,
         height: sourceRect.height,
@@ -206,21 +206,31 @@ const layoutPlans = (plans: Plan[]) => {
       const fit = sourceStyle.objectFit;
       const position = sourceStyle.objectPosition;
       const key = [
-        ...[frameRect.width + 2 * bleed, height + bleed, box.x, box.y, box.width, box.height].map((value) => value.toFixed(2)),
+        ...[frameRect.width + 2 * EDGE_BLEED, height + EDGE_BLEED, box.x, box.y, box.width, box.height].map((value) => value.toFixed(2)),
         atTop,
         fit,
         position,
         image.currentSrc || image.src,
       ].join('|');
-      shaded = paintEdge({ edge: edge!, image, key, atTop, width: frameRect.width + 2 * bleed, height: height + bleed, box, fit, position }, strength);
+      shaded = paintEdge({ edge: edge!, image, key, atTop, width: frameRect.width + 2 * EDGE_BLEED, height: height + EDGE_BLEED, box, fit, position }, strength);
     } else {
       shaded = painted.has(edge!);
     }
 
-    if (shaded) removeMirror(plan.frame);
-    else if (plan.mirrorHost && plan.src && hostRect && sourceRect && sourceStyle) {
+    const pad = shaded ? EDGE_BLEED : 0;
+    Object.assign(edge!.style, {
+      left: `${(frameRect.left - pad - captionRect.left) * local}px`,
+      width: `${(frameRect.width + 2 * pad) * local}px`,
+      height: `${(height + pad) * local}px`,
+      top: `${((atTop ? frameRect.top - pad : top) - captionRect.top) * local}px`,
+    });
+
+    if (!shaded && plan.mirrorHost && plan.src && hostRect && sourceRect && sourceStyle) {
       applyMirror(ensureMirror(plan.mirrorHost), plan.mirrorHost, plan.src, atTop, frameRect, hostRect, sourceRect, sourceStyle, radius);
-    } else removeMirror(plan.frame);
+    } else {
+      removeMirror(plan.frame);
+      if (shaded && outerRect) clipTo(plan.frame, outerRect, frameRect, radius);
+    }
   });
 };
 
@@ -272,9 +282,7 @@ const applyMirror = (
     });
   });
 
-  host.dataset.captionMirror = '';
-  const inset = [offsetY, hostRect.right - frameRect.right, hostRect.bottom - frameRect.bottom, offsetX].map((v) => `${v}px`).join(' ');
-  host.style.setProperty('--caption-mirror-clip', `inset(${inset} round ${radius})`);
+  clipTo(host, hostRect, frameRect, radius);
 };
 
 export function bindCaptionBacking() {
