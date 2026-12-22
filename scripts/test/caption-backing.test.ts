@@ -93,7 +93,7 @@ test('edge backing spans the image, mirrors the edge, follows the style and rele
   assert.deepEqual([pieces[0].style.top, pieces[0].style.height], ['400px', '96px']);
   assert.equal((pieces[0].firstElementChild as HTMLElement).style.transform, 'scale(1, -1)');
   assert.deepEqual([pieces[1].style.left, pieces[2].style.left], ['-96px', '360px']);
-  assert.equal(parent.dataset.captionMirror, '');
+  assert.equal(parent.dataset.captionClip, '');
 
   caption.dataset.captionPosition = 'top-left';
   setRect(caption, 20, 20, 100, 40);
@@ -108,7 +108,7 @@ test('edge backing spans the image, mirrors the edge, follows the style and rele
   flush();
   assert.equal(caption.querySelector('.project-caption-edge'), null);
   assert.equal(parent.querySelector('.project-caption-mirror'), null);
-  assert.equal(parent.dataset.captionMirror, undefined);
+  assert.equal(parent.dataset.captionClip, undefined);
   assert.equal(released, 1);
 });
 
@@ -158,10 +158,12 @@ test('an image caption paints its edge on the GPU, replaces the live stack and m
   const canvas = edge.querySelector<HTMLCanvasElement>(':scope > .project-caption-edge__canvas')!;
   const scrim = edge.querySelector<HTMLElement>(':scope > .project-caption-edge__scrim')!;
   assert.equal(edge.dataset.shader, '');
-  assert.deepEqual([canvas.width, canvas.height], [720, 180]);
+  assert.deepEqual([canvas.width, canvas.height], [724, 182]);
+  assert.deepEqual([edge.style.left, edge.style.top, edge.style.width, edge.style.height], ['-21px', '-50px', '362px', '91px']);
   assert.equal(canvas.nextElementSibling, scrim);
   assert.equal(figure.querySelector('.project-caption-mirror'), null);
-  assert.equal(figure.dataset.captionMirror, undefined);
+  assert.equal(figure.dataset.captionClip, '');
+  assert.match(figure.style.getPropertyValue('--caption-clip'), /^inset\(0px 0px 0px 0px round/);
   assert.equal(edge.querySelectorAll('.project-caption-edge__blur').length, 6);
   assert.equal(gpu.draws, 0);
 
