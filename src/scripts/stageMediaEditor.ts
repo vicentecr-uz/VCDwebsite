@@ -275,6 +275,7 @@ export function mountStageMediaEditor(panel: HTMLElement) {
       markTriggers(trigger);
       return;
     }
+    if (session && (uploading || stageDirty() || cropDirty())) return;
     end(true);
     markTriggers(trigger);
     const slide = slug ? document.querySelector<HTMLElement>(`[data-stage-slide="${CSS.escape(slug)}"]`) : null;
