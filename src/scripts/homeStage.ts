@@ -109,6 +109,9 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   };
 
   const keepsVideo = (slide: HTMLElement) => readMedia(slide).mode === 'video' && !reducedMotion.matches;
+  const showsStill = (media: StageMedia) => media.mode === 'image'
+    || reducedMotion.matches
+    || (media.mode === 'sequence' && document.documentElement.classList.contains('is-dev-mode'));
 
   const rest = (slide: HTMLElement) => {
     cancelAnimations(slide);
@@ -314,9 +317,9 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     if (!slide || !host) return;
     const media = readMedia(slide);
     let video = slide.querySelector<HTMLVideoElement>('video');
-    if (media.mode === 'image' || reducedMotion.matches) {
+    if (showsStill(media)) {
       const stale = video;
-      if (stale) scope.timeout(() => { if (readMedia(slide).mode === 'image' || reducedMotion.matches) stale.remove(); }, 420);
+      if (stale) scope.timeout(() => { if (showsStill(readMedia(slide))) stale.remove(); }, 420);
       return;
     }
     if (!video) {
@@ -573,6 +576,10 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   scope.listen(reducedMotion, 'change', () => {
     stopSpring();
+    if (shownSlug) applyMedia(shownSlug);
+  });
+
+  scope.listen(window, 'vcd:dev-mode-change', () => {
     if (shownSlug) applyMedia(shownSlug);
   });
 

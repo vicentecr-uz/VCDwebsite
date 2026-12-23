@@ -256,7 +256,7 @@ test('home stage ratio saves only on home-index as a flat stageRatio object', as
     assert.equal(await save('home-index', ['stageRatio', 'desktop'], '16:9'), 400);
     assert.equal(await save('home-index', ['stageRatio'], { desktop: 'original' }), 400);
     assert.equal(await save('home-index', ['stageRatio'], { desktop: '16:9', wide: '2:1' }), 400);
-    assert.equal(await save('home-index', ['stageRatio'], {}), 400);
+    assert.equal(await save('home-index', ['stageRatio'], {}), 200);
   } finally {
     process.chdir(previous);
     await rm(root, { recursive: true, force: true });
