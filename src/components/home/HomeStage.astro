@@ -61,12 +61,9 @@ const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
   };
 });
 const initial = slides.find((slide) => slide.cover) ?? slides[0];
-const baseRatioStyle = homeStageRatioVars(ratios)
-  .map(([name, value]) => `${name.replace('--home-stage-ratio', '--home-stage-base-ratio')}:${value}`)
-  .join(';');
 ---
 
-<div class="home-stage" data-home-stage data-page-reveal-defer style={baseRatioStyle}>
+<div class="home-stage" data-home-stage data-page-reveal-defer>
   <div class:list={['home-stage__frame', import.meta.env.DEV && 'dev-block-edit-target dev-grid-edit-target']} data-site-stage>
     <div class="home-stage__stack" aria-hidden="true">
       {slides.map((slide) => (
