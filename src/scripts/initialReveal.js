@@ -103,10 +103,7 @@
     const rootsReady = Promise.all(readinessRoots.map(readinessRootReady));
     Promise.all([rootsReady, fontReady]).then(() => {
       if (overlay.dataset.vcdInitialReveal !== 'running') return;
-      let grace = Number(overlay.dataset.revealGrace) || 0;
-      if (document.documentElement.hasAttribute('data-frame-tuning')) {
-        try { grace = Number(JSON.parse(localStorage.getItem('vcd:frame-reveal-tuning') || '{}').grace ?? grace); } catch {}
-      }
+      const grace = Number(overlay.dataset.revealGrace) || 0;
       overlay.dataset.vcdGraceDeadline = String(performance.now() + grace);
       mark('initial-page-ready');
       const timer = setTimeout(releaseImages, grace);

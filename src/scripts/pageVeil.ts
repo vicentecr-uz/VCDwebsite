@@ -3,7 +3,7 @@ import { installPersistentNavigation } from './persistentNavigation';
 import { resetImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 import { bindExternalLinks } from '../lib/externalLinks';
 import { releaseSpinnerTug, tugSpinner } from '../lib/spinnerTug';
-import { frameArrival, frameArrived, frameRevealTuning, holdFrame, liftEarly, markFrameReady, navigationSamples, THUMB_BYTES_ESTIMATE } from '../lib/frameReveal';
+import { frameArrival, frameArrived, holdFrame, liftEarly, markFrameReady, navigationSamples, REVEAL_GRACE_MS, THUMB_BYTES_ESTIMATE } from '../lib/frameReveal';
 import { bindImagePreviewUpgrade, openImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 
 export function mountPageVeil() {
@@ -212,7 +212,7 @@ export function mountPageVeil() {
       const graceOver = () => new Promise<void>((resolve) => {
         if (signal.aborted || settled) { resolve(); return; }
         emitTransitionMilestone('page-ready');
-        const deadline = performance.now() + frameRevealTuning().grace;
+        const deadline = performance.now() + REVEAL_GRACE_MS;
         let timer: ReturnType<typeof setTimeout> | null = null;
         const check = () => {
           timer = null;

@@ -4,19 +4,6 @@ export const THUMB_BYTES_ESTIMATE = 8000;
 export const MIN_THROUGHPUT_SAMPLES = 3;
 export const MIN_THROUGHPUT_BYTES = 16000;
 
-export type FrameRevealTuning = { grace: number; fade: number; stall: number };
-export const FRAME_REVEAL_DEFAULTS: FrameRevealTuning = { grace: REVEAL_GRACE_MS, fade: FRAME_FADE_MS, stall: 0 };
-export const FRAME_REVEAL_TUNING_KEY = 'vcd:frame-reveal-tuning';
-
-export function frameRevealTuning(): FrameRevealTuning {
-  if (!import.meta.env?.DEV) return FRAME_REVEAL_DEFAULTS;
-  try {
-    return { ...FRAME_REVEAL_DEFAULTS, ...JSON.parse(localStorage.getItem(FRAME_REVEAL_TUNING_KEY) ?? '{}') };
-  } catch {
-    return FRAME_REVEAL_DEFAULTS;
-  }
-}
-
 export type ResourceSample = { transferSize: number; requestStart: number; responseStart: number; responseEnd: number };
 
 export function liftEarly(samples: ResourceSample[], pendingBytes: number, msLeft: number): boolean {
@@ -60,10 +47,6 @@ export function frameArrival(img: HTMLImageElement): Promise<void> {
   })
     .then(() => (typeof img.decode === 'function' && img.naturalWidth > 0 ? img.decode() : undefined))
     .catch(() => undefined)
-    .then(() => {
-      const { stall } = frameRevealTuning();
-      return stall > 0 ? new Promise<void>((resolve) => setTimeout(resolve, stall)) : undefined;
-    })
     .then(() => { arrived.add(img); });
   arrivals.set(img, arrival);
   return arrival;

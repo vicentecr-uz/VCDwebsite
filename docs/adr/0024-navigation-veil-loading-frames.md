@@ -17,10 +17,9 @@ The skeleton was chosen on a dev tuning page (`/dev/skeletons` and its Skeleton 
 - **The desktop site transition follows the same rule.** With motion on, pages swap inside a view transition instead of the veil. The swap runs the `holdFrames` hook. It shows complete in-viewport images at once, so the morph captures them, and gives every other in-viewport image a skeleton.
 - **The veil lifts before the deadline when the thumbs clearly cannot make it.** `liftEarly` takes the arrival's own same-origin Resource Timing entries. It divides their bytes by the union of their download phases, then adds the median round trip that a pending image still has to pay. Each thumb counts as `THUMB_BYTES_ESTIMATE` bytes, because the build writes thumbnails after the HTML. It trusts itself only after three network samples and 16KB, treats cached responses as fast, and does not use `navigator.connection`.
 - **Posters are frames only when they are images.** An `<img>` poster is a frame like any other. The `poster` attribute of a `<video>` is not waited on.
-- **Dev tuning.** The grace window, the fade and a simulated stall are tunable in the **Loading** panel, opened from the home stage's top-left trigger in Edit (⌥E).
 
 ## Consequences
 A slow image no longer delays the page or paints in pieces. Instead, the page can appear with skeletons in its frames, and every image fades in once it is decoded. On a fast connection the fade runs behind the veil, or not at all, so nothing looks different. The early lift depends on the per-thumb byte estimate: if thumbs grow much larger than 8KB on average, it lifts later than it could. An image without reserved width, height or aspect ratio still moves layout when it lands, as it did before. Any new code that inserts content images needs nothing extra, because the head script and `watchFrames` see them.
 
 ## Where
-`src/scripts/frameReady.js`; `src/lib/frameReveal.ts`; `src/layouts/Layout.astro`; `src/scripts/persistentNavigation.ts`; `src/lib/imagePreviewUpgrade.ts`; `src/styles/loading-spinner.css`; `src/components/DevFrameReveal.astro`
+`src/scripts/frameReady.js`; `src/lib/frameReveal.ts`; `src/layouts/Layout.astro`; `src/scripts/persistentNavigation.ts`; `src/lib/imagePreviewUpgrade.ts`; `src/styles/loading-spinner.css`

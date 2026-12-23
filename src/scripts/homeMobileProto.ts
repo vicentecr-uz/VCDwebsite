@@ -450,7 +450,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
   };
 
   scope.listen(root, 'click', (event) => {
-    if (!strip() || handled || !(event.target instanceof Element)) return;
+    if (!strip() || handled || document.documentElement.classList.contains('is-dev-mode') || !(event.target instanceof Element)) return;
     const slug = event.target.closest<HTMLElement>('[data-stage-slide]')?.dataset.stageSlide;
     rowFor(slug)?.querySelector<HTMLAnchorElement>('a[href]')?.click();
   });

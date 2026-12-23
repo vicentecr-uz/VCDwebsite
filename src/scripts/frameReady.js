@@ -1,11 +1,7 @@
 (() => {
   if (window.vcdFrameReady) return;
   const root = document.documentElement;
-  const tuning = () => {
-    if (!root.hasAttribute('data-frame-tuning')) return {};
-    try { return JSON.parse(localStorage.getItem('vcd:frame-reveal-tuning') || '{}'); } catch { return {}; }
-  };
-  const fadeMs = () => Number(tuning().fade ?? root.dataset.frameFade) || 0;
+  const fadeMs = () => Number(root.dataset.frameFade) || 0;
   const covered = () => {
     const overlay = document.getElementById('transition-overlay');
     return Boolean(overlay && !overlay.hidden && getComputedStyle(overlay).opacity === '1');
@@ -72,9 +68,7 @@
     if (!content(img) || ready(img)) return;
     let decoded = Promise.resolve();
     try { if (img.naturalWidth > 0 && typeof img.decode === 'function') decoded = Promise.resolve(img.decode()); } catch {}
-    const stall = Number(tuning().stall) || 0;
     decoded.catch(() => undefined)
-      .then(() => (stall > 0 ? new Promise((resolve) => setTimeout(resolve, stall)) : undefined))
       .then(() => captionsLaidOut(img))
       .then(() => { if (img.complete) show(img, true); });
   };
