@@ -57,8 +57,10 @@ export function previewStageCover(slide: HTMLElement, image: string) {
   const specimen = slide.querySelector<HTMLElement>('.home-stage__specimen')?.closest<HTMLElement>('.home-stage__media');
   if (!specimen) return false;
   const src = isPlaceholderCoverSrc(image) ? '' : image;
+  const edit = slide.querySelector<HTMLElement>('.home-stage__slide-edit');
   if (!src) {
     if (!preview) return false;
+    if (edit) specimen.append(edit);
     preview.remove();
     specimen.hidden = false;
     slide.dataset.stageKind = 'specimen';
@@ -81,6 +83,7 @@ export function previewStageCover(slide: HTMLElement, image: string) {
     specimen.before(media);
   }
   media.querySelector('img')?.setAttribute('src', src);
+  if (edit) media.append(edit);
   specimen.hidden = true;
   slide.dataset.stageKind = 'cover';
   return true;
@@ -241,8 +244,15 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     currentHomeStage()?.pin(null);
   };
 
+  const markTriggers = (opener?: HTMLElement) => {
+    document.querySelectorAll<HTMLElement>('[data-dev-edit-trigger="stage-media"]').forEach((trigger) => {
+      trigger.setAttribute('aria-expanded', String(trigger === opener));
+    });
+  };
+
   const end = (restoreOpening: boolean) => {
     openRequest += 1;
+    markTriggers();
     const current = session;
     if (!current) {
       unpin();
@@ -258,10 +268,19 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     unpin();
   };
 
-  const open = async () => {
-    end(true);
+  const open = async (trigger?: HTMLElement) => {
     const stage = currentHomeStage();
-    const slug = stage?.activeSlug ?? '';
+    const slug = trigger?.closest<HTMLElement>('[data-stage-slide]')?.dataset.stageSlide ?? stage?.activeSlug ?? '';
+    if (session?.slug === slug) {
+      markTriggers(trigger);
+      return;
+    }
+    if (session && (stageDirty() || cropDirty())) {
+      toast('Save or revert this stage media first.');
+      return;
+    }
+    end(true);
+    markTriggers(trigger);
     const slide = slug ? document.querySelector<HTMLElement>(`[data-stage-slide="${CSS.escape(slug)}"]`) : null;
     const api = listingStageApi();
     if (!stage || !slide || !api) return;
@@ -389,8 +408,8 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     restore(session.opening);
   };
 
-  scope.listen(window, 'vcd:dev-edit-open', ((event: CustomEvent<{ panel?: HTMLElement }>) => {
-    if (event.detail?.panel === panel) void open();
+  scope.listen(window, 'vcd:dev-edit-open', ((event: CustomEvent<{ panel?: HTMLElement; trigger?: HTMLElement }>) => {
+    if (event.detail?.panel === panel) void open(event.detail.trigger);
   }) as EventListener);
 
   scope.listen(window, 'vcd:dev-edit-close', ((event: CustomEvent<{ panel?: HTMLElement }>) => {

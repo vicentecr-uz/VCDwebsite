@@ -394,7 +394,7 @@ export const mountDevModeController = () => {
           const panel = devPanels().find((candidate) => candidate.dataset.devPanelKey === panelKey);
           if (!panel) return;
           removeLauncher();
-          panel.hidden = !panel.hidden;
+          panel.hidden = !panel.hidden && editTrigger.getAttribute('aria-expanded') !== 'false';
           if (!panel.hidden) {
             window.dispatchEvent(new CustomEvent('vcd:dev-edit-open', {
               detail: { trigger: editTrigger, panel, ...(event.detail ? { clientX: event.clientX, clientY: event.clientY } : {}) },
