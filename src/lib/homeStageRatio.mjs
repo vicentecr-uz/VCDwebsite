@@ -43,3 +43,12 @@ export function homeStageRatioChangeError(value) {
     && keys.every((key) => HOME_STAGE_VIEWPORTS.includes(key) && isHomeStageRatio(value[key]));
   return valid ? null : 'Use a supported stage ratio.';
 }
+
+export function cascadeHomeStageRatio(ratios, viewport, aspect) {
+  const start = HOME_STAGE_VIEWPORTS.indexOf(viewport);
+  const previous = ratios[viewport];
+  return Object.fromEntries(HOME_STAGE_VIEWPORTS.map((each, index) => [
+    each,
+    each === viewport || (index > start && ratios[each] === previous) ? aspect : ratios[each],
+  ]));
+}

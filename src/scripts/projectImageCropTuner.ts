@@ -10,7 +10,7 @@ import {
 } from '../lib/responsiveImage';
 import { projectImage } from '../lib/images';
 import { canonicalSrcFromUrl, readTargetDims, readTargetSrc } from '../lib/cropTargetSource';
-import { homeStageRatioVars } from '../lib/homeStageRatio.mjs';
+import { cascadeHomeStageRatio, homeStageRatioVars } from '../lib/homeStageRatio.mjs';
 import { syncLightboxImage } from '../lib/imageLightbox';
 import { createCropAuthorship, setImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload, type CropAuthorship, type ImageVariantSetting } from '../lib/imageVariantInheritance';
 import 'color-dialog-box';
@@ -2636,11 +2636,10 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
 
     const setDraftAspect = (aspect: string) => {
       const zoom = zoomOf(draft);
-      const stage = isStageTarget(editTarget) ? draftStageRatio : null;
-      if (stage) {
+      if (isStageTarget(editTarget) && draftStageRatio) {
         beginCropEdit('crop');
-        stage[selectedViewport] = aspect;
-        applyStageRatioLive(stage);
+        draftStageRatio = cascadeHomeStageRatio(draftStageRatio, selectedViewport, aspect) as Record<ImageViewport, string>;
+        applyStageRatioLive(draftStageRatio);
       } else {
         beginCropEdit('both');
       }

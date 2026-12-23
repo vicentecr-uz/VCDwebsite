@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  cascadeHomeStageRatio,
   HOME_STAGE_RATIO_DEFAULTS,
   homeStageRatioChangeError,
   homeStageRatioVars,
@@ -48,4 +49,12 @@ test('home.css has no hardcoded stage ratio outside the var fallbacks', async ()
   const css = await readFile(new URL('../../src/styles/home.css', import.meta.url), 'utf8');
   const stripped = css.replace(/var\(--home-stage-ratio(?:-num)?-\w+, [^)]*\)/g, '');
   assert.doesNotMatch(stripped, /aspect-ratio:\s*(?:4 \/ 3|16 \/ 10)|[*/] 1\.6\b/);
+});
+
+test('a ratio change carries down to smaller viewports that matched it', () => {
+  const ratios = { desktop: '4:3', tablet: '16:10', mobile: '16:10' };
+  assert.deepEqual(cascadeHomeStageRatio(ratios, 'tablet', '4:3'), { desktop: '4:3', tablet: '4:3', mobile: '4:3' });
+  assert.deepEqual(cascadeHomeStageRatio(ratios, 'desktop', '16:9'), { desktop: '16:9', tablet: '16:10', mobile: '16:10' });
+  assert.deepEqual(cascadeHomeStageRatio({ desktop: '4:3', tablet: '4:3', mobile: '1:1' }, 'desktop', '16:9'), { desktop: '16:9', tablet: '16:9', mobile: '1:1' });
+  assert.deepEqual(cascadeHomeStageRatio(ratios, 'mobile', '1:1'), { desktop: '4:3', tablet: '16:10', mobile: '1:1' });
 });
