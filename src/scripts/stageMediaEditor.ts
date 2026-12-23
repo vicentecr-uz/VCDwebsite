@@ -275,10 +275,6 @@ export function mountStageMediaEditor(panel: HTMLElement) {
       markTriggers(trigger);
       return;
     }
-    if (session && (stageDirty() || cropDirty())) {
-      toast('Save or revert this stage media first.');
-      return;
-    }
     end(true);
     markTriggers(trigger);
     const slide = slug ? document.querySelector<HTMLElement>(`[data-stage-slide="${CSS.escape(slug)}"]`) : null;
@@ -407,6 +403,14 @@ export function mountStageMediaEditor(panel: HTMLElement) {
     session.history.clear();
     restore(session.opening);
   };
+
+  scope.listen(window, 'click', (event) => {
+    const trigger = event.target instanceof Element ? event.target.closest('[data-dev-edit-trigger="stage-media"][aria-expanded="false"]') : null;
+    if (!trigger || !session || !(uploading || stageDirty() || cropDirty())) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    toast(uploading ? 'Wait for the video upload to finish.' : 'Save or revert this stage media first.');
+  }, { capture: true });
 
   scope.listen(window, 'vcd:dev-edit-open', ((event: CustomEvent<{ panel?: HTMLElement; trigger?: HTMLElement }>) => {
     if (event.detail?.panel === panel) void open(event.detail.trigger);
