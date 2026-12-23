@@ -20,10 +20,31 @@ export function resolveHomeStageRatio(raw) {
   );
 }
 
+export function slideStageRatioSource(own, viewport) {
+  const source = own && typeof own === 'object' ? own : {};
+  return HOME_STAGE_VIEWPORTS
+    .slice(0, HOME_STAGE_VIEWPORTS.indexOf(viewport) + 1)
+    .findLast((each) => isHomeStageRatio(source[each])) ?? null;
+}
+
 export function resolveSlideStageRatio(own, fallback) {
   const source = own && typeof own === 'object' ? own : {};
   const base = resolveHomeStageRatio(fallback);
-  return Object.fromEntries(HOME_STAGE_VIEWPORTS.map((viewport) => [viewport, isHomeStageRatio(source[viewport]) ? source[viewport] : base[viewport]]));
+  return Object.fromEntries(HOME_STAGE_VIEWPORTS.map((viewport) => {
+    const from = slideStageRatioSource(source, viewport);
+    return [viewport, from ? source[from] : base[viewport]];
+  }));
+}
+
+export function minimizeSlideStageRatio(own, fallback) {
+  const source = own && typeof own === 'object' ? own : {};
+  const resolved = JSON.stringify(resolveSlideStageRatio(source, fallback));
+  const kept = Object.fromEntries(HOME_STAGE_VIEWPORTS.filter((viewport) => isHomeStageRatio(source[viewport])).map((viewport) => [viewport, source[viewport]]));
+  for (const viewport of HOME_STAGE_VIEWPORTS) {
+    const { [viewport]: _dropped, ...rest } = kept;
+    if (viewport in kept && JSON.stringify(resolveSlideStageRatio(rest, fallback)) === resolved) delete kept[viewport];
+  }
+  return kept;
 }
 
 export function homeStageRatioVars(ratios) {
@@ -39,16 +60,6 @@ export function homeStageRatioVars(ratios) {
 export function homeStageRatioChangeError(value) {
   const keys = value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value) : null;
   const valid = keys
-    && keys.length > 0
     && keys.every((key) => HOME_STAGE_VIEWPORTS.includes(key) && isHomeStageRatio(value[key]));
   return valid ? null : 'Use a supported stage ratio.';
-}
-
-export function cascadeHomeStageRatio(ratios, viewport, aspect) {
-  const start = HOME_STAGE_VIEWPORTS.indexOf(viewport);
-  const previous = ratios[viewport];
-  return Object.fromEntries(HOME_STAGE_VIEWPORTS.map((each, index) => [
-    each,
-    each === viewport || (index > start && ratios[each] === previous) ? aspect : ratios[each],
-  ]));
 }

@@ -31,7 +31,8 @@ const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
   );
   const cropped = cover && hasCropVariants(stageVariants);
   const srcDims = imageSourceDims(listing);
-  const slideRatios = resolveSlideStageRatio(listing.stageRatio, ratios);
+  const ownRatios = listing.stageRatio ?? {};
+  const slideRatios = resolveSlideStageRatio(ownRatios, ratios);
   const variants = cropped
     ? normalizeImageVariants(stageVariants, slideRatios, srcDims)
     : undefined;
@@ -39,6 +40,7 @@ const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
     slug,
     grid,
     slideRatios,
+    ownRatios,
     editAttrs: dev && cover
       ? { ...listingCoverDevEditAttrs(slug, grid, { ...listing, variants: stageVariants }, slideRatios), 'data-dev-listing-cover': grid, 'data-dev-listing-slug': slug }
       : undefined,
@@ -63,7 +65,7 @@ const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
 const initial = slides.find((slide) => slide.cover) ?? slides[0];
 ---
 
-<div class="home-stage" data-home-stage data-page-reveal-defer>
+<div class="home-stage" data-home-stage data-page-reveal-defer data-stage-ratio-default={dev ? JSON.stringify(ratios) : undefined}>
   <div class:list={['home-stage__frame', import.meta.env.DEV && 'dev-block-edit-target dev-grid-edit-target']} data-site-stage>
     <div class="home-stage__stack" aria-hidden="true">
       {slides.map((slide) => (
@@ -76,6 +78,7 @@ const initial = slides.find((slide) => slide.cover) ?? slides[0];
           data-stage-poster={slide.poster}
           data-stage-delay={slide.delay}
           data-stage-ratio={JSON.stringify(slide.slideRatios)}
+          data-stage-ratio-own={dev ? JSON.stringify(slide.ownRatios) : undefined}
           style={homeStageRatioVars(slide.slideRatios).map((entry) => entry.join(':')).join(';')}
           data-dev-listing-grid={dev ? slide.grid : undefined}
           data-active={slide === initial ? '' : undefined}

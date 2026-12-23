@@ -10,7 +10,7 @@ import {
 } from '../lib/responsiveImage';
 import { projectImage } from '../lib/images';
 import { canonicalSrcFromUrl, readTargetDims, readTargetSrc } from '../lib/cropTargetSource';
-import { cascadeHomeStageRatio, homeStageRatioVars } from '../lib/homeStageRatio.mjs';
+import { homeStageRatioVars, minimizeSlideStageRatio, resolveSlideStageRatio, slideStageRatioSource } from '../lib/homeStageRatio.mjs';
 import { syncLightboxImage } from '../lib/imageLightbox';
 import { createCropAuthorship, setImageVariantSetting, imageVariantSettingSource, imageVariantsSavePayload, type CropAuthorship, type ImageVariantSetting } from '../lib/imageVariantInheritance';
 import 'color-dialog-box';
@@ -36,6 +36,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
   const LOCK_OPEN_ICON = sizeIcon(lockOpenIcon, 14);
 
   type ImageViewport = 'desktop' | 'tablet' | 'mobile';
+  type StageRatioOwn = Partial<Record<ImageViewport, string>>;
   type ConstrainedByViewport = Record<ImageViewport, ImageGridConstrainPercent>;
 
   interface CropState {
@@ -262,8 +263,8 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       aspectRatioSelect.value = draft.aspect;
     };
 
-    let draftStageRatio: Record<ImageViewport, string> | null = null;
-    const stageRatioBaselines = new Map<HTMLElement, Record<ImageViewport, string>>();
+    let draftStageRatio: StageRatioOwn | null = null;
+    const stageRatioBaselines = new Map<HTMLElement, StageRatioOwn>();
     let editTarget = initialTarget;
     let editedImage = initialImage;
     let selectedViewport = viewportForWidth();
@@ -669,9 +670,14 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         const local = source === selectedViewport;
         const text = tuner.querySelector<HTMLElement>(`[data-crop-setting-source="${setting}"]`);
         if (setting === 'aspect' && isStageTarget(editTarget)) {
-          if (text) { text.textContent = 'Stage'; text.dataset.inheritance = 'inherited'; }
+          const stageSource = slideStageRatioSource(draftStageRatio, selectedViewport);
+          const stageLocal = stageSource === selectedViewport;
+          if (text) {
+            text.textContent = stageLocal ? 'Set here' : stageSource ? `From ${stageSource[0].toUpperCase()}${stageSource.slice(1)}` : 'Default';
+            text.dataset.inheritance = stageLocal ? 'local' : 'inherited';
+          }
           const stageReset = settingResetButtons.find((item) => item.dataset.cropResetSetting === setting);
-          if (stageReset) stageReset.hidden = true;
+          if (stageReset) stageReset.hidden = !stageLocal;
           continue;
         }
         if (text) {
@@ -709,7 +715,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       srcHeight?: number;
       coverWidth?: number;
       coverHeight?: number;
-      stageRatio?: Record<ImageViewport, string>;
+      stageRatio?: StageRatioOwn;
       maxVh?: { value: number | undefined };
     }
 
@@ -1221,13 +1227,21 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       clip.replaceWith(image);
     };
 
-    const readStageRatio = (target: HTMLElement): Record<ImageViewport, string> | null => {
-      try { return JSON.parse(slideOf(target)?.dataset.stageRatio ?? 'null'); } catch { return null; }
+    const stageRatioDefaults = () => {
+      try { return JSON.parse(document.querySelector<HTMLElement>('[data-stage-ratio-default]')?.dataset.stageRatioDefault ?? 'null'); } catch { return null; }
     };
 
-    const applyStageRatioLive = (ratios: Record<ImageViewport, string>, target: HTMLElement = editTarget) => {
+    const readStageRatio = (target: HTMLElement): StageRatioOwn | null => {
+      const slide = slideOf(target);
+      if (!slide) return null;
+      try { return minimizeSlideStageRatio(JSON.parse(slide.dataset.stageRatioOwn ?? 'null'), stageRatioDefaults()); } catch { return null; }
+    };
+
+    const applyStageRatioLive = (own: StageRatioOwn, target: HTMLElement = editTarget) => {
       const slide = slideOf(target);
       if (!slide) return;
+      const ratios = resolveSlideStageRatio(own, stageRatioDefaults()) as Record<ImageViewport, string>;
+      slide.dataset.stageRatioOwn = JSON.stringify(own);
       slide.dataset.stageRatio = JSON.stringify(ratios);
       target.dataset.devListingDefaultAspects = JSON.stringify(ratios);
       const vars = homeStageRatioVars(ratios);
@@ -1236,7 +1250,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       if (root && slide.hasAttribute('data-active')) for (const [name, value] of vars) root.style.setProperty(name, value);
     };
 
-    const queueStageRatio = (ratios: Record<ImageViewport, string>, target: HTMLElement = editTarget) => {
+    const queueStageRatio = (ratios: StageRatioOwn, target: HTMLElement = editTarget) => {
       const slide = slideOf(target);
       const baseline = slide && stageRatioBaselines.get(slide);
       const id = `home-stage-ratio:${target.dataset.devDocument}`;
@@ -2634,15 +2648,23 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       });
     });
 
+    const setStageRatio = (own: StageRatioOwn) => {
+      beginCropEdit('crop');
+      draftStageRatio = own;
+      applyStageRatioLive(own);
+      const aspect = (resolveSlideStageRatio(own, stageRatioDefaults()) as Record<ImageViewport, string>)[selectedViewport];
+      draft.w = wForZoom(aspect, zoomOf(draft));
+      draft.aspect = aspect;
+      syncLinkedListingAspect(aspect);
+    };
+
     const setDraftAspect = (aspect: string) => {
-      const zoom = zoomOf(draft);
       if (isStageTarget(editTarget) && draftStageRatio) {
-        beginCropEdit('crop');
-        draftStageRatio = cascadeHomeStageRatio(draftStageRatio, selectedViewport, aspect) as Record<ImageViewport, string>;
-        applyStageRatioLive(draftStageRatio);
-      } else {
-        beginCropEdit('both');
+        setStageRatio({ ...draftStageRatio, [selectedViewport]: aspect });
+        return;
       }
+      const zoom = zoomOf(draft);
+      beginCropEdit('both');
       draft.aspect = aspect;
       draft.w = wForZoom(aspect, zoom);
       syncLinkedListingAspect(aspect);
@@ -2662,6 +2684,16 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       status.textContent = 'Aspect ratio changed — unsaved changes.';
     });
     const resetSetting = (setting: ImageVariantSetting | 'width') => {
+      if (setting === 'aspect' && isStageTarget(editTarget) && draftStageRatio) {
+        if (slideStageRatioSource(draftStageRatio, selectedViewport) !== selectedViewport) return;
+        pushUndo();
+        const { [selectedViewport]: _reset, ...inherited } = draftStageRatio;
+        setStageRatio(inherited);
+        syncAspectRatioSelect();
+        renderDraft();
+        status.textContent = 'Restored inheritance — unsaved changes.';
+        return;
+      }
       if (selectedViewport === 'desktop') return;
       if (settingSource(setting) !== selectedViewport) return;
       pushUndo();
