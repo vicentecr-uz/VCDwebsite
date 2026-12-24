@@ -440,6 +440,10 @@ html:not(.is-dev-mode) [data-site-row][data-status='draft'] {
 
 @media (min-width: 56em) {
   .home-columns {
+    --home-stage-max-width: calc(var(--vh-safe, 1svh) * 78 * var(--home-stage-ratio-num));
+    width: 100%;
+    max-width: calc(var(--site-rail-max) + var(--site-gutter) + var(--home-stage-max-width));
+    margin-inline: auto;
     grid-template-rows: auto auto 1fr;
   }
 
@@ -467,7 +471,7 @@ html:not(.is-dev-mode) [data-site-row][data-status='draft'] {
   .home-stage__frame {
     position: sticky;
     top: var(--page-top-offset);
-    width: min(100%, calc(var(--vh-safe, 1svh) * 78 * var(--home-stage-ratio-num)));
+    width: min(100%, var(--home-stage-max-width));
     aspect-ratio: var(--home-stage-ratio);
   }
 
