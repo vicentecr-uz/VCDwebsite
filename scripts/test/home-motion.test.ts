@@ -10,11 +10,22 @@ import {
   bioRevealEnd,
   bioLineEnvelope,
   bioExpandProgress,
+  easeInOutCubic,
+  easeOutCubic,
   focalRowIndex,
   kickCushionSpring,
   smoothScrollVelocity,
   stepCushionSpring,
 } from '../../src/lib/homeMotion';
+
+test('the image tuner keeps its cubic height curves', () => {
+  expect(easeOutCubic(0)).toBe(0);
+  expect(easeOutCubic(0.25)).toBeCloseTo(1 - 0.75 ** 3, 5);
+  expect(easeOutCubic(0.5)).toBeCloseTo(0.875, 5);
+  expect(easeOutCubic(1)).toBe(1);
+  expect(easeOutCubic(2)).toBe(1);
+  expect(easeInOutCubic(0.5)).toBeCloseTo(0.5, 5);
+});
 
 test('the bio height eases out and the bottom mask rises to 28px then returns to zero', () => {
   expect(bioExpandProgress(0)).toBe(0);

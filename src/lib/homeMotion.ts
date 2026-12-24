@@ -13,6 +13,13 @@ const CUSHION_DAMPING = 21.5;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
+export const easeOutCubic = (t: number) => 1 - (1 - clamp(t, 0, 1)) ** 3;
+
+export const easeInOutCubic = (t: number) => {
+  const x = clamp(t, 0, 1);
+  return x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;
+};
+
 function overdampedSpring(bounce: number, frequency: number) {
   const ratio = 1 - bounce;
   const spread = Math.sqrt(ratio ** 2 - 1);

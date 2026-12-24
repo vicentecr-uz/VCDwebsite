@@ -61,7 +61,7 @@ import {
 } from '../lib/multiImage';
 import { createHistory, pageHistory, registerHistoryScope, type HistoryCommand } from '../lib/devHistory';
 import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
-import { BIO_REVEAL_DURATION, bioCollapseProgress, easeOutCubic } from '../lib/homeMotion';
+import { BIO_REVEAL_DURATION, HEIGHT_DELAY_MS, easeInOutCubic, easeOutCubic } from '../lib/homeMotion';
 import { FRAME_FADE_MS, REVEAL_GRACE_MS, frameArrival } from '../lib/frameReveal';
 
 interface CatalogItem {
@@ -301,7 +301,9 @@ export function switchMultiImageLayout(target: HTMLElement, layout: MultiImageLa
     const step = (now: number) => {
       if (generation !== state.generation) return;
       const ms = now - start;
-      const t = growing ? easeOutCubic(ms / BIO_REVEAL_DURATION) : bioCollapseProgress(ms, 1, 1);
+      const t = growing
+        ? easeOutCubic(ms / BIO_REVEAL_DURATION)
+        : easeInOutCubic((ms - HEIGHT_DELAY_MS) / (BIO_REVEAL_DURATION - HEIGHT_DELAY_MS));
       target.style.height = `${fromHeight + (toHeight - fromHeight) * Math.max(0, t)}px`;
       if (ms < BIO_REVEAL_DURATION) {
         state.frame = requestAnimationFrame(step);
