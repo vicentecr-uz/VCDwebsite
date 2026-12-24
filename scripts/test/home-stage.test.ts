@@ -526,3 +526,29 @@ test('the bio keeps authored breaks and fades the whole text if wrapping changes
   expect(fullText.style.opacity).toBe('');
   expect(text.innerHTML).toBe('<p>First<br><a>Second</a></p>');
 });
+
+test('bio shifts the following list on the browser timeline and clears it on reversal and resize', () => {
+  const { win, root, animations } = fixture();
+  const bio = root.querySelector<HTMLElement>('[data-home-bio]')!;
+  const summary = bio.querySelector<HTMLElement>('[data-bio-summary]')!;
+  const full = bio.querySelector<HTMLElement>('[data-bio-full]')!;
+  bio.parentElement!.classList.add('home-rail-body');
+  summary.getBoundingClientRect = () => new win.DOMRect(0, 0, 300, 50);
+  full.getBoundingClientRect = () => new win.DOMRect(0, 0, 300, 250);
+  cleanups.push(mountHomeBio(bio));
+  summary.querySelector('button')!.click();
+  const shift = animations.find((entry) => entry.target === root.querySelector('ul'))!;
+  const stage = bio.querySelector<HTMLElement>('[data-bio-stage]')!;
+  expect(stage.style.height).toBe('250px');
+  expect(stage.style.getPropertyValue('--bio-clip')).toBe('200px');
+  expect(shift.keyframes[0].translate).toBe('0 -200px');
+  expect(shift.keyframes.at(-1)?.translate).toBe('0 0px');
+  expect(shift.options.duration).toBeGreaterThan(560);
+  full.querySelector('button')!.click();
+  expect(shift.cancelled).toBe(true);
+  win.dispatchEvent(new win.Event('resize'));
+  expect(animations.every((entry) => entry.cancelled)).toBe(true);
+  expect(stage.style.height).toBe('');
+  expect(stage.style.getPropertyValue('--bio-clip')).toBe('');
+  expect(bio.hasAttribute('data-animating')).toBe(false);
+});
