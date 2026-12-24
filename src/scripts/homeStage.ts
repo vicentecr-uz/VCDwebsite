@@ -439,7 +439,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   const autoAdvancePaused = () =>
     (!desktop.matches && focusEngaged) || reducedMotion.matches || document.hidden || pinned !== null
-    || pointerInRail || pointerInStage || focusInRail || !pinnedStage();
+    || pointerInRail || pointerInStage || focusInRail || bio?.hasAttribute('data-animating') || !pinnedStage();
 
   const restartAutoAdvance = () => {
     window.clearInterval(autoTimer);

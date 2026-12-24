@@ -20,6 +20,17 @@ export const easeInOutCubic = (t: number) => {
   return x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;
 };
 
+function overdampedSpring(bounce: number, frequency: number) {
+  const ratio = 1 - bounce;
+  const spread = Math.sqrt(ratio ** 2 - 1);
+  const slow = frequency * (ratio - spread);
+  const fast = frequency * (ratio + spread);
+  return (t: number) => 1 - (fast * Math.exp(-slow * t) - slow * Math.exp(-fast * t)) / (fast - slow);
+}
+
+export const bioExpandProgress = overdampedSpring(-0.4, 12);
+const collapseSpring = overdampedSpring(-0.25, 11);
+
 export const bioMaskFade = (t: number) => Math.sin(Math.PI * clamp(t, 0, 1)) * BIO_MASK_FADE;
 
 const smoothstep = (t: number) => {
@@ -39,7 +50,7 @@ export const bioRevealEnd = (outCount: number, inCount: number) =>
   Math.max(BIO_REVEAL_DURATION, handoff(outCount) + (inCount - 1) * step(inCount) + IN_FADE_MS);
 
 export const bioCollapseProgress = (ms: number, outCount: number, inCount: number) =>
-  easeInOutCubic((ms - HEIGHT_DELAY_MS) / (bioRevealEnd(outCount, inCount) - HEIGHT_DELAY_MS));
+  collapseSpring((Math.max(0, ms - HEIGHT_DELAY_MS) / (bioRevealEnd(outCount, inCount) - HEIGHT_DELAY_MS)) ** 2.2);
 
 export const bioLineAlpha = (from: number, target: 0 | 1, envelope: number) => from + (target - from) * envelope;
 

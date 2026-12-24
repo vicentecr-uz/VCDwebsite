@@ -113,7 +113,7 @@ export function mountHomeMobileProto(root: HTMLElement) {
       const step = (now: number) => {
         for (let left = Math.min(now - last, 64) / 1000; left > 0; left -= 1 / 240) {
           const slice = Math.min(left, 1 / 240);
-          speed += (-196 * (at - goal) - 28 * speed) * slice;
+          speed += (-484 * (at - goal) - 61.6 * speed) * slice;
           at += speed * slice;
         }
         last = now;

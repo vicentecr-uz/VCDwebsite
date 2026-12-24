@@ -1,6 +1,6 @@
 import { trackEvent } from '../lib/analytics';
 import { createPageScope } from '../lib/pageLifecycle';
-import { BIO_REVEAL_DURATION, bioCollapseProgress, bioLineAlpha, bioLineEnvelope, bioLineIndexes, bioMaskFade, bioRevealEnd, easeOutCubic } from '../lib/homeMotion';
+import { BIO_REVEAL_DURATION, bioCollapseProgress, bioLineAlpha, bioLineEnvelope, bioLineIndexes, bioMaskFade, bioRevealEnd, bioExpandProgress } from '../lib/homeMotion';
 
 export const HOME_BIO_TOGGLE_EVENT = 'vcd:home-bio-toggle';
 const NUDGE_SEEN_KEY = 'vcd:home-bio-nudge-seen';
@@ -27,6 +27,31 @@ export function mountHomeBio(root: HTMLElement): () => void {
   const toggle = (pane: HTMLElement) => pane.querySelector<HTMLElement>('[data-bio-toggle]');
   let frame = 0;
   let height = 0;
+  let shifts: Animation[] = [];
+
+  const clearShifts = () => {
+    if (!shifts.length) return;
+    shifts.forEach((shift) => shift.cancel());
+    shifts = [];
+    stage.style.removeProperty('--bio-clip');
+  };
+
+  const shiftContent = (open: number, to: number, textEnd: number, at: (ms: number) => number) => {
+    const columns = root.closest('.home-columns');
+    if (!columns || typeof root.animate !== 'function') return;
+    const targets = [...columns.querySelectorAll('.home-rail-body > [data-home-bio] ~ :not(script), .home-footer')];
+    if (window.matchMedia('(max-width: 55.999em)').matches) targets.push(...columns.querySelectorAll('.home-stage'));
+    if (!targets.length) return;
+
+    const keyframes: Keyframe[] = [];
+    let duration = 0;
+    for (; duration < textEnd || Math.abs(to - at(duration)) > 0.25; duration += 8) {
+      keyframes.push({ translate: `0 ${at(duration) - open}px` });
+    }
+    keyframes.push({ translate: `0 ${to - open}px` });
+    stage.style.height = `${open}px`;
+    shifts = targets.map((target) => target.animate(keyframes, { duration, fill: 'both' }));
+  };
 
   const isExpanded = () => root.dataset.expanded === 'true';
   type Pane = { element: HTMLElement; split: Array<{ node: Text; parts: ChildNode[] }>; lines: HTMLElement[][]; alpha: number[]; toggleAlpha?: number };
@@ -59,14 +84,22 @@ export function mountHomeBio(root: HTMLElement): () => void {
     });
     const range = document.createRange();
     const tops: Array<number | null> = [];
-    nodes.forEach((node) => {
-      for (let i = 0; i < node.length; i += 1) {
-        range.setStart(node, i);
-        range.setEnd(node, i + 1);
-        const rect = range.getClientRects()[0];
+    const measure = (node: Text, start: number, end: number) => {
+      range.setStart(node, start);
+      range.setEnd(node, end);
+      const rects = range.getClientRects();
+      if (rects.length > 1 && end - start > 1) {
+        const mid = Math.floor((start + end) / 2);
+        measure(node, start, mid);
+        measure(node, mid, end);
+        return;
+      }
+      const rect = rects[0];
+      for (let i = start; i < end; i++) {
         tops.push(rect && rect.width > 0 && node.data[i].trim() ? rect.top : null);
       }
-    });
+    };
+    nodes.forEach((node) => measure(node, 0, node.length));
     const indexes = bioLineIndexes(tops);
     let cursor = 0;
     let lastLine: number | undefined;
@@ -144,6 +177,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
 
   const settle = () => {
     cancelAnimationFrame(frame);
+    clearShifts();
     frame = 0;
     delete root.dataset.animating;
     stage.style.height = '';
@@ -170,6 +204,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
       return frame ? { lines: pane.alpha.slice(), toggle: pane.toggleAlpha ?? settled } : { lines: [], toggle: settled };
     });
     cancelAnimationFrame(frame);
+    clearShifts();
     frame = 0;
     unsplit();
     if (animate) {
@@ -189,22 +224,32 @@ export function mountHomeBio(root: HTMLElement): () => void {
       const reduced = reducedMotion.matches;
       const outCount = Math.max(1, panes[expanded ? 0 : 1].lines.length);
       const inCount = Math.max(1, panes[expanded ? 1 : 0].lines.length);
-      const end = reduced ? BIO_REVEAL_DURATION : bioRevealEnd(outCount, inCount);
+      const textEnd = reduced ? BIO_REVEAL_DURATION : bioRevealEnd(outCount, inCount);
+      const progress = (ms: number) => expanded
+        ? bioExpandProgress(ms / BIO_REVEAL_DURATION)
+        : bioCollapseProgress(ms, outCount, inCount);
+      const at = (ms: number) => from + (to - from) * progress(ms);
+      if (!reduced) shiftContent(open, to, textEnd, at);
+      let textDone = false;
       const start = performance.now();
       const step = (now: number) => {
-        const ms = now - start;
-        const t = expanded ? Math.min(1, ms / BIO_REVEAL_DURATION) : bioCollapseProgress(ms, outCount, inCount);
-        height = from + (to - from) * (expanded ? easeOutCubic(t) : t);
+        const ms = Number(shifts[0]?.currentTime ?? now - start);
+        height = at(ms);
         if (reduced) {
           height = to;
           stage.style.height = '';
           delete root.dataset.animating;
         } else {
-          stage.style.height = `${height}px`;
-          stage.style.setProperty('--bio-mask-fade', `${bioMaskFade(t).toFixed(2)}px`);
+          if (shifts.length) stage.style.setProperty('--bio-clip', `${open - height}px`);
+          else stage.style.height = `${height}px`;
+          stage.style.setProperty('--bio-mask-fade', `${bioMaskFade(expanded ? ms / BIO_REVEAL_DURATION : progress(ms)).toFixed(2)}px`);
         }
-        paint(ms, expanded, base, reduced);
-        if (ms < end) frame = requestAnimationFrame(step);
+        if (!textDone) {
+          paint(ms, expanded, base, reduced);
+          textDone = ms >= textEnd;
+        }
+        const moving = shifts[0]?.currentTime != null ? shifts[0].playState !== 'finished' : Math.abs(to - height) > 0.25;
+        if (!textDone || moving) frame = requestAnimationFrame(step);
         else settle();
       };
       step(start);
