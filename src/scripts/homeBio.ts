@@ -189,11 +189,12 @@ export function mountHomeBio(root: HTMLElement): () => void {
       const reduced = reducedMotion.matches;
       const outCount = Math.max(1, panes[expanded ? 0 : 1].lines.length);
       const inCount = Math.max(1, panes[expanded ? 1 : 0].lines.length);
-      const end = reduced ? BIO_REVEAL_DURATION : bioRevealEnd(outCount, inCount);
+      const textEnd = reduced ? BIO_REVEAL_DURATION : bioRevealEnd(outCount, inCount);
+      let textDone = false;
       const start = performance.now();
       const step = (now: number) => {
         const ms = now - start;
-        const t = expanded ? Math.min(1, ms / BIO_REVEAL_DURATION) : bioCollapseProgress(ms, outCount, inCount);
+        const t = expanded ? ms / BIO_REVEAL_DURATION : bioCollapseProgress(ms, outCount, inCount);
         height = from + (to - from) * (expanded ? bioExpandProgress(t) : t);
         if (reduced) {
           height = to;
@@ -203,8 +204,11 @@ export function mountHomeBio(root: HTMLElement): () => void {
           stage.style.height = `${height}px`;
           stage.style.setProperty('--bio-mask-fade', `${bioMaskFade(t).toFixed(2)}px`);
         }
-        paint(ms, expanded, base, reduced);
-        if (ms < end) frame = requestAnimationFrame(step);
+        if (!textDone) {
+          paint(ms, expanded, base, reduced);
+          textDone = ms >= textEnd;
+        }
+        if (!textDone || Math.abs(to - height) > 0.25) frame = requestAnimationFrame(step);
         else settle();
       };
       step(start);
