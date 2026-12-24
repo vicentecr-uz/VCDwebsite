@@ -1941,6 +1941,11 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     let closingStage: PageStage | null = null;
     let closingStageTimer = 0;
 
+    pageScope.listen(document, 'load', (event) => {
+      if (event.target !== editedImage || !pageStage || !isStageTarget(pageStage.target)) return;
+      pageStage.ghostImg.src = editedImage.currentSrc || editedImage.src;
+    }, { capture: true });
+
     const pageFrameFor = (target: HTMLElement): HTMLElement => (
       target.querySelector<HTMLElement>(':scope > .project-crop-clip')
       ?? target.querySelector<HTMLElement>(':scope > .project-grid__stack > .project-crop-clip')
@@ -1953,6 +1958,10 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
     const syncPageStageBox = () => {
       if (!pageStage) return;
       const { target, ghost, stage } = pageStage;
+      if (isStageTarget(target)) {
+        ghost.style.inset = stage.style.inset = '0';
+        return;
+      }
       const frame = pageFrameFor(target);
       const ref = frame === target
         ? (isListingCover(target)
