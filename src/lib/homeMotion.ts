@@ -28,7 +28,7 @@ function overdampedSpring(bounce: number, frequency: number) {
   return (t: number) => 1 - (fast * Math.exp(-slow * t) - slow * Math.exp(-fast * t)) / (fast - slow);
 }
 
-export const bioExpandProgress = overdampedSpring(-0.4, 12);
+const expandSpring = overdampedSpring(-0.4, 12);
 const collapseSpring = overdampedSpring(-0.25, 11);
 
 export const bioMaskFade = (t: number) => Math.sin(Math.PI * clamp(t, 0, 1)) * BIO_MASK_FADE;
@@ -48,6 +48,8 @@ export function bioLineEnvelope(ms: number, index: number, count: number, role: 
 
 export const bioRevealEnd = (outCount: number, inCount: number) =>
   Math.max(BIO_REVEAL_DURATION, handoff(outCount) + (inCount - 1) * step(inCount) + IN_FADE_MS);
+
+export const bioExpandProgress = (t: number) => expandSpring(Math.max(0, t) ** 1.3);
 
 export const bioCollapseProgress = (ms: number, outCount: number, inCount: number) =>
   collapseSpring((Math.max(0, ms - HEIGHT_DELAY_MS) / (bioRevealEnd(outCount, inCount) - HEIGHT_DELAY_MS)) ** 2.2);

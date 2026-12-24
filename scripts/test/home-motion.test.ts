@@ -27,11 +27,11 @@ test('the image tuner keeps its cubic height curves', () => {
   expect(easeInOutCubic(0.5)).toBeCloseTo(0.5, 5);
 });
 
-test('the bio height eases out and the bottom mask rises to 28px then returns to zero', () => {
+test('the bio height eases in gently and the bottom mask rises to 28px then returns to zero', () => {
   expect(bioExpandProgress(0)).toBe(0);
-  expect(bioExpandProgress(0.5)).toBeCloseTo(0.902, 3);
+  expect(bioExpandProgress(0.5)).toBeCloseTo(0.843, 3);
   expect(bioExpandProgress(1)).toBeCloseTo(0.992, 3);
-  expect(bioExpandProgress(2)).toBeCloseTo(0.999949, 6);
+  expect(bioExpandProgress(2)).toBeCloseTo(0.999995, 6);
   expect(bioMaskFade(0)).toBeCloseTo(0, 5);
   expect(bioMaskFade(0.5)).toBeCloseTo(BIO_MASK_FADE, 5);
   expect(bioMaskFade(1)).toBeCloseTo(0, 5);
@@ -234,7 +234,7 @@ test('collapse never clips an outgoing line that is still more than 25% visible'
 
 test('expansion continues smoothly after 560ms and reverses from the current height', () => {
   expect(BIO_REVEAL_DURATION).toBe(560);
-  expect(bioExpandProgress(0.25)).toBeCloseTo(0.66, 2);
+  expect(bioExpandProgress(0.25)).toBeCloseTo(0.473, 3);
   const height = 200 * bioExpandProgress(650 / BIO_REVEAL_DURATION);
   expect(200 - height).toBeGreaterThan(0.25);
   expect(200 * (1 - bioExpandProgress(800 / BIO_REVEAL_DURATION))).toBeLessThan(0.25);
