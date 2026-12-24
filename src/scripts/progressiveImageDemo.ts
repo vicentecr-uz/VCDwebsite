@@ -270,7 +270,9 @@ export function initializeDemo(host: HTMLElement) {
     context.save();
     const zoomScale = scale * config.zoom;
     const offsetX = source.width / 2 - (position.x + diameter / 2) * zoomScale;
-    const offsetY = source.height / 2 - (position.y + diameter / 2) * zoomScale;
+    const centerY = position.y + diameter / 2;
+    const offsetY = source.height / 2 - centerY * zoomScale;
+    const revealY = (fraction: number) => centerY + (fraction * imageHeight - centerY) / config.zoom;
     context.setTransform(zoomScale, 0, 0, zoomScale, offsetX, offsetY);
     context.beginPath();
     context.roundRect(0, 0, imageWidth, imageHeight, radii);
@@ -291,7 +293,7 @@ export function initializeDemo(host: HTMLElement) {
       if (reducedMotion.matches) {
         maskContext.fillStyle = `rgba(0, 0, 0, ${revealStyle.opacity})`;
       } else {
-        const gradient = maskContext.createLinearGradient(0, (progress - feather) * imageHeight, 0, (progress + feather) * imageHeight);
+        const gradient = maskContext.createLinearGradient(0, revealY(progress - feather), 0, revealY(progress + feather));
         gradient.addColorStop(0, '#000');
         gradient.addColorStop(1, 'transparent');
         maskContext.fillStyle = gradient;
@@ -326,9 +328,9 @@ export function initializeDemo(host: HTMLElement) {
         const progress = Number.parseFloat(badgeReveal.getPropertyValue('--preview-reveal-y')) / 100;
         const feather = Number.parseFloat(badgeReveal.getPropertyValue('--preview-reveal-feather')) / 100;
         badgeContext.setTransform(zoomScale, 0, 0, zoomScale, offsetX, offsetY);
-        const highGradient = badgeContext.createLinearGradient(0, (progress - feather) * imageHeight, 0, (progress + feather) * imageHeight);
+        const highGradient = badgeContext.createLinearGradient(0, revealY(progress - feather), 0, revealY(progress + feather));
         highGradient.addColorStop(0, '#000'); highGradient.addColorStop(1, 'transparent');
-        const lowGradient = badgeContext.createLinearGradient(0, (progress - feather) * imageHeight, 0, (progress + feather) * imageHeight);
+        const lowGradient = badgeContext.createLinearGradient(0, revealY(progress - feather), 0, revealY(progress + feather));
         lowGradient.addColorStop(0, 'transparent'); lowGradient.addColorStop(1, '#000');
         renderBadge(lowBadge, lowGradient);
         renderBadge(highBadge, highGradient);

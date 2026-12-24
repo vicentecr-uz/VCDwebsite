@@ -76,9 +76,12 @@ world.revealPosition = '50%';
 mutationCallbacks.get(host.nodes['[data-image-root]'])!();
 resizeCallbacks.forEach(callback => callback());
 const imageHeight = host.nodes['.glass-root'].rect.height;
-const expectedStops = [0, (0.5 - 0.35) * imageHeight, 0, (0.5 + 0.35) * imageHeight];
-assert.deepEqual(mask.context.gradients.at(-1), expectedStops, 'the photo lens reads a changed feather token');
-assert.deepEqual(canvases[1].context.gradients.slice(-2), [expectedStops, expectedStops], 'both badge masks read the same changed feather token');
+const centerY = (mask.height / 2 - revealDraw.transform[5]) / revealDraw.transform[3];
+const projectedStops = (stops: number[]) => [stops[1], stops[3]].map(y =>
+  centerY + (y * revealDraw.transform[3] + revealDraw.transform[5] - mask.height / 2) / devicePixelRatio).map(Math.round);
+const expectedStops = [(0.5 - 0.35) * imageHeight, (0.5 + 0.35) * imageHeight].map(Math.round);
+assert.deepEqual(projectedStops(mask.context.gradients.at(-1)!), expectedStops, 'the magnified photo keeps the preview wipe and feather in screen coordinates');
+assert.deepEqual(canvases[1].context.gradients.slice(-2).map(projectedStops), [expectedStops, expectedStops], 'both badge masks read the same changed feather token');
 const domBadgeMask = host.nodes['[data-image-root]'].nodes['.image-quality-badge--high'].style.maskImage;
 assert.ok(domBadgeMask.includes('85%'), 'the DOM badge uses the changed feather too');
 world.revealFeather = '22%';
