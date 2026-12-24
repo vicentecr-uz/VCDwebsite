@@ -1,6 +1,6 @@
 import { trackEvent } from '../lib/analytics';
 import { createPageScope } from '../lib/pageLifecycle';
-import { BIO_REVEAL_DURATION, bioCollapseProgress, bioLineAlpha, bioLineEnvelope, bioLineIndexes, bioMaskFade, bioRevealEnd, easeOutCubic } from '../lib/homeMotion';
+import { BIO_REVEAL_DURATION, bioCollapseProgress, bioLineAlpha, bioLineEnvelope, bioLineIndexes, bioMaskFade, bioRevealEnd, bioExpandProgress } from '../lib/homeMotion';
 
 export const HOME_BIO_TOGGLE_EVENT = 'vcd:home-bio-toggle';
 const NUDGE_SEEN_KEY = 'vcd:home-bio-nudge-seen';
@@ -194,7 +194,7 @@ export function mountHomeBio(root: HTMLElement): () => void {
       const step = (now: number) => {
         const ms = now - start;
         const t = expanded ? Math.min(1, ms / BIO_REVEAL_DURATION) : bioCollapseProgress(ms, outCount, inCount);
-        height = from + (to - from) * (expanded ? easeOutCubic(t) : t);
+        height = from + (to - from) * (expanded ? bioExpandProgress(t) : t);
         if (reduced) {
           height = to;
           stage.style.height = '';

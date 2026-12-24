@@ -4,13 +4,12 @@ import {
   BIO_MASK_FADE,
   HEIGHT_DELAY_MS,
   bioCollapseProgress,
-  easeInOutCubic,
   bioLineAlpha,
   bioLineIndexes,
   bioMaskFade,
   bioRevealEnd,
   bioLineEnvelope,
-  easeOutCubic,
+  bioExpandProgress,
   focalRowIndex,
   kickCushionSpring,
   smoothScrollVelocity,
@@ -18,10 +17,10 @@ import {
 } from '../../src/lib/homeMotion';
 
 test('the bio height eases out and the bottom mask rises to 28px then returns to zero', () => {
-  expect(easeOutCubic(0)).toBe(0);
-  expect(easeOutCubic(0.5)).toBeCloseTo(0.875, 5);
-  expect(easeOutCubic(1)).toBe(1);
-  expect(easeOutCubic(2)).toBe(1);
+  expect(bioExpandProgress(0)).toBe(0);
+  expect(bioExpandProgress(0.5)).toBeCloseTo(0.91, 2);
+  expect(bioExpandProgress(1)).toBe(1);
+  expect(bioExpandProgress(2)).toBe(1);
   expect(bioMaskFade(0)).toBeCloseTo(0, 5);
   expect(bioMaskFade(0.5)).toBeCloseTo(BIO_MASK_FADE, 5);
   expect(bioMaskFade(1)).toBeCloseTo(0, 5);
@@ -205,7 +204,7 @@ test('collapse height waits for the delay, ends with the reveal and eases in-out
     expect(bioCollapseProgress(end, n, 2)).toBe(1);
     expect(bioCollapseProgress(end + 100, n, 2)).toBe(1);
   }
-  expect(easeInOutCubic(0.5)).toBeCloseTo(0.5, 5);
+  expect(bioCollapseProgress(316, 4, 2)).toBeCloseTo(0.5, 1);
 });
 
 test('collapse never clips an outgoing line that is still more than 25% visible', () => {
@@ -222,7 +221,10 @@ test('collapse never clips an outgoing line that is still more than 25% visible'
   }
 });
 
-test('expand keeps the 560ms ease-out height', () => {
+test('expand settles monotonically over 560ms', () => {
   expect(BIO_REVEAL_DURATION).toBe(560);
-  expect(easeOutCubic(0.25)).toBeCloseTo(1 - 0.75 ** 3, 5);
+  expect(bioExpandProgress(0.25)).toBeCloseTo(0.66, 2);
+  for (let i = 1; i <= 100; i++) {
+    expect(bioExpandProgress(i / 100)).toBeGreaterThan(bioExpandProgress((i - 1) / 100));
+  }
 });
