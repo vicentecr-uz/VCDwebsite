@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { AskError, firstPrompt, runClaude } from './ask-agent.mjs';
+import { runGit } from './ask-git.mjs';
 import { PREVIEW_PORTS } from './ask-gate.mjs';
 import { createPublisher, publicTitle } from './ask-publish.mjs';
 import { bunPath, spawnSandboxed, stopGroup } from './ask-sandbox.mjs';
@@ -40,11 +41,8 @@ export function createAskTools({ root, livePort }) {
   const agents = new Map();
   const reserved = new Set();
 
-  const git = async (args, { raw = false, ...options } = {}) => {
-    const { stdout } = await execFile('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args], { cwd: root, maxBuffer: 32 * 1024 * 1024, ...options });
-    return raw ? stdout : stdout.trimEnd();
-  };
-  const gh = async (args) => (await execFile('gh', args, { cwd: root, timeout: 60_000 })).stdout;
+  const git = (args, options) => runGit(args, { cwd: root, ...options });
+  const gh = async (args, options) => (await execFile('gh', args, options)).stdout;
   const inCopy = (job) => ({ cwd: job.worktree, env: { ...process.env, GIT_DIR: job.gitDir, GIT_WORK_TREE: job.worktree } });
   const note = (job, error) => {
     const file = path.join(root, '.dev-session/ask', `${job.id}.log`);
@@ -230,7 +228,7 @@ export function createAskTools({ root, livePort }) {
     await git(['branch', '-D', job.branch]).catch(() => {});
   };
 
-  const publisher = createPublisher({ git, gh, inCopy, documents });
+  const publisher = createPublisher({ root, gh, documents });
 
   const stopAll = () => {
     for (const child of agents.values()) stopGroup(child);

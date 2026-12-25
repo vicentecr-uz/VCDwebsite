@@ -46,9 +46,12 @@ import TextField from './ui/TextField.astro';
   <div class="dev-ask-review__body" data-review-form>
     <DevPanelTitle title="Public on GitHub" />
     <p class="dev-ask-review__warning" role="alert" data-review-warning hidden></p>
-    <TextField label="Title" maxlength="100" autocomplete="off" data-review-title />
+    <TextField label="Title and commit message" maxlength="100" autocomplete="off" data-review-title />
     <Field label="Description"><pre class="dev-ask-review__lines" data-review-description></pre></Field>
-    <Field label="Into branch"><pre class="dev-ask-review__lines" data-review-target></pre></Field>
+    <Field label="GitHub"><pre class="dev-ask-review__lines" data-review-repository></pre></Field>
+    <Field label="Branches"><pre class="dev-ask-review__lines" data-review-target></pre></Field>
+    <Field label="Commit"><pre class="dev-ask-review__lines" data-review-commit></pre></Field>
+    <Field label="GitHub activity"><pre class="dev-ask-review__lines">PR checks, notifications and configured webhooks</pre></Field>
     <Field label="Files"><pre class="dev-ask-review__lines" data-review-files></pre></Field>
     <Field label="Changed lines"><pre class="dev-ask-review__lines" tabindex="0" role="region" aria-label="Changed lines" data-review-diff></pre></Field>
     <PanelActions>

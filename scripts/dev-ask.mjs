@@ -128,7 +128,7 @@ export function askDevApi({ root = process.cwd(), service = (livePort) => (globa
           reply: (body) => settle(jobs.reply(String(body.id), required(body.text, 4000))),
           open: (body) => jobs.open(String(body.id)),
           review: (body) => jobs.review(String(body.id)),
-          publish: (body) => settle(jobs.publish(String(body.id), { tree: String(body.tree), title: String(body.title) })),
+          publish: (body) => settle(jobs.publish(String(body.id), { reviewId: String(body.reviewId), tree: String(body.tree), title: String(body.title) })),
           keep: (body) => settle(jobs.keep(String(body.id))),
           discard: (body) => { settle(jobs.discard(String(body.id))); return { ok: true }; },
         };

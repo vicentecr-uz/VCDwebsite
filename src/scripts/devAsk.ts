@@ -13,7 +13,22 @@ type Job = {
   pullRequest?: string;
   pushed?: boolean;
 };
-type Review = { tree: string; target: string; title: string; description: string; files: string[]; diff: string; wording: string[] };
+type Review = {
+  reviewId: string;
+  repository: string;
+  account: string;
+  branch: string;
+  target: string;
+  base: string;
+  identity: string;
+  date: string;
+  tree: string;
+  title: string;
+  description: string;
+  files: string[];
+  diff: string;
+  wording: string[];
+};
 type Action = 'review' | 'discard' | 'reply' | 'open' | 'keep' | 'close' | 'pull-request';
 
 const POLL_MS = 1000;
@@ -289,7 +304,7 @@ export function mountDevAsk() {
       card.querySelector<HTMLElement>('[data-task-action="reply"]')?.focus({ preventScroll: true });
     };
 
-    let approving: { id: string; tree: string } | null = null;
+    let approving: { id: string; reviewId: string; tree: string } | null = null;
     const reviewPart = <T extends HTMLElement = HTMLElement>(name: string) => reviewDialog.querySelector<T>(`[data-review-${name}]`)!;
     const closeReview = () => {
       const card = approving && cards.get(approving.id);
@@ -308,10 +323,17 @@ export function mountDevAsk() {
       await refresh();
       if (!review || reviewDialog.open) return;
       if (document.activeElement?.closest('[contenteditable], input, textarea')) return toast('Pull request ready to check');
-      approving = { id: job.id, tree: review.tree };
+      approving = { id: job.id, reviewId: review.reviewId, tree: review.tree };
       reviewPart<HTMLInputElement>('title').value = review.title;
       reviewPart('description').textContent = review.description;
-      reviewPart('target').textContent = review.target;
+      reviewPart('repository').textContent = `${review.repository} as @${review.account}`;
+      reviewPart('target').textContent = `${review.branch} → ${review.target}`;
+      reviewPart('commit').textContent = [
+        `Author and committer  ${review.identity}`,
+        `Authored and committed  ${review.date}`,
+        `Parent  ${review.base}`,
+        `Tree  ${review.tree}`,
+      ].join('\n');
       reviewPart('files').textContent = review.files.join('\n');
       reviewPart('diff').textContent = review.diff;
       reviewPart('warning').hidden = !review.wording.length;
@@ -408,11 +430,11 @@ export function mountDevAsk() {
       const target = event.target as Element;
       if (target.closest('[data-review-cancel]')) return closeReview();
       if (!approving || !target.closest('[data-review-publish]')) return;
-      const { id, tree } = approving;
+      const { id, reviewId, tree } = approving;
       const title = reviewPart<HTMLInputElement>('title').value;
       if (!title.trim()) return reviewPart('title').focus();
       closeReview();
-      try { accept((await post('publish', { id, tree, title })).job); }
+      try { accept((await post('publish', { id, reviewId, tree, title })).job); }
       catch (error) { report(error); }
     });
     scope.listen(dialog, 'cancel', (event) => { event.preventDefault(); closeResult(); });
