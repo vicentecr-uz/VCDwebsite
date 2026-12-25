@@ -25,7 +25,7 @@ test('real loaders validate fresh disk data, version and generic project routing
       const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true }, ssr: { external: true } });
       try {
         const loaders = await server.environments.ssr.runner.import(process.cwd() + '/src/lib/projects.ts');
-        assert.deepEqual(loaders.getProjectSlugsForBuild({ dev: false }).sort(), ['sample-legacy', 'sample-modern']);
+        assert.deepEqual(loaders.getProjectSlugsForBuild({ dev: false }).sort(), ['sample-case-study', 'sample-legacy', 'sample-modern']);
         assert.ok(loaders.getEditableProjectDocuments().has('sample-legacy'));
         const file = 'src/content/projects/sample-modern.json';
         const project = JSON.parse(readFileSync(file));

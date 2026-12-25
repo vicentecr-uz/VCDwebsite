@@ -30,8 +30,9 @@ const AUTHORING_CONTROLS = [
   'data-dev-image-descriptions',
   'data-dev-gallery-pages',
   'data-dev-project-grid-editor',
+  'data-dev-variant-picker',
 ];
-const AUTHORING_API = /\/api\/(?:content-[a-z-]+|project-[a-z-]+|dev-[a-z-]+|image-description(?:s|-save)|publish|upload|assets|gallery-membership|listing-order|style-token(?:-commit)?|commit-engine)(?=$|[/?#"'`\\\s])/;
+export const AUTHORING_API = /\/api\/(?:content-[a-z-]+|project-[a-z-]+|dev-[a-z-]+|image-description(?:s|-save)|image-(?:crop|grid)|award-block-size|carousel-drag-tuning|video-poster|component-notes|publish(?:-styles)?|upload|assets|gallery-membership|listing-order|style-token(?:-commit)?|commit-engine)(?=$|[/?#"'`\\\s])/;
 
 const LEGACY_HEADER_CLASS = 'site-header';
 const LAYOUT_EXEMPT = /^(?:preview|reports\/prototypes|sabi)\//;

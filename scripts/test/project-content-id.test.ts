@@ -1,35 +1,28 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
+import { spacingDevAttrs } from '../../src/lib/projectStack';
 import { withDevEditTarget } from '../../src/scripts/devEditTarget';
 
 const originalDocument = globalThis.document;
 
-const stackSource = readFileSync(new URL('../../src/lib/projectStack.ts', import.meta.url), 'utf8');
-const start = stackSource.indexOf('export function spacingDevAttrs(');
-const end = stackSource.indexOf('\n}', start) + 2;
-const spacingDevAttrs = new Function(
-  'isDev',
-  `const resolveProjectStackSpacing = (spacing) => ({ desktop: spacing, tablet: spacing, mobile: spacing }); ${new Bun.Transpiler({ loader: 'ts' }).transformSync(stackSource.slice(start, end).replace('export function', 'function').replace('import.meta.env.DEV', 'isDev'))}; return spacingDevAttrs;`,
-)(true) as (
-  documentKey: string | undefined,
-  sectionPath: Array<string | number> | undefined,
-  spacing: string,
-  options?: { contentId?: string },
-) => Record<string, string> | undefined;
+const originalDev = process.env.DEV;
+const inDev = (dev: boolean) => {
+  if (dev) process.env.DEV = 'true';
+  else delete process.env.DEV;
+};
 
 test('DEV spacing metadata carries canonical content IDs separately from section anchors', () => {
+  inDev(true);
   const attrs = spacingDevAttrs('new-classic', ['sections', 2], 'section', { contentId: 'content-42' });
   expect(attrs?.['data-dev-content-id']).toBe('content-42');
   expect(attrs?.['data-dev-spacing-path']).toBe('["sections",2,"spacing"]');
 });
 
 test('production spacing metadata omits editor-only content IDs', () => {
+  inDev(true);
   expect(spacingDevAttrs('new-classic', ['sections', 2], 'section', { contentId: 'content-42' })).toBeDefined();
-  expect(new Function(
-    'isDev',
-    `const resolveProjectStackSpacing = (spacing) => ({ desktop: spacing, tablet: spacing, mobile: spacing }); ${new Bun.Transpiler({ loader: 'ts' }).transformSync(stackSource.slice(start, end).replace('export function', 'function').replace('import.meta.env.DEV', 'isDev'))}; return spacingDevAttrs;`,
-  )(false)('new-classic', ['sections', 2], 'section', { contentId: 'content-42' })).toBeUndefined();
+  inDev(false);
+  expect(spacingDevAttrs('new-classic', ['sections', 2], 'section', { contentId: 'content-42' })).toBeUndefined();
 });
 
 test('mounted section and nested item metadata resolve canonical IDs independently of outline anchors', () => {
@@ -44,4 +37,8 @@ test('mounted section and nested item metadata resolve canonical IDs independent
   expect(queued.target?.sectionId).not.toBe('outline-anchor');
 });
 
-afterEach(() => { globalThis.document = originalDocument; });
+afterEach(() => {
+  globalThis.document = originalDocument;
+  if (originalDev === undefined) delete process.env.DEV;
+  else process.env.DEV = originalDev;
+});

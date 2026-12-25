@@ -1,0 +1,1 @@
+{"schemaVersion":1,"slug":"sample-case-study","title":"Sample case study","description":"Test fixture.","status":"published","stack":"modern","layout":"case-study","sections":[{"type":"heroImage","id":"hero","src":"fixture.svg","alt":"Fixture"},{"type":"bodyText","id":"copy","paragraphs":["Test fixture content."]}]}

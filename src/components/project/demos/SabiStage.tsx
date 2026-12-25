@@ -207,12 +207,11 @@ function Take({ kind }: { kind: string }) {
     await a.wait(2000);
     demo.finish();
   }, [kind]);
-  return <div className="sabi-show" data-manual={manual || undefined}>
+  return <div className="sabi-show" data-manual={manual || undefined} style={{ '--sabi-demo-scale': demoScale } as CSSProperties}>
     <Stage width={720} height={336} compact={{ below: 560, width: 358, height: 336 }} initial={empty} poster={empty}
       script={manual || unscripted.includes(kind) ? undefined : script} play="once" unframed
       palette="mono" fidelity="realistic" keys="bottom" cursor={manual || unscripted.includes(kind) ? undefined : { at: cursorRest, style: 'real' }}
-      tokens={{ '--ss-surface': 'var(--sys-color-srf)', '--ss-text-strong': 'var(--sys-color-on-srf)', '--ss-line': 'var(--sys-color-surface-outline)',
-        '--sabi-demo-scale': demoScale }}>
+      tokens={{ '--ss-surface': 'var(--sys-color-srf)', '--ss-text-strong': 'var(--sys-color-on-srf)', '--ss-line': 'var(--sys-color-surface-outline)' }}>
       {(_state, _rect, layout) => <Scene kind={kind} controller={controller} onManual={interrupt} compact={layout === 'compact'} />}
     </Stage>
   </div>;

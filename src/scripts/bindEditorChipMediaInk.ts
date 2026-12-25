@@ -64,7 +64,7 @@ function scopeForChip(chip: HTMLElement): HTMLElement | null {
   return chip.closest<HTMLElement>(TARGET_SELECTOR);
 }
 
-function imageIn(frame: HTMLElement): HTMLImageElement | null {
+export function imageIn(frame: HTMLElement): HTMLImageElement | null {
   return frame.matches('img')
     ? frame as HTMLImageElement
     : frame.querySelector<HTMLImageElement>(

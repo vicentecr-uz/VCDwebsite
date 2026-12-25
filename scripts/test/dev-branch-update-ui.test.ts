@@ -1,140 +1,144 @@
-import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { expect, test, afterEach } from 'bun:test';
+import { mountTextEditor, unmountTextEditors } from './lib/textEditor';
 
-const source = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
-const transpiler = new Bun.Transpiler({ loader: 'ts' });
-const slice = (start: string, end: string) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
+afterEach(unmountTextEditors);
 
-function updateFlow({ pending = false, draft = false, saved = true, failure = false, busy = false } = {}) {
+const page = `<main data-dev-project-drop-zone data-page-document="demo">
+  <section data-dev-spacing-document="demo" data-dev-spacing-path='["sections",0,"spacing"]'><p data-dev-text-document="demo" data-dev-text-path='["sections",0,"text"]'>One</p></section>
+</main>`;
+
+type Flow = { pending?: boolean; draft?: boolean; saved?: boolean; draftSticks?: boolean; updates?: Array<{ id: string; state: string; message?: string }>; holdSave?: boolean };
+
+async function updateFlow({ pending = false, draft = false, saved = true, draftSticks = false, updates = [{ id: 'one', state: 'succeeded' }], holdSave = false }: Flow = {}) {
   const events: string[] = [];
-  const window = {
-    scrollY: 40,
-    dispatchEvent(event: CustomEvent) {
-      if (event.type === 'vcd:dev-has-draft') event.detail.dirty = draft;
-      if (event.type === 'vcd:dev-mode-request') events.push(event.detail.active ? 'edit' : 'leave');
-      return true;
+  let draftDirty = draft;
+  let polls = 0;
+  let requested = false;
+  let settled = false;
+  let releaseSave = () => {};
+  const save = () => {
+    events.push('save');
+    if (holdSave) return new Promise((resolve) => { releaseSave = () => resolve({ ok: true }); });
+    if (!saved) return { status: 500, json: { error: 'Disk full' } };
+    if (!draftSticks) draftDirty = false;
+    return { ok: true };
+  };
+  const h = await mountTextEditor(page, {
+    'GET /api/dev-branch-update': () => {
+      if (!requested || settled) return { available: true };
+      events.push('wait');
+      const update = updates[Math.min(polls++, updates.length - 1)];
+      settled = update.id === updates.at(-1)!.id;
+      return { available: true, update };
     },
-    location: { reload() { events.push('reload'); } },
+    'POST /api/dev-branch-update': () => { requested = true; events.push('request'); return { ok: true, requestId: updates.at(-1)!.id }; },
+    'POST /api/content-batch': save,
+    'POST /api/content-text': save,
+  });
+  h.win.addEventListener('vcd:dev-has-draft', (event: any) => { event.detail.dirty = draftDirty; });
+  h.win.addEventListener('vcd:dev-mode-request', (event: any) => events.push(event.detail.active ? 'edit' : 'leave'));
+  await h.settle();
+  if (pending) {
+    const field = h.document.querySelector<HTMLElement>('[data-dev-text-path]')!;
+    field.textContent = 'Changed';
+    field.dispatchEvent(new h.win.InputEvent('input', { bubbles: true }));
+  }
+  const update = h.document.querySelector<HTMLButtonElement>('[data-dev-branch-update]')!;
+  const status = h.document.querySelector<HTMLElement>('[data-dev-branch-update-status]')!;
+  const run = async (wait = 700) => {
+    update.click();
+    await h.settle(wait);
+    if (h.reloads()) events.push('reload');
   };
-  let callback: () => void;
-  const input = {
-    branchUpdateButton: { addEventListener(_type: string, fn: () => void) { callback = fn; } },
-    window,
-    CustomEvent,
-    sessionStorage: { setItem() {}, removeItem() {} },
-    refreshPublishState() {},
-    refreshBranchUpdateState() {},
-    updateActions() {},
-    hasPendingEdits: () => pending,
-    async performSave() { events.push('save'); if (saved) { pending = false; draft = false; return {}; } return null; },
-    async fetch() { events.push('request'); return { ok: true }; },
-    async readApiJson() { return { ok: true, requestId: 'one' }; },
-    async waitForBranchUpdate(id: string) { events.push(`wait:${id}`); if (failure) throw new Error('Conflict restored'); },
-    editorSignal: undefined,
-    pageHistory: { busy: false },
-    SCROLL_RESTORE_KEY: 'scroll',
-  };
-  const code = `let branchUpdateAvailable = true, branchUpdateBusy = false, branchUpdateMessage = '', actionsBusy = ${busy}, stickyStatus = '';
-${slice("    branchUpdateButton.addEventListener('click'", '    const performSave =')}
-return () => ({branchUpdateBusy, branchUpdateMessage, actionsBusy});`;
-  const state = new Function(...Object.keys(input), transpiler.transformSync(code))(...Object.values(input));
-  callback!();
-  return { events, state };
+  return { ...h, events, update, status, run, releaseSave: () => releaseSave() };
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
 test('saved unpublished work updates without publishing or an unnecessary save', async () => {
-  const { events } = updateFlow(); await settle();
-  expect(events).toEqual(['leave', 'request', 'wait:one', 'reload']);
+  const f = await updateFlow();
+  await f.run();
+  expect(f.events).toEqual(['leave', 'request', 'wait', 'reload']);
+  expect(f.requests.some((request) => request.url === '/api/publish' && request.method === 'POST')).toBe(false);
 });
 
 test('pending editor and tuner drafts save before the authoring lease is released', async () => {
-  const { events } = updateFlow({ pending: true, draft: true }); await settle();
-  expect(events).toEqual(['save', 'leave', 'request', 'wait:one', 'reload']);
+  const f = await updateFlow({ pending: true, draft: true });
+  expect(f.update.textContent).toBe('Save & Update');
+  await f.run();
+  expect(f.events[0]).toBe('save');
+  expect(f.events.filter((event) => event !== 'save')).toEqual(['leave', 'request', 'wait', 'reload']);
 });
 
 test('failed or cancelled saves never request an update or reload', async () => {
-  const { events, state } = updateFlow({ draft: true, saved: false }); await settle();
-  expect(events).toEqual(['save', 'edit']);
-  expect(state().branchUpdateMessage).toContain('Save did not complete');
-  expect(state().actionsBusy).toBe(false);
+  const f = await updateFlow({ draft: true, pending: true, saved: false });
+  await f.run();
+  expect(f.events.filter((event) => event !== 'save')).toEqual(['edit']);
+  expect(f.events).toContain('save');
+  expect(f.status.textContent).toBe('Disk full');
+  expect(f.update.disabled).toBe(false);
+});
+
+test('a save that leaves a tuner draft behind cancels the update', async () => {
+  const f = await updateFlow({ pending: true, draft: true, draftSticks: true });
+  await f.run();
+  expect(f.events.filter((event) => event !== 'save')).toEqual(['edit']);
+  expect(f.status.textContent).toContain('Save did not complete');
 });
 
 test('an update conflict restores Edit mode and retains the error', async () => {
-  const { events, state } = updateFlow({ failure: true }); await settle();
-  expect(events).toEqual(['leave', 'request', 'wait:one', 'edit']);
-  expect(state().branchUpdateMessage).toBe('Conflict restored');
-  expect(state().branchUpdateBusy).toBe(false);
+  const f = await updateFlow({ updates: [{ id: 'one', state: 'failed', message: 'Conflict restored' }] });
+  await f.run();
+  expect(f.events).toEqual(['leave', 'request', 'wait', 'edit']);
+  expect(f.status.textContent).toBe('Conflict restored');
+  expect(f.update.disabled).toBe(false);
 });
 
 test('another save or publish in progress prevents an update request', async () => {
-  const { events } = updateFlow({ busy: true }); await settle();
-  expect(events).toEqual([]);
+  const f = await updateFlow({ pending: true, holdSave: true });
+  f.document.querySelector<HTMLButtonElement>('[data-dev-text-save]')!.click();
+  await f.settle();
+  expect(f.events).toEqual(['save']);
+  await f.run(50);
+  expect(f.events).toEqual(['save']);
+  f.releaseSave();
 });
 
 test('polling rejects matching failure and ignores success for a different request', async () => {
-  let calls = 0;
-  const states = [{ id: 'old', state: 'succeeded' }, { id: 'current', state: 'failed', message: 'Restored drafts' }];
-  const code = slice('    const waitForBranchUpdate =', "    branchUpdateButton.addEventListener('click'");
-  const wait = new Function('sleep', 'fetch', 'readApiJson', transpiler.transformSync(`${code}\nreturn waitForBranchUpdate;`))(
-    async () => {}, async () => ({ ok: true }), async () => ({ update: states[calls++] }),
-  );
-  await expect(wait('current')).rejects.toThrow('Restored drafts');
-  expect(calls).toBe(2);
+  const f = await updateFlow({ updates: [{ id: 'old', state: 'succeeded' }, { id: 'current', state: 'failed', message: 'Restored drafts' }] });
+  await f.run(1200);
+  expect(f.events.filter((event) => event === 'wait')).toHaveLength(2);
+  expect(f.events).not.toContain('reload');
+  expect(f.status.textContent).toBe('Restored drafts');
 });
 
+async function staleTab(f: Awaited<ReturnType<typeof updateFlow>>) {
+  const detail: { recover?: () => Promise<void> } = {};
+  f.win.dispatchEvent(new f.win.CustomEvent('vcd:dev-tab-stale', { detail }));
+  await detail.recover!();
+  return f.reloads();
+}
+
 for (const scenario of [
-  { name: 'clean tabs reload', pending: false, busy: false, expected: ['reload'] },
-  { name: 'pending text stays in the old tab', pending: true, busy: false, expected: [] },
-  { name: 'tuner-only drafts stay in the old tab', pending: false, draft: true, busy: false, expected: [] },
-  { name: 'in-flight work finishes before recovery', pending: true, busy: true, expected: [] },
+  { name: 'clean tabs reload', pending: false, expected: 1 },
+  { name: 'pending text stays in the old tab', pending: true, expected: 0 },
+  { name: 'tuner-only drafts stay in the old tab', pending: false, draft: true, expected: 0 },
+  { name: 'in-flight work finishes before recovery', pending: true, busy: true, expected: 0 },
 ]) {
   test(`focus recovery: ${scenario.name}`, async () => {
-    const events: string[] = [];
-    let pending = scenario.pending;
-    let draft = scenario.draft ?? false;
-    let recover;
-    const window = {
-      addEventListener(_type, handler) { const detail = {}; handler({ detail }); recover = detail.recover; },
-      dispatchEvent(event) { event.detail.dirty = draft; },
-      scrollY: 35,
-      location: { reload() { events.push('reload'); } },
-    };
-    const input = {
-      window, CustomEvent, actionsBusy: scenario.busy, pageHistory: { busy: false }, branchUpdateBusy: false,
-      hasPendingEdits: () => pending,
-      async performSave() { throw new Error('automatic recovery must not save'); },
-      sessionStorage: { setItem() {} }, SCROLL_RESTORE_KEY: 'scroll', editorSignal: undefined,
-    };
-    const code = slice("    window.addEventListener('vcd:dev-tab-stale'", '    void refreshStyleEngineState();');
-    new Function(...Object.keys(input), transpiler.transformSync(code))(...Object.values(input));
-    await recover();
-    expect(events).toEqual(scenario.expected);
+    const f = await updateFlow({ pending: scenario.pending, draft: scenario.draft, holdSave: scenario.busy });
+    if (scenario.busy) {
+      f.document.querySelector<HTMLButtonElement>('[data-dev-text-save]')!.click();
+      await f.settle();
+    }
+    expect(await staleTab(f)).toBe(scenario.expected);
+    f.releaseSave();
   });
 }
 
 test('dirty tab reloads only after an explicit Save clears its draft', async () => {
-  const events: string[] = [];
-  let pending = true;
-  let recover;
-  const window = {
-    addEventListener(_type, handler) { const detail = {}; handler({ detail }); recover = detail.recover; },
-    dispatchEvent(event) { event.detail.dirty = false; },
-    scrollY: 35,
-    location: { reload() { events.push('reload'); } },
-  };
-  const input = {
-    window, CustomEvent, actionsBusy: false, pageHistory: { busy: false }, branchUpdateBusy: false,
-    hasPendingEdits: () => pending,
-    async performSave() { throw new Error('automatic recovery must not save'); },
-    sessionStorage: { setItem() {} }, SCROLL_RESTORE_KEY: 'scroll', editorSignal: undefined,
-  };
-  const code = slice("    window.addEventListener('vcd:dev-tab-stale'", '    void refreshStyleEngineState();');
-  new Function(...Object.keys(input), transpiler.transformSync(code))(...Object.values(input));
-  await recover();
-  expect(events).toEqual([]);
-  pending = false;
-  await recover();
-  expect(events).toEqual(['reload']);
+  const f = await updateFlow({ pending: true });
+  expect(await staleTab(f)).toBe(0);
+  f.document.querySelector<HTMLButtonElement>('[data-dev-text-save]')!.click();
+  await f.settle(50);
+  expect(f.events).toContain('save');
+  expect(await staleTab(f)).toBe(1);
 });

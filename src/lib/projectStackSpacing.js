@@ -1,6 +1,7 @@
 // @ts-check
 
 export const PROJECT_STACK_SPACING_VALUES = /** @type {const} */ ([
+  'half',
   'related',
   'group',
   'section',

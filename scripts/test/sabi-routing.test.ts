@@ -1,12 +1,9 @@
 import { expect, test } from 'bun:test';
 import { onRequest } from '../../functions/_middleware';
 import routes from '../../public/_routes.json';
+import { sabiDocsPages } from '../../src/lib/sabi-docs-pages';
 
-const paths = [
-  '/', '/introduction', '/installation', '/web-components', '/react-nextjs',
-  '/vue-nuxt', '/vue-nuxt/', '/svelte-sveltekit', '/svelte-sveltekit/', '/astro', '/astro/',
-  '/api', '/prefix-and-suffix', '/prefix-and-suffix/', '/email-and-number-fields', '/styling',
-];
+const paths = ['/', ...sabiDocsPages.flatMap(({ slug }) => [`/${slug}`, `/${slug}/`])];
 for (const path of paths) {
   test(`Sabi host serves ${path} from portfolio assets`, async () => {
     let fetched = '';

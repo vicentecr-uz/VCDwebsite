@@ -42,7 +42,7 @@ const imageFields = { src: text, alt: text.optional() };
 const shared = {
   heroImage: imageFields,
   image: imageFields,
-  imageGrid: { items: gridItems, columns: responsive(number).optional() },
+  imageGrid: { items: gridItems, columns: responsive(number).optional(), gap: z.record(text, z.enum(['half', 'full'])).optional() },
   bodyText: { paragraphs: strings },
   sectionTitle: { title: text, level: number.optional() },
   video: { src: text, title: text.optional() },
@@ -76,6 +76,7 @@ const modern: Record<string, z.ZodRawShape> = {
     title: text,
     grid: z.enum(['home', 'play']),
     projects: strings.refine((slugs) => !projectListError(slugs), 'A project can appear in a list only once.').optional(),
+    display: z.enum(['carousel', 'list']).optional(),
   },
   columns: { columns: z.array(object.extend({ id: text.min(1), blocks: z.array(sectionBase) })).min(1).max(MAX_COLUMNS) },
 };
@@ -100,7 +101,7 @@ const legacy: Record<string, z.ZodRawShape> = {
   finalHero: imageFields,
 };
 const rail: Record<string, z.ZodRawShape> = Object.fromEntries(RAIL_SECTION_TYPES.map((type) => [type, {}]));
-const sectionSchemas = Object.fromEntries(Object.entries({ modern, legacy, rail }).map(([stack, types]) => [
+const sectionSchemas = Object.fromEntries<Record<string, z.ZodType>>(Object.entries({ modern, legacy, rail }).map(([stack, types]) => [
   stack, Object.fromEntries(Object.entries(types).map(([type, fields]) => [type, sectionBase.extend(fields)])),
 ])) as Record<'modern' | 'legacy' | 'rail', Record<string, z.ZodType>>;
 const stylesExamples = object.extend({
@@ -144,7 +145,6 @@ const projectSchema = document.extend({
   page: z.enum(standalonePages.map(({ key }) => key) as [string, ...string[]]).optional(),
   status: z.enum(['published', 'draft', 'teaser']).optional(),
   listings: z.record(text, listing).optional(),
-  scrollFinale: z.boolean().optional(),
   rail: z.array(sectionBase).optional(),
   railTrailingSpacing: responsive(text).optional(),
 });

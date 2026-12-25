@@ -25,7 +25,7 @@ Image uploads and inserted media sections are the important exception: the uploa
 
 ### Columns and moves between containers
 
-A `columns` block holds up to four columns, each an ordered stack of blocks ([ADR 0016](adr/0016-block-tree.md)). On a project page in Edit mode, dragging a block to the left or right edge of another block places it beside that block; dragging it over a column moves it into that column, and dragging it out moves it back to the page. A row left with one column unwraps.
+A `columns` block holds up to four columns, each an ordered stack of blocks ([ADR 0026](adr/0026-block-tree.md)). On a project page in Edit mode, dragging a block to the left or right edge of another block places it beside that block; dragging it over a column moves it into that column, and dragging it out moves it back to the page. A row left with one column unwraps.
 
 These moves write to disk when the block is dropped: pending edits are saved first, `/api/content-blocks` applies the move, and the page re-renders in place. ⌘Z and ⇧⌘Z step back and forward through moves; undo steps for other edits made before a move are dropped. Everything inside a column (text, spacing, order, insert, delete, media) saves through the usual routes with the column's document key, `slug:block:<columnId>`.
 
@@ -150,6 +150,28 @@ These links all go to the homepage with `utm_medium=social&utm_campaign=profile`
 | [https://vicentecr.uz/github](https://vicentecr.uz/github) | `github` |
 
 Both trailing-slash variants are reserved for each referral link, so these slugs cannot be used for project pages. Other existing page and project routes remain unavailable: New page and rename already reject an existing `src/pages/{slug}.astro` file or project JSON. The source of truth is `public/_redirects` plus the fallback pages in `src/pages`; update this table whenever a referral is added, renamed, or removed.
+
+### Tracking who opened a shared write-up
+
+To see whether one recipient opened a write-up, send them the link with its own source: `https://vicentecr.uz/<slug>?utm_source=<recipient-tag>&utm_medium=direct&utm_campaign=<slug>`. Umami lists it under UTM / Campaigns, and `read-end` for that slug shows whether a visit reached the end. The recipient can see the tag, so use a neutral one.
+
+## Umami custom events
+
+Custom events go through `trackEvent` in `src/lib/analytics.ts`, which applies the domain, `/analytics`, `/dev` and `umami.disabled` exclusions. Each event and value pair counts once per page load. Umami lists them under Events.
+
+| Event | Properties | Fires when |
+| --- | --- | --- |
+| `home-bio-open` | `source`: `toggle` or `link` | The home bio expands from its button or a `/#bio` link |
+| `home-project-preview` | `project` | A mouse settles on a home list row for 600 ms |
+| `project-open` | `project`, `from` | A listing row link is clicked |
+| `contact-click` | `channel`: `email`, `phone`, `linkedin`, `x`, `instagram`, `github`, `threads` | A contact or social link is clicked |
+| `outbound-click` | `host` | Any other off-site link is clicked |
+| `read-end` | `page`, `layout`: `case-study` or `writeup` | The end of a project page scrolls into view (not when it is visible on load) |
+| `video-play` | `page`, `video` | A visitor starts a video player that does not autoplay |
+| `video-unmute` | `page`, `video` | A visitor turns a video's sound on |
+| `video-halfway` | `page`, `video` | A played or unmuted video passes 50% |
+| `not-found` | `path`, `from` | A 404 renders; `from` is the linking page, an external host, or `direct` |
+| `header-story-<sequence>-<stage>` | `sequence`, `stage` | The header current-page story reaches a stage |
 
 ## Analytics opt-out page
 

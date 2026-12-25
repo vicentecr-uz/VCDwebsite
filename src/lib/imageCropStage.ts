@@ -27,6 +27,13 @@ export function createImageCropStage(options: {
 
   const stage = document.createElement('div');
   stage.className = 'dev-crop-stage';
+  const ghostHit = document.createElement('span');
+  ghostHit.className = 'dev-crop-stage__ghost-hit';
+  ghostHit.setAttribute('aria-hidden', 'true');
+  ghostImg.addEventListener('load', () => {
+    ghostHit.style.aspectRatio = `${ghostImg.naturalWidth} / ${ghostImg.naturalHeight}`;
+  });
+  stage.append(ghostHit);
   const handles = RESIZE_DIRECTIONS.map((direction) => {
     const handle = document.createElement('span');
     handle.className = `dev-crop-stage__handle dev-crop-stage__handle--${direction}`;

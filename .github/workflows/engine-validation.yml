@@ -2,12 +2,15 @@ name: Engine validation
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
 permissions:
   contents: read
+
+concurrency:
+  group: engine-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   fixtures:
@@ -60,21 +63,42 @@ jobs:
             echo "Branch '$HEAD_REF' uses a tool prefix. Rename to <type>/<purpose>."
             exit 1
           fi
-      - name: Ban new code comments
+      - name: Ban private paths in engine tree
+        run: git ls-tree -r --name-only -z HEAD | bash scripts/commit-engine.sh --check-private-paths -z
+      - name: Ban new code comments, source-slicing tests and type baseline inflation
         run: |
           git fetch --no-tags --depth=1 origin main
           bun run lint:comments --against FETCH_HEAD
+          bun run lint:test-slicing --against FETCH_HEAD
+          bun run astro sync
+          bun scripts/check-types.mjs --against FETCH_HEAD
+      - name: Fast check (types, lint, comments, tokens, unit tests)
+        run: bun run check
       - name: Build and verify production output
         run: |
           bun run build
           bun scripts/check-production-output.mjs
+      - name: Read Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-headless-shell
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: ./node_modules/.bin/playwright install --only-shell chromium
+      - name: Smoke test built site
+        run: bun run test:smoke:run
+      - name: Test editor layout on the dev server
+        run: bun run test:dev-e2e
       - name: Test engine with fixtures
         run: |
-          bun test scripts/test/content-schema.test.ts scripts/test/content-loaders.test.mjs scripts/test/fetch-content.test.mjs scripts/test/content-hmr-gate.test.mjs scripts/test/crop-page-history.test.ts scripts/test/award-writer.test.mjs
           bun run test:publish
           bun scripts/test/publish-styles.test.mjs
           bun run test:branch-sync
           bun run test:dev-branch-update
-          bun test scripts/test/content-snapshot.test.mjs
-          bun run test
+          bun test scripts/test/craft-demo-build.test.mjs scripts/test/production-media-output.test.ts
           bun run test:assets

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 const execFile = promisify(execFileCb);
-const { publishContent, publishStatus, renderingChanges, revertUnpublishedContent } = await import('../dev-publish.mjs');
+const { publishContent, publishStatus, revertUnpublishedContent } = await import('../dev-publish.mjs');
 let failures = 0;
 const check = (label, value, detail = '') => {
   if (value) console.log(`  ✓ ${label}`);
@@ -35,6 +35,7 @@ async function fixture() {
   await cgit('add', '-f', 'src/content/projects/sample.json');
   await cgit('commit', '-m', 'content');
   await execFile('git', ['init', '--bare', '-b', 'main', origin]);
+  await execFile('git', ['-C', origin, 'config', 'core.hooksPath', path.join(origin, 'hooks')]);
   await cgit('remote', 'add', 'origin', origin);
   await cgit('push', '-u', 'origin', 'main');
   await cgit('config', 'status.showUntrackedFiles', 'no');
@@ -199,4 +200,4 @@ await run('review preview is read-only', async (repo) => {
 });
 
 console.log(failures ? `\n${failures} failing check(s)\n` : '\nAll content-repository checks passed\n');
-process.exit(failures ? 1 : 0);
+if (failures) process.exit(1);

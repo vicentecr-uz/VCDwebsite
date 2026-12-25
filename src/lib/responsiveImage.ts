@@ -53,12 +53,12 @@ export const IMAGE_VIEWPORTS: ImageViewport[] = ['desktop', 'tablet', 'mobile'];
 
 const VIEWPORTS = IMAGE_VIEWPORTS;
 
-const normalizeConstrainPercent = (value: unknown, fallback = 100): ImageGridConstrainPercent => {
+const normalizeConstrainPercent = (value: unknown, fallback: ImageGridConstrainPercent = 100): ImageGridConstrainPercent => {
   if (value === true) return 80;
   if (value === 'text') return 'text';
-  if (value === false || value === null || value === undefined) return fallback as ImageGridConstrainPercent;
+  if (value === false || value === null || value === undefined) return fallback;
   const n = Math.round(Number(value));
-  if (!Number.isFinite(n)) return fallback as ImageGridConstrainPercent;
+  if (!Number.isFinite(n)) return fallback;
   if (n >= 100) return 100;
   const stepped = Math.round(n / 10) * 10;
   if (stepped < 30) return 30;
@@ -89,6 +89,52 @@ export function imageGridColumnsStyle(columns: Record<ImageViewport, number>): s
     .join(';');
 }
 
+export type ImageGridGap = 'half' | 'full';
+export type ImageGridGaps = Partial<Record<ImageViewport, ImageGridGap>>;
+
+export const IMAGE_GRID_GAP_DEFAULTS: Record<ImageViewport, ImageGridGap> = {
+  desktop: 'full',
+  tablet: 'full',
+  mobile: 'half',
+};
+
+const IMAGE_GRID_GAP_CSS: Record<ImageGridGap, string> = {
+  half: 'calc(var(--space-unit) * 0.5)',
+  full: 'var(--space-unit)',
+};
+
+const isImageGridGap = (value: unknown): value is ImageGridGap => value === 'half' || value === 'full';
+
+export function resolveImageGridGap(gap: unknown): Record<ImageViewport, ImageGridGap> {
+  const stored = gap && typeof gap === 'object' ? gap as Record<string, unknown> : {};
+  return Object.fromEntries(VIEWPORTS.map((viewport) => [
+    viewport,
+    isImageGridGap(stored[viewport]) ? stored[viewport] : IMAGE_GRID_GAP_DEFAULTS[viewport],
+  ])) as Record<ImageViewport, ImageGridGap>;
+}
+
+export function normalizeImageGridGap(gap: unknown): ImageGridGaps | null {
+  if (gap === undefined || gap === null) return {};
+  if (typeof gap !== 'object' || Array.isArray(gap)) return null;
+  const stored: ImageGridGaps = {};
+  for (const [viewport, value] of Object.entries(gap)) {
+    if (!VIEWPORTS.includes(viewport as ImageViewport) || !isImageGridGap(value)) return null;
+    if (value !== IMAGE_GRID_GAP_DEFAULTS[viewport as ImageViewport]) stored[viewport as ImageViewport] = value;
+  }
+  return stored;
+}
+
+export function imageGridGapCss(gap: ImageGridGap): string {
+  return IMAGE_GRID_GAP_CSS[gap];
+}
+
+export function imageGridGapStyle(gap: Record<ImageViewport, ImageGridGap>): string {
+  return VIEWPORTS
+    .filter((viewport) => gap[viewport] !== IMAGE_GRID_GAP_DEFAULTS[viewport])
+    .map((viewport) => `--project-image-grid-gap-${viewport}:${IMAGE_GRID_GAP_CSS[gap[viewport]]}`)
+    .join(';');
+}
+
 export function resolveImageGridConstrained(
   constrained: ImageGridConstrained | undefined,
 ): Record<ImageViewport, ImageGridConstrainPercent> {
@@ -115,13 +161,13 @@ export function imageGridConstrainedStyle(
   return VIEWPORTS
     .map((viewport) => {
       const value = constrained[viewport];
-      if (value === 100) {
-        return `--project-image-grid-width-${viewport}:var(--project-full-media-width, 100%)`;
-      }
-      if (value === 'text') {
-        return `--project-image-grid-width-${viewport}:min(100%, var(--page-text-max-width))`;
-      }
-      return `--project-image-grid-width-${viewport}:min(100%, calc(var(--page-media-max-width) * ${value} / 100))`;
+      const width = value === 100
+        ? 'var(--project-full-media-width, 100%)'
+        : value === 'text'
+          ? 'min(100%, var(--page-text-max-width))'
+          : `min(100%, calc(var(--page-media-max-width) * ${value} / 100))`;
+      const overshoot = value === 'text' ? 'var(--media-optical-overshoot)' : '1';
+      return `--project-image-grid-width-${viewport}:${width};--project-image-overshoot-${viewport}:${overshoot}`;
     })
     .join(';');
 }

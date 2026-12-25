@@ -20,11 +20,13 @@ import {
   isBelowImageCaptionStyle,
   resolveImageCaptionPosition,
   resolveImageCaptionReveals,
+  resolveImageCaptionInk,
   resolveImageCaptionStyle,
   resolveImageCaptions,
   type ImageCaptionPositionId,
   type ImageCaptionReveal,
   type ImageCaptionReveals,
+  type ImageCaptionInk,
   type ImageCaptionStyleId,
   type ImageCaptions,
 } from '../../lib/imageCaptions';
@@ -90,13 +92,12 @@ interface Props {
   /** Per-breakpoint caption text. Smaller breakpoints inherit when omitted. */
   captions?: Partial<ImageCaptions> | string;
   captionStyle?: ImageCaptionStyleId;
+  captionInk?: ImageCaptionInk;
   /** Overlay bottom-edge alignment. Defaults to left. */
   captionPosition?: ImageCaptionPositionId;
   /** Per-breakpoint reveal: hover | always. Defaults desktop=hover, tablet/mobile=always. */
   captionReveal?: ImageCaptionReveal | Partial<ImageCaptionReveals>;
   audio?: VideoAudioSetting;
-  /** Scroll-finale marker; keeps the image in the normal section stack. */
-  scrollFinaleRole?: 'fade' | 'target';
 }
 
 const {
@@ -132,10 +133,10 @@ const {
   caption,
   captions: captionsProp,
   captionStyle: captionStyleProp,
+  captionInk,
   captionPosition: captionPositionProp,
   captionReveal,
   audio,
-  scrollFinaleRole,
 } = Astro.props;
 
 const stackClass = projectStackClass(spacing, { flush });
@@ -189,6 +190,7 @@ const editAttrs = editable
       caption,
       captions: captionsProp,
       captionStyle: captionStyleProp,
+      captionInk,
       captionPosition: captionPositionProp,
       captionReveal,
       ...(isLead ? {} : { constrained: constrainedProp, centered, maxVh }),
@@ -218,7 +220,6 @@ const editAttrs = editable
     {...editAttrs}
     {...(spacingAttrs ?? {})}
     data-dev-section-deletable={editable ? 'image' : undefined}
-    data-project-scroll-finale-role={scrollFinaleRole}
     data-mobile-inset={mobileInset ? 'true' : 'false'}
     {...imageAppearanceAttrs({ outline, rounded }, 'project', isVideo)}
       data-mobile-bleed-eligible={!maxVh && resolvedConstrained.mobile === 100 ? 'true' : 'false'}
@@ -238,6 +239,7 @@ const editAttrs = editable
         {!isVideo && (<img
           src={projectImageTier(src, 'thumb')}
           data-image-preview={isPlaceholder ? undefined : projectImageTier(src, 'preview')}
+          data-image-compact={isPlaceholder ? undefined : projectImageTier(src, 'compact')}
           data-image-original={isPlaceholder ? undefined : projectImage(src)}
           alt={alt}
           role={isPlaceholder ? undefined : 'button'}
@@ -271,6 +273,7 @@ const editAttrs = editable
       {!isVideo && (<img
         src={projectImageTier(src, 'thumb')}
         data-image-preview={isPlaceholder ? undefined : projectImageTier(src, 'preview')}
+        data-image-compact={isPlaceholder ? undefined : projectImageTier(src, 'compact')}
         data-image-original={isPlaceholder ? undefined : projectImage(src)}
         alt={alt}
         role={isPlaceholder ? undefined : 'button'}
@@ -296,6 +299,8 @@ const editAttrs = editable
         class:list={['project-caption', 'project-image-grid__caption', captionClass]}
         data-project-image-caption
         data-caption-style={captionStyle}
+        data-page-reveal-ready={captionStyle === 'blur' || captionStyle === 'scrim' || captionStyle === 'tint' ? 'false' : undefined}
+        data-caption-ink={resolveImageCaptionInk(captionInk)}
         data-caption-position={captionPosition}
         data-caption-reveal-desktop={captionReveals.desktop}
         data-caption-reveal-tablet={captionReveals.tablet}
@@ -346,7 +351,6 @@ const editAttrs = editable
     ]}
     {...(spacingAttrs ?? {})}
     data-dev-section-deletable={editable ? 'image' : undefined}
-    data-project-scroll-finale-role={scrollFinaleRole}
   >
     <figure
       class:list={[
@@ -383,6 +387,7 @@ const editAttrs = editable
             {!isVideo && (<img
             src={projectImageTier(src, 'thumb')}
             data-image-preview={isPlaceholder ? undefined : projectImageTier(src, 'preview')}
+            data-image-compact={isPlaceholder ? undefined : projectImageTier(src, 'compact')}
             data-image-original={isPlaceholder ? undefined : projectImage(src)}
             alt={alt}
             role={isPlaceholder ? undefined : 'button'}
@@ -422,6 +427,7 @@ const editAttrs = editable
         {!isVideo && (<img
           src={projectImageTier(src, 'thumb')}
           data-image-preview={isPlaceholder ? undefined : projectImageTier(src, 'preview')}
+          data-image-compact={isPlaceholder ? undefined : projectImageTier(src, 'compact')}
           data-image-original={isPlaceholder ? undefined : projectImage(src)}
           alt={alt}
           role={isPlaceholder ? undefined : 'button'}
@@ -454,6 +460,8 @@ const editAttrs = editable
           class:list={['project-caption', 'project-image-grid__caption', captionClass]}
           data-project-image-caption
           data-caption-style={captionStyle}
+          data-page-reveal-ready={captionStyle === 'blur' || captionStyle === 'scrim' || captionStyle === 'tint' ? 'false' : undefined}
+          data-caption-ink={resolveImageCaptionInk(captionInk)}
           data-caption-position={captionPosition}
           data-caption-reveal-desktop={captionReveals.desktop}
           data-caption-reveal-tablet={captionReveals.tablet}

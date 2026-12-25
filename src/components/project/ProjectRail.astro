@@ -16,7 +16,7 @@ const { context, documentKey = '', sections, trailingSpacing = 'none' } = Astro.
 const editable = import.meta.env.DEV && Boolean(documentKey);
 ---
 
-<header class="project-rail">
+<header class="project-rail" data-site-masthead-media="(min-width: 56em)">
   <SiteMasthead href="/" />
   <div class="site-rail-body project-rail__body" data-site-rail-body>
     <div class="project-rail__scroll site-scroll-fade">
@@ -62,21 +62,6 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
       const local = createPageScope();
       outlineScope = local;
       local.add(mountSectionOutline(outline));
-      const editButton = outline.querySelector<HTMLButtonElement>('[data-section-nav-edit]');
-      if (!editButton) return;
-      const syncButton = () => {
-        const active = document.documentElement.classList.contains('show-section-nav-editor')
-          && document.documentElement.classList.contains('is-dev-mode');
-        editButton.setAttribute('aria-pressed', String(active));
-        editButton.classList.toggle('is-selected', active);
-      };
-      local.listen(editButton, 'click', () => {
-        const active = document.documentElement.classList.contains('show-section-nav-editor');
-        window.dispatchEvent(new CustomEvent('vcd:section-nav-editor-request', { detail: { active: !active } }));
-      });
-      local.listen(window, 'vcd:section-nav-editor-change', syncButton);
-      local.listen(window, 'vcd:dev-mode-change', syncButton);
-      syncButton();
     };
     mountOutline();
     scope.listen(window, 'vcd:dev-section-structure-changed', mountOutline);
@@ -145,11 +130,6 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     border-top-color: var(--site-hairline);
   }
 
-  :is(html:not(.is-dev-mode), .project-rail__stack:not([data-page-document])) .project-rail-block:is([data-rail-empty], :has(> .project-rail__description:empty), :has(> .project-rail__outline[data-outline-empty])),
-  :is(html:not(.is-dev-mode), .project-rail__stack:not([data-page-document])) .project-divider:has(+ .project-rail-block:is([data-rail-empty], :has(> .project-rail__description:empty), :has(> .project-rail__outline[data-outline-empty]))) {
-    display: none;
-  }
-
   .project-rail__title {
     margin: 0;
     text-wrap: balance;
@@ -171,9 +151,9 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     text-wrap: pretty;
   }
 
-  .is-dev-mode .project-rail__description,
-  .is-dev-mode .project-rail__detail :is(dt, dd),
-  .is-dev-mode .project-rail-block[data-rail-empty] {
+  .project-rail__description,
+  .project-rail__detail :is(dt, dd),
+  .project-rail-block[data-rail-empty] {
     min-height: 1lh;
   }
 
@@ -185,7 +165,7 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     display: grid;
     grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr);
     column-gap: var(--space-unit);
-    align-items: baseline;
+    align-items: start;
     padding-block: calc(var(--space-unit) * 0.5);
     position: relative;
   }
@@ -217,16 +197,46 @@ const editable = import.meta.env.DEV && Boolean(documentKey);
     font-variant-numeric: tabular-nums;
   }
 
-  .project-rail__outline-edit {
-    margin-top: calc(var(--space-unit) * 0.75);
+  [data-rail-block='projectContributions'] {
+    position: relative;
   }
 
-  .project-rail__outline[data-outline-empty] .project-rail__outline-edit {
-    margin-top: 0;
+  .project-rail__details-add,
+  .project-rail__row-actions {
+    position: absolute;
+    z-index: 2;
+    opacity: 0;
+    transition: opacity 150ms ease;
   }
 
-  .project-rail__outline-edit[hidden],
-  html:not(.is-dev-mode) .project-rail__outline-edit {
+  .project-rail__details-add {
+    inset-inline-start: calc(-1 * var(--project-rail-bleed));
+    top: 50%;
+    translate: 0 -50%;
+    color: var(--sys-color-on-srf-subtle);
+  }
+
+  .project-rail__details-add:is(:hover, :focus-visible) {
+    color: var(--sys-color-on-srf);
+  }
+
+  .project-rail-block:not([data-rail-empty]) > .project-rail__details-add {
+    display: none;
+  }
+
+  .project-rail__row-actions {
+    inset-inline-end: 0;
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  .is-dev-mode [data-rail-empty]:hover > .project-rail__details-add,
+  .is-dev-mode .project-rail__detail:hover > .project-rail__row-actions,
+  .is-dev-mode :is(.project-rail__details-add, .project-rail__row-actions):is(:focus-visible, [aria-expanded='true']) {
+    opacity: 1;
+  }
+
+  html:not(.is-dev-mode) :is(.project-rail__details-add, .project-rail__row-actions) {
     display: none;
   }
 

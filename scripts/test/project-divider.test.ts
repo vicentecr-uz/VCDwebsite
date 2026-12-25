@@ -1,39 +1,24 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { createPageScope } from '../../src/lib/pageLifecycle';
-
-const source = readFileSync(new URL('../../src/components/project/ProjectDivider.astro', import.meta.url), 'utf8');
-const script = source.match(/<script>\s*([\s\S]*?)<\/script>/)![1];
-const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(script.replace(/^\s*import .*?;\s*$/gm, '').replaceAll('import.meta.env.DEV', 'true'));
+import { mountDividerHoverTargets } from '../../src/scripts/projectDividerTargets';
+import { installDom } from './lib/globals';
 
 async function measure(blocks: Array<{ top: number; bottom: number; divider?: boolean }>) {
   const win = new Window();
   win.document.body.innerHTML = `<main id="main-content"><div data-dev-project-drop-zone>${blocks.map(block => `<section ${block.divider ? 'class="project-divider" data-dev-section-deletable="divider"' : ''}></section>`).join('')}</div></main>`;
   const elements = [...win.document.querySelectorAll('section')];
   elements.forEach((element, index) => { element.getBoundingClientRect = () => blocks[index] as DOMRect; });
-  let cleanup: (() => void) | undefined;
-  class Observer { observe() {} unobserve() {} disconnect() {} }
-  new Function('createPageScope', 'onPageLoad', 'document', 'window', 'ResizeObserver', compiled)(
-    createPageScope,
-    (mount: () => (() => void)) => { cleanup = mount(); },
-    win.document,
-    new EventTarget(),
-    Observer,
-  );
-  const result = elements.filter(element => element.classList.contains('project-divider')).map(element => ({
-    before: parseFloat(element.style.getPropertyValue('--divider-hover-before')),
-    after: parseFloat(element.style.getPropertyValue('--divider-hover-after')),
-  }));
-  const originalCancel = Object.getOwnPropertyDescriptor(globalThis, 'cancelAnimationFrame');
-  Object.defineProperty(globalThis, 'cancelAnimationFrame', { configurable: true, value: win.cancelAnimationFrame.bind(win) });
-  try { cleanup?.(); }
-  finally {
-    if (originalCancel) Object.defineProperty(globalThis, 'cancelAnimationFrame', originalCancel);
-    else Reflect.deleteProperty(globalThis, 'cancelAnimationFrame');
+  const restore = installDom(win);
+  try {
+    mountDividerHoverTargets()();
+    return elements.filter(element => element.classList.contains('project-divider')).map(element => ({
+      before: parseFloat(element.style.getPropertyValue('--divider-hover-before')),
+      after: parseFloat(element.style.getPropertyValue('--divider-hover-after')),
+    }));
+  } finally {
+    restore();
     await win.happyDOM.close();
   }
-  return result;
 }
 
 test('related 16px gaps give a 33px divider target without changing its line box', async () => {

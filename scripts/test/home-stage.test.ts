@@ -1,9 +1,11 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { mountHomeBio } from '../../src/scripts/homeBio';
+const tracked: Array<[string, Record<string, string> | undefined]> = [];
+mock.module('../../src/lib/analytics', () => ({ trackEvent: (name: string, data?: Record<string, string>) => tracked.push([name, data]) }));
+const { mountHomeBio } = await import('../../src/scripts/homeBio');
 import { currentHomeStage, mountHomeStage } from '../../src/scripts/homeStage';
 
-const globals = ['window', 'document', 'Element', 'Node', 'HTMLElement', 'Event', 'CustomEvent', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle'];
+const globals = ['window', 'document', 'Element', 'Node', 'NodeFilter', 'HTMLElement', 'Event', 'CustomEvent', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle'];
 const windows: Window[] = [];
 const cleanups: Array<() => void> = [];
 let originals: Map<string, PropertyDescriptor | undefined> | undefined;
@@ -18,7 +20,7 @@ function fixture(options: { url?: string; desktop?: boolean; from?: string; redu
     removeEventListener() {},
   })) as never;
   const animations = recordAnimations(win);
-  for (const key of ['window', 'document', 'Element', 'Node', 'HTMLElement', 'Event', 'CustomEvent']) {
+  for (const key of ['window', 'document', 'Element', 'Node', 'NodeFilter', 'HTMLElement', 'Event', 'CustomEvent']) {
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: key === 'window' ? win : (win as never)[key] });
   }
   Object.assign(globalThis, {
@@ -62,6 +64,7 @@ function fixture(options: { url?: string; desktop?: boolean; from?: string; redu
 }
 
 afterEach(async () => {
+  tracked.length = 0;
   cleanups.splice(0).forEach((cleanup) => cleanup());
   await Promise.all(windows.splice(0).map((win) => win.happyDOM.close()));
   for (const [key, descriptor] of originals ?? []) {
@@ -353,6 +356,40 @@ test('the bio opens from its hash with the collapsed pane inert, and toggles bac
   expect([summary.inert, full.inert]).toEqual([false, true]);
 });
 
+test('a hovered project counts as previewed only after the pointer settles on it', async () => {
+  const { win, root, rows } = fixture();
+  const stage = mountHomeStage(root);
+  cleanups.push(stage.destroy);
+  const over = (index: number) => {
+    const event = new win.Event('pointerover', { bubbles: true });
+    Object.assign(event, { pointerType: 'mouse' });
+    rows[index].querySelector('a')!.dispatchEvent(event as never);
+  };
+  over(1);
+  await wait(110);
+  over(2);
+  await wait(30);
+  over(3);
+  await wait(700);
+  expect(tracked).toEqual([['home-project-preview', { project: 'loader' }]]);
+});
+
+test('opening the bio is tracked with its source, closing is not', () => {
+  const { win, root } = fixture();
+  const bio = root.querySelector<HTMLElement>('[data-home-bio]')!;
+  cleanups.push(mountHomeBio(bio));
+  const click = (pane: string) => bio.querySelector<HTMLElement>(`${pane} [data-bio-toggle]`)!.dispatchEvent(new win.Event('click', { bubbles: true }) as never);
+  click('[data-bio-summary]');
+  click('[data-bio-full]');
+  expect(tracked).toEqual([['home-bio-open', { source: 'toggle' }]]);
+});
+
+test('arriving on the bio link tracks a link open', () => {
+  const { root } = fixture({ url: 'https://vcd.test/#bio' });
+  cleanups.push(mountHomeBio(root.querySelector<HTMLElement>('[data-home-bio]')!));
+  expect(tracked).toEqual([['home-bio-open', { source: 'link' }]]);
+});
+
 test('a renamed active slide stays the active slug for editors', () => {
   const { root } = fixture();
   const stage = mountHomeStage(root);
@@ -387,10 +424,10 @@ test('a cover slide previews a background colour on its media and a specimen sli
   slide.innerHTML = '<div class="home-stage__media"></div>';
   const media = slide.querySelector<HTMLElement>('.home-stage__media')!;
   slide.dataset.stageKind = 'specimen';
-  writeStageBackground(slide, '#ff0000');
+  writeStageBackground(slide, 'rgb(255, 0, 0)');
   expect(media.style.backgroundColor).toBe('');
   slide.dataset.stageKind = 'cover';
-  writeStageBackground(slide, '#ff0000');
+  writeStageBackground(slide, 'rgb(255, 0, 0)');
   expect(media.style.backgroundColor).toBe('rgb(255, 0, 0)');
   writeStageBackground(slide, '');
   expect(media.style.backgroundColor).toBe('rgb(255, 0, 0)');
@@ -461,4 +498,57 @@ test('reduced motion sets the slide ratio without a frame animation', () => {
   stage.activate('knife');
   expect(root.style.getPropertyValue('--home-stage-ratio-desktop')).toBe('16 / 9');
   expect(animations.some((entry) => entry.target === frame)).toBe(false);
+});
+
+test('the bio keeps authored breaks and fades the whole text if wrapping changes', () => {
+  const { win, root } = fixture({ url: 'https://vcd.test/#bio' });
+  const bio = root.querySelector<HTMLElement>('[data-home-bio]')!;
+  const summary = bio.querySelector<HTMLElement>('[data-bio-summary]')!;
+  const text = summary.querySelector<HTMLElement>('[data-bio-text]')!;
+  text.innerHTML = '<p>First<br><a>Second</a></p>';
+  const createRange = win.document.createRange.bind(win.document);
+  win.document.createRange = () => {
+    const range = createRange();
+    Object.defineProperty(range, 'getClientRects', {
+      value: () => [{ width: 8, top: range.startContainer.textContent === 'Second' ? 24 : 0 }],
+    });
+    return range;
+  };
+  const full = bio.querySelector<HTMLElement>('[data-bio-full]')!;
+  full.getBoundingClientRect = () => new win.DOMRect(0, 0, 300, full.querySelector('.home-bio__line') ? 80 : 60);
+  const destroy = mountHomeBio(bio);
+  full.querySelector('button')!.click();
+  expect(text.querySelectorAll('br')).toHaveLength(1);
+  expect([...text.querySelectorAll<HTMLElement>('.home-bio__line')].map((line) => line.style.opacity)).toEqual(['0', '0']);
+  const fullText = full.querySelector<HTMLElement>('[data-bio-text]')!;
+  expect(fullText.style.opacity).toBe('1');
+  destroy();
+  expect(fullText.style.opacity).toBe('');
+  expect(text.innerHTML).toBe('<p>First<br><a>Second</a></p>');
+});
+
+test('bio shifts the following list on the browser timeline and clears it on reversal and resize', () => {
+  const { win, root, animations } = fixture();
+  const bio = root.querySelector<HTMLElement>('[data-home-bio]')!;
+  const summary = bio.querySelector<HTMLElement>('[data-bio-summary]')!;
+  const full = bio.querySelector<HTMLElement>('[data-bio-full]')!;
+  bio.parentElement!.classList.add('home-rail-body');
+  summary.getBoundingClientRect = () => new win.DOMRect(0, 0, 300, 50);
+  full.getBoundingClientRect = () => new win.DOMRect(0, 0, 300, 250);
+  cleanups.push(mountHomeBio(bio));
+  summary.querySelector('button')!.click();
+  const shift = animations.find((entry) => entry.target === root.querySelector('ul'))!;
+  const stage = bio.querySelector<HTMLElement>('[data-bio-stage]')!;
+  expect(stage.style.height).toBe('250px');
+  expect(stage.style.getPropertyValue('--bio-clip')).toBe('200px');
+  expect(shift.keyframes[0].translate).toBe('0 -200px');
+  expect(shift.keyframes.at(-1)?.translate).toBe('0 0px');
+  expect(shift.options.duration).toBeGreaterThan(560);
+  full.querySelector('button')!.click();
+  expect(shift.cancelled).toBe(true);
+  win.dispatchEvent(new win.Event('resize'));
+  expect(animations.every((entry) => entry.cancelled)).toBe(true);
+  expect(stage.style.height).toBe('');
+  expect(stage.style.getPropertyValue('--bio-clip')).toBe('');
+  expect(bio.hasAttribute('data-animating')).toBe(false);
 });

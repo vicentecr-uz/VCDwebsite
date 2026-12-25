@@ -6,6 +6,9 @@ import { isPlaceholderCoverSrc } from '../../lib/placeholderCover.mjs';
 import SiteAnnotationLayer from '../project/SiteAnnotationLayer.astro';
 import HomeRowDevControls from './HomeRowDevControls.astro';
 import Button from '../ui/Button.astro';
+import SegmentedControl from '../ui/SegmentedControl.astro';
+import plusIcon from 'lucide-static/icons/plus.svg?raw';
+import { sizeIcon } from '../../lib/icons';
 import '../../styles/project.css';
 import '../../styles/site.css';
 import '../../styles/home.css';
@@ -14,6 +17,7 @@ interface Props {
   title: string;
   grid: SiteIndexGrid;
   projects?: string[];
+  display?: 'carousel' | 'list';
   documentKey?: string;
   sectionPath?: Array<string | number>;
   spacing?: ProjectStackSpacing;
@@ -21,7 +25,7 @@ interface Props {
   annotations?: unknown;
 }
 
-const { title, grid, projects, documentKey, sectionPath, spacing = 'group', contentId, annotations } = Astro.props;
+const { title, grid, projects, display = 'carousel', documentKey, sectionPath, spacing = 'group', contentId, annotations } = Astro.props;
 const editable = import.meta.env.DEV && documentKey && sectionPath;
 const entries = siteIndexListEntries({ grid, projects });
 const stageSlug = documentKey
@@ -41,6 +45,7 @@ const rows = dev
 <section
   class:list={['project-block', 'project-block--text', 'home-list', projectStackClass(spacing)]}
   data-home-list={grid}
+  data-home-list-display={display === 'list' ? 'list' : undefined}
   data-home-list-id={dev && editable && contentId ? contentId : undefined}
   data-dev-mode-only={hiddenEmpty ? '' : undefined}
   hidden={hiddenEmpty || undefined}
@@ -85,6 +90,30 @@ const rows = dev
     })}
   </ul>
   {dev && <p class="home-list__empty" data-home-list-empty>No projects</p>}
-  {dev && <Button emphasis="ghost" label="New page" data-dev-project-new data-dev-mode-only hidden />}
+  {dev && (
+    <div class="home-list__dev-tools" data-dev-mode-only hidden>
+      {editable && (
+        <div class="home-list__display">
+          <span class="home-list__display-label" aria-hidden="true">Mobile</span>
+          <SegmentedControl
+            label="Mobile display"
+            data-dev-list-display
+            data-document={documentKey}
+            data-path={JSON.stringify([...sectionPath, 'display'])}
+            data-saved-display={display}
+          >
+            {(['carousel', 'list'] as const).map((option) => (
+              <button type="button" class="dev-btn dev-btn--ghost dev-btn--align-center" aria-pressed={String(option === display)} data-display={option}>{option === 'carousel' ? 'Carousel' : 'List'}</button>
+            ))}
+          </SegmentedControl>
+        </div>
+      )}
+      <Button emphasis="ghost" label="" aria-label="New page" title="New page" data-dev-project-new><span slot="icon" aria-hidden="true" set:html={sizeIcon(plusIcon, 16)} /></Button>
+    </div>
+  )}
   {contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}
 </section>
+
+<script>
+  if (import.meta.env.DEV) void import('./homeListDisplay');
+</script>

@@ -91,8 +91,9 @@ export const bindInlineSidenotes = (scope: Document | HTMLElement) => {
     if (!marker) return;
     event.preventDefault();
     const section = marker.closest<HTMLElement>(ROOT_SELECTOR);
-    const index = [...(section?.querySelectorAll<HTMLElement>(SELECTOR) ?? [])].indexOf(marker);
-    const note = section?.querySelector<HTMLElement>(`.dev-inline-sidenotes__note[data-inline-sidenote-index="${index}"]`);
+    if (!section) return;
+    const index = [...section.querySelectorAll<HTMLElement>(SELECTOR)].indexOf(marker);
+    const note = section.querySelector<HTMLElement>(`.dev-inline-sidenotes__note[data-inline-sidenote-index="${index}"]`);
     if (!note) return;
     note.classList.toggle('is-open');
     marker.setAttribute('aria-expanded', String(note.classList.contains('is-open')));
@@ -100,8 +101,8 @@ export const bindInlineSidenotes = (scope: Document | HTMLElement) => {
       note.querySelector<HTMLElement>('.dev-inline-sidenotes__text')?.focus({ preventScroll: true });
     }
   };
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
+  const onKeyDown = (event: Event) => {
+    if (!(event instanceof KeyboardEvent) || event.key !== 'Enter' && event.key !== ' ') return;
     const target = event.target;
     if (!(target instanceof HTMLElement) || !target.matches(SELECTOR)) return;
     event.preventDefault();

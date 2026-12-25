@@ -27,6 +27,7 @@ async function makeRepo() {
   const work = path.join(root, 'work');
 
   await execFile('git', ['init', '--bare', '-b', 'main', origin]);
+  await execFile('git', ['-C', origin, 'config', 'core.hooksPath', path.join(origin, 'hooks')]);
   await execFile('git', ['clone', origin, work]);
 
   const git = (...args) => execFile('git', args, { cwd: work });
@@ -314,4 +315,4 @@ await inRepo('review preview marker refuses styles publish', async (repo) => {
 });
 
 console.log(failures ? `\n${failures} failing check(s)\n` : '\nAll checks passed\n');
-process.exit(failures ? 1 : 0);
+if (failures) process.exit(1);

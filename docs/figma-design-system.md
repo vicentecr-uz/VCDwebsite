@@ -323,11 +323,11 @@ roles that are absent from Figma. Two values also disagree: Light `on-srf` is
 `grey/100` in Figma versus `grey/150` in code, and `outline-variant` is `warm/800`
 versus `grey/800`.
 
-Footer exposes the most immediate regression risk. Figma and the checked-in generated
-CSS use Rest → `srf-container` and Hover → `srf-container-high`; the JSON still says
-Rest → `srf-container-low` and Hover → `srf-container`. Therefore `bun run
-tokens:check` currently fails, and running `tokens:build` before reconciliation would
-overwrite the newer CSS aliases with the older JSON graph.
+Footer has since been reconciled: JSON, generated CSS and Figma all use Rest →
+`srf-container` and Hover → `srf-container-high`. Since 2026-12-08 (#376) every code
+token name exists in Figma, and `bun run tokens:check` is part of `bun run check`, so
+new name drift fails CI. It compares names only: value drift still needs the manual
+reconciliation above.
 
 - `tokens/design-tokens.json` (DTCG format) is the code-side source for generated colour CSS.
 - `bun run tokens:build` regenerates the block between `/* @tokens:start */` and
@@ -404,7 +404,7 @@ set in Atom Variants (`State=Rest/Hover`). The variants use `comp/footer/rest` a
 | `Crop Stage` | Elements | Crop frame, eight resize handles, centre reposition handle. |
 | `Thumb Board` | Elements | Label + tray of `Grid Thumb`. One per breakpoint board. |
 | `Viewport Selector` | Dev Panel Components | Desktop/Tablet/Mobile through `Segmented Control`. |
-| `Theme Selector` | Dev Panel Components | System/Light/Dark, icon-only. Mirrors `DevThemeToggle.astro`. |
+| `Theme Selector` | Dev Panel Components | System/Light/Dark, icon-only. The site uses `site/ThemeSwitcher.astro` instead: the active icon expands into all three. |
 
 ---
 

@@ -27,10 +27,11 @@ export {
 
 const PROJECT_STACK_SPACING_ORDER: Record<ProjectStackSpacingValue, number> = {
   none: 0,
-  related: 1,
-  group: 2,
-  section: 3,
-  major: 4,
+  half: 1,
+  related: 2,
+  group: 3,
+  section: 4,
+  major: 5,
 };
 
 export const shouldKeepLeadingSpacingSeam = (

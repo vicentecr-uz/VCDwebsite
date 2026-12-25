@@ -1,4 +1,5 @@
 export function initFieldOverflow(field, { manageMarkup = true } = {}) {
+  if (field.hasAttribute('data-native-field-overflow')) return;
   const value = field.querySelector('.dev-field__value');
   if (!value) return;
   const controller = new AbortController();
@@ -19,6 +20,7 @@ export function initFieldOverflow(field, { manageMarkup = true } = {}) {
       if (!['text', 'search', 'url', 'tel', 'password'].includes(input.type) || input.closest('sabi-input')) continue;
       const root = document.createElement('sabi-input');
       root.className = 'dev-text-field';
+      root.setAttribute('stable-input', '');
       input.before(root);
       root.append(input);
       wrapped.set(root, { input, width: input.style.width });

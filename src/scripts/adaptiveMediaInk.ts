@@ -29,8 +29,8 @@ function composite(top: Rgba, bottom: Rgba): Rgba {
   };
 }
 
-export function elementRegionInCover(el: HTMLElement, coverRect: DOMRect): NormalizedRegion | null {
-  const rect = el.getBoundingClientRect();
+export function elementRegionInCover(el: HTMLElement | DOMRectReadOnly, coverRect: DOMRect): NormalizedRegion | null {
+  const rect = el instanceof Element ? el.getBoundingClientRect() : el;
   if (!rect.width || !rect.height || !coverRect.width || !coverRect.height) return null;
   return {
     x: (rect.left - coverRect.left) / coverRect.width,
@@ -41,7 +41,7 @@ export function elementRegionInCover(el: HTMLElement, coverRect: DOMRect): Norma
 }
 
 export function groundForBox(
-  el: HTMLElement,
+  el: HTMLElement | DOMRectReadOnly,
   cover: HTMLElement,
   decoded: CanvasImageSource,
   frame: { width: number; height: number },
@@ -54,7 +54,7 @@ export function groundForBox(
 }
 
 export function lumaForBox(
-  el: HTMLElement,
+  el: HTMLElement | DOMRectReadOnly,
   cover: HTMLElement,
   decoded: CanvasImageSource,
   frame: { width: number; height: number },
@@ -109,7 +109,7 @@ export function readCropVars(host: HTMLElement, hover: boolean): { w: number; cx
 export type MediaGround = 'light' | 'dark';
 export type { NormalizedRegion };
 
-const decodeCache = new Map<string, Promise<HTMLImageElement | null>>();
+const decodeCache = new Map<string, Promise<CanvasImageSource | null>>();
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
@@ -150,7 +150,7 @@ async function decodeLumaSource(src: string): Promise<CanvasImageSource | null> 
 export async function lumaGridFor(src: string): Promise<CanvasImageSource | null> {
   let pending = decodeCache.get(src);
   if (!pending) {
-    const thumb = src.replace(/\.preview\.webp(?=$|[?#])/, '.thumb.webp');
+    const thumb = src.replace(/\.(?:preview|compact)\.webp(?=$|[?#])/, '.thumb.webp');
     pending = (async () => (thumb !== src ? await decodeLumaSource(thumb) : null) ?? decodeLumaSource(src))();
     decodeCache.set(src, pending);
   }

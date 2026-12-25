@@ -13,10 +13,12 @@ import {
   IMAGE_VIEWPORTS,
 } from './responsiveImage';
 import {
+  resolveImageCaptionInk,
   resolveImageCaptionPosition,
   resolveImageCaptionReveals,
   resolveImageCaptionStyle,
   resolveImageCaptions,
+  type ImageCaptionInk,
   type ImageCaptionPositionId,
   type ImageCaptionReveal,
   type ImageCaptionReveals,
@@ -26,6 +28,7 @@ import {
 import { PLACEHOLDER_IMAGE_VARIANTS } from './projectImageDefaults';
 import { normalizeImageBackground } from './imageBackground.mjs';
 import type { VideoAudioSetting } from './videoAudio';
+import { multiImageItemFrame } from './multiImage';
 
 export function isPlaceholderSrc(src: string): boolean {
   return src === 'placeholder.svg' || src.endsWith('/placeholder.svg');
@@ -58,7 +61,7 @@ export function syncImageSourceDims(
   target: HTMLElement,
   dims?: { srcWidth?: number; srcHeight?: number },
 ): void {
-  const frame = target.querySelector<HTMLElement>(':scope > .project-image-grid__frame');
+  const frame = multiImageItemFrame(target);
   for (const element of frame ? [target, frame] : [target]) {
     delete element.dataset.originalRatioLocked;
     if (dims?.srcWidth && dims?.srcHeight) {
@@ -195,6 +198,7 @@ export interface ImageDevEditContext {
   captions?: Partial<ImageCaptions> | string;
   caption?: string;
   captionStyle?: ImageCaptionStyleId;
+  captionInk?: ImageCaptionInk;
   captionPosition?: ImageCaptionPositionId;
   captionReveal?: ImageCaptionReveal | Partial<ImageCaptionReveals>;
   gridDefaultAspect?: string;
@@ -295,6 +299,7 @@ export function imageDevEditAttrs(
     'data-dev-image-variants-authored': JSON.stringify(context.authoredVariants ?? context.variants ?? {}),
     'data-dev-captions': JSON.stringify(captions),
     'data-dev-caption-style': captionStyle,
+    'data-dev-caption-ink': resolveImageCaptionInk(context.captionInk),
     'data-dev-caption-position': captionPosition,
     'data-dev-caption-reveals': JSON.stringify(captionReveals),
     'data-dev-image-background': normalizeImageBackground(context.background) ?? 'transparent',

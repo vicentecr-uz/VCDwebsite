@@ -1,12 +1,12 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import Field from './ui/Field.astro';
 import ViewportSelector from './ui/ViewportSelector.astro';
 import Button from './ui/Button.astro';
 import PanelActions from './ui/PanelActions.astro';
 ---
 
-<DevOverlay storageKey="award-badge-size" panelKey="award-badge-size" defaultHidden>
+<DevPanel storageKey="award-badge-size" panelKey="award-badge-size" defaultHidden>
   <div data-award-badge-size>
     <ViewportSelector dataAttr="data-award-viewport" />
     <Field label="Width" labelFor="award-badge-width">
@@ -15,7 +15,7 @@ import PanelActions from './ui/PanelActions.astro';
     </Field>
     <PanelActions><Button emphasis="ghost" label="Reset" data-award-size-reset /></PanelActions>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <style>
   [data-award-badge-size] { display: grid; gap: var(--space-unit); }

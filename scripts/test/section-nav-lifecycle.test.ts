@@ -1,19 +1,21 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { onPageLoad } from '../../src/lib/pageLifecycle';
-import { pageHistory, registerHistoryScope } from '../../src/lib/devHistory';
-import * as outline from '../../src/lib/projectOutline';
+import { pageHistory } from '../../src/lib/devHistory';
+import { getDevSectionOutline } from '../../src/scripts/devSectionOutlineSync';
+import { mountDevModeController } from '../../src/scripts/devModeController';
+import { initSectionNavEditor } from '../../src/scripts/sectionNavEditor';
 
-test('section navigation reconnects after page swaps and leaves dropdown Escape to Base UI', async () => {
+async function withSectionNav(callback: (window: Window, render: () => HTMLElement, swap: () => HTMLElement) => void) {
   const window = new Window();
-  const globals = { window, document: window.document, HTMLElement: window.HTMLElement,
-    Element: window.Element, Event: window.Event, CustomEvent: window.CustomEvent, Option: function (text: string, value: string) { const option = window.document.createElement('option'); option.textContent = text; option.value = value; return option; } };
+  const globals = { ...Object.fromEntries(['window', 'document', 'HTMLElement', 'HTMLDialogElement', 'HTMLSelectElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLButtonElement', 'Element', 'Node', 'Event', 'CustomEvent', 'ResizeObserver', 'MutationObserver']
+    .map(key => [key, key === 'window' ? window : (window as any)[key]])),
+    getComputedStyle: window.getComputedStyle.bind(window), requestAnimationFrame: window.requestAnimationFrame.bind(window), cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    fetch: async () => ({ ok: true }), setInterval: () => 0, clearInterval: () => {},
+    Option: function (text: string, value: string) { const option = window.document.createElement('option'); option.textContent = text; option.value = value; return option; } };
   const previous = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   Object.entries(globals).forEach(([key, value]) => Object.defineProperty(globalThis, key, { configurable: true, value }));
   window.addEventListener('error', event => { throw event.error; });
-  window.document.documentElement.classList.add('is-dev-mode', 'show-section-nav-editor');
-  let entries: outline.OutlineEntry[] = [];
   const render = () => {
     window.document.body.innerHTML = `<main id="main-content"><div data-section-nav-root data-section-nav-document="fixture" data-section-nav-outline-only="true"></div>
       <div data-section-nav-main><section id="research" class="section-block"><h2 class="project-section-title">Research</h2></section></div>
@@ -24,31 +26,32 @@ test('section navigation reconnects after page swaps and leaves dropdown Escape 
       </div></div></main>`;
     return window.document.querySelector<HTMLElement>('[data-section-nav-editor]')!;
   };
+  const swap = () => {
+    window.document.dispatchEvent(new window.Event('astro:before-swap'));
+    const shell = render();
+    window.document.dispatchEvent(new window.Event('astro:page-load'));
+    window.document.dispatchEvent(new window.Event('astro:page-load'));
+    return shell;
+  };
+  try {
+    callback(window, render, swap);
+  } finally {
+    pageHistory.clear();
+    previous.forEach((descriptor, key) => descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key));
+    await window.happyDOM.close();
+  }
+}
+
+test('section navigation reconnects after page swaps and leaves dropdown Escape to Base UI', () => withSectionNav((window, render, swap) => {
+  window.document.documentElement.classList.add('is-dev-mode', 'show-section-nav-editor');
   const updates: any[] = [];
   window.addEventListener('vcd:dev-pending-upsert', (event: any) => updates.push(event.detail));
-  let dispose: (() => void) | undefined;
+  let shell = render();
+  const dispose = onPageLoad(initSectionNavEditor);
   try {
-    let shell = render();
-    const source = readFileSync(new URL('../../src/components/project/ProjectSectionNavEditor.astro', import.meta.url), 'utf8');
-    const script = source.slice(source.indexOf('<script>') + 8, source.indexOf('</script>'))
-      .replace(/import\s+[\s\S]*?from\s+['"][^'"]+['"];?/g, '')
-      .replace('import.meta.hot?.dispose(disposePage);', 'return disposePage;')
-      .replace('if (import.meta.hot) import.meta.hot.dispose(() => dispose?.());', 'return () => dispose?.();');
-    const env = { ...outline, onPageLoad, pageHistory, registerHistoryScope,
-      initDevSectionOutlineSync: () => {}, syncDevSectionOutlineSidebar: () => {},
-      getDevSectionOutline: () => entries, setDevSectionOutline: (next: outline.OutlineEntry[]) => { entries = next; },
-      getSectionRootsInDomOrder: () => [], sectionIndexFromElement: () => 0, sizeIcon: () => '',
-      imageIcon: '', textIcon: '', headingIcon: '', awardIcon: '', detailsIcon: '', quoteIcon: '', commentsIcon: '', blockIcon: '' };
-    dispose = new Function(...Object.keys(env), new Bun.Transpiler({ loader: 'ts' }).transformSync(script))(...Object.values(env));
     const stale: HTMLInputElement[] = [];
     for (let i = 0; i < 3; i++) {
-      if (i) {
-        window.document.dispatchEvent(new window.Event('astro:before-swap'));
-        entries = [];
-        shell = render();
-        window.document.dispatchEvent(new window.Event('astro:page-load'));
-        window.document.dispatchEvent(new window.Event('astro:page-load'));
-      }
+      if (i) shell = swap();
       const panel = shell.querySelector<HTMLElement>('[data-dev-panel-key]')!;
       expect(panel.hidden).toBe(false);
       const block = window.document.getElementById('research')!;
@@ -57,7 +60,7 @@ test('section navigation reconnects after page swaps and leaves dropdown Escape 
       const input = shell.querySelector<HTMLInputElement>('[data-nav-as-section]')!;
       input.checked = true;
       input.dispatchEvent(new window.Event('change', { bubbles: true }));
-      expect(entries[0]?.label).toBe('Research');
+      expect(getDevSectionOutline()[0]?.label).toBe('Research');
       expect(updates.length).toBe(i + 1);
       stale.forEach(old => { old.checked = false; old.dispatchEvent(new window.Event('change')); });
       expect(updates.length).toBe(i + 1);
@@ -70,13 +73,31 @@ test('section navigation reconnects after page swaps and leaves dropdown Escape 
       popup.firstElementChild!.dispatchEvent(escape);
       expect(escape.defaultPrevented).toBe(false);
       expect(panel.hidden).toBe(false);
-      panel.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-      expect(panel.hidden).toBe(true);
     }
   } finally {
-    dispose?.();
-    pageHistory.clear();
-    previous.forEach((descriptor, key) => descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key));
-    await window.happyDOM.close();
+    dispose();
   }
-});
+}));
+
+test('Escape on the section navigation panel closes it after every page swap', () => withSectionNav((window, render, swap) => {
+  let shell = render();
+  const disposeController = mountDevModeController();
+  const dispose = onPageLoad(initSectionNavEditor);
+  try {
+    window.dispatchEvent(new window.CustomEvent('vcd:dev-mode-request', { detail: { active: true } }));
+    for (let i = 0; i < 3; i++) {
+      if (i) shell = swap();
+      window.dispatchEvent(new window.CustomEvent('vcd:section-nav-editor-request', { detail: { active: true } }));
+      const panel = shell.querySelector<HTMLElement>('[data-dev-panel-key]')!;
+      expect(panel.hidden).toBe(false);
+      const escape = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      panel.dispatchEvent(escape);
+      expect(escape.defaultPrevented).toBe(true);
+      expect(panel.hidden).toBe(true);
+      expect(window.document.documentElement.classList.contains('show-section-nav-editor')).toBe(false);
+    }
+  } finally {
+    dispose();
+    disposeController();
+  }
+}));

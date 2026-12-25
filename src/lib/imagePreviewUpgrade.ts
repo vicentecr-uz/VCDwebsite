@@ -1,5 +1,12 @@
 export const loadedPreviews = new Set<string>();
 
+export function preferCompactPreview(img: HTMLImageElement): void {
+  const compact = img.getAttribute('data-image-compact');
+  if (!compact) return;
+  const width = img.getBoundingClientRect().width * Math.min(globalThis.devicePixelRatio || 1, 2);
+  if (width > 0 && width <= 1280) img.setAttribute('data-image-preview', compact);
+}
+
 export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImageElement) => void } = {}) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -30,6 +37,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
   const candidates = new Set<HTMLImageElement>();
   const thumbPreloaded = new WeakSet<HTMLImageElement>();
   const thumbReady = new WeakSet<HTMLImageElement>();
+  const awaitingEntrance = new WeakSet<HTMLImageElement>();
   const previewLoaded = new WeakMap<HTMLImageElement, string>();
   const previewStates = new WeakMap<HTMLImageElement, {
     source: string;
@@ -54,6 +62,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
 
   const SWAP_MARGIN_PX = 200;
   const REVEAL_DURATION_MS = 500;
+  const HANDOVER_MS = 150;
   const THUMB_TIMEOUT_MS = 4000;
   const PREVIEW_TIMEOUT_MS = 15000;
   const MAX_PREVIEW_ATTEMPTS = 3;
@@ -252,7 +261,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
     });
   }
 
-  async function decodeImage(img: HTMLImageElement, expectedSrc?: string): Promise<void> {
+  async function decodeImage(img: HTMLImageElement, expectedSrc?: string, decode = true): Promise<void> {
     if (signal.aborted) return;
     const ready = () =>
       img.complete &&
@@ -273,7 +282,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
         if (ready()) done();
       });
     }
-    if (!signal.aborted && typeof img.decode === 'function' && img.naturalWidth > 0) {
+    if (decode && !signal.aborted && typeof img.decode === 'function' && img.naturalWidth > 0) {
       try {
         await img.decode();
       } catch {
@@ -313,10 +322,10 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
 
     const pair = revealPairs.get(img);
     if (pair) {
-      await Promise.race([
-        decodeImage(img, preview),
-        new Promise<void>((resolve) => later(resolve, 2000)),
-      ]);
+      await decodeImage(img, preview, false);
+      if (signal.aborted || revealPairs.get(img) !== pair) return;
+      img.classList.remove('image-preview-pair-covered');
+      await new Promise<void>((resolve) => { later(resolve, HANDOVER_MS); signal.addEventListener('abort', () => resolve(), { once: true }); });
       await afterNextPaint();
       const cleanup = () => {
         if (signal.aborted || revealPairs.get(img) !== pair) return;
@@ -348,7 +357,6 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
     thumbPreloaded.add(img);
     const thumb = new Image();
     preloads.add(thumb);
-    const preview = img.getAttribute('data-image-preview');
     let settled = false;
     const finish = () => {
       if (settled) return;
@@ -356,7 +364,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
       cancelTimer(timeout);
       thumb.onload = thumb.onerror = null;
       preloads.delete(thumb);
-      if (!preview || !current(img, preview)) return;
+      if (signal.aborted || !img.isConnected || !img.hasAttribute('data-image-preview')) return;
       thumbReady.add(img);
       queuePreviewFetch(img);
     };
@@ -404,6 +412,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
 
   function queuePreviewFetch(img: HTMLImageElement): void {
     if (signal.aborted || !thumbReady.has(img) || !isIntersectingWithMargin(img, SWAP_MARGIN_PX)) return;
+    if (!previewStates.has(img) && !previewLoaded.has(img)) preferCompactPreview(img);
     const preview = img.getAttribute('data-image-preview');
     const state = preview && previewStates.get(img);
     if (state && state.source === preview && (!state.retryReady || state.exhausted)) return;
@@ -526,7 +535,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
     img.classList.add('image-preview-reveal--fade-only');
     freezeInFlowBox(img);
     img.src = preview;
-    nextFrame(() => {
+    void decodeImage(img, preview).then(() => nextFrame(() => {
       nextFrame(() => {
         const startReveal = () => {
           if (!current(img, preview)) return;
@@ -536,7 +545,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
         if (carouselPaused) deferredRevealStarts.set(img, startReveal);
         else startReveal();
       });
-    });
+    }));
   }
 
   function revealWithClone(img: HTMLImageElement, preview: string): void {
@@ -606,7 +615,7 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
           if (!current(img, preview) || revealPairs.get(img)?.high !== high) return;
           const startReveal = () => {
             if (!current(img, preview) || revealPairs.get(img)?.high !== high) return;
-            img.classList.add('image-preview-pair-covered');
+            later(() => { if (revealPairs.get(img)?.high === high && !img.dataset.imageUpgraded) img.classList.add('image-preview-pair-covered'); }, HANDOVER_MS);
             pair.classList.add('is-revealing');
             thumb.classList.add('is-revealing');
             high.classList.add('is-revealing');
@@ -627,6 +636,15 @@ export function createImagePreviewUpgrade(options: { onError?: (image: HTMLImage
     }
 
     if (img.dataset.imagePreviewRevealing === 'true') return;
+    if (img.closest('#site-wrapper') && (!img.hasAttribute('data-frame-ready') || img.hasAttribute('data-frame-entering'))) {
+      if (awaitingEntrance.has(img)) return;
+      awaitingEntrance.add(img);
+      img.addEventListener('vcd:frame-entered', () => {
+        awaitingEntrance.delete(img);
+        trySwap(img);
+      }, { once: true, signal });
+      return;
+    }
     img.dataset.imagePreviewRevealing = 'true';
 
     swapObserver?.unobserve(img);

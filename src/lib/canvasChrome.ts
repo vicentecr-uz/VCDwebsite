@@ -1,4 +1,5 @@
 import type { createPageScope } from './pageLifecycle';
+import { applyColorPickerStyles } from './colorPicker';
 
 export function inspectorWantsShellViewport(stack: string): boolean {
   return /(?:handleMouseMove|constrainPosition)\b[^\n]*agentation/i.test(stack)
@@ -200,7 +201,7 @@ export function hoistCanvasChrome(scope: ReturnType<typeof createPageScope>) {
     if (event.type === 'pointercancel') mousePressed = false;
   };
   host.addEventListener('mousedown', rememberMouse, true);
-  for (const type of ['mousemove', 'mouseup']) host.addEventListener(type, mouseDragEvent, true);
+  for (const type of ['mousemove', 'mouseup'] as const) host.addEventListener(type, mouseDragEvent, true);
   host.addEventListener('pointerdown', rememberPointer, true);
   document.addEventListener('pointerdown', rememberPointer, true);
   for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const) host.addEventListener(type, dragEvent, true);
@@ -240,6 +241,7 @@ export function hoistCanvasChrome(scope: ReturnType<typeof createPageScope>) {
   };
   const move = (node: Element) => {
     if (!node.isConnected || closingToolbars.has(node) || node.matches('[data-reddit-board-height-panel]') || moved.has(node) || layer.contains(node)) return;
+    node.querySelectorAll<HTMLElement>('color-picker').forEach(applyColorPickerStyles);
     const focused = node.contains(node.ownerDocument.activeElement) ? node.ownerDocument.activeElement as HTMLElement : null;
     const open = node.hasAttribute('popover') && node.matches(':popover-open');
     const placeholder = document.createComment('canvas chrome');
@@ -340,7 +342,7 @@ export function hoistCanvasChrome(scope: ReturnType<typeof createPageScope>) {
     for (const type of eventTypes) layer.removeEventListener(type, onLayerEvent);
     layer.removeEventListener('toggle', onToggle, true);
     host.removeEventListener('mousedown', rememberMouse, true);
-    for (const type of ['mousemove', 'mouseup']) host.removeEventListener(type, mouseDragEvent, true);
+    for (const type of ['mousemove', 'mouseup'] as const) host.removeEventListener(type, mouseDragEvent, true);
     host.removeEventListener('pointerdown', rememberPointer, true);
     document.removeEventListener('pointerdown', rememberPointer, true);
     document.removeEventListener('toggle', onToggle, true);

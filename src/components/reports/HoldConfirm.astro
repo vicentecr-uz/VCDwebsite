@@ -1,12 +1,12 @@
 ---
 import Button from '../ui/Button.astro';
-import DevPanel from '../ui/DevPanel.astro';
+import DevCard from '../ui/DevCard.astro';
 import TextField from '../ui/TextField.astro';
 import '../../styles/reportPrototypes.css';
 ---
 
 <div class="proto-panel hold" data-hold>
-  <DevPanel title="Page settings" titleTag="h1" showLights={false}>
+  <DevCard title="Page settings" titleTag="h1">
     <TextField label="Slug" prefix="vicentecr.uz/" value="tapico" />
     <div class="hold__actions">
       <button class="dev-btn dev-btn--danger hold__button" type="button" data-hold-button>
@@ -15,7 +15,7 @@ import '../../styles/reportPrototypes.css';
       </button>
       <Button emphasis="ghost" label="Undo" data-undo hidden />
     </div>
-  </DevPanel>
+  </DevCard>
 </div>
 
 <script>

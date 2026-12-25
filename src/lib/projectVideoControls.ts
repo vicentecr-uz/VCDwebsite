@@ -109,7 +109,7 @@ function bindVolumeControls(video: HTMLVideoElement, mute: HTMLElement, volume: 
   return syncMutedVolume;
 }
 
-function bindVideoVisibility(video: HTMLVideoElement, controller: HTMLElement, scope: ReturnType<typeof createPageScope>): void {
+export function bindVideoVisibility(video: HTMLVideoElement, controller: HTMLElement, scope: ReturnType<typeof createPageScope>): void {
   if (typeof IntersectionObserver === 'undefined' || video.dataset.videoVisibilityBound === 'true') return;
   video.dataset.videoVisibilityBound = 'true';
   let fade: { volume: number; start: number; frame: number } | undefined;
@@ -157,7 +157,7 @@ function bindVideoVisibility(video: HTMLVideoElement, controller: HTMLElement, s
   if (!video.paused) observer.observe(controller);
 }
 
-function bindVideoPoster(video: HTMLVideoElement, controller: HTMLElement, scope: ReturnType<typeof createPageScope>): (() => void) | null {
+export function bindVideoPoster(video: HTMLVideoElement, controller: HTMLElement, scope: ReturnType<typeof createPageScope>): (() => void) | null {
   if (!video.poster) return null;
 
   const poster = document.createElement('img');

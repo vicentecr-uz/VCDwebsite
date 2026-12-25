@@ -16,4 +16,4 @@ const pascal = id.replace(/(^|-)(\w)/g, (_, __, letter) => letter.toUpperCase())
 const Prototype = components[`../../../components/reports/${pascal}.astro`].default;
 ---
 
-<DemoLayout title={demo.title}><Prototype /></DemoLayout>
+<DemoLayout title={demo.title} followTheme={false}><Prototype /></DemoLayout>

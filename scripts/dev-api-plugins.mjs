@@ -1,5 +1,5 @@
 // @ts-check
-import { createReadStream, mkdirSync, readdirSync, readFileSync, watch, writeFileSync } from 'node:fs';
+import { createReadStream, readdirSync, watch } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { execFile as execFileCallback } from 'node:child_process';
@@ -230,10 +230,13 @@ const RAIL_VIEW_SUFFIX = '#rail';
 const BLOCK_VIEW_INFIX = '#block:';
 
 export const isRailView = (relativeFile) => typeof relativeFile === 'string' && relativeFile.endsWith(RAIL_VIEW_SUFFIX);
+/** @param {unknown} relativeFile @returns {string | undefined} */
 export const blockViewId = (relativeFile) => (typeof relativeFile === 'string' && relativeFile.includes(BLOCK_VIEW_INFIX)
   ? relativeFile.slice(relativeFile.indexOf(BLOCK_VIEW_INFIX) + BLOCK_VIEW_INFIX.length) : undefined);
+/** @param {unknown} relativeFile */
 export const isDocumentView = (relativeFile) => isRailView(relativeFile) || blockViewId(relativeFile) !== undefined;
 
+/** @param {string} relativeFile */
 const documentFile = (relativeFile) => path.join(process.cwd(), relativeFile.split('#', 1)[0]);
 
 export async function readDevDocument(relativeFile) {
@@ -281,6 +284,7 @@ const STATIC_EDITABLE_DOCUMENTS = new Map([
   ['header-settings', 'src/content/settings/header.json'],
 ]);
 
+/** @param {any} documentKey @returns {string | undefined} */
 export function resolveEditableDocument(documentKey) {
   if (isBlockDocumentKey(documentKey)) {
     const { rootKey, containerId } = parseBlockDocumentKey(documentKey);
@@ -422,7 +426,7 @@ export async function buildImageSection(documentKey, filenames) {
     src: filenames[0],
     alt: '',
     spacing: 'group',
-    ...(await readImageDimsFromSrc(filenames[0]) ?? {}),
+    ...(await readImageDimsFromSrc(filenames[0])),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   });
 }
@@ -437,7 +441,7 @@ export async function buildImageSectionFromSrcs(srcs) {
     src,
     alt: '',
     spacing: 'group',
-    ...(await readImageDimsFromSrc(src) ?? {}),
+    ...(await readImageDimsFromSrc(src)),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   });
 }
@@ -547,7 +551,7 @@ export async function buildImageGridSection(documentKey, filenames) {
     id: `item-${index + 1}-${Date.now().toString(36)}`,
     src: filename,
     alt: '',
-    ...(await readImageDimsFromSrc(filename) ?? {}),
+    ...(await readImageDimsFromSrc(filename)),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   })));
   const visible = items.map((item) => item.id);
@@ -573,7 +577,7 @@ export async function buildImageGridSectionFromSrcs(srcs) {
     id: `item-${index + 1}-${Date.now().toString(36)}`,
     src,
     alt: '',
-    ...(await readImageDimsFromSrc(src) ?? {}),
+    ...(await readImageDimsFromSrc(src)),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   })));
   const visible = items.map((item) => item.id);
@@ -597,7 +601,7 @@ export async function buildImageCarouselSection(documentKey, filenames) {
     id: `item-${index + 1}-${Date.now().toString(36)}`,
     src: filename,
     alt: '',
-    ...(await readImageDimsFromSrc(filename) ?? {}),
+    ...(await readImageDimsFromSrc(filename)),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   })));
   return markAutomaticImageAltIntent({
@@ -621,7 +625,7 @@ export async function buildImageCarouselSectionFromSrcs(srcs) {
     id: `item-${index + 1}-${Date.now().toString(36)}`,
     src,
     alt: '',
-    ...(await readImageDimsFromSrc(src) ?? {}),
+    ...(await readImageDimsFromSrc(src)),
     variants: structuredClone(DEFAULT_IMAGE_VARIANTS),
   })));
   return markAutomaticImageAltIntent({
@@ -1081,7 +1085,7 @@ export function projectSettingsDevWriter() {
                 ...(listing.stage ? { stage: resolvedStage(listing.stage) } : {}),
               },
               teaser: {
-                ...(data.teaser ?? {}),
+                ...data.teaser,
                 coverImage: data.teaser?.coverImage ? assetUrlFromSrc(data.teaser.coverImage) : '',
               },
             });
@@ -1235,6 +1239,7 @@ export function sectionOrderDevWriter() {
   };
 }
 
+/** @returns {import('vite').Plugin} */
 export function blockOpsDevWriter() {
   return {
     name: 'block-ops-dev-writer',
@@ -1245,6 +1250,7 @@ export function blockOpsDevWriter() {
           next();
           return;
         }
+        /** @param {number} status @param {unknown} payload */
         const send = (status, payload) => {
           res.statusCode = status;
           res.setHeader('content-type', 'application/json');

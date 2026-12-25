@@ -1,14 +1,6 @@
-  .tapico-crop-tuner__setting-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    margin-left: auto;
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
-  .tapico-crop-tuner__setting-meta [data-inheritance="local"] { color: var(--ref-palette-blue-400); }
-  .tapico-crop-tuner__setting-meta [data-inheritance="inherited"] { color: var(--ref-palette-orange-400); }
+  [data-crop-setting-source]:has(~ [data-crop-reset-setting]:not([hidden])) { display: none; }
+  [data-crop-setting-source][data-inheritance="local"] { color: var(--ref-palette-blue-400); }
+  [data-crop-setting-source][data-inheritance="inherited"] { color: var(--ref-palette-orange-400); }
   .tapico-crop-tuner__crop-label { margin-bottom: -0.5rem; }
 
   .tapico-crop-tuner__background-value {
@@ -48,13 +40,6 @@
     width: 0;
     height: 0;
     overflow: visible;
-    --font: var(--font-sans);
-    --bg-primary: var(--sys-color-srf);
-    --bg-secondary: var(--sys-color-srf-container-low);
-    --bg-header: var(--sys-color-srf-container-high);
-    --border-color-primary: var(--sys-color-outline-variant);
-    --border-color-secondary: var(--sys-color-on-srf);
-    --txt-color-primary: var(--sys-color-on-srf);
   }
 
 
@@ -83,7 +68,7 @@
   }
 
   /*
-    Resize handles sit half outside the preview. DevOverlay's body scrolls with
+    Resize handles sit half outside the preview. DevPanel's body scrolls with
     overflow-x:hidden, which clips anything that escapes the stage box — pad
     every side enough for the 0.7em chip plus its ::before hit slop.
   */
@@ -114,8 +99,9 @@
     padding: 6px 8px;
     border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
     corner-shape: var(--squircle-shape);
-    background: var(--sys-color-inverse-srf);
-    color: var(--sys-color-inverse-on-srf-subtle);
+    background: var(--sys-color-srf);
+    color: var(--sys-color-on-srf);
+    box-shadow: var(--elevated-surface-shadow);
     font: var(--dev-text-label);
     pointer-events: none;
     opacity: 0;
@@ -163,7 +149,9 @@
     background: transparent;
     cursor: grab;
     touch-action: none;
+    -webkit-user-select: none;
     user-select: none;
+    -webkit-touch-callout: none;
     --tuner-content-w: 1;
     --tuner-content-cx: 0.5;
     --tuner-content-cy: 0.5;
@@ -219,7 +207,8 @@
     content: '';
     position: absolute;
     inset: 0.75em;
-    border: 2px dashed var(--ref-palette-grey-600);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
+    border: 2px dashed var(--on-surface-faint);
     pointer-events: none;
     z-index: 1;
   }

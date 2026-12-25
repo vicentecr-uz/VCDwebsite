@@ -12,13 +12,22 @@ await cp(new URL('../commit-engine.sh', import.meta.url), helper);
 const run = (args, cwd = root) => execFileSync('git', args, { cwd, encoding: 'utf8' });
 const helperRun = (args, cwd = root) => execFileSync('bash', [helper, ...args], { cwd, encoding: 'utf8', stdio: 'pipe' });
 
-run(['init', '-q']);
+run(['init', '-q', '-b', 'main']);
 run(['config', 'user.name', 'Test']);
 run(['config', 'user.email', 'test@example.com']);
 await writeFile(join(root, 'engine.txt'), 'one\n');
 run(['add', 'engine.txt']);
 run(['commit', '-qm', 'initial']);
 const initialHead = run(['rev-parse', 'HEAD']);
+
+await writeFile(join(root, 'engine.txt'), 'blocked-on-main\n');
+assert.throws(() => helperRun(['message', 'engine.txt']), /not 'main'/);
+run(['checkout', '-qb', 'claude/bad-prefix']);
+assert.throws(() => helperRun(['message', 'engine.txt']), /uses a tool prefix/);
+run(['checkout', '-qb', 'chore/test-branch']);
+assert.throws(() => helperRun(['--check-private-paths', 'src/content/private.json']), /private paths found/);
+helperRun(['--check-private-paths', 'src/pages/index.astro', '.env.example', '.claude/skills/example/SKILL.md']);
+await writeFile(join(root, 'engine.txt'), 'one\n');
 
 assert.throws(() => helperRun(['message']), /Explicit paths are required/);
 assert.throws(() => helperRun(['--schema-migration', 'message', 'engine.txt']), /schema migrations/);

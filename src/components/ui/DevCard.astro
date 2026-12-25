@@ -1,0 +1,22 @@
+---
+import '../../styles/dev-chrome.css';
+
+interface Props {
+  title: string;
+  layout?: 'portrait' | 'landscape';
+  titleTag?: 'p' | 'h1';
+  [key: string]: any;
+}
+
+const { title, layout = 'portrait', titleTag: Title = 'p', class: className, ...rest } = Astro.props;
+---
+
+<div class:list={['dev-panel', 'dev-surface', `dev-panel--${layout}`, className]} {...rest}>
+  <header class="dev-panel__header">
+    <Title class="dev-panel__title">{title}</Title>
+  </header>
+  <div class="dev-panel__body">
+    <slot />
+  </div>
+</div>
+

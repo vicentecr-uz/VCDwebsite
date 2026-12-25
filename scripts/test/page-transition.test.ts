@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
-import { test } from 'bun:test';
+import { createRequire } from 'node:module';
+import { afterEach, mock, test } from 'bun:test';
 import gsap from 'gsap';
+import * as frameRevealModule from '../../src/lib/frameReveal';
+import { frameArrived, REVEAL_GRACE_MS, type ResourceSample } from '../../src/lib/frameReveal';
+import { installGlobals } from './lib/globals';
 
-const layout = readFileSync(process.env.LAYOUT_TEST_SOURCE ?? new URL('../../src/layouts/Layout.astro', import.meta.url), 'utf8');
+const layout = readFileSync(new URL('../../src/layouts/Layout.astro', import.meta.url), 'utf8');
+const layoutInitializerSource = readFileSync(new URL('../../src/scripts/layoutInitializer.ts', import.meta.url), 'utf8');
+const pageVeilSource = readFileSync(new URL('../../src/scripts/pageVeil.ts', import.meta.url), 'utf8');
 const spinnerMarkup = readFileSync(new URL('../../src/components/ui/LoadingSpinner.svg', import.meta.url), 'utf8');
-const layoutInitializer = [...layout.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-  .map((match) => match[1]).find((source) => source.includes("from '../lib/safeVh'")) ?? '';
 const criticalStyle = [...layout.matchAll(/<style is:inline>[\s\S]*?<\/style>/g)]
   .map((match) => match[0]).find((source) => source.includes('#transition-overlay {')) ?? '';
 test('scrub transition UI and source instrumentation are removed', () => {
@@ -16,19 +19,24 @@ test('scrub transition UI and source instrumentation are removed', () => {
   assert.doesNotMatch(layout, /transitionMode === 'scrub'/);
 });
 test('layout readiness has an independent early initializer', () => {
-  const headInitializer = layoutInitializer;
-  assert.match(headInitializer, /import \{ bindSafeVh \} from ['"]\.\.\/lib\/safeVh['"]/);
-  assert.match(headInitializer, /bindSafeVh\(\);/);
-  assert.match(headInitializer, /pathname\.endsWith\('\.css'\)/);
-  assert.match(headInitializer, /searchParams\.get\('type'\) === 'style'/);
-  assert.match(headInitializer, /import\(\/\* @vite-ignore \*\/ script\.src\)/);
-  assert.doesNotMatch(headInitializer, /gsap|persistentNavigation|imagePreviewUpgrade|pageLifecycle/);
-  assert.doesNotMatch(script ?? '', /bindSafeVh/);
+  assert.match(layoutInitializerSource, /import \{ bindSafeVh \} from ['"]\.\.\/lib\/safeVh['"]/);
+  assert.match(layoutInitializerSource, /bindSafeVh\(\);/);
+  assert.match(layoutInitializerSource, /pathname\.endsWith\('\.css'\)/);
+  assert.match(layoutInitializerSource, /searchParams\.get\('type'\) === 'style'/);
+  assert.match(layoutInitializerSource, /import\(\/\* @vite-ignore \*\/ src\)/);
+  assert.doesNotMatch(layoutInitializerSource, /gsap|persistentNavigation|imagePreviewUpgrade|pageLifecycle/);
+  assert.doesNotMatch(pageVeilSource, /bindSafeVh/);
+  assert.match(layout, /<script>\s*import \{ runLayoutInitializer \} from '\.\.\/scripts\/layoutInitializer';\s*runLayoutInitializer\(\);\s*<\/script>/);
+  assert.ok(layout.indexOf('runLayoutInitializer();') < layout.indexOf('</head>'));
   assert.match(layout, /<link rel="stylesheet" href="\/fonts\/hanken-grotesk\/hanken\.css"/);
   assert.match(layout, /<link rel="preload" href="\/fonts\/hanken-grotesk\/normal-latin\.woff2"/);
   assert.doesNotMatch(layout, /fonts\.googleapis\.com|fonts\.gstatic\.com|media="print"/);
 });
-
+test('layout runs the veil controller and the inline reveal controller from their modules', () => {
+  assert.match(layout, /<script>\s*import \{ mountPageVeil \} from '\.\.\/scripts\/pageVeil';\s*mountPageVeil\(\);\s*<\/script>/);
+  assert.match(layout, /import initialRevealScript from '\.\.\/scripts\/initialReveal\.js\?raw';/);
+  assert.match(layout, /<div id="site-wrapper">[\s\S]*?<\/div>\s*<script is:inline set:html=\{initialRevealScript\}><\/script>/);
+});
 test('production visible diagnostic is limited to loopback hosts and the veil', () => {
   const productionParser = layout.match(/\{!showDevTools && \(\s*<script is:inline>([\s\S]*?)<\/script>/)?.[1] ?? '';
   const productionStyle = layout.match(/\{!showDevTools && \(\s*<style is:inline>([\s\S]*?)<\/style>/)?.[1] ?? '';
@@ -44,21 +52,46 @@ test('production visible diagnostic is limited to loopback hosts and the veil', 
 
 test('cold loads cover with an inline veil before bundled CSS', () => {
   const critical = criticalStyle;
-  assert.match(critical, /#transition-overlay\s*\{[^}]*position:\s*fixed/);
+  assert.match(critical, /html\s*\{\s*position:\s*relative/);
+  assert.match(critical, /#transition-overlay\s*\{[^}]*position:\s*absolute;\s*inset:\s*0/);
   assert.match(critical, /#transition-overlay\s*\{[^}]*opacity:\s*1/);
-  assert.match(layout, /<a href="#main-content"[\s\S]*?<div id="transition-overlay" data-loading="true">/);
+  assert.match(layout, /<a href="#main-content"[\s\S]*?<div id="transition-overlay" data-loading="true"[^>]*>/);
 });
-test('cold loads include an accessible delayed activity indicator in the veil', () => {
-  assert.match(layout, /<div id="transition-overlay" data-loading="true">\s*<div class="page-loading-indicator" role="status" aria-label="Loading page">\s*<Fragment set:html=\{spinnerMarkup\} \/>/);
+test('cold loads include an accessible delayed activity indicator beside the veil', () => {
+  assert.match(layout, /<div id="transition-overlay" data-loading="true"[^>]*><\/div>\s*<div class="page-loading-indicator" role="status" aria-label="Loading page">\s*<Fragment set:html=\{spinnerMarkup\} \/>/);
   assert.match(spinnerMarkup, /^<svg[^>]*class="loading-spinner"[^>]*aria-hidden="true"/);
 });
-const script = [...layout.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-  .map((match) => match[1]).find((source) => source.includes("import gsap from 'gsap'"));
-assert.ok(script, 'Exercise the actual Layout transition script');
-const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(script.replace(/^\s*import .*?;\s*$/gm, ''));
-const earlyScript = layout.match(/<script is:inline>\s*((?:\(\(\) => \{)[\s\S]*?\}\)\(\);)\s*<\/script>/)?.[1];
-assert.ok(earlyScript, 'Exercise the actual initial reveal controller');
-const earlyCompiled = new Bun.Transpiler({ loader: 'js' }).transformSync(earlyScript);
+
+const parseEase = gsap.parseEase;
+const realFrameReveal = { ...frameRevealModule };
+const live = {
+  gsap: undefined as any,
+  install: (_hooks: unknown) => {},
+  bindPreview: () => {},
+  openPreview: () => {},
+  holdFrame: (_img: unknown) => {},
+  samples: (): ResourceSample[] => [],
+  bindSafeVh: () => {},
+};
+mock.module('gsap', () => ({ default: { fromTo: (...args: any[]) => live.gsap.fromTo(...args) } }));
+mock.module('sabi-input/core', () => ({ define() {} }));
+mock.module('../../src/scripts/persistentNavigation', () => ({ installPersistentNavigation: (hooks: unknown) => live.install(hooks) }));
+mock.module('../../src/lib/imagePreviewUpgrade', () => ({ resetImagePreviewUpgrade() {}, bindImagePreviewUpgrade: () => live.bindPreview(), openImagePreviewUpgrade: () => live.openPreview() }));
+mock.module('../../src/lib/externalLinks', () => ({ bindExternalLinks() {} }));
+mock.module('../../src/lib/frameReveal', () => ({ ...realFrameReveal, markFrameReady() {}, holdFrame: (img: unknown) => live.holdFrame(img), navigationSamples: () => live.samples() }));
+mock.module('../../src/lib/safeVh', () => ({ bindSafeVh: () => live.bindSafeVh() }));
+const { mountPageVeil } = await import('../../src/scripts/pageVeil');
+const { runLayoutInitializer } = await import('../../src/scripts/layoutInitializer');
+
+const restores: Array<() => void> = [];
+afterEach(() => { restores.splice(0).reverse().forEach((restore) => restore()); });
+const inDev = <T>(run: () => T): T => {
+  const previous = process.env.DEV;
+  process.env.DEV = 'true';
+  try { return run(); } finally { if (previous === undefined) delete process.env.DEV; else process.env.DEV = previous; }
+};
+const loader = createRequire(import.meta.url);
+const initialRevealPath = loader.resolve('../../src/scripts/initialReveal.js');
 
 class Target {
   listeners = new Map<string, Map<Function, { once?: boolean; signal?: AbortSignal; abort?: () => void }>>();
@@ -104,6 +137,9 @@ class Anchor extends Target {
   removeAttribute(name: string) { delete this.attributes[name]; }
 }
 
+const stageWrapper = readFileSync(new URL('../../src/components/home/HomeStage.astro', import.meta.url), 'utf8').match(/<div class="home-stage"[^>]*>/)?.[0] ?? '';
+assert.ok(stageWrapper, 'Read the real home stage wrapper');
+const stageSelectors = [...stageWrapper.matchAll(/([\w-]+)(?==|[\s>])/g)].map(([, name]) => `[${name}`).concat('.home-stage');
 const deferred = () => {
   let resolve!: () => void;
   let reject!: (reason: Error) => void;
@@ -120,6 +156,7 @@ class ImageFixture extends Target {
   parentElement: ContainerFixture | null = null;
   frame: ContainerFixture | null = null;
   preview = true;
+  inStage = false;
   style: Record<string, string> = { overflow: 'clip' };
   rect: { top: number; left: number; bottom: number; right: number };
   constructor(public visible = true) {
@@ -131,7 +168,10 @@ class ImageFixture extends Target {
   getBoundingClientRect() {
     return this.rect;
   }
-  closest() { return this.frame; }
+  closest(selector: string) {
+    if (this.inStage && stageSelectors.some((name) => selector.includes(name))) return this;
+    return selector.includes('.project-crop-clip') ? this.frame : null;
+  }
   decode() { this.decodeCalls++; return this.decoded.promise; }
   load() { this.complete = true; this.naturalWidth = 300; this.emit('load'); }
   fail() { this.complete = true; this.naturalWidth = 0; this.emit('error'); }
@@ -170,7 +210,7 @@ class ReadinessRoot extends Target {
 
 async function flush() { for (let i = 0; i < 20; i++) await Promise.resolve(); }
 
-function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessRoot[]; fonts?: Promise<void>; fontSetReady?: Promise<void>; fontFaces?: Array<{ status: string; loaded: Promise<void> }>; noOverlay?: boolean; initialController?: boolean; intro?: boolean; layoutPending?: boolean; deferNavigationModule?: boolean; reduced?: boolean; visible?: boolean; failTween?: boolean; failUpgrade?: boolean; failNavigation?: boolean; deferAnimationReady?: boolean; failAnimation?: boolean } = {}) {
+function fixture(options: { samples?: ResourceSample[]; images?: ImageFixture[]; readinessRoots?: ReadinessRoot[]; fonts?: Promise<void>; fontSetReady?: Promise<void>; fontFaces?: Array<{ status: string; loaded: Promise<void> }>; noOverlay?: boolean; initialController?: boolean; intro?: boolean; layoutPending?: boolean; deferNavigationModule?: boolean; reduced?: boolean; visible?: boolean; failTween?: boolean; failUpgrade?: boolean; failNavigation?: boolean; deferAnimationReady?: boolean; failAnimation?: boolean } = {}) {
   let now = 0;
   let nextId = 0;
   let bodyReads = 0;
@@ -178,7 +218,8 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
   const frames = new Map<number, Function>();
   const animations: any[] = [];
   const overlay = Object.assign(new Target(), {
-    dataset: {},
+    dataset: { revealGrace: String(REVEAL_GRACE_MS) } as Record<string, string>,
+    hidden: false,
     style: { opacity: '1', animation: '', transition: '', removeProperty(name: string) { delete (this as any)[name]; } },
     getAnimations: () => animations.filter((animation) => animation.playState !== 'idle'),
     animate(keyframes: any, animationOptions: any) {
@@ -238,6 +279,7 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
         ...(options.layoutPending || options.intro ? {} : { introLayoutReady: 'true' }),
       },
       removeAttribute(name: string) { if (name === 'data-header-navigation') delete (this.dataset as any).headerNavigation; },
+      hasAttribute: () => false,
     },
     getElementById: () => (options.noOverlay ? null : overlay),
     querySelector: (selector: string) => selector === '.project-block--intro' && options.intro ? {} : null,
@@ -279,6 +321,7 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
   const tweens: any[] = [];
   let persistentHooks: any;
   let upgrades = 0;
+  const held: ImageFixture[] = [];
   let bound = 0;
   const fakeGsap = {
     to(target: any, vars: any) {
@@ -286,7 +329,11 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
       const element = typeof target === 'string' ? overlay : target;
       const tween = {
         vars, element, startOpacity: Number(element.style.opacity), killed: false, completed: false,
-        kill() { this.killed = true; },
+        kill() {
+          if (this.killed || this.completed) return;
+          this.killed = true;
+          vars.onInterrupt?.();
+        },
         finish() {
           if (this.killed || this.completed) return;
           this.completed = true;
@@ -301,28 +348,37 @@ function fixture(options: { images?: ImageFixture[]; readinessRoots?: ReadinessR
     fromTo(target: any, from: any, vars: any) { Object.assign(target.style, from); return this.to(target, vars); },
     set(target: any, values: any) { Object.assign(target.style, values); },
   };
-  const context = {
-    document, window, location, URL, AbortController, Promise,
+  restores.push(installGlobals({
+    document, window, location, innerHeight: 800, innerWidth: 1200,
+    MutationObserver: class { observe() {} },
     CustomEvent: class { constructor(public type: string, public init: any = {}) {} get detail() { return this.init.detail; } },
     performance: { now: () => now, mark: (name: string, markOptions?: any) => { marks.push({ name, options: markOptions }); } },
-    Event: class { constructor(public type: string) {} }, innerHeight: 800, innerWidth: 1200,
+    Event: class { constructor(public type: string) {} },
     setTimeout, clearTimeout, requestAnimationFrame, cancelAnimationFrame,
-    installPersistentNavigation(hooks: any) { persistentHooks = hooks; }, resetImagePreviewUpgrade() {},
-    gsap: fakeGsap, bindSafeVh() {}, bindExternalLinks() {}, bindImagePreviewUpgrade() { bound++; },
-    openImagePreviewUpgrade() { if (options.failUpgrade) throw new Error('upgrade unavailable'); upgrades++; },
     getComputedStyle: (element: any) => ({
       opacity: element.style?.opacity ?? overlay.style.opacity,
       display: element.style?.display ?? '', visibility: element.style?.visibility ?? '',
       overflow: element.style?.overflow ?? '', overflowX: element.style?.overflowX ?? '',
       overflowY: element.style?.overflowY ?? '',
     }),
-    console: { warn() {}, error() {}, log() {} },
-  };
-  if ((options as any).initialController) runInNewContext(earlyCompiled, context);
-  if (!options.deferNavigationModule) runInNewContext(compiled, context);
+  }));
+  Object.assign(live, {
+    gsap: fakeGsap,
+    install(hooks: any) { persistentHooks = hooks; },
+    bindPreview() { bound++; },
+    openPreview() { if (options.failUpgrade) throw new Error('upgrade unavailable'); upgrades++; },
+    holdFrame(img: ImageFixture) { if (!frameArrived(img as any)) held.push(img); },
+    samples: () => options.samples ?? [],
+  });
+  if (options.initialController) {
+    delete loader.cache[initialRevealPath];
+    loader(initialRevealPath);
+  }
+  if (!options.deferNavigationModule) mountPageVeil();
   return {
     overlay, anchors, window, document, destinations, tweens, animations, frames, timers, marks, readinessRoots: options.readinessRoots ?? [],
     get persistentHooks() { return persistentHooks; },
+    held,
     get upgrades() { return upgrades; }, get bound() { return bound; }, get bodyReads() { return bodyReads; },
     click(index = 0, properties: Record<string, unknown> = {}) {
       return anchors[index].emit('click', {
@@ -363,13 +419,6 @@ test('initial reveal waits for styles and thumbnails without waiting for editing
   const query = f.document.querySelectorAll;
   f.document.querySelectorAll = (selector: string) => selector === 'script[type="module"][src]'
     ? [globalStyle, componentStyle, editor] as any : query(selector);
-  const source = layoutInitializer;
-  const bootstrap = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-    source
-      .replace(/^\s*import .*?;\s*$/gm, '')
-      .replace('import(/* @vite-ignore */ script.src)', '__testImport(script.src)')
-      .replace(/import\.meta\.env\.DEV/g, 'true'),
-  );
   const requested: string[] = [];
   const globalReady = deferred();
   const componentReady = deferred();
@@ -380,14 +429,12 @@ test('initial reveal waits for styles and thumbnails without waiting for editing
     if (src === componentStyle.src) return componentReady.promise;
     return Promise.resolve();
   };
-  runInNewContext(bootstrap, {
-    document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule, define() {},
-    bindSafeVh() {
-      initialized = true;
-      f.document.documentElement.dataset.introLayoutReady = 'true';
-      f.window.emit('vcd:intro-layout-ready');
-    },
-  });
+  live.bindSafeVh = () => {
+    initialized = true;
+    f.document.documentElement.dataset.introLayoutReady = 'true';
+    f.window.emit('vcd:intro-layout-ready');
+  };
+  inDev(() => runLayoutInitializer(importModule));
   await f.paint();
   assert.equal(initialized, false);
   assert.equal(Number(f.overlay.style.opacity), 1);
@@ -418,13 +465,6 @@ for (const mode of ['evaluated', 'pending', 'rejected'] as const) {
     const query = f.document.querySelectorAll;
     f.document.querySelectorAll = (selector: string) => selector === 'script[type="module"][src]'
       ? [globalStyle, componentStyle] as any : query(selector);
-    const source = layoutInitializer;
-    const bootstrap = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-      source
-        .replace(/^\s*import .*?;\s*$/gm, '')
-        .replace('import(/* @vite-ignore */ script.src)', '__testImport(script.src)')
-        .replace(/import\.meta\.env\.DEV/g, 'true'),
-    );
     const pending = mode === 'pending' ? deferred() : undefined;
     let initialized = false;
     const importModule = (src: string) => {
@@ -432,14 +472,12 @@ for (const mode of ['evaluated', 'pending', 'rejected'] as const) {
       if (pending && src === globalStyle.src) return pending.promise;
       return Promise.resolve();
     };
-    runInNewContext(bootstrap, {
-      document: f.document, location: { href: sourceUrl }, URL, Promise, __testImport: importModule, define() {},
-      bindSafeVh() {
-        initialized = true;
-        f.document.documentElement.dataset.introLayoutReady = 'true';
-        f.window.emit('vcd:intro-layout-ready');
-      },
-    });
+    live.bindSafeVh = () => {
+      initialized = true;
+      f.document.documentElement.dataset.introLayoutReady = 'true';
+      f.window.emit('vcd:intro-layout-ready');
+    };
+    inDev(() => runLayoutInitializer(importModule));
     await flush();
     assert.equal(initialized, mode !== 'pending');
     if (pending) {
@@ -523,7 +561,7 @@ test('cached content uses the native incoming fade and approved GSAP outgoing co
   for (const tween of f.tweens) {
     assert.equal(tween.vars.duration, 0.25);
     assert.equal(tween.vars.ease, 'power1.out');
-    assert.equal(typeof gsap.parseEase(tween.vars.ease), 'function');
+    assert.equal(typeof parseEase(tween.vars.ease), 'function');
   }
   assert.equal(f.tweens[0].vars.opacity, 1);
 });
@@ -670,19 +708,6 @@ test('navigation cancels a staged incoming fade before its first paint', async (
   assert.equal(f.overlay.hidden, false);
 });
 
-test('hovered menus start underneath the fully opaque paused veil', async () => {
-  const f = fixture();
-  let revealTime: number | null = null;
-  f.document.addEventListener('header:navigation-reveal', () => {
-    revealTime = f.animations[0].currentTime;
-    assert.equal(f.animations[0].playState, 'paused');
-    assert.equal(Number(f.overlay.style.opacity), 1);
-    assert.equal(f.upgrades, 0);
-  });
-  await f.paint();
-  assert.equal(revealTime, 0);
-});
-
 test('visible transition upgrade failure still releases the veil', async () => {
   const f = fixture({ visible: true, failUpgrade: true });
   await f.paint();
@@ -753,6 +778,43 @@ test('persistent cover starts from a hidden retained veil without snapping', asy
   assert.equal(Number(f.overlay.style.opacity), 1);
 });
 
+test('a fast fetch waiting on the cover is released when a newer navigation kills that cover', async () => {
+  const f = fixture();
+  let firstSettled = false;
+  const first = f.persistentHooks.cover().then(() => { firstSettled = true; });
+  await flush();
+  assert.equal(firstSettled, false);
+  const second = f.persistentHooks.cover();
+  await first;
+  assert.equal(firstSettled, true);
+  assert.equal(f.overlay.dataset.loading, undefined);
+  f.tweens.at(-1)!.finish();
+  await second;
+  assert.equal(f.overlay.dataset.loading, 'true');
+});
+
+test('silent reveal invalidates old work and opens preview upgrades without raising the veil', async () => {
+  const image = new ImageFixture();
+  const f = fixture({ images: [image] });
+  let completions = 0;
+  f.window.addEventListener('vcd:initial-reveal-complete', () => { completions++; });
+  const bound = f.bound;
+  f.persistentHooks.reveal(true);
+  assert.equal(f.overlay.hidden, true);
+  assert.equal(Number(f.overlay.style.opacity), 0);
+  assert.equal(f.overlay.dataset.loading, undefined);
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
+  assert.equal(f.bound, bound + 1);
+  assert.equal(f.upgrades, 1);
+  assert.equal(completions, 1);
+  image.load(); image.decoded.resolve();
+  await f.paint();
+  assert.equal(f.animations.length, 0);
+  assert.equal(f.upgrades, 1);
+  assert.equal(completions, 1);
+  assert.equal(f.overlay.hidden, true);
+});
+
 test('persistent cover preserves a partially visible veil opacity', async () => {
   const f = fixture({ initialController: true });
   f.overlay.hidden = false;
@@ -811,25 +873,6 @@ test('visible transition diagnostics never activate the activity indicator', asy
   await f.paint();
   assert.equal(f.overlay.dataset.loading, undefined);
 });
-
-for (const options of [{}, { visible: true }, { failTween: true }, { failUpgrade: true }]) {
-  test(`menu reveal notification starts with unveiling, after readiness: ${JSON.stringify(options)}`, async () => {
-    const image = new ImageFixture();
-    const f = fixture({ ...options, images: [image] });
-    const notices: Array<{ opacity: number; tweens: number }> = [];
-    f.document.addEventListener('header:navigation-reveal', () => {
-      notices.push({ opacity: Number(f.overlay.style.opacity), tweens: f.tweens.length });
-    });
-    await f.paint();
-    assert.equal(notices.length, 0);
-    image.load(); image.decoded.resolve(); await flush(); await f.paint();
-    assert.equal(notices.length, 1);
-    assert.equal(notices[0].tweens, 0);
-    if (!options.visible) assert.equal(notices[0].opacity, 1);
-    if (options.visible || options.failUpgrade) assert.equal(Number(f.overlay.style.opacity), 0);
-    else assert.equal(Number(f.overlay.style.opacity), 1);
-  });
-}
 
 for (const options of [
   {}, { initialController: true }, { visible: true }, { failTween: true }, { failUpgrade: true },
@@ -1164,6 +1207,100 @@ for (const initialController of [false, true]) {
   });
 }
 
+test('first load does not wait for the home stage, whose entrance covers its loading', async () => {
+  const stage = new ImageFixture();
+  stage.inStage = true;
+  stage.loading = 'lazy';
+  const f = fixture({ initialController: true, images: [stage] });
+  await f.paint();
+  assert.equal(stage.loading, 'lazy');
+  assert.equal(stage.count('load') + stage.count('error'), 0);
+  await f.finishReveal();
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
+});
+
+const stalledStage = () => {
+  const stage = new ImageFixture();
+  stage.inStage = true;
+  stage.loading = 'lazy';
+  return stage;
+};
+const slow = Array.from({ length: 4 }, (_, i) => ({ transferSize: 10000, requestStart: i * 1000 - 400, responseStart: i * 1000, responseEnd: i * 1000 + REVEAL_GRACE_MS }));
+const fast = Array.from({ length: 4 }, (_, i) => ({ transferSize: 10000, requestStart: i * 10 - 2, responseStart: i * 10, responseEnd: i * 10 + 5 }));
+
+test('navigation releases at page-ready plus the grace window when a stage thumb stalls, and holds that frame', async () => {
+  const stage = stalledStage();
+  const f = fixture({ images: [stage] });
+  await f.paint();
+  assert.equal(stage.loading, 'eager');
+  await f.advance(REVEAL_GRACE_MS - 1);
+  await f.paint();
+  assert.equal(f.animations.length, 0);
+  await f.advance(1);
+  await f.paint();
+  assert.equal(f.animations.length, 1);
+  assert.deepEqual(f.held, [stage]);
+});
+
+test('a site-transition swap holds every in-viewport frame whose thumb has not arrived', async () => {
+  const pending = new ImageFixture();
+  pending.loading = 'lazy';
+  const offscreen = new ImageFixture(false);
+  const f = fixture({ images: [pending, offscreen] });
+  f.persistentHooks.holdFrames();
+  assert.equal(pending.loading, 'eager');
+  assert.deepEqual(f.held, [pending]);
+});
+
+test('navigation releases as soon as a stage thumb lands inside the grace window, with no loading state', async () => {
+  const stage = stalledStage();
+  const f = fixture({ images: [stage] });
+  await f.paint();
+  await f.advance(200);
+  stage.load();
+  stage.decoded.resolve();
+  await flush();
+  await f.paint();
+  assert.equal(f.animations.length, 1);
+  assert.deepEqual(f.held, []);
+});
+
+test('navigation lifts early when measured throughput says the thumbs cannot make the grace deadline', async () => {
+  const stage = stalledStage();
+  const f = fixture({ images: [stage, stalledStage(), stalledStage()], samples: slow });
+  await f.paint();
+  assert.equal(f.animations.length, 1);
+  assert.ok(f.marks.some((mark: { name: string }) => mark.name === 'vcd:early-lift'));
+  assert.equal(f.held.length, 3);
+});
+
+for (const [label, samples] of [['fast', fast], ['cached', fast.map((sample) => ({ ...sample, transferSize: 0 }))], ['unsampled', []]] as const) {
+  test(`navigation does not lift early on ${label} samples`, async () => {
+    const f = fixture({ images: [stalledStage(), stalledStage(), stalledStage()], samples: [...samples] });
+    await f.paint();
+    assert.equal(f.animations.length, 0);
+    await f.advance(REVEAL_GRACE_MS);
+    await f.paint();
+    assert.equal(f.animations.length, 1);
+  });
+}
+
+test('navigation veil releases on the thumb without waiting for the full-res upgrade', async () => {
+  const stage = new ImageFixture();
+  stage.inStage = true;
+  const f = fixture({ images: [stage] });
+  await f.paint();
+  stage.load();
+  stage.decoded.resolve();
+  await flush();
+  assert.equal(f.upgrades, 0);
+  await f.paint();
+  await f.finishReveal();
+  assert.equal(f.overlay.hidden, true);
+  await f.paint();
+  assert.equal(f.upgrades, 1);
+});
+
 for (const initialController of [false, true]) {
   test(`${initialController ? 'inline' : 'deferred'} readiness uses the owning crop frame for unloaded thumbnails`, async () => {
     const visible = new ImageFixture();
@@ -1203,41 +1340,96 @@ for (const initialController of [false, true]) {
   });
 }
 
-test('stalled media remains covered beyond four seconds and releases after readiness', async () => {
+test('navigation releases a stalled ordinary image at the grace deadline and holds its frame', async () => {
   const stalled = new ImageFixture();
   const f = fixture({ images: [stalled] });
   await f.paint();
-  await f.advance(4001);
-  assert.equal(f.tweens.length, 0);
-  await f.paint();
-  assert.equal(f.tweens.length, 0);
   assert.equal(stalled.count('load'), 1);
+  await f.advance(REVEAL_GRACE_MS - 1);
+  await f.paint();
   assert.equal(f.animations.length, 0);
   assert.equal(Number(f.overlay.style.opacity), 1);
-  stalled.load();
-  stalled.decoded.resolve();
-  await flush();
+  await f.advance(1);
   await f.paint();
   assert.equal(f.animations.length, 1);
-  await f.advance(250);
-  assert.equal(f.overlay.hidden, false);
+  assert.deepEqual(f.held, [stalled]);
   await f.finishReveal();
   assert.equal(Number(f.overlay.style.opacity), 0);
-  assert.equal(f.timers.size, 0);
 });
 
-test('inline stalled media remains covered beyond four seconds', async () => {
+for (const [page, frame] of [['case study crop frame', true], ['write-up in-flow image', false]] as const) {
+  test(`navigation to a ${page} with a stalled thumb releases at page-ready plus the grace window and holds that frame`, async () => {
+    const stalled = new ImageFixture();
+    stalled.loading = 'lazy';
+    if (frame) stalled.frame = new ContainerFixture({ top: 0, left: 0, bottom: 100, right: 100 }) as any;
+    const settled = new ImageFixture();
+    settled.complete = true;
+    settled.naturalWidth = 300;
+    settled.decoded.resolve();
+    const f = fixture({ images: [stalled, settled] });
+    await f.paint();
+    assert.equal(stalled.loading, 'eager');
+    await f.advance(REVEAL_GRACE_MS - 1);
+    await f.paint();
+    assert.equal(f.animations.length, 0);
+    await f.advance(1);
+    await f.paint();
+    assert.equal(f.animations.length, 1);
+    assert.deepEqual(f.held, [stalled]);
+  });
+}
+
+test('first load of a page other than home releases a stalled thumb at page-ready plus the grace window', async () => {
   const stalled = new ImageFixture();
   const f = fixture({ initialController: true, images: [stalled] });
   await f.paint();
-  await f.advance(4001);
+  assert.ok(Number(f.overlay.dataset.vcdGraceDeadline) > 0);
+  await f.advance(REVEAL_GRACE_MS - 1);
   await f.paint();
-  await f.paint();
-  assert.equal(Number(f.overlay.style.opacity), 1);
   assert.equal(f.marks.some((mark) => mark.name === 'vcd:initial-fade-start'), false);
+  assert.equal(Number(f.overlay.style.opacity), 1);
+  await f.advance(1);
+  await f.paint();
+  await f.paint();
+  await f.finishReveal();
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
+});
+
+test('first load releases as soon as the early lift fires', async () => {
+  const stalled = new ImageFixture();
+  const f = fixture({ initialController: true, images: [stalled] });
+  await f.paint();
+  f.window.emit('vcd:reveal-early');
+  await flush();
+  await f.paint();
+  await f.paint();
+  await f.finishReveal();
+  assert.ok(f.marks.some((mark) => mark.name === 'vcd:initial-early-lift'));
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
+});
+
+test('first load lifts early when measured throughput says the thumbs cannot make the grace deadline', async () => {
+  const f = fixture({ initialController: true, images: [new ImageFixture(), new ImageFixture(), new ImageFixture()], samples: slow });
+  await f.paint();
+  await f.advance(100);
+  await flush();
+  await f.paint();
+  await f.paint();
+  await f.finishReveal();
+  assert.ok(f.marks.some((mark) => mark.name === 'vcd:initial-early-lift'));
+  assert.equal(f.overlay.dataset.vcdInitialReveal, 'complete');
+});
+
+test('first load still waits for an opted-in readiness root past the grace window', async () => {
+  const root = new ReadinessRoot();
+  root.dataset.pageRevealReady = 'false';
+  const f = fixture({ initialController: true, readinessRoots: [root] });
+  await f.paint();
+  await f.advance(REVEAL_GRACE_MS * 2);
+  await f.paint();
   assert.equal(f.overlay.dataset.vcdInitialReveal, 'running');
-  stalled.load();
-  stalled.decoded.resolve();
+  root.dataset.pageRevealReady = 'true';
+  root.emit('vcd:page-reveal-ready');
   await flush();
   await f.paint();
   await f.paint();

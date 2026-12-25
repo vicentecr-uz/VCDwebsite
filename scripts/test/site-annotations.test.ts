@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { annotationDevWriter } from '../dev-annotations.mjs';
 import { validateSiteAnnotations, type SiteAnnotation } from "../../src/lib/siteAnnotations";
 import { siteAnnotationHasFreeInk, siteAnnotationSvg } from "../../src/lib/siteAnnotationSvg";
 
@@ -151,28 +154,31 @@ describe("site annotation validation", () => {
 });
 
 test('the annotation writer saves media and generic block drawings with conflict protection', async () => {
-  const source = readFileSync(new URL('../dev-annotations.mjs', import.meta.url), 'utf8')
-    .replace(/^import .*;\n/gm, '').replace('export function', 'function');
   for (const type of ['image', 'imageGrid', 'imageCarousel', 'video', 'signup', 'projectDetails']) {
-    const section: Record<string, unknown> = { type, id: 'intro' };
     const drawing = { ...valid, kind: 'doodle', anchor: undefined, blockAnchor: { surface: 'block' } };
-    let writes = 0;
-    const plugin = new Function('readDevDocument', 'resolveEditableDocument', 'writeDevDocument', 'validateSiteAnnotations',
-      `${source}; return annotationDevWriter();`)(
-      async () => ({ sections: [section] }), () => 'fixture.json', async () => { writes++; }, validateSiteAnnotations,
-    );
-    let handler: Function;
-    plugin.configureServer({ middlewares: { use: (_: string, middleware: Function) => { handler = middleware; } } });
-    const request = () => ({ method: 'POST', async *[Symbol.asyncIterator]() {
-      yield Buffer.from(JSON.stringify({ document: 'fixture', sectionId: 'intro', annotations: [drawing], expected: [] }));
-    } });
-    const response = { statusCode: 0, setHeader() {}, end() {} };
-    await handler!(request(), response, () => {});
-    expect(response.statusCode).toBe(200);
-    expect(section.annotations).toEqual([JSON.parse(JSON.stringify(drawing))]);
-    expect(writes).toBe(1);
-    await handler!(request(), response, () => {});
-    expect(response.statusCode).toBe(409);
-    expect(writes).toBe(1);
+    const previous = process.cwd();
+    const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-annotations-'));
+    const file = path.join(root, 'src/content/pages/fixture.json');
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify({ sections: [{ type, id: 'intro' }] }));
+    process.chdir(root);
+    try {
+      let handler: Function;
+      annotationDevWriter().configureServer({ middlewares: { use: (_: string, middleware: Function) => { handler = middleware; } } });
+      const request = () => ({ method: 'POST', async *[Symbol.asyncIterator]() {
+        yield Buffer.from(JSON.stringify({ document: 'fixture', sectionId: 'intro', annotations: [drawing], expected: [] }));
+      } });
+      const response = { statusCode: 0, setHeader() {}, end() {} };
+      await handler!(request(), response, () => {});
+      expect(response.statusCode).toBe(200);
+      const saved = await readFile(file, 'utf8');
+      expect(JSON.parse(saved).sections[0].annotations).toEqual([JSON.parse(JSON.stringify(drawing))]);
+      await handler!(request(), response, () => {});
+      expect(response.statusCode).toBe(409);
+      expect(await readFile(file, 'utf8')).toBe(saved);
+    } finally {
+      process.chdir(previous);
+      await rm(root, { recursive: true, force: true });
+    }
   }
 });

@@ -1,27 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Window } from 'happy-dom';
+import { measurePressTicker } from '../../src/scripts/pressTickerSets';
+import { installGlobals } from './lib/globals';
 
-const source = readFileSync(new URL('../../src/components/project/ProjectPressQuoteTicker.astro', import.meta.url), 'utf8');
-const measureBody = source.match(/const measure = \(\) => \{([\s\S]*?)\n    \};/)?.[1];
-if (!measureBody) throw new Error('Could not extract ticker measure helper');
-const setHelperBody = source.match(/const desiredPressTickerSets = \([^)]*\) => \{([\s\S]*?)\n  \};/)?.[1];
-if (!setHelperBody) throw new Error('Could not extract ticker set helper');
-
-const transpiler = new Bun.Transpiler({ loader: 'ts' });
-const measureFactorySource = transpiler.transformSync(`
-  const factory = (root, track, viewport, getComputedStyle) => {
-    const desiredPressTickerSets = (viewportWidth, columnGap, loopWidth) => {${setHelperBody}\n};
-    let loopWidth = 0;
-    let phase = 0;
-    const wrapPhase = (value) => loopWidth <= 0 ? value : ((value % loopWidth) + loopWidth) % loopWidth;
-    const measure = () => {${measureBody}\n};
-    return { measure, state: () => ({ loopWidth, phase }) };
-  };
-  factory;
-`, { loader: 'ts' });
-const makeMeasure = Function(`${measureFactorySource}; return factory;`)() as Function;
+installGlobals({ getComputedStyle: () => ({ columnGap: '56px', gap: '56px' }) });
 
 const makeTicker = (sourceCount: number, viewportWidth: number) => {
   const window = new Window();
@@ -43,8 +26,7 @@ const makeTicker = (sourceCount: number, viewportWidth: number) => {
   }
   viewport.append(track);
   root.append(viewport);
-  const runtime = makeMeasure(root, track, viewport, () => ({ columnGap: '56px', gap: '56px' }));
-  return { track, viewport, measure: runtime.measure };
+  return { track, viewport, measure: () => measurePressTicker(root, track, viewport) };
 };
 
 test('measure adds enough complete source sets for narrow, normal, and wide viewports', () => {
@@ -81,7 +63,7 @@ test('generated clones are hidden and every cloned link is unfocusable', () => {
 
 test('measure retains the true source period when more sets are present', () => {
   const { track, measure } = makeTicker(2, 1600);
-  measure();
+  assert.equal(measure(), 560);
   const firstSet = [...track.querySelectorAll<HTMLElement>('[data-press-ticker-item]')].slice(0, 2);
   assert.equal(firstSet[0].offsetLeft, 0);
   assert.equal(firstSet[1].offsetLeft, 280);

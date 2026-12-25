@@ -100,6 +100,7 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     border-radius: calc(var(--radius-card) * var(--continuous-corner-scale, 1));
     corner-shape: var(--squircle-shape);
     background: var(--sys-color-srf-container-low);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
   }
 
   .code-block :global(.astro-code) {
@@ -156,6 +157,7 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     --code-edge-mask: linear-gradient(to left, #000 calc(100% - 6px), transparent);
     overflow: clip;
     background: var(--sys-color-srf-container-low);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
     -webkit-mask-image: var(--code-edge-mask);
     mask-image: var(--code-edge-mask);
   }
@@ -172,6 +174,7 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     inset: 0 0 0 auto;
     width: var(--band-width);
     background: var(--sys-color-srf-container-low);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
     -webkit-mask-image: var(--band-mask);
     mask-image: var(--band-mask);
   }
@@ -234,8 +237,8 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
      sets the progress values from how much is hidden above and below, so each edge fades in only
      when there is more to scroll. Replace with Sabi once it supports multi-line text. */
   .code-block :global(.astro-code[data-code-scroll]) {
-    /* Each fade reaches 0 one DevPanel inset (--dev-panel-pad) inside its edge, the same margin a
-       DevPanel keeps between its edge and its clipped contents; the grabber centres in the bottom band. */
+    /* Each fade reaches 0 one DevCard inset (--dev-panel-pad) inside its edge, the same margin a
+       DevCard keeps between its edge and its clipped contents; the grabber centres in the bottom band. */
     --code-fade-solid: var(--dev-panel-pad);
     --_t0: calc(var(--code-fade-solid) * var(--code-fade-top, 0));
     --_ts: calc((var(--code-fade-size, 2.5em) - var(--code-fade-solid)) * var(--code-fade-top, 0));

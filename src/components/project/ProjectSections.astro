@@ -3,8 +3,7 @@ import ProjectGrid from '../ProjectGrid.astro';
 import ProjectBodyText from './ProjectBodyText.astro';
 import ProjectSidenotes from './ProjectSidenotes.astro';
 import ProjectImage from './ProjectImage.astro';
-import ProjectImageCarousel from './ProjectImageCarousel.astro';
-import ProjectImageGrid from './ProjectImageGrid.astro';
+import ProjectMultiImage from './ProjectMultiImage.astro';
 import ProjectPressQuoteTicker from './ProjectPressQuoteTicker.astro';
 import ProjectRedditCommentCarousel from './ProjectRedditCommentCarousel.astro';
 import ProjectSectionTitle from './ProjectSectionTitle.astro';
@@ -14,7 +13,6 @@ import ProjectDetails from './ProjectDetails.astro';
 import ProjectDivider from './ProjectDivider.astro';
 import ProjectQuote from './ProjectQuote.astro';
 import ProjectAward from './ProjectAward.astro';
-import ProjectScrollFinale from './ProjectScrollFinale.astro';
 import ProjectSignup from './ProjectSignup.astro';
 import ProjectProductHero from './ProjectProductHero.astro';
 import ProjectCodeBlock from './ProjectCodeBlock.astro';
@@ -26,7 +24,6 @@ import { projectStackClass, resolveProjectSpacing, resolveStackSpacingForIndex, 
 import { PLACEHOLDER_IMAGE_VARIANTS } from '../../lib/projectImageDefaults';
 import { getProjectGridListings } from '../../lib/projects';
 import { introRun, resolveIntroHeight } from '../../lib/projectIntro';
-import { shouldUseProjectScrollFinale } from '../../lib/projectScrollFinale';
 import SiteAnnotationLayer from './SiteAnnotationLayer.astro';
 import ProjectRailBlock, { type ProjectRailContext } from './ProjectRailBlock.astro';
 import ProjectColumns from './ProjectColumns.astro';
@@ -35,7 +32,6 @@ interface Props {
   documentKey: string;
   sections: Array<Record<string, unknown>>;
   introHeight?: number;
-  scrollFinale?: boolean;
   railContext?: ProjectRailContext;
 }
 
@@ -43,7 +39,6 @@ const {
   documentKey,
   sections,
   introHeight: documentIntroHeight,
-  scrollFinale = false,
   railContext,
 } = Astro.props;
 const introMembers = new Map<number, Record<string, unknown>>();
@@ -66,13 +61,9 @@ const sectionSpacing = (
   return resolveStackSpacingForIndex(index, undefined);
 };
 
-const finaleFadeSection = sections.at(-2);
-const finaleTargetSection = sections.at(-1);
-const useScrollFinale = shouldUseProjectScrollFinale(scrollFinale, sections);
-const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
 ---
 
-{mainSections.map((section, sectionIndex) => {
+{sections.map((section, sectionIndex) => {
   const path = ['sections', sectionIndex];
   const spacing = sectionSpacing(section, sectionIndex);
   const type = String(section.type ?? '');
@@ -116,29 +107,16 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
     );
   }
 
-  if (type === 'imageGrid') {
+  if (type === 'imageGrid' || type === 'imageCarousel') {
     return (
-      <ProjectImageGrid
+      <ProjectMultiImage
+        type={type}
+        layout={section.layout as never}
         columns={section.columns as number | undefined}
+        gap={section.gap as never}
         items={section.items as never}
-        defaultAspectRatio={String(section.defaultAspectRatio ?? '1:1')}
-        constrained={section.constrained as never}
         layouts={section.layouts as never}
         matchHeight={section.matchHeight === true}
-        document={documentKey}
-        basePath={path}
-        spacing={spacing}
-        sectionId={section.sectionId as string | undefined}
-        contentId={section.id as string | undefined}
-        annotations={section.annotations}
-      />
-    );
-  }
-
-  if (type === 'imageCarousel') {
-    return (
-      <ProjectImageCarousel
-        items={section.items as never}
         orientation={section.orientation as never}
         heightMode={section.heightMode as never}
         maxHeightVh={section.maxHeightVh as number | undefined}
@@ -146,7 +124,7 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
         dotsPlacement={section.dotsPlacement as never}
         visible={section.visible as string[] | undefined}
         breakpoints={section.breakpoints as never}
-        defaultAspectRatio={String(section.defaultAspectRatio ?? 'original')}
+        defaultAspectRatio={String(section.defaultAspectRatio ?? (type === 'imageGrid' ? '1:1' : 'original'))}
         constrained={section.constrained as never}
         document={documentKey}
         basePath={path}
@@ -308,6 +286,7 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
         caption={section.caption as string | undefined}
         captions={section.captions as never}
         captionStyle={section.captionStyle as never}
+        captionInk={section.captionInk as never}
         captionPosition={section.captionPosition as never}
         captionReveal={section.captionReveal as never}
         spacing={spacing}
@@ -411,6 +390,7 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
         title={String(section.title ?? '')}
         grid={section.grid === 'play' ? 'play' : 'home'}
         projects={Array.isArray(section.projects) ? section.projects as string[] : undefined}
+        display={section.display === 'list' ? 'list' : 'carousel'}
         documentKey={documentKey}
         sectionPath={path}
         spacing={spacing}
@@ -444,68 +424,3 @@ const mainSections = useScrollFinale ? sections.slice(0, -2) : sections;
   return null;
 })}
 
-{useScrollFinale && finaleFadeSection && finaleTargetSection && (
-  <Fragment>
-    <ProjectImage
-      src={String(finaleFadeSection.src ?? '')}
-      alt={String(finaleFadeSection.alt ?? '')}
-      variants={finaleFadeSection.variants}
-      srcWidth={finaleFadeSection.srcWidth as number | undefined}
-      srcHeight={finaleFadeSection.srcHeight as number | undefined}
-      background={finaleFadeSection.background as string | undefined}
-      document={documentKey}
-      path={['sections', sections.length - 2]}
-      cropId={String(finaleFadeSection.id ?? '')}
-      constrained={finaleFadeSection.constrained as never}
-      centered={(finaleFadeSection.centered as boolean | undefined) ?? false}
-      maxVh={finaleFadeSection.maxVh as number | undefined}
-      max80={(finaleFadeSection.max80 as boolean | undefined) ?? false}
-      mobileHeight={finaleFadeSection.mobileHeight as string | undefined}
-      flush={(finaleFadeSection.flush as boolean | undefined) ?? false}
-      caption={finaleFadeSection.caption as string | undefined}
-      captions={finaleFadeSection.captions as never}
-      captionStyle={finaleFadeSection.captionStyle as never}
-      captionPosition={finaleFadeSection.captionPosition as never}
-      captionReveal={finaleFadeSection.captionReveal as never}
-      spacing={sectionSpacing(finaleFadeSection, sections.length - 2)}
-      sectionId={finaleFadeSection.sectionId as string | undefined}
-      contentId={finaleFadeSection.id as string | undefined}
-      mobileInset={finaleFadeSection.mobileInset === true}
-      outline={finaleFadeSection.outline as boolean | undefined}
-      rounded={finaleFadeSection.rounded as boolean | undefined}
-      scrollFinaleRole="fade"
-      annotations={finaleFadeSection.annotations}
-    />
-    <ProjectImage
-      src={String(finaleTargetSection.src ?? '')}
-      alt={String(finaleTargetSection.alt ?? '')}
-      variants={finaleTargetSection.variants}
-      srcWidth={finaleTargetSection.srcWidth as number | undefined}
-      srcHeight={finaleTargetSection.srcHeight as number | undefined}
-      background={finaleTargetSection.background as string | undefined}
-      document={documentKey}
-      path={['sections', sections.length - 1]}
-      cropId={String(finaleTargetSection.id ?? '')}
-      constrained={finaleTargetSection.constrained as never}
-      centered={(finaleTargetSection.centered as boolean | undefined) ?? false}
-      maxVh={finaleTargetSection.maxVh as number | undefined}
-      max80={(finaleTargetSection.max80 as boolean | undefined) ?? false}
-      mobileHeight={finaleTargetSection.mobileHeight as string | undefined}
-      flush={(finaleTargetSection.flush as boolean | undefined) ?? false}
-      caption={finaleTargetSection.caption as string | undefined}
-      captions={finaleTargetSection.captions as never}
-      captionStyle={finaleTargetSection.captionStyle as never}
-      captionPosition={finaleTargetSection.captionPosition as never}
-      captionReveal={finaleTargetSection.captionReveal as never}
-      spacing={sectionSpacing(finaleTargetSection, sections.length - 1)}
-      sectionId={finaleTargetSection.sectionId as string | undefined}
-      contentId={finaleTargetSection.id as string | undefined}
-      mobileInset={finaleTargetSection.mobileInset === true}
-      outline={finaleTargetSection.outline as boolean | undefined}
-      rounded={finaleTargetSection.rounded as boolean | undefined}
-      scrollFinaleRole="target"
-      annotations={finaleTargetSection.annotations}
-    />
-    <ProjectScrollFinale />
-  </Fragment>
-)}

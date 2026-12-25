@@ -31,7 +31,8 @@ const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
   );
   const cropped = cover && hasCropVariants(stageVariants);
   const srcDims = imageSourceDims(listing);
-  const slideRatios = resolveSlideStageRatio(listing.stageRatio, ratios);
+  const ownRatios = listing.stageRatio ?? {};
+  const slideRatios = resolveSlideStageRatio(ownRatios, ratios);
   const variants = cropped
     ? normalizeImageVariants(stageVariants, slideRatios, srcDims)
     : undefined;
@@ -39,6 +40,7 @@ const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
     slug,
     grid,
     slideRatios,
+    ownRatios,
     editAttrs: dev && cover
       ? { ...listingCoverDevEditAttrs(slug, grid, { ...listing, variants: stageVariants }, slideRatios), 'data-dev-listing-cover': grid, 'data-dev-listing-slug': slug }
       : undefined,
@@ -63,8 +65,8 @@ const slides = entries.map(({ slug, title, dateLabel, grid, listing }) => {
 const initial = slides.find((slide) => slide.cover) ?? slides[0];
 ---
 
-<div class="home-stage" data-home-stage>
-  <div class:list={['home-stage__frame', import.meta.env.DEV && 'dev-block-edit-target']} data-site-stage>
+<div class="home-stage" data-home-stage data-page-reveal-defer data-stage-ratio-default={dev ? JSON.stringify(ratios) : undefined}>
+  <div class:list={['home-stage__frame', import.meta.env.DEV && 'dev-block-edit-target dev-grid-edit-target']} data-site-stage>
     <div class="home-stage__stack" aria-hidden="true">
       {slides.map((slide) => (
         <div
@@ -76,36 +78,47 @@ const initial = slides.find((slide) => slide.cover) ?? slides[0];
           data-stage-poster={slide.poster}
           data-stage-delay={slide.delay}
           data-stage-ratio={JSON.stringify(slide.slideRatios)}
+          data-stage-ratio-own={dev ? JSON.stringify(slide.ownRatios) : undefined}
           style={homeStageRatioVars(slide.slideRatios).map((entry) => entry.join(':')).join(';')}
           data-dev-listing-grid={dev ? slide.grid : undefined}
           data-active={slide === initial ? '' : undefined}
         >
-          {slide.cover ? (
-            <div
-              class:list={['home-stage__media', slide.cropped && 'project-cropped project-responsive-image']}
-              style={slide.style}
-              {...slide.appearance}
-              {...(slide.editAttrs ?? {})}
-            >
+          <div
+            class:list={['home-stage__media', slide.cropped && 'project-cropped project-responsive-image']}
+            style={slide.style}
+            {...(slide.cover ? slide.appearance : imageAppearanceAttrs(undefined, 'stage'))}
+            {...(slide.editAttrs ?? {})}
+          >
+            {slide.cover ? (
               <div class:list={['home-stage__inner', slide.cropped && 'project-crop-clip']} data-stage-inner>
                 <img
                   class:list={[!slide.cropped && 'home-stage__img']}
                   src={projectImageTier(slide.image, 'thumb')}
                   data-image-preview={projectImageTier(slide.image, 'preview')}
+                  data-image-compact={projectImageTier(slide.image, 'compact')}
                   alt=""
                   loading={slide === initial ? 'eager' : 'lazy'}
                   decoding="async"
                 />
               </div>
-            </div>
-          ) : (
-            <div class="home-stage__media" {...imageAppearanceAttrs(undefined, 'stage')}>
+            ) : (
               <div class="home-stage__inner home-stage__specimen" data-stage-inner>
                 <span class="home-stage__specimen-date">{slide.dateLabel}</span>
                 <span class="home-stage__specimen-title">{slide.title}</span>
               </div>
-            </div>
-          )}
+            )}
+            {dev && (
+              <button
+                type="button"
+                class="dev-block-edit-trigger home-stage__slide-edit"
+                data-dev-edit-trigger="stage-media"
+                data-dev-mode-only
+                hidden
+                aria-label={`Edit stage media for ${slide.title}`}
+                aria-expanded="false"
+              >Edit</button>
+            )}
+          </div>
         </div>
       ))}
     </div>
@@ -117,6 +130,7 @@ const initial = slides.find((slide) => slide.cover) ?? slides[0];
         data-dev-mode-only
         hidden
         aria-label="Edit stage media"
+        aria-expanded="false"
       >Edit</button>
     )}
   </div>

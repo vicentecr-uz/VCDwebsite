@@ -1,5 +1,5 @@
 {
-  "$comment": "Snapshot of the token names defined in the Figma file (FIGMA_FILE_KEY in .env, Design System page), converted with the mechanical rule: --<collection>-<variable path with / as ->. tokens:check diffs this against tokens/design-tokens.json so the two sides cannot drift apart silently. REFRESH after adding or renaming a Figma variable: re-export the ref/sys/comp collections and rewrite names below. Scoped additions verified 2026-09-07: ref/palette/grey/125 (#2a2a2a), ref/palette/grey/975 (#fafafb), and comp/demo-frame/container (VariableID:1109:5113). The frame aliases sys/color/srf-container-lowest, now defined as grey/975 in Light and grey/125 in Dark. Older names retain the capturedAt snapshot; existing live drift is documented in docs/figma-design-system.md. Scoped 2026-11-04 reconciliation: on-srf-subtle = grey/500 Light, grey/600 Dark; added sys/color/on-srf-faint (VariableID:1380:4394, grey/700 Light, grey/300 Dark) and sys/color/on-srf-container-faint (VariableID:1380:4395, grey/600 Light, grey/400 Dark). Only these verified names were added; capturedAt and unrelated drift are unchanged. Scoped 2026-11-05 addition: comp/chart/gridline (VariableID:1383:4394), aliasing sys/color/srf-container. Scoped 2026-11-10 addition: comp/documentation/divider (VariableID:1438:4395) aliases sys/color/outline-subtle (VariableID:1438:4394), grey/900 in Light and grey/200 in Dark.",
+  "$comment": "Snapshot of the token names defined in the Figma file (FIGMA_FILE_KEY in .env, Design System page), converted with the mechanical rule: --<collection>-<variable path with / as ->. tokens:check diffs this against tokens/design-tokens.json so the two sides cannot drift apart silently. REFRESH after adding or renaming a Figma variable: re-export the ref/sys/comp collections and rewrite names below. Scoped additions verified 2026-09-07: ref/palette/grey/125 (#2a2a2a), ref/palette/grey/975 (#fafafb), and comp/demo-frame/container (VariableID:1109:5113). The frame aliases sys/color/srf-container-lowest, now defined as grey/975 in Light and grey/125 in Dark. Older names retain the capturedAt snapshot; existing live drift is documented in docs/figma-design-system.md. Scoped 2026-11-04 reconciliation: on-srf-subtle = grey/500 Light, grey/600 Dark; added sys/color/on-srf-faint (VariableID:1380:4394, grey/700 Light, grey/300 Dark) and sys/color/on-srf-container-faint (VariableID:1380:4395, grey/600 Light, grey/400 Dark). Only these verified names were added; capturedAt and unrelated drift are unchanged. Scoped 2026-11-05 addition: comp/chart/gridline (VariableID:1383:4394), aliasing sys/color/srf-container. Scoped 2026-11-10 addition: comp/documentation/divider (VariableID:1438:4395) aliases sys/color/outline-subtle (VariableID:1438:4394), grey/900 in Light and grey/200 in Dark. Scoped 2026-12-08 addition (#376), each verified to resolve to the code value in both modes: ref/palette/grey/450 (VariableID:1471:4314); sys/color/code-ink (1471:4315, #171717 Light / grey/950 Dark), code-ink-muted (1471:4316, #6f6f6f / grey/600), code-ink-faint (1471:4317, #8f8f8f / grey/500), on-srf-container-low-subtle (1471:4318, grey/400 / grey/600), outline-strong (1471:4319, grey/700 / grey/400), data-fill (1471:4320, grey/600 / grey/400); comp/demo-indicator/fill (1471:4321, aliases grey/950) and comp/chart/bar-fill (1471:4322, aliases sys/color/data-fill).",
   "capturedAt": "2026-08-24",
   "names": [
     "--comp-button-danger-container",
@@ -304,6 +304,15 @@
     "--sys-color-surface-shadow",
     "--sys-surface-edge-y",
     "--sys-surface-shadow-y",
-    "--sys-surface-shadow-blur"
+    "--sys-surface-shadow-blur",
+    "--ref-palette-grey-450",
+    "--sys-color-code-ink",
+    "--sys-color-code-ink-muted",
+    "--sys-color-code-ink-faint",
+    "--sys-color-on-srf-container-low-subtle",
+    "--sys-color-outline-strong",
+    "--sys-color-data-fill",
+    "--comp-demo-indicator-fill",
+    "--comp-chart-bar-fill"
   ]
 }

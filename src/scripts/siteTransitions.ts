@@ -13,7 +13,7 @@ const WARM_TTL_MS = 60_000;
 if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-webkit', /AppleWebKit/.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent));
 
 const named = new Set<HTMLElement>();
-let preloads: HTMLImageElement[] = [];
+let _preloads: HTMLImageElement[] = [];
 let active: object | undefined;
 let cancelRailLines: (() => void) | undefined;
 const RAIL_LINES_AFTER_MS = 200;
@@ -148,9 +148,13 @@ if (typeof document !== 'undefined') {
 const useLoadedPreviews = (doc: Document) => {
   for (const image of doc.querySelectorAll<HTMLImageElement>('img[data-image-preview]')) {
     const preview = new URL(image.dataset.imagePreview!, document.baseURI).href;
-    if (!loadedPreviews.has(preview)) continue;
-    image.src = preview;
-    image.removeAttribute('data-image-preview');
+    const compact = image.dataset.imageCompact && new URL(image.dataset.imageCompact, document.baseURI).href;
+    if (loadedPreviews.has(preview)) {
+      image.src = preview;
+      image.removeAttribute('data-image-preview');
+    } else if (compact && loadedPreviews.has(compact)) {
+      image.src = compact;
+    }
   }
 };
 
@@ -169,7 +173,7 @@ function destinationReady(doc: Document, kind: string, project: string) {
       if (sample.trim()) waits.push(document.fonts.load(font, sample));
     }
   }
-  preloads = leadImages(doc, kind, project).map((image) => {
+  _preloads = leadImages(doc, kind, project).map((image) => {
     image.loading = 'eager';
     const warmed = warmImages.get(srcOf(image));
     if (warmed) {
@@ -210,7 +214,7 @@ export async function prepareSiteTransition(event: TransitionBeforePreparationEv
   const finish = () => {
     if (active !== token) return;
     active = undefined;
-    preloads = [];
+    _preloads = [];
     release();
     root.removeAttribute('data-site-transition');
     root.removeAttribute('data-site-direction');

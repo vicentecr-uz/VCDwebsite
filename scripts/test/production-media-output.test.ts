@@ -59,11 +59,11 @@ test('production pages load only the media runtimes their rendered content needs
     const code = await scriptsFor(html);
     const label = file.slice(dist.length);
     expect(code.includes('media-volume-range'), `${label}: video controls`).toBe(features.video);
-    for (const [tag] of html.matchAll(/<video\b[^>]*\bdata-project-inline-video\b[^>]*>/g)) expect(tag, `${label}: enhanced video renders without native controls`).not.toMatch(/\scontrols[\s=>\/]/);
+    for (const [tag] of html.matchAll(/<video\b[^>]*\bdata-project-inline-video\b[^>]*>/g)) expect(tag, `${label}: enhanced video renders without native controls`).not.toMatch(/\scontrols[\s=>/]/);
     expect(code.includes('[data-image-lightbox-viewer]'), `${label}: image lightbox`).toBe(features.lightbox);
     expect(code.includes('.project-grid__chip'), `${label}: gallery contrast`).toBe(features.gallery);
     expect(code.includes('img.project-image-grid__image, img.project-media__img, img.project-image__img'), `${label}: caption contrast`).toBe(features.captions);
-    expect(code.includes('--caption-shadow-extension'), `${label}: caption shadow`).toBe(features.captions);
+    expect(code.includes('project-caption-edge__scrim'), `${label}: caption backing`).toBe(features.captions);
     expect(code, `${label}: editor-chip code`).not.toContain('.dev-block-edit-trigger, .dev-caption-add-trigger, .dev-grid-edit-trigger');
     checked += 1;
   }

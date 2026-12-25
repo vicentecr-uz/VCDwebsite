@@ -1,8 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { activeSectionId } from '../../src/lib/activeSection';
-import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
+import { mountDocumentationContents } from '../../src/scripts/documentationContents';
 
 const globals = ['window', 'document', 'AbortController', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'];
 let restore: (() => Promise<void>) | undefined;
@@ -57,10 +55,7 @@ function fixture(settle = true) {
     };
   };
   const page = render();
-  const source = readFileSync(new URL('../../src/components/DocumentationContents.astro', import.meta.url), 'utf8');
-  const script = source.match(/<script>\s*([\s\S]*?)<\/script>/)![1];
-  const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(script.replace(/^\s*import .*?;\s*$/gm, ''));
-  new Function('activeSectionId', 'createPageScope', 'onPageLoad', compiled)(activeSectionId, createPageScope, (mount: Parameters<typeof onPageLoad>[0]) => { dispose = onPageLoad(mount); });
+  dispose = mountDocumentationContents();
   const flush = () => { const pending = [...frames.values()]; frames.clear(); pending.forEach(callback => callback(0)); };
   if (settle) flush();
   return {

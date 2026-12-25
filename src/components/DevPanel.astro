@@ -1,0 +1,12 @@
+---
+import DevPanelFrame from './ui/DevPanelFrame.astro';
+---
+
+<DevPanelFrame {...Astro.props} hasHeadActions={Astro.slots.has('head-actions')} data-dev-overlay><slot name="head-actions" slot="head-actions" /><slot /></DevPanelFrame>
+
+<script>
+  import { mountDevPanels } from '../scripts/devPanels';
+
+  const dispose = mountDevPanels();
+  import.meta.hot?.dispose(dispose);
+</script>

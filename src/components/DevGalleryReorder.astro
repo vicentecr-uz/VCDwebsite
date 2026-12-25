@@ -298,7 +298,6 @@
     handle.className = 'dev-grid-drag-handle';
     handle.setAttribute(HANDLE_ATTR, '');
     handle.setAttribute('aria-label', `Reorder ${itemLabel(item)}`);
-    handle.title = 'Drag to reorder · Save to persist';
     handle.innerHTML = sizeIcon(moveIcon, 16);
     handle.tabIndex = devModeActive ? 0 : -1;
     item.append(handle);
@@ -626,6 +625,11 @@
   .dev-grid-drag-handle:focus-visible {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  html.is-dev-mode.is-dev-text-caret :is(.project-grid__item, [data-site-row]) > .dev-grid-drag-handle {
+    opacity: 0;
+    pointer-events: none;
   }
 
   /* No `data-dev-dark` variant: the handle brings its own ground, so the

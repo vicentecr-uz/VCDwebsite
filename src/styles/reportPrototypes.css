@@ -18,11 +18,12 @@
   height: 0.5rem;
   border-radius: 999px;
   background: var(--sys-color-srf-container);
+  --on-surface-faint: var(--sys-color-on-srf-container-faint);
 }
 
 .proto-lines span:nth-child(2) { width: 86%; }
 .proto-lines span:nth-child(3) { width: 62%; }
-.proto-lines span:only-child { width: 38%; background: var(--sys-color-srf-container-high); }
+.proto-lines span:only-child { width: 38%; background: var(--sys-color-srf-container-high); --on-surface-faint: var(--sys-color-on-srf-container-faint); }
 
 .proto-bar {
   display: flex;

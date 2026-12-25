@@ -2,6 +2,20 @@ import { test, expect } from 'bun:test';
 import { Window } from 'happy-dom';
 import { initFieldOverflow } from '../../src/lib/fieldOverflow.js';
 
+test('image boards keep native overflow when the field initially contains no controls', () => {
+  const window = new Window();
+  try {
+    const field = window.document.createElement('div');
+    field.setAttribute('data-native-field-overflow', '');
+    field.innerHTML = '<div class="dev-field__value"><div data-board></div></div>';
+    const board = field.querySelector('[data-board]')!;
+    expect(initFieldOverflow(field)).toBeUndefined();
+    expect(board.parentElement).toBe(field.querySelector('.dev-field__value'));
+  } finally {
+    window.happyDOM.abort();
+  }
+});
+
 test('shared fields wrap supported inputs, fade read-only values and select labels, and clean up', () => {
   const window = new Window();
   const names = ['document', 'MutationObserver', 'ResizeObserver', 'AbortController'] as const;
@@ -40,6 +54,7 @@ test('shared fields wrap supported inputs, fade read-only values and select labe
     for (const input of controls) {
       if (supported.includes(input.type)) {
         expect(input.parentElement?.localName).toBe('sabi-input');
+        expect(input.parentElement?.hasAttribute('stable-input')).toBe(true);
         input.style.width = '500px';
       } else {
         expect(input.parentElement).toBe(value);

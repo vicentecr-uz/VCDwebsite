@@ -48,6 +48,7 @@ const { label, class: className, ...rest } = Astro.props;
     height: calc(100% - 2 * var(--filmstrip-thumb-rise));
     border-radius: var(--dev-radius-checkbox);
     background: var(--sys-color-srf-container-high);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
   }
 
   .dev-filmstrip__thumb {
@@ -59,6 +60,7 @@ const { label, class: className, ...rest } = Astro.props;
     height: 100%;
     border-radius: var(--dev-radius-checkbox);
     background: var(--sys-color-srf-container-high);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
     outline: 2px solid var(--sys-color-on-srf);
     outline-offset: -2px;
     box-shadow: 0 0 0 1px var(--sys-color-srf);

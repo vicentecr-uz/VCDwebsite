@@ -1,0 +1,157 @@
+.home-proto-group {
+  display: none;
+}
+
+@media (max-width: 55.999em) {
+  .home-shell[data-variant='split'] .home-list[data-proto-split] {
+    display: none;
+  }
+
+  .home-shell[data-variant='split'] .home-proto-group {
+    display: flow-root;
+    position: relative;
+    margin-top: var(--project-stack-margin, var(--space-group));
+  }
+
+  .home-shell[data-variant='split'] .home-stage__frame > .home-stage__stack:not(.home-proto-strip) {
+    display: none;
+  }
+}
+
+@media (max-width: 55.999em) {
+  .home-proto-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-unit);
+    padding-inline: calc(50vw - 50cqw);
+  }
+
+  .home-shell[data-variant='split'] .home-proto-head > .site-heading {
+    padding-inline: 0;
+    border-bottom: 0;
+  }
+
+  .home-proto-count {
+    font-variant-numeric: tabular-nums;
+    opacity: 0;
+    transition: opacity 400ms ease;
+  }
+
+  .home-proto-slash {
+    position: relative;
+    bottom: 0.106em;
+    left: 0.04em;
+  }
+
+  .home-proto-count[data-shown] {
+    opacity: 1;
+    transition-duration: 150ms;
+  }
+
+  @supports (animation-timeline: view()) {
+    .home-shell[data-effect='flow'] [data-proto-loop] > .home-stage__slide {
+      --home-flow-far: clamp(0, (abs(var(--home-flow-raw)) - 1) * 2, 1);
+    }
+  }
+}
+
+@property --home-flow-reveal {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@keyframes home-enter-reveal {
+  from { --home-flow-reveal: 0; }
+}
+
+@keyframes home-enter-scale {
+  from {
+    scale: 0.97;
+    translate: 0 12px;
+  }
+}
+
+@keyframes home-enter-soft {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+
+@keyframes home-enter-grow {
+  from { scale: 0.97; }
+}
+
+.home-shell[data-variant='split'] [data-home-enter],
+.home-shell[data-variant='split'] .home-enter-word {
+  animation:
+    home-enter-scale 950ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-at) backwards,
+    home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-at) + 120ms) backwards;
+}
+
+.home-shell[data-variant='split'] [data-home-enter='text'] {
+  animation: site-fade-in 900ms cubic-bezier(0.4, 0, 0.2, 1) var(--home-enter-at) backwards;
+}
+
+.home-shell[data-variant='split'] [data-home-enter='stage'] {
+  animation:
+    home-enter-grow 950ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-at) backwards,
+    home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-at) + 120ms) backwards;
+}
+
+.home-shell[data-variant='split'] [data-home-enter-rule] {
+  position: relative;
+  border-bottom-color: transparent;
+}
+
+.home-shell[data-variant='split'] [data-home-enter-rule]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--site-hairline);
+  animation:
+    home-enter-scale 950ms cubic-bezier(0.16, 1, 0.3, 1) var(--home-enter-rule-at) backwards,
+    home-enter-soft 1600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--home-enter-rule-at) + 120ms) backwards;
+}
+
+.home-shell[data-variant='split'][data-home-entrance-hold] [data-home-enter-rule]::after {
+  animation-play-state: paused;
+}
+
+:is([data-home-enter-inert], [data-home-enter-inert] *) {
+  cursor: default !important;
+}
+
+span.home-enter-word {
+  display: inline-block;
+  text-decoration: inherit;
+}
+
+html[data-site-masthead-veiled] .home-shell[data-variant='split'][data-page-reveal-ready='false']:not([data-home-entrance]) .home-columns {
+  opacity: 0;
+}
+
+.home-shell[data-variant='split'][data-home-entrance-hold] :is([data-home-enter-group], [data-home-enter], .home-enter-word) {
+  animation-play-state: paused;
+}
+
+@media (max-width: 55.999em) {
+  .home-shell[data-variant='split'] .home-stage__video {
+    transition: opacity 700ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .home-shell[data-variant='split'] .home-stage__video[data-visible] {
+    transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .home-shell[data-variant='split'] .home-proto-group[data-home-enter-group] {
+    animation: home-enter-reveal 1400ms cubic-bezier(0.4, 0, 0.2, 1) var(--home-enter-reveal-at) both;
+  }
+
+  .home-shell[data-variant='split'][data-effect='flow'] .home-proto-group[data-home-enter-group] .home-stage__slide > .home-stage__media {
+    opacity: calc((1 - var(--home-flow-gone)) * (1 - (1 - var(--home-flow-reveal)) * min(1, abs(var(--home-flow-raw)))));
+  }
+}

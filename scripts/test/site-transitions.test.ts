@@ -1,10 +1,13 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
-import { persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent } from '../../src/lib/persistentPageSwap';
+import { sitePageKind, supportsPersistentPage, swapPageContent } from '../../src/lib/persistentPageSwap';
 import railReveal from '../../src/lib/railReveal.json';
 import { getRailTiming, playRailLines, setRailDuration, setRailStagger } from '../../src/scripts/railLines';
-import { prepareSiteTransition, siteMotionEnabled } from '../../src/scripts/siteTransitions';
+import { prepareSiteTransition } from '../../src/scripts/siteTransitions';
+import { loadPersistentNavigation } from './lib/persistentNavigation';
+
+const installPersistentNavigation = await loadPersistentNavigation(mock.module);
 
 const savedTiming = getRailTiming();
 beforeEach(() => { setRailStagger(35); setRailDuration(400); });
@@ -155,7 +158,7 @@ test('rail lines group inline text on one visual line, skip clipped lines, and k
 });
 
 test('rail rows stagger one beat per visual line with no cap, and a wrapped dd border follows its last line', async () => {
-  const win = fixture(home()); const doc = win.document as any;
+  const win = fixture(home());
   const links = [1, 2, 3, 4, 5, 6].map((n) => `<a class="site-outline__link" data-top="${200 + n * 20}" href="#l${n}">L${n}</a>`).join('');
   const body = '<dl class="project-rail__details"><div class="project-rail__detail"><dt data-top="0">Role</dt><dd data-top="0">aaaaaaaaaa bbbbbbbbbb</dd></div></dl>'
     + `<nav class="project-rail__outline"><ul class="site-outline__list">${links}</ul></nav>`;
@@ -191,13 +194,13 @@ test('setRailDuration overrides the saved duration', async () => {
 test('rail text is visible again when a newer navigation starts, on resize, and on cancellation', async () => {
   const markup = '<p class="project-rail__description" data-top="0">aaaaaaaaaa bbbbbbbbbb</p>';
   let win = fixture(home()); let doc = win.document as any;
-  let transition = await arrive(win, railPage(win, markup));
+  await arrive(win, railPage(win, markup));
   await prepareSiteTransition(navigation(win, '/', '/tapico', railPage(win, markup)));
   expect(doc.documentElement.hasAttribute('data-site-rail-lines')).toBe(false);
   expect(lines(doc).length).toBe(0);
 
   win = fixture(home()); doc = win.document as any;
-  transition = await arrive(win, railPage(win, markup));
+  await arrive(win, railPage(win, markup));
   expect(lines(doc).length).toBe(2);
   win.dispatchEvent(new win.Event('resize'));
   expect(lines(doc).length).toBe(0);
@@ -486,29 +489,18 @@ test('destination fonts are requested for the styles the incoming page uses', as
   expect(requested).toContain('1em Mono|code');
 });
 
-function installNavigation(win: Window, hooks: Record<string, unknown>, overrides: Record<string, unknown> = {}) {
-  const source = readFileSync(new URL('../../src/scripts/persistentNavigation.ts', import.meta.url), 'utf8');
-  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.replace(/^import .*;$/gm, '').replace('export function', 'function'));
-  const scope: Record<string, unknown> = {
-    document: win.document, sessionStorage: { getItem: () => 'true' }, CustomEvent: win.CustomEvent,
-    persistentPageParts, sitePageKind, supportsPersistentPage, swapPageContent,
-    swapFunctions: { deselectScripts() {}, swapRootAttributes() {}, swapHeadElements() {} },
-    setIntroFoldOffsets() {}, prepareSiteTransition, siteMotionEnabled, hooks, ...overrides,
-  };
-  new Function(...Object.keys(scope), `${script}; installPersistentNavigation(hooks);`)(...Object.values(scope));
-}
-
-function navigationFixture(outgoing: string, options: { viewTransitions?: boolean; overrides?: Record<string, unknown> } = {}) {
+function navigationFixture(outgoing: string, options: { viewTransitions?: boolean } = {}) {
   const win = fixture(outgoing); const doc = win.document as any;
   if (options.viewTransitions !== false) doc.startViewTransition = () => {};
   const log: string[] = [];
   const hooks = {
     cover: () => { log.push('cover'); return Promise.resolve(); },
-    reveal: (silent: boolean) => log.push(silent ? 'reveal:silent' : 'reveal'),
-    cancel: (silent: boolean) => log.push(silent ? 'cancel:silent' : 'cancel'),
+    reveal: (silent?: boolean) => { log.push(silent ? 'reveal:silent' : 'reveal'); },
+    cancel: (silent?: boolean) => { log.push(silent ? 'cancel:silent' : 'cancel'); },
     beforeSwap: () => log.push('before-swap'),
+    holdFrames: () => log.push('hold-frames'),
   };
-  installNavigation(win, hooks, options.overrides);
+  installPersistentNavigation(hooks);
   const navigate = (from: string, to: string, markup: string, load: (event: any) => void = () => {}) => {
     const incoming = parse(win, markup);
     const controller = new AbortController();
@@ -540,7 +532,7 @@ test('unified pages swap inside the view transition with no veil, record the pag
   expect(nav.preparation.defaultPrevented).toBe(false);
   expect(f.doc.documentElement.dataset.siteTransition).toBe('pinned');
   await nav.swap();
-  expect(f.log).toEqual(['before-swap']);
+  expect(f.log).toEqual(['before-swap', 'hold-frames']);
   expect(f.doc.documentElement.dataset.siteFrom).toBe('/');
   expect(f.doc.documentElement.dataset.siteTransition).toBe('pinned');
   expect(f.doc.querySelector('[data-page-shell]').dataset.sitePage).toBe('case-study');
@@ -549,7 +541,7 @@ test('unified pages swap inside the view transition with no veil, record the pag
   expect(Object.keys(names(f.doc)).sort()).toEqual(['site-masthead', 'site-media', 'site-rail', 'site-title']);
   nav.finish();
   await Promise.resolve();
-  expect(f.log).toEqual(['before-swap', 'reveal:silent']);
+  expect(f.log).toEqual(['before-swap', 'hold-frames', 'reveal:silent']);
   expect(names(f.doc)).toEqual({});
   expect(f.doc.documentElement.hasAttribute('data-site-transition')).toBe(false);
   expect(f.doc.documentElement.dataset.siteFrom).toBe('/');
@@ -568,6 +560,31 @@ test('browsers without view transitions keep the veil and hold the masthead abov
   expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
 });
 
+test('below the desktop breakpoint a case study hides its rail masthead, so the home masthead goes under the veil', async () => {
+  const railCaseStudy = caseStudy().replace(masthead, `<header data-site-masthead-media="(min-width: 56em)">${masthead}</header>`);
+  const f = navigationFixture(home(), { viewTransitions: false });
+  media['(min-width: 56em)'] = false;
+  const nav = f.navigate('/', '/tapico', railCaseStudy);
+  await nav.preparation.loader();
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
+  media['(min-width: 56em)'] = true;
+  const wide = f.navigate('/', '/tapico', railCaseStudy);
+  await wide.preparation.loader();
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(false);
+});
+
+test('the mobile veil flow drops the masthead under the veil as it starts covering, before the page loads', async () => {
+  const f = navigationFixture(home());
+  media['(min-width: 56em)'] = false;
+  const nav = f.navigate('/', '/tapico', caseStudy(), () => {
+    expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
+  });
+  expect(f.log).toEqual(['cover']);
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
+  await nav.preparation.loader();
+  expect(f.doc.documentElement.hasAttribute('data-site-masthead-veiled')).toBe(true);
+});
+
 test('a superseded unified navigation releases its names and the newest one owns the transition', async () => {
   const f = navigationFixture(home());
   const first = f.navigate('/', '/tapico', caseStudy());
@@ -581,10 +598,10 @@ test('a superseded unified navigation releases its names and the newest one owns
   expect(f.doc.documentElement.dataset.siteTransition).toBe('quiet');
   expect(f.log).toEqual([]);
   await second.swap();
-  expect(f.log).toEqual(['before-swap']);
+  expect(f.log).toEqual(['before-swap', 'hold-frames']);
   second.finish();
   await Promise.resolve();
-  expect(f.log).toEqual(['before-swap', 'reveal:silent']);
+  expect(f.log).toEqual(['before-swap', 'hold-frames', 'reveal:silent']);
 });
 
 test('a navigation superseded after its view transition started keeps its names until that transition ends', async () => {
@@ -650,11 +667,7 @@ test('pages with unsupported markup fall back to a covered full-document navigat
 });
 
 test('the visible-transition diagnostic survives the root attribute swap', async () => {
-  const f = navigationFixture(home(), { overrides: {
-    swapFunctions: { deselectScripts() {}, swapHeadElements() {}, swapRootAttributes() {
-      for (const { name } of [...f.doc.documentElement.attributes]) f.doc.documentElement.removeAttribute(name);
-    } },
-  } });
+  const f = navigationFixture(home());
   f.doc.documentElement.dataset.devTransition = 'visible';
   const nav = f.navigate('/', '/tapico', caseStudy());
   expect(nav.preparation.to.searchParams.get('dev-transition')).toBe('visible');

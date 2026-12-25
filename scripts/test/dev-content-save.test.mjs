@@ -49,7 +49,7 @@ test('stable save targets survive stale section and item positions across save e
     const result = response();
     await batch(request({
       crops: [{ document: 'fixture', path: ['sections', 0, 'items', 0], target: { sectionId: 'gallery', itemId: 'photo-a' }, src: 'new.jpg', variants: { desktop: { aspect: 'original', cx: 0.5, cy: 0.5, w: 1 } } }],
-      captions: [{ document: 'fixture', path: ['sections', 0, 'items', 1], target: { sectionId: 'gallery', itemId: 'photo-a' }, captions: { desktop: 'Caption', tablet: 'Caption', mobile: 'Caption' }, captionStyle: 'white', captionPosition: 'bottom-left', captionReveal: 'hover' }],
+      captions: [{ document: 'fixture', path: ['sections', 0, 'items', 1], target: { sectionId: 'gallery', itemId: 'photo-a' }, captions: { desktop: 'Caption', tablet: 'Caption', mobile: 'Caption' }, captionStyle: 'tint', captionInk: 'dark', captionPosition: 'bottom-left', captionReveal: 'hover' }],
       text: [{ document: 'fixture', path: ['sections', 0, 'paragraphs', 0], target: { sectionId: 'copy' }, value: 'updated' }],
       spacing: [{ document: 'fixture', path: ['sections', 0, 'spacing'], target: { sectionId: 'copy' }, value: 'related' }],
     }), result, () => {});
@@ -58,6 +58,8 @@ test('stable save targets survive stale section and item positions across save e
     const saved = JSON.parse(await readFile(file, 'utf8'));
     assert.equal(saved.sections[1].items[0].src, 'new.jpg');
     assert.equal(saved.sections[1].items[0].caption, 'Caption');
+    assert.equal(saved.sections[1].items[0].captionStyle, 'tint');
+    assert.equal(saved.sections[1].items[0].captionInk, 'dark');
     assert.equal(saved.sections[2].paragraphs[0], 'updated');
     assert.equal(saved.sections[2].spacing, 'related');
     assert.equal(saved.sections[1].items[1].src, 'b.jpg');
@@ -254,7 +256,7 @@ test('home stage ratio saves only on home-index as a flat stageRatio object', as
     assert.equal(await save('home-index', ['stageRatio', 'desktop'], '16:9'), 400);
     assert.equal(await save('home-index', ['stageRatio'], { desktop: 'original' }), 400);
     assert.equal(await save('home-index', ['stageRatio'], { desktop: '16:9', wide: '2:1' }), 400);
-    assert.equal(await save('home-index', ['stageRatio'], {}), 400);
+    assert.equal(await save('home-index', ['stageRatio'], {}), 200);
   } finally {
     process.chdir(previous);
     await rm(root, { recursive: true, force: true });
@@ -286,6 +288,38 @@ test('a listing stage ratio saves only on that listing of its project', async ()
     assert.equal(await save('a', ['listings', 'work', 'stageRatio'], value), 400);
     assert.equal(await save('a', ['sections', 0, 'stageRatio'], value), 400);
     assert.equal(await save('a', ['stageRatio'], value), 400);
+  } finally {
+    process.chdir(previous);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a project list display saves only on project lists, and Carousel clears the field', async () => {
+  const previous = process.cwd();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-list-display-'));
+  const directory = path.join(root, 'src/content/pages');
+  await mkdir(directory, { recursive: true });
+  const homeFile = path.join(directory, 'home-index.json');
+  await writeFile(homeFile, JSON.stringify({ sections: [
+    { type: 'projectList', id: 'writing', title: 'Writing', grid: 'play' },
+    { type: 'homeBio', id: 'bio', summary: [], paragraphs: [] },
+  ] }));
+  process.chdir(root);
+  try {
+    const save = async (path_, value) => {
+      const result = response();
+      await writer('content-batch-dev-writer')(request({ spacing: [{ document: 'home-index', path: path_, value }] }), result, () => {});
+      return (await result.done).status;
+    };
+    const read = async () => JSON.parse(await readFile(homeFile, 'utf8')).sections;
+    assert.equal(await save(['sections', 0, 'display'], 'list'), 200);
+    assert.equal((await read())[0].display, 'list');
+    assert.equal(await save(['sections', 0, 'display'], 'carousel'), 200);
+    assert.equal(Object.hasOwn((await read())[0], 'display'), false);
+    assert.equal(await save(['sections', 0, 'display'], 'grid'), 400);
+    assert.equal(await save(['sections', 0, 'display'], true), 400);
+    assert.equal(await save(['sections', 1, 'display'], 'list'), 400);
+    assert.equal(Object.hasOwn((await read())[1], 'display'), false);
   } finally {
     process.chdir(previous);
     await rm(root, { recursive: true, force: true });
@@ -368,7 +402,7 @@ test('the gap menu inserts an empty Project list with a fresh id on Home only', 
 });
 
 test('the gap menu markup offers Project list only through the Home gate', async () => {
-  const editor = await readFile(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
+  const editor = await readFile(new URL('../../src/scripts/devTextEditor.ts', import.meta.url), 'utf8');
   assert.match(editor, /supportsProjectList\(docKey\)[\s\S]{0,200}data-dev-section-type="projectList">Project list/);
   assert.match(editor, /\$\{projectListMenuItem\}/);
 });

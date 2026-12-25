@@ -1,8 +1,7 @@
 ---
 /**
  * Visual replica of a Reddit shreddit-comment (highlighted permalink).
- * Default: Reddit light mode. Dark tokens kept on data-theme="dark" for
- * when the site gains a theme switcher.
+ * Follows the site theme; theme="dark" forces Reddit dark mode.
  *
  * Layout mirrors Reddit: avatar in a left gutter column; meta/body/actions
  * sit in a separate highlighted panel (avatar is not inside that panel).
@@ -151,8 +150,8 @@ const plainPreview = paragraphs
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Kept for when the site theme switcher lands — pass theme="dark". */
-  .reddit-comment[data-theme='dark'] {
+  .reddit-comment[data-theme='dark'],
+  :global(html[data-theme='dark']) .reddit-comment {
     --rc-panel: #2a3236;
     --rc-text: #eef1f3;
     --rc-muted: #8ba2ad;

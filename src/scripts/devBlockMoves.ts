@@ -1,7 +1,6 @@
-import { navigate, transitionEnabledOnThisPage } from 'astro:transitions/client';
 import { pageHistory, type HistoryCommand } from '../lib/devHistory';
 import { COLUMN_CHILD_TYPES, MAX_COLUMNS } from '../lib/blockTree.mjs';
-import { BLOCK_REFRESH } from './persistentNavigation';
+import { BLOCK_REFRESH } from '../lib/persistentPageSwap';
 import { getSectionRootsInDomOrder } from './devSectionPaths';
 import { resolveBlockDrop, sideBand, type BlockDrop, type Box, type DropBlock, type DropColumn } from '../lib/blockDropTarget';
 
@@ -286,8 +285,9 @@ export function createBlockDropTracker() {
       const measured = measure(context.page);
       if (preview?.shifted) unshift(measured, preview.shifted());
       const found = resolveBlockDrop({ x, y, grabX, dragId: context.dragId, ...measured });
-      const next = !found && drop?.kind === 'move' && preview?.covers?.(x, y)
-        ? { ...drop, index: measured.blocks.filter((block) => block.container === drop!.to && block.id !== context.dragId && (block.rect.top + block.rect.bottom) / 2 < y).length }
+      const held = drop?.kind === 'move' ? drop : null;
+      const next = !found && held && preview?.covers?.(x, y)
+        ? { ...held, index: measured.blocks.filter((block) => block.container === held.to && block.id !== context.dragId && (block.rect.top + block.rect.bottom) / 2 < y).length }
         : found;
       const key = JSON.stringify(next);
       const fills = Boolean(next) && !(next!.kind === 'beside' && sameRow(context, next!.target));
@@ -367,6 +367,7 @@ const savePending = async () => {
 
 async function refreshPage(revealId?: string) {
   const scrollY = window.scrollY;
+  const { navigate, transitionEnabledOnThisPage } = await import('astro:transitions/client');
   if (!transitionEnabledOnThisPage()) {
     sessionStorage.setItem('vcd-dev-scroll-y', String(scrollY));
     window.location.reload();
@@ -384,7 +385,7 @@ async function refreshPage(revealId?: string) {
   window.dispatchEvent(new Event('vcd:dev-content-written'));
 }
 
-type Move = { document: string; id: string; before: unknown; after: unknown };
+type Move = { document: string; id: string; label: string; before: unknown; after: unknown };
 const moves: Move[] = [];
 let applied = 0;
 
@@ -404,9 +405,22 @@ async function replay(move: Move, forward: boolean) {
 }
 
 function seedMoveHistory() {
-  const command = (move: Move): HistoryCommand => ({ label: 'Move block', undo: () => replay(move, false), redo: () => replay(move, true) });
+  const command = (move: Move): HistoryCommand => ({ label: move.label, undo: () => replay(move, false), redo: () => replay(move, true) });
   pageHistory.seed(moves.slice(0, applied).map(command), moves.slice(applied).reverse().map(command));
 }
+
+async function commitOps({ document, id, label, ops, ready }: Pick<Move, 'document' | 'id' | 'label'> & { ops: unknown[]; ready?: Promise<unknown> }) {
+  const { before, after } = await postBlocks({ document, ops });
+  await ready;
+  moves.length = applied;
+  moves.push({ document, id, label, before, after });
+  applied = moves.length;
+  await refreshPage();
+}
+
+const toastFailure = (error: unknown, fallback: string) => window.dispatchEvent(new CustomEvent('vcd:edit-toast', {
+  detail: { message: error instanceof Error ? error.message : fallback, icon: 'warning' },
+}));
 
 const GLIDE = 'dev-block-drop-glide';
 const GLIDE_STYLES = ['position', 'left', 'top', 'width', 'margin', 'z-index', 'pointer-events'];
@@ -424,22 +438,29 @@ export async function commitBlockDrop(release: BlockDropRelease, dragRoot: HTMLE
     await savePending();
     saved = true;
     const { kind, ...op } = drop;
-    const { before, after } = await postBlocks({ document: documentKey, ops: [{ op: kind, ...op }] });
-    await glided;
-    moves.length = applied;
-    moves.push({ document: documentKey, id: drop.id, before, after });
-    applied = moves.length;
-    await refreshPage();
+    await commitOps({ document: documentKey, id: drop.id, label: 'Move block', ops: [{ op: kind, ...op }], ready: glided });
     release.settle();
     seedMoveHistory();
   } catch (error) {
     dragRoot.classList.remove(GLIDE);
     GLIDE_STYLES.forEach((name) => dragRoot.style.removeProperty(name));
     release.cancel();
-    window.dispatchEvent(new CustomEvent('vcd:edit-toast', {
-      detail: { message: error instanceof Error ? error.message : 'Could not move that block.', icon: 'warning' },
-    }));
+    toastFailure(error, 'Could not move that block.');
     if (saved) await refreshPage();
+  }
+}
+
+export async function duplicateRow(root: HTMLElement) {
+  const zone = root.parentElement?.closest<HTMLElement>('[data-dev-project-drop-zone]');
+  const documentKey = zone?.dataset.pageDocument;
+  const id = root.dataset.devContentId;
+  if (!documentKey || !id) return;
+  try {
+    await savePending();
+    await commitOps({ document: documentKey, id, label: 'Duplicate block', ops: [{ op: 'duplicate', id }] });
+    seedMoveHistory();
+  } catch (error) {
+    toastFailure(error, 'Could not duplicate that block.');
   }
 }
 

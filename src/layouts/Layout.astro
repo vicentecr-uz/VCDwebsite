@@ -4,12 +4,18 @@ import '../styles/site-transitions.css';
 import 'sabi-input/styles.css';
 import { devTabState } from '../../scripts/dev-tab-state.mjs';
 import designTokens from '../../tokens/design-tokens.json';
+import { resolveToken } from '../lib/theme';
 import { ClientRouter } from 'astro:transitions';
 import Analytics from '../components/Analytics.astro';
 import '../styles/dev-chrome.css';
 import loadingSpinnerStyles from '../styles/loading-spinner.css?raw';
 import spinnerMarkup from '../components/ui/LoadingSpinner.svg?raw';
+import frameReadyScript from '../scripts/frameReady.js?raw';
+import initialRevealScript from '../scripts/initialReveal.js?raw';
+import multiImageLayoutScript from '../scripts/multiImageLayout.js?raw';
+import { FRAME_FADE_MS, REVEAL_GRACE_MS } from '../lib/frameReveal';
 import DevModeController from '../components/DevModeController.astro';
+import ThemeFollower from '../components/ThemeFollower.astro';
 import DevTextEditor from '../components/DevTextEditor.astro';
 import ToastStack from '../components/ui/ToastStack.astro';
 import CommandMenu from '../components/reports/CommandMenu.astro';
@@ -76,32 +82,14 @@ const ogImageUrl = new URL(ogImage, Astro.site);
 const showDevTools = import.meta.env.DEV;
 const pageHtml = await Astro.slots.render('default') ?? '';
 const mediaFeatures = getPageMediaFeatures(pageHtml);
-type TokenNode = { $value?: unknown; [key: string]: unknown };
-const resolveToken = (path: string, seen = new Set<string>()): string => {
-  if (seen.has(path)) throw new Error(`Token alias cycle at ${path}`);
-  seen.add(path);
-  const node = path.split('.').reduce<unknown>((value, key) =>
-    value && typeof value === 'object' ? (value as TokenNode)[key] : undefined,
-    designTokens as unknown,
-  );
-  const token = node && typeof node === 'object' ? node as TokenNode : undefined;
-  const value = token?.$extensions && typeof token.$extensions === 'object'
-    ? ((token.$extensions as TokenNode).modes as TokenNode | undefined)?.light ?? token.$value
-    : token?.$value;
-  if (typeof value !== 'string') throw new Error(`Token value is missing at ${path}`);
-  const alias = value.match(/^\{([^}]+)\}$/)?.[1];
-  return alias ? resolveToken(alias, seen) : value;
-};
-const initialThemeColor = resolveToken('sys.color.srf');
-// known limit: issue #68
+const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
 ---
 
 <!doctype html>
-<html
-  lang="en"
-  data-theme={showDevTools ? undefined : 'light'}
->
+<html lang="en" data-frame-fade={FRAME_FADE_MS}>
   <head>
+    <script is:inline set:html={frameReadyScript}></script>
+    <script is:inline set:html={multiImageLayoutScript}></script>
     {showDevTools && (
       <script is:inline data-canvas-resize-observer>
         if (window.name === 'vcd-canvas') {
@@ -141,21 +129,12 @@ const initialThemeColor = resolveToken('sys.color.srf');
       }
     </script>
     <script>
-      import { define } from 'sabi-input/core';
-      import { bindSafeVh } from '../lib/safeVh';
-      define();
-      const initializeLayout = () => bindSafeVh();
-      if (!import.meta.env.DEV) {
-        initializeLayout();
-      } else {
-        const styleModules = Array.from(document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')).filter((script) => {
-          try {
-            const url = new URL(script.src, location.href);
-            return url.pathname.endsWith('.css') || url.searchParams.get('type') === 'style';
-          } catch { return false; }
-        });
-        Promise.all(styleModules.map((script) => import(/* @vite-ignore */ script.src).catch(() => undefined))).then(initializeLayout);
-      }
+      import { runLayoutInitializer } from '../scripts/layoutInitializer';
+      runLayoutInitializer();
+    </script>
+    <script>
+      import { mountSiteAnalytics } from '../scripts/siteAnalytics';
+      if (import.meta.env.PROD) mountSiteAnalytics();
     </script>
     <Analytics />
     {persistentNavigation && <ClientRouter fallback="swap" />}
@@ -165,51 +144,58 @@ const initialThemeColor = resolveToken('sys.color.srf');
     <meta name="theme-color" content={initialThemeColor} />
     <meta name="description" content={description} />
     <style is:inline>
-      html, body { background: #ffffff; }
+      html { background: #ffffff; }
+      @supports not (font: -apple-system-body) { html::before { content: ''; position: fixed; inset: -50vh 0; z-index: -1; pointer-events: none; will-change: transform; background: var(--sys-color-srf) linear-gradient(var(--sys-color-srf), var(--sys-color-srf)); } }
+      html { position: relative; }
+      #site-wrapper img:not([data-frame-ready], [data-preview-thumb], [data-preview-reveal]) { opacity: 0 !important; }
       #transition-overlay {
-        position: fixed;
+        position: absolute;
         inset: 0;
         background: #ffffff;
         z-index: 100;
         pointer-events: none;
         opacity: 1;
       }
-      #transition-overlay > [role='status'] {
-        position: absolute;
-        inset: 0;
-        display: grid;
-        place-items: center;
-        opacity: 1;
+      #transition-overlay + [role='status'] {
+        position: fixed;
+        z-index: 100;
+        pointer-events: none;
+        top: 50%;
+        left: 50%;
+        translate: -50% -50%;
         visibility: hidden;
-        transition: opacity 150ms ease;
-      }
-      #transition-overlay[data-loading='true'] > [role='status'] {
-        visibility: visible;
-      }
-      #transition-overlay:not([data-loading='true']) .loading-spinner rect {
-        animation: none;
         opacity: 0;
+        scale: 0.92;
+        filter: blur(4px);
+        transition: opacity 250ms cubic-bezier(0.55, 0.055, 0.675, 0.19), scale 250ms cubic-bezier(0.25, 0.46, 0.45, 0.94), filter 250ms cubic-bezier(0.25, 0.46, 0.45, 0.94), visibility 0s linear 250ms;
       }
-      html[data-theme='dark'], html[data-theme='dark'] body, html[data-theme='dark'] #transition-overlay { background: #1f1f1f; }
+      #transition-overlay[data-loading='true'] + [role='status'] {
+        visibility: visible;
+        transition: none;
+        opacity: 1;
+        scale: 1;
+        filter: none;
+      }
+      html:has(#site-wrapper > [data-site-page='home']) #transition-overlay:not([data-loading='true']) + [role='status'] {
+        scale: 1;
+        transition: opacity 400ms cubic-bezier(0.55, 0.055, 0.675, 0.19), filter 400ms cubic-bezier(0.25, 0.46, 0.45, 0.94), visibility 0s linear 400ms;
+      }
+      #transition-overlay + [role='status'] .loading-spinner {
+        overflow: visible;
+      }
+      #transition-overlay:not([data-loading='true']) + [role='status'] .loading-spinner:not([data-tugging]) rect {
+        animation-play-state: paused;
+      }
+      html[data-theme='dark'], html[data-theme='dark'] #transition-overlay { background: #1f1f1f; }
       :root { view-transition-name: none; }
-      html[data-header-navigation] .site-header-slot { z-index: 110; }
       @keyframes transition-overlay-reveal {
         to { opacity: 0; visibility: hidden; }
       }
     </style>
-    <noscript set:html={'<style>#transition-overlay { animation: transition-overlay-reveal 0.5s cubic-bezier(0.55, 0.055, 0.675, 0.19) 5s forwards; }</style>'}></noscript>
+    <noscript set:html={'<style>#transition-overlay, #transition-overlay + [role="status"] { animation: transition-overlay-reveal 0.5s cubic-bezier(0.55, 0.055, 0.675, 0.19) 5s forwards; } #site-wrapper img { opacity: 1 !important; }</style>'}></noscript>
     <script is:inline>document.documentElement.setAttribute('data-site-masthead-veiled', '');</script>
-    {showDevTools && (
-      <script is:inline>
-        try {
-          var storedMode = localStorage.getItem('vcd:theme');
-          if (storedMode === 'light' || storedMode === 'dark') {
-            document.documentElement.setAttribute('data-theme', storedMode);
-          }
-        } catch (e) {
-        }
-      </script>
-    )}
+    <script is:inline>try { const top = window.top; if (!top.vcdTabEntry) { let fresh = true; try { fresh = sessionStorage.getItem('vcd:tab-seen') !== 'true'; sessionStorage.setItem('vcd:tab-seen', 'true'); } catch {} top.vcdTabEntry = { document, path: location.pathname, fresh }; } } catch {}</script>
+    <ThemeFollower />
     {showDevTools && (
       <script is:inline>
         try {
@@ -328,10 +314,9 @@ const initialThemeColor = resolveToken('sys.color.srf');
   </head>
   <body data-dev-authoring={showDevTools ? '' : undefined}>
     <a href="#main-content" class="skip-to-content">Skip to content</a>
-    <div id="transition-overlay" data-loading="true">
-      <div class="page-loading-indicator" role="status" aria-label="Loading page">
-        <Fragment set:html={spinnerMarkup} />
-      </div>
+    <div id="transition-overlay" data-loading="true" data-reveal-grace={REVEAL_GRACE_MS}></div>
+    <div class="page-loading-indicator" role="status" aria-label="Loading page">
+      <Fragment set:html={spinnerMarkup} />
     </div>
 
     {showDevTools && <script is:inline type="module" src="/src/scripts/fontRevealPrototype.ts"></script>}
@@ -342,143 +327,7 @@ const initialThemeColor = resolveToken('sys.color.srf');
       <Fragment set:html={pageHtml} />
     </div>
 
-    <script is:inline>
-      (() => {
-        const overlay = document.getElementById('transition-overlay');
-        if (!overlay || overlay.dataset.vcdInitialReveal || document.documentElement.dataset.devTransition === 'visible') return;
-        const mark = (name, detail) => {
-          try {
-            if (typeof performance?.mark !== 'function') return;
-            try { performance.mark(`vcd:${name}`, { detail }); } catch { performance.mark(`vcd:${name}`); }
-          } catch {}
-        };
-        const visible = (image) => {
-          const viewport = document.documentElement;
-          const frame = image.closest('.project-crop-clip, .project-image-grid__frame');
-          let rect = (frame || image).getBoundingClientRect();
-          const intersect = (left, top, right, bottom) => {
-            const next = {
-              left: Math.max(rect.left, left), top: Math.max(rect.top, top),
-              right: Math.min(rect.right, right), bottom: Math.min(rect.bottom, bottom),
-            };
-            if (next.right <= next.left || next.bottom <= next.top) return false;
-            rect = next;
-            return true;
-          };
-          if (!intersect(0, 0, innerWidth || viewport.clientWidth, innerHeight || viewport.clientHeight)) return false;
-          for (let current = image; current; current = current.parentElement) {
-            const style = getComputedStyle(current);
-            if (style.display === 'none' || style.visibility === 'hidden') return false;
-            const overflowX = style.overflowX || style.overflow;
-            const overflowY = style.overflowY || style.overflow;
-            const ancestorRect = current.getBoundingClientRect();
-            const clipX = ['hidden', 'clip', 'auto', 'scroll'].includes(overflowX);
-            const clipY = ['hidden', 'clip', 'auto', 'scroll'].includes(overflowY);
-            if (current !== image && (clipX || clipY)) {
-              if (!intersect(
-                clipX ? ancestorRect.left : rect.left,
-                clipY ? ancestorRect.top : rect.top,
-                clipX ? ancestorRect.right : rect.right,
-                clipY ? ancestorRect.bottom : rect.bottom,
-              )) return false;
-            }
-          }
-          return true;
-        };
-        overlay.dataset.vcdInitialReveal = 'running';
-        overlay.dataset.loading = 'true';
-        overlay.style.animation = 'none';
-        mark('initial-readiness-start');
-        let layoutCleanup = () => {};
-        const introLayoutReady = new Promise((resolve) => {
-          if (document.documentElement.dataset.introLayoutReady === 'true') { resolve(); return; }
-          const ready = () => { layoutCleanup(); resolve(); };
-          layoutCleanup = () => window.removeEventListener('vcd:intro-layout-ready', ready);
-          window.addEventListener('vcd:intro-layout-ready', ready, { once: true });
-        });
-        const fontReady = introLayoutReady.then(() => {
-          if (overlay.dataset.vcdInitialReveal !== 'running') return;
-          document.body?.getBoundingClientRect();
-          mark('initial-layout-ready');
-          const faces = typeof document.fonts?.[Symbol.iterator] === 'function'
-            ? Array.from(document.fonts).filter((face) => face.status !== 'unloaded')
-            : [];
-          return Promise.all(faces.map((face) => Promise.resolve(face.loaded).catch(() => undefined))).then(() => {
-            if (overlay.dataset.vcdInitialReveal !== 'running') return;
-            document.body?.getBoundingClientRect();
-            mark('initial-fonts-ready');
-            window.dispatchEvent(new Event('vcd:intro-layout-sync'));
-          });
-        });
-        const imageCleanups = [];
-        const readinessRootReady = (root) => new Promise((resolve) => {
-          if (root.dataset.pageRevealReady === 'true') { resolve(); return; }
-          const ready = () => {
-            if (root.dataset.pageRevealReady !== 'true') return;
-            root.removeEventListener('vcd:page-reveal-ready', ready);
-            resolve();
-          };
-          root.addEventListener('vcd:page-reveal-ready', ready);
-          imageCleanups.push(() => root.removeEventListener('vcd:page-reveal-ready', ready));
-          ready();
-        });
-        const imageReady = introLayoutReady.then(() => {
-          if (overlay.dataset.vcdInitialReveal !== 'running') return;
-          const images = Array.from(document.querySelectorAll('img')).filter(visible);
-          const readinessRoots = Array.from(document.querySelectorAll('[data-page-reveal-ready]')).filter(visible);
-          images.forEach((image) => { image.loading = 'eager'; });
-          return Promise.all([
-            ...images.map((image) => new Promise((resolve) => {
-            const finish = () => {
-              let decoded = Promise.resolve();
-              if (typeof image.decode === 'function' && image.naturalWidth > 0) {
-                try { decoded = Promise.resolve(image.decode()).catch(() => undefined); } catch { decoded = Promise.resolve(); }
-              }
-              decoded.then(resolve, resolve);
-            };
-            if (image.complete) { finish(); return; }
-            const done = () => { image.removeEventListener('load', done); image.removeEventListener('error', done); finish(); };
-            imageCleanups.push(() => { image.removeEventListener('load', done); image.removeEventListener('error', done); });
-            image.addEventListener('load', done, { once: true });
-            image.addEventListener('error', done, { once: true });
-            })),
-            ...readinessRoots.map(readinessRootReady),
-          ]).then(() => {
-            if (overlay.dataset.vcdInitialReveal === 'running') mark('initial-thumbnails-ready');
-          });
-        });
-        Promise.all([imageReady, fontReady]).then(() => {
-          layoutCleanup();
-          imageCleanups.forEach((cleanup) => cleanup());
-          mark('initial-readiness-satisfied');
-          const fade = overlay.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)', fill: 'forwards' });
-          if (fade) { fade.pause(); fade.currentTime = 0; }
-          requestAnimationFrame(() => requestAnimationFrame(() => {
-            if (overlay.dataset.vcdInitialReveal !== 'running') return;
-            delete overlay.dataset.loading;
-            mark('initial-fade-start');
-            let finished = false;
-            const finish = () => {
-              if (finished) return;
-              finished = true;
-              if (overlay.dataset.vcdInitialReveal !== 'running') return;
-              overlay.style.opacity = '0';
-              fade?.cancel();
-              overlay.hidden = true;
-              overlay.dataset.vcdInitialReveal = 'complete';
-              document.documentElement.removeAttribute('data-site-masthead-veiled');
-              mark('initial-fade-end');
-              window.dispatchEvent(new Event('vcd:initial-reveal-complete'));
-            };
-            if (!fade) { overlay.style.opacity = '0'; finish(); return; }
-            fade.play();
-            fade.ready.then(() => { fade.startTime = document.timeline.currentTime; }, () => undefined);
-            fade.finished.then(finish, finish);
-            setTimeout(finish, 1000);
-          }));
-        });
-      })();
-    </script>
+    <script is:inline set:html={initialRevealScript}></script>
 
     {showDevTools && <DevTextEditor />}
     {showDevTools && <ToastStack fixed />}
@@ -507,474 +356,42 @@ const initialThemeColor = resolveToken('sys.color.srf');
     {(showDevTools || mediaFeatures.video) && <ProjectVideoControls />}
 
     <script>
-      import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
+      import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
+      import { bindBrowserThemeColor, setThemeMode } from '../lib/theme';
 
-      const disposeBrowserTheme = onPageLoad(() => {
-        const scope = createPageScope();
-        const root = document.documentElement;
-        const themeMeta = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-        const schemeMeta = document.head.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-        if (!themeMeta || !schemeMeta) return scope.destroy;
+      const keepThemeAcrossSwap = (event: TransitionBeforeSwapEvent) => {
+        for (const name of ['data-theme', 'data-theme-mode']) {
+          const value = document.documentElement.getAttribute(name);
+          if (value) event.newDocument.documentElement.setAttribute(name, value);
+        }
+        for (const name of ['color-scheme', 'theme-color']) {
+          const value = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
+          const target = event.newDocument.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+          if (value && target) target.content = value;
+        }
+      };
+      const toggleThemeShortcut = (event: KeyboardEvent) => {
+        if (!(event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyT')) return;
+        const target = event.target instanceof HTMLElement ? event.target : null;
+        if (target?.isContentEditable || target?.closest('input, textarea, select')) return;
+        event.preventDefault();
+        setThemeMode(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+      };
+      document.addEventListener('astro:before-swap', keepThemeAcrossSwap as EventListener);
+      if (import.meta.env.DEV) document.addEventListener('keydown', toggleThemeShortcut);
 
-        const sync = () => {
-          const styles = getComputedStyle(root);
-          const background = styles.backgroundColor.trim();
-          const colorScheme = (styles.colorScheme || styles.getPropertyValue('color-scheme')).trim();
-          if (background) themeMeta.content = background;
-          if (colorScheme) schemeMeta.content = colorScheme;
-        };
+      const disposeBrowserTheme = bindBrowserThemeColor();
 
-        sync();
-        const observer = new MutationObserver(sync);
-        observer.observe(root, { attributes: true, attributeFilter: ['data-theme', 'style'] });
-        scope.add(() => observer.disconnect());
-        const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-        if (media) scope.listen(media, 'change', sync);
-        return scope.destroy;
+      if (import.meta.hot) import.meta.hot.dispose(() => {
+        disposeBrowserTheme();
+        document.removeEventListener('astro:before-swap', keepThemeAcrossSwap as EventListener);
+        document.removeEventListener('keydown', toggleThemeShortcut);
       });
-
-      if (import.meta.hot) import.meta.hot.dispose(disposeBrowserTheme);
     </script>
 
     <script>
-      import gsap from 'gsap';
-      import { installPersistentNavigation } from '../scripts/persistentNavigation';
-      import { resetImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
-      import { bindExternalLinks } from '../lib/externalLinks';
-      import { bindImagePreviewUpgrade, openImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
-
-      bindExternalLinks();
-
-      const overlay = document.getElementById('transition-overlay');
-      const visibleTransition = document.documentElement.dataset.devTransition === 'visible';
-      const initialRevealState = overlay?.dataset.vcdInitialReveal;
-      bindImagePreviewUpgrade();
-      if (initialRevealState === 'running') {
-        window.addEventListener('vcd:initial-reveal-complete', () => openImagePreviewUpgrade(), { once: true });
-      } else if (initialRevealState === 'complete') {
-        openImagePreviewUpgrade();
-      }
-      if (!overlay) {
-        openImagePreviewUpgrade();
-      }
-
-      const REVEAL_EASE = 'power1.out';
-      const MAX_WAIT_MS = 4000;
-      const emitTransitionMilestone = (name: string, detail: Record<string, unknown> = {}) => {
-        try {
-          const mark = performance?.mark;
-          if (typeof mark === 'function') {
-            try {
-              mark.call(performance, `vcd:${name}`, { detail });
-            } catch {
-              mark.call(performance, `vcd:${name}`);
-            }
-          }
-        } catch {
-        }
-      };
-      emitTransitionMilestone('transition-script-start');
-
-      const isInViewport = (el: Element) => {
-        const vh = window.innerHeight || document.documentElement.clientHeight;
-        const vw = window.innerWidth || document.documentElement.clientWidth;
-        const frame = el.closest('.project-crop-clip, .project-image-grid__frame');
-        let rect = (frame || el).getBoundingClientRect();
-        const intersect = (left: number, top: number, right: number, bottom: number) => {
-          const next = {
-            left: Math.max(rect.left, left), top: Math.max(rect.top, top),
-            right: Math.min(rect.right, right), bottom: Math.min(rect.bottom, bottom),
-          };
-          if (next.right <= next.left || next.bottom <= next.top) return false;
-          rect = next;
-          return true;
-        };
-        if (!intersect(0, 0, vw, vh)) return false;
-        for (let current: Element | null = el; current; current = current.parentElement) {
-          const style = getComputedStyle(current);
-          if (style.display === 'none' || style.visibility === 'hidden') return false;
-          const overflowX = style.overflowX || style.overflow;
-          const overflowY = style.overflowY || style.overflow;
-          const ancestorRect = current.getBoundingClientRect();
-          const clipX = ['hidden', 'clip', 'auto', 'scroll'].includes(overflowX);
-          const clipY = ['hidden', 'clip', 'auto', 'scroll'].includes(overflowY);
-          if (current !== el && (clipX || clipY)) {
-            if (!intersect(
-              clipX ? ancestorRect.left : rect.left,
-              clipY ? ancestorRect.top : rect.top,
-              clipX ? ancestorRect.right : rect.right,
-              clipY ? ancestorRect.bottom : rect.bottom,
-            )) return false;
-          }
-        }
-        return true;
-      };
-
-      let generation = 0;
-      let activeTween: gsap.core.Tween | null = null;
-      let revealAnimation: Animation | null = null;
-      let readinessAbort: AbortController | null = null;
-      let readinessCleanup: (() => void) | null = null;
-      let navigationWatchdog: ReturnType<typeof setTimeout> | null = null;
-      let destinationLocked = false;
-      let suspended = false;
-
-      const invalidate = () => {
-        if (overlay?.dataset.vcdInitialReveal === 'running') {
-          overlay.dataset.vcdInitialReveal = 'cancelled';
-          overlay.getAnimations().forEach((a) => a.cancel());
-        }
-        generation += 1;
-        revealAnimation?.cancel();
-        revealAnimation = null;
-        activeTween?.kill();
-        activeTween = null;
-        readinessAbort?.abort();
-        readinessAbort = null;
-        readinessCleanup?.();
-        readinessCleanup = null;
-        if (navigationWatchdog !== null) {
-          clearTimeout(navigationWatchdog);
-          navigationWatchdog = null;
-        }
-        destinationLocked = false;
-      };
-
-      const waitForReadiness = (signal: AbortSignal) => {
-        let settled = false;
-        let releaseReason: 'resources' | 'aborted' = 'resources';
-        const cleanups: Array<() => void> = [];
-        let resolveReady!: () => void;
-        const ready = new Promise<void>((resolve) => {
-          resolveReady = resolve;
-        });
-        const settle = (reason: 'resources' | 'aborted' = 'resources') => {
-          if (settled) return;
-          settled = true;
-          releaseReason = reason;
-          for (const cleanup of cleanups) cleanup();
-          resolveReady();
-        };
-        const onAbort = () => settle('aborted');
-        signal.addEventListener('abort', onAbort, { once: true });
-        cleanups.push(() => signal.removeEventListener('abort', onAbort));
-
-        const waits: Promise<unknown>[] = [];
-        const layoutReady = new Promise<void>((resolve) => {
-          if (document.documentElement.dataset.introLayoutReady === 'true') { resolve(); return; }
-          const ready = () => { window.removeEventListener('vcd:intro-layout-ready', ready); resolve(); };
-          window.addEventListener('vcd:intro-layout-ready', ready, { once: true });
-          cleanups.push(() => window.removeEventListener('vcd:intro-layout-ready', ready));
-        });
-        let thumbIndex = 0;
-        void layoutReady.then(() => {
-          if (signal.aborted || settled) return;
-          document.body?.getBoundingClientRect();
-          const faces = typeof document.fonts?.[Symbol.iterator] === 'function'
-            ? Array.from(document.fonts).filter((face) => face.status !== 'unloaded')
-            : [];
-          waits.push(Promise.all(faces.map((face) => Promise.resolve(face.loaded).catch(() => undefined))).then(() => {
-            if (signal.aborted || settled) return;
-            document.body?.getBoundingClientRect();
-            emitTransitionMilestone('fonts-ready');
-            window.dispatchEvent(new Event('vcd:intro-layout-sync'));
-          }));
-          const readinessImages = Array.from(document.querySelectorAll('img')).filter(isInViewport).sort((a, b) => { const ar = a.getBoundingClientRect(); const br = b.getBoundingClientRect(); return ar.top - br.top || ar.left - br.left; });
-          for (const img of readinessImages) {
-            img.loading = 'eager';
-            const currentThumbIndex = thumbIndex++;
-            waits.push((async () => {
-              if (!img.complete) {
-                await new Promise<void>((resolve) => {
-                  let finished = false;
-                  const done = () => {
-                    if (finished) return;
-                    finished = true;
-                    img.removeEventListener('load', done);
-                    img.removeEventListener('error', done);
-                    signal.removeEventListener('abort', done);
-                    resolve();
-                  };
-                  img.addEventListener('load', done, { once: true });
-                  img.addEventListener('error', done, { once: true });
-                  signal.addEventListener('abort', done, { once: true });
-                  cleanups.push(done);
-                });
-              }
-              if (signal.aborted || settled) return;
-              if (typeof img.decode === 'function' && img.naturalWidth > 0) {
-                await Promise.resolve(img.decode()).catch(() => undefined);
-              }
-              emitTransitionMilestone('thumb-ready', { index: currentThumbIndex + 1 });
-            })());
-          }
-          const readinessRoots = Array.from(document.querySelectorAll<HTMLElement>('[data-page-reveal-ready]')).filter(isInViewport);
-          for (const root of readinessRoots) {
-            waits.push(new Promise<void>((resolve) => {
-              if (root.dataset.pageRevealReady === 'true') { resolve(); return; }
-              let finished = false;
-              const done = () => {
-                if (finished || root.dataset.pageRevealReady !== 'true') return;
-                finished = true;
-                root.removeEventListener('vcd:page-reveal-ready', done);
-                signal.removeEventListener('abort', onAbort);
-                resolve();
-              };
-              const onAbort = () => {
-                if (finished) return;
-                finished = true;
-                root.removeEventListener('vcd:page-reveal-ready', done);
-                signal.removeEventListener('abort', onAbort);
-                resolve();
-              };
-              root.addEventListener('vcd:page-reveal-ready', done);
-              signal.addEventListener('abort', onAbort);
-              cleanups.push(() => { root.removeEventListener('vcd:page-reveal-ready', done); signal.removeEventListener('abort', onAbort); });
-              done();
-            }));
-          }
-          Promise.all(waits).then(() => settle('resources'), () => settle('resources'));
-        });
-        return { ready, cleanup: settle, get releaseReason() { return releaseReason; } };
-      };
-
-      const waitForPaint = (signal: AbortSignal) =>
-        new Promise<void>((resolve) => {
-          let first: number | null = null;
-          let second: number | null = null;
-          const finish = () => {
-            if (first !== null) cancelAnimationFrame(first);
-            if (second !== null) cancelAnimationFrame(second);
-            signal.removeEventListener('abort', finish);
-            resolve();
-          };
-          first = requestAnimationFrame(() => {
-            second = requestAnimationFrame(finish);
-          });
-          signal.addEventListener('abort', finish, { once: true });
-        });
-
-      const revealPage = async () => {
-        if (!overlay || suspended) return;
-        invalidate();
-        const current = generation;
-        const controller = new AbortController();
-        let revealAnnounced = false;
-        let incomingAnimation: Animation | null = null;
-        readinessAbort = controller;
-        overlay.style.animation = 'none';
-        overlay.hidden = visibleTransition;
-        overlay.style.opacity = visibleTransition ? '0' : '1';
-        if (!visibleTransition) overlay.dataset.loading = 'true';
-        try {
-          const wait = waitForReadiness(controller.signal);
-          readinessCleanup = wait.cleanup;
-          const readiness = wait.ready.then(() => emitTransitionMilestone('readiness-satisfied', {
-            release: wait.releaseReason,
-          }));
-          await readiness;
-          if (current !== generation || suspended) return;
-          readinessCleanup?.();
-          readinessCleanup = null;
-          if (!visibleTransition) {
-            incomingAnimation = overlay.animate(
-              [{ opacity: 1 }, { opacity: 0 }],
-              { duration: 250, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)', fill: 'forwards' },
-            );
-            revealAnimation = incomingAnimation;
-            void incomingAnimation.finished.catch(() => undefined);
-            incomingAnimation.pause();
-            incomingAnimation.currentTime = 0;
-          }
-          await waitForPaint(controller.signal);
-          if (current !== generation || suspended) return;
-          emitTransitionMilestone('opaque-paint');
-          emitTransitionMilestone('fade-authorized');
-          if (visibleTransition) delete overlay.dataset.loading;
-          revealAnnounced = true;
-          document.dispatchEvent(new Event('header:navigation-reveal'));
-          if (incomingAnimation) {
-            delete overlay.dataset.loading;
-            incomingAnimation.play();
-            await incomingAnimation.ready;
-            if (current !== generation || suspended) return;
-            incomingAnimation.startTime = performance.now();
-            emitTransitionMilestone('veil-fade-start');
-            await waitForPaint(controller.signal);
-            if (current !== generation || suspended) return;
-          }
-          readinessAbort = null;
-          emitTransitionMilestone('preview-gate-open');
-          openImagePreviewUpgrade();
-          if (visibleTransition) {
-            overlay.style.opacity = '0';
-            emitTransitionMilestone('veil-fade-start');
-            emitTransitionMilestone('veil-fade-end');
-            overlay.dataset.vcdInitialReveal = 'complete';
-            document.documentElement.removeAttribute('data-site-veil');
-            window.dispatchEvent(new Event('vcd:initial-reveal-complete'));
-            return;
-          }
-          await incomingAnimation?.finished;
-          if (current !== generation || suspended) return;
-          overlay.style.opacity = '0';
-          if (revealAnimation === incomingAnimation) revealAnimation = null;
-          incomingAnimation.cancel();
-          emitTransitionMilestone('veil-fade-end');
-          overlay.hidden = true;
-          document.documentElement.removeAttribute('data-site-veil');
-          overlay.dataset.vcdInitialReveal = 'complete';
-          window.dispatchEvent(new Event('vcd:initial-reveal-complete'));
-        } catch {
-          document.documentElement.removeAttribute('data-site-veil');
-          if (current === generation) {
-            if (incomingAnimation && revealAnimation === incomingAnimation) {
-              revealAnimation.cancel();
-              revealAnimation = null;
-            }
-            controller.abort();
-            readinessCleanup?.();
-            readinessCleanup = null;
-            readinessAbort = null;
-            delete overlay.dataset.loading;
-            if (!revealAnnounced) document.dispatchEvent(new Event('header:navigation-reveal'));
-            overlay.style.opacity = '0';
-            overlay.hidden = true;
-            overlay.dataset.vcdInitialReveal = 'complete';
-            window.dispatchEvent(new Event('vcd:initial-reveal-complete'));
-          }
-        }
-      };
-
-      if (!initialRevealState) void revealPage();
-
-      const clearHeaderNavigationState = () => {
-        document.dispatchEvent(new CustomEvent('header:navigation-cancel'));
-        document.documentElement.removeAttribute('data-header-navigation');
-      };
-
-      window.addEventListener('vcd:initial-reveal-complete', () => {
-        document.documentElement.removeAttribute('data-site-masthead-veiled');
-      });
-      if (initialRevealState === 'complete') document.documentElement.removeAttribute('data-site-masthead-veiled');
-
-      const revealWithoutVeil = () => {
-        invalidate();
-        overlay.style.animation = 'none';
-        overlay.style.opacity = '0';
-        overlay.hidden = true;
-        delete overlay.dataset.loading;
-        overlay.dataset.vcdInitialReveal = 'complete';
-        bindImagePreviewUpgrade();
-        emitTransitionMilestone('preview-gate-open');
-        openImagePreviewUpgrade();
-        window.dispatchEvent(new Event('vcd:initial-reveal-complete'));
-      };
-
-      installPersistentNavigation({
-        cover: () => {
-          const startOpacity = overlay.hidden ? 0 : Number(getComputedStyle(overlay).opacity);
-          invalidate();
-          delete overlay.dataset.loading;
-          overlay.style.animation = 'none';
-          overlay.hidden = visibleTransition;
-          return new Promise<void>((resolve) => {
-            if (visibleTransition) { resolve(); return; }
-            activeTween = gsap.fromTo(overlay, { opacity: startOpacity }, {
-              opacity: 1,
-              duration: 0.25,
-              ease: REVEAL_EASE,
-              onComplete: () => { overlay.dataset.loading = 'true'; resolve(); },
-              onInterrupt: resolve,
-            });
-          });
-        },
-        reveal: (skipVeil = false) => { if (skipVeil) revealWithoutVeil(); else { bindImagePreviewUpgrade(); void revealPage(); } },
-        cancel: (skipVeil = false) => { clearHeaderNavigationState(); if (skipVeil) revealWithoutVeil(); else void revealPage(); },
-        beforeSwap: resetImagePreviewUpgrade,
-      });
-
-      const transitionLinks = new WeakSet<HTMLAnchorElement>();
-      const bindPageTransitionLinks = () => {
-        document.querySelectorAll('a').forEach((link) => {
-          const anchor = link as HTMLAnchorElement;
-          if (transitionLinks.has(anchor)) return;
-          transitionLinks.add(anchor);
-          link.addEventListener('click', (e) => {
-            const explicitTransition = anchor.hasAttribute('data-page-transition');
-            if (!explicitTransition && document.querySelector('[name="astro-view-transitions-enabled"]')) return;
-            if (
-              e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
-            ) return;
-            const rawHref = anchor.getAttribute('href');
-            if (!rawHref || anchor.hasAttribute('download') || (anchor.target && anchor.target !== '_self')) return;
-            let target: URL;
-            try {
-              target = new URL(rawHref, window.location.href);
-            } catch {
-              return;
-            }
-            if (!['http:', 'https:'].includes(target.protocol) || target.href.includes('#')) return;
-            if (target.origin !== window.location.origin && !explicitTransition) return;
-            if (!overlay) return;
-            e.preventDefault();
-            if (suspended || destinationLocked) return;
-            invalidate();
-            delete overlay.dataset.loading;
-            const current = generation;
-            destinationLocked = true;
-            if (visibleTransition) target.searchParams.set('dev-transition', 'visible');
-            overlay.style.animation = 'none';
-            const navigate = () => {
-              if (current !== generation || !destinationLocked) return;
-              try {
-                navigationWatchdog = setTimeout(() => {
-                  if (current !== generation) return;
-                  clearHeaderNavigationState();
-                  void revealPage();
-                }, MAX_WAIT_MS);
-                window.location.href = target.href;
-              } catch {
-                clearHeaderNavigationState();
-                void revealPage();
-              }
-            };
-            const finishExit = () => {
-              if (current !== generation || !destinationLocked) return;
-              if (!visibleTransition) overlay.dataset.loading = 'true';
-              navigate();
-            };
-            if (visibleTransition) { finishExit(); return; }
-            try {
-              const startOpacity = overlay.hidden ? 0 : Number(getComputedStyle(overlay).opacity);
-              overlay.hidden = false;
-              activeTween = gsap.fromTo(overlay, { opacity: startOpacity }, {
-                opacity: 1,
-                duration: 0.25,
-                ease: REVEAL_EASE,
-                onComplete: finishExit,
-              });
-            } catch {
-              clearHeaderNavigationState();
-              navigate();
-            }
-          });
-        });
-      };
-      bindPageTransitionLinks();
-      document.addEventListener('astro:page-load', bindPageTransitionLinks);
-
-      window.addEventListener('pagehide', () => {
-        invalidate();
-        if (overlay) delete overlay.dataset.loading;
-        suspended = true;
-      });
-
-      window.addEventListener('pageshow', (e) => {
-        if (!e.persisted) return;
-        suspended = false;
-        void revealPage();
-      });
+      import { mountPageVeil } from '../scripts/pageVeil';
+      mountPageVeil();
     </script>
   </body>
 </html>

@@ -1,0 +1,200 @@
+@media (max-width: 55.999em) {
+  .home-shell[data-variant='split'] .home-stage {
+    --home-strip-caption: calc(var(--text-body-size) * var(--text-body-leading) + var(--space-unit) * 0.5);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .home-shell[data-variant='split'] .home-stage {
+    position: relative;
+    top: auto;
+    z-index: auto;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    background: none;
+  }
+
+  .home-shell[data-variant='split'] .home-stage::after {
+    content: none;
+  }
+
+  .home-shell[data-variant='split'] .home-footer {
+    min-height: 0;
+    margin-top: auto;
+  }
+
+  .home-shell[data-variant='split'] .home-stage__frame {
+    display: flow-root;
+    width: auto;
+    aspect-ratio: auto;
+    overflow: visible;
+    margin-inline: calc(50cqw - 50vw);
+    transform: none !important;
+  }
+
+  .home-shell[data-variant='split'] .home-stage__stack {
+    position: static;
+    display: flex;
+    align-items: flex-start;
+    gap: calc(var(--site-gutter) * 0.5);
+    margin-block: -12px;
+    padding: 12px calc(50vw - 50cqw);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .home-shell[data-variant='split'] .home-stage__stack::-webkit-scrollbar {
+    display: none;
+  }
+
+  .home-shell[data-variant='split'] .home-stage__slide {
+    --home-strip-ratio: var(--home-stage-ratio-tablet, 16 / 10);
+    --home-strip-ratio-num: var(--home-stage-ratio-num-tablet, 1.6);
+    position: relative;
+    inset: auto;
+    flex: none;
+    width: 100cqw;
+    margin-bottom: var(--home-strip-caption);
+    aspect-ratio: var(--home-strip-ratio);
+    opacity: 1 !important;
+    visibility: visible;
+    pointer-events: auto;
+    scroll-snap-align: center;
+    cursor: pointer;
+  }
+
+  @media (max-width: 767px) {
+    .home-shell[data-variant='split'] .home-stage__slide {
+      --home-strip-ratio: var(--home-stage-ratio-mobile, 16 / 10);
+      --home-strip-ratio-num: var(--home-stage-ratio-num-mobile, 1.6);
+    }
+  }
+
+  .home-shell[data-variant='split'] .home-stage__slide[data-proto-hidden] {
+    display: none;
+  }
+
+  .home-shell[data-variant='split'] .home-stage__inner {
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .home-shell[data-variant='split'] .home-stage__slide > .home-stage__media {
+    scale: var(--media-optical-overshoot);
+  }
+
+  .home-shell[data-variant='split'] [data-site-stage] > .dev-block-edit-trigger {
+    display: none;
+  }
+
+  .home-shell[data-variant='split'] .home-stage__slide-edit:not([hidden]) {
+    display: block;
+  }
+
+  .home-shell[data-variant='split'] .home-stage__slide:not(:hover, :focus-within) .home-stage__slide-edit:not([aria-expanded='true']) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .home-shell[data-variant='split'] :is(.home-stage__inner, .home-stage__video) {
+    border-radius: inherit;
+  }
+}
+
+.home-stage__slide-edit,
+.home-proto-caption {
+  display: none;
+}
+
+@media (max-width: 55.999em) {
+  .home-shell[data-variant='split'] .home-proto-caption {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-unit);
+    padding-top: calc(var(--space-unit) * 0.5);
+  }
+}
+
+@media (max-width: 55.999em) {
+  .home-shell[data-variant='split'] .home-proto-poster {
+    opacity: 1;
+  }
+}
+
+.home-proto-stop {
+  display: none;
+}
+
+@media (max-width: 55.999em) {
+  @supports (animation-timeline: view()) {
+    .home-shell[data-variant='split'][data-effect='flow'] .home-proto-stop {
+      display: block;
+      flex: none;
+      width: 100cqw;
+      height: 1px;
+    }
+
+    .home-shell[data-variant='split'][data-effect='flow'] .home-stage__stack {
+      isolation: isolate;
+      overflow-x: hidden;
+      scroll-snap-type: none;
+      touch-action: pan-y;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .home-shell[data-variant='split'][data-effect='flow'] .home-stage__slide {
+      position: sticky;
+      inset-inline: 0;
+      margin-inline-end: calc(-100cqw - var(--site-gutter) * 0.5);
+      z-index: calc((1 - round(abs(var(--home-flow)))) * 1000 + round(abs(var(--home-flow))) * sign(var(--home-flow)) * var(--home-flow-index, 0));
+    }
+
+    .home-shell[data-variant='split'][data-effect='flow'] .home-stage__slide {
+      --home-flow-raw: calc(var(--home-flow-at, 0) - var(--home-flow-index, 0));
+      --home-flow: clamp(-1, var(--home-flow-raw), 1);
+      --home-flow-far: clamp(0, abs(var(--home-flow-raw)) - 1, 1);
+      --home-flow-gone: calc(var(--home-flow-far) * var(--home-flow-far) * var(--home-flow-far) * var(--home-flow-far) * (35 + var(--home-flow-far) * (var(--home-flow-far) * (70 - 20 * var(--home-flow-far)) - 84)));
+    }
+
+    .home-shell[data-variant='split'][data-effect='flow'] .home-stage__slide > .home-stage__media,
+    .home-shell[data-variant='split'][data-effect='flow'] .home-proto-caption {
+      --side: calc(var(--home-flow-raw) / sqrt(1 + var(--home-flow-raw) * var(--home-flow-raw) * 1.31));
+      --depth: calc(290 * (sqrt(1 + var(--home-flow-raw) * var(--home-flow-raw)) - 1));
+      --across: calc(var(--side) * (900 + var(--depth)) / -900 * (100cqw + var(--site-gutter) * 0.5));
+      --turn: calc(var(--home-flow-raw) / sqrt(0.16 + var(--home-flow-raw) * var(--home-flow-raw)) * 27deg);
+    }
+
+    .home-shell[data-variant='split'][data-effect='flow'] .home-stage__slide > .home-stage__media,
+    .home-shell[data-variant='split'][data-effect='flow'] .home-proto-caption {
+      transform:
+        perspective(900px)
+        translateX(var(--across))
+        translateZ(calc(var(--depth) * -1px))
+        rotateY(var(--turn));
+      filter: blur(calc(var(--depth) * 1px / 30));
+    }
+
+    .home-shell[data-variant='split'][data-effect='flow'] .home-stage__slide > .home-stage__media {
+      opacity: calc(1 - var(--home-flow-gone));
+    }
+
+    .home-shell[data-variant='split'][data-effect='flow'] .home-proto-caption {
+      transform-origin: 50% calc(100cqw / var(--home-strip-ratio-num) / -2);
+      opacity: 0;
+      transition: opacity 240ms ease;
+    }
+
+    .home-shell[data-effect='flow'] [data-proto-near] > .home-proto-caption {
+      opacity: 1;
+      transition-delay: 180ms;
+    }
+  }
+}

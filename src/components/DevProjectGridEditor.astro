@@ -1,6 +1,6 @@
 ---
 /** Singleton dev dialogs + handlers for Home / Play project grids. */
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import Button from './ui/Button.astro';
 import PanelActions from './ui/PanelActions.astro';
 import SelectField from './ui/EditorSelectField.astro';
@@ -44,7 +44,7 @@ const pageTypeOptions = [
 const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: key, label }));
 ---
 
-<DevOverlay
+<DevPanel
   storageKey="project-settings"
   panelKey="project-settings"
   defaultHidden
@@ -105,7 +105,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
 
     <p class="dev-project-settings__status" data-ps-status-line aria-live="polite"></p>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <script>
   // Measurement lives in coverLuminance.ts so authoring and runtime sampling
@@ -125,7 +125,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
   import { cropHostFor, readCropVars } from '../scripts/adaptiveMediaInk';
   import { resolveDevPanelTitle } from '../lib/devPanelTitles';
   import { placeBeside } from '../lib/floatingLayer';
-  import { isAcceptedImageFile, isHeicUpload } from '../lib/imageUpload.mjs';
+  import { hoverDarkMeasureSource, isAcceptedImageFile, isHeicUpload } from '../lib/imageUpload.mjs';
   import { createPageScope } from '../lib/pageLifecycle';
   window.__vcdProjectGridPageScope = createPageScope;
   import.meta.hot?.dispose(() => window.__vcdProjectGridCleanup?.());
@@ -140,7 +140,8 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
   window.__vcdIsAcceptedImageFile = isAcceptedImageFile;
   window.__vcdIsHeicUpload = isHeicUpload;
 
-  window.__vcdMeasureHoverDark = async function measureHoverDark(file, item) {
+  window.__vcdMeasureHoverDark = async function measureHoverDark(file: File | null | undefined, uploadedUrl: string, item) {
+    const source = hoverDarkMeasureSource(file, uploadedUrl);
     let objectUrl = '';
     let ownsObjectUrl = false;
     try {
@@ -162,8 +163,8 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
         h: metaRect.height / coverRect.height,
       };
 
-      ownsObjectUrl = file instanceof File;
-      objectUrl = ownsObjectUrl ? URL.createObjectURL(file) : String(file || '');
+      ownsObjectUrl = source instanceof File;
+      objectUrl = ownsObjectUrl ? URL.createObjectURL(source) : String(source || '');
       const img = await new Promise((resolve, reject) => {
         const el = new Image();
         el.onload = () => resolve(el);
@@ -1352,7 +1353,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
         let hoverDark = entry.draft.listing.dark;
         try {
           const measured = typeof window.__vcdMeasureHoverDark === 'function'
-            ? await window.__vcdMeasureHoverDark(!file || window.__vcdIsHeicUpload?.(file.name, file.type) ? url : file, item)
+            ? await window.__vcdMeasureHoverDark(file, url, item)
             : null;
           if (typeof measured === 'boolean') hoverDark = measured;
           // The fallback is indistinguishable from a real measurement that
@@ -1691,6 +1692,7 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     }
   }, true);
 
+  let disarmedLink = null;
   scope.listen(document, 'mousedown', (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -1698,6 +1700,9 @@ const standalonePageOptions = standalonePages.map(({ key, label }) => ({ value: 
     if (target.closest('.project-grid__chips, [data-dev-status-menu]')) {
       event.stopPropagation();
     }
+    disarmedLink?.removeAttribute('draggable');
+    disarmedLink = target instanceof HTMLElement && target.isContentEditable ? target.closest('a[href]') : null;
+    disarmedLink?.setAttribute('draggable', 'false');
   }, true);
 
   scope.listen(document, 'click', (event) => {

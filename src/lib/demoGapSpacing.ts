@@ -1,7 +1,7 @@
 import { pinGapToolbar, unpinGapToolbar, GAP_ENTRY_RADIUS, GAP_RETENTION_RADIUS, GAP_INTENT_DELAY, GAP_FAST_POINTER } from './gapSpacingControl';
 
-export type GapToken = 'related' | 'group' | 'section' | 'major';
-const values: Record<GapToken, string> = { related: 'var(--space-related)', group: 'var(--space-group)', section: 'var(--space-section)', major: 'var(--space-major)' };
+export type GapToken = 'half' | 'related' | 'group' | 'section' | 'major';
+const values: Record<GapToken, string> = { half: 'var(--space-half)', related: 'var(--space-related)', group: 'var(--space-group)', section: 'var(--space-section)', major: 'var(--space-major)' };
 
 export interface DemoGapSpacingOptions { initial?: GapToken; onChange?: () => void }
 
@@ -12,7 +12,7 @@ export function createDemoGapSpacing(root: HTMLElement, options: DemoGapSpacingO
   let suppressed = false;
   let escaped = false;
   let latest: { x: number; y: number; time: number } | undefined;
-  let intent: ReturnType<typeof win.setTimeout> | undefined;
+  let intent: number | undefined;
   let candidate: HTMLElement | undefined;
   const initial = options.initial ?? 'group';
   const states = [...root.querySelectorAll<HTMLElement>('[data-gap-toolbar]')].map((toolbar) => ({
@@ -20,7 +20,7 @@ export function createDemoGapSpacing(root: HTMLElement, options: DemoGapSpacingO
     block: toolbar.closest<HTMLElement>('[data-reorder-demo-block]')!,
     pill: toolbar.querySelector<HTMLElement>('.dev-gap-toolbar__pill')!,
     choices: [...toolbar.querySelectorAll<HTMLButtonElement>('[data-dev-spacing-option]')],
-    relocation: undefined as ReturnType<typeof win.setTimeout> | undefined,
+    relocation: undefined as number | undefined,
     touch: false,
   }));
   let saved = states.map(() => initial);

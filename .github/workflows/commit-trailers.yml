@@ -1,0 +1,38 @@
+name: Commit trailers
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  no-claude-coauthor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out history without file contents
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: .github
+
+      # A squash merge copies every PR commit's Co-authored-by line onto main,
+      # where GitHub lists that account as a repository contributor for good.
+      - name: Reject Claude co-author trailers
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
+        run: |
+          range="$BASE..$HEAD"
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || range="$HEAD^!"
+          hits=$(git log --format='%h %s%n%(trailers:key=Co-authored-by,valueonly)' "$range" | grep -iB1 '@anthropic\.com' || true)
+          if [ -n "$hits" ]; then
+            echo "::error::Remove the Claude Co-authored-by trailer from these commits (git rebase -i, reword):"
+            echo "$hits"
+            exit 1
+          fi

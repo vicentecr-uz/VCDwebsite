@@ -2,14 +2,15 @@
 import '../../styles/dev-chrome.css';
 
 interface Props {
+  size?: 'default' | 'label';
   class?: string;
   [key: string]: any;
 }
 
-const { class: className, ...rest } = Astro.props;
+const { size = 'default', class: className, ...rest } = Astro.props;
 ---
 
-<kbd class:list={['dev-keycap', className]} {...rest}><slot /></kbd>
+<kbd class:list={['dev-keycap', size === 'label' && 'dev-keycap--label', className]} {...rest}><slot /></kbd>
 
 <style>
   .dev-keycap {
@@ -22,14 +23,26 @@ const { class: className, ...rest } = Astro.props;
     border-radius: calc(5px * var(--continuous-corner-scale, 1));
     corner-shape: var(--squircle-shape);
     background: var(--sys-color-srf-container-low);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
     box-shadow: inset 0 -1px 0 var(--sys-color-outline-variant);
     color: var(--sys-color-on-srf-variant);
     font: 500 11px/1 var(--font-sans);
     white-space: nowrap;
   }
 
+  .dev-keycap--label {
+    align-self: stretch;
+    min-width: 0;
+    height: auto;
+    padding-inline: 3px;
+    border-radius: calc(3px * var(--continuous-corner-scale, 1));
+    font: var(--dev-text-badge);
+    font-weight: 500;
+  }
+
   .dev-keycap[data-pressed] {
     background: var(--sys-color-srf-container-high);
+    --on-surface-faint: var(--sys-color-on-srf-container-faint);
     box-shadow: none;
   }
 </style>

@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import assert from 'node:assert/strict';
+import test from 'node:test';
 import { resolveBlockDrop, type DropBlock, type DropColumn } from '../../src/lib/blockDropTarget';
 
 const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
@@ -19,30 +20,30 @@ const blocks: DropBlock[] = [
 const at = (dragId: string, grabX: number, x: number, y: number) => resolveBlockDrop({ x, y, grabX, dragId, blocks, columns, page });
 
 test('a vertical drag in its own list stays an ordinary reorder', () => {
-  expect(at('a', 70, 70, 200)).toBeNull();
-  expect(at('a', 70, 75, 200)).toBeNull();
-  expect(at('l1', 80, 110, 500)).toBeNull();
+  assert.equal(at('a', 70, 70, 200), null);
+  assert.equal(at('a', 70, 75, 200), null);
+  assert.equal(at('l1', 80, 110, 500), null);
 });
 
 test('pulling a block to either edge of another places it beside that block', () => {
-  expect(at('a', 70, 40, 200)).toEqual({ kind: 'beside', id: 'a', target: 'b', side: 'left' });
-  expect(at('a', 70, 880, 200)).toEqual({ kind: 'beside', id: 'a', target: 'b', side: 'right' });
-  expect(at('a', 70, 890, 350)).toEqual({ kind: 'beside', id: 'a', target: 'r1', side: 'right' });
-  expect(at('l1', 80, 470, 500)).toEqual({ kind: 'beside', id: 'l1', target: 'l2', side: 'right' });
-  expect(at('a', 70, 40, 350)).toEqual({ kind: 'beside', id: 'a', target: 'l1', side: 'left' });
-  expect(at('a', 70, 500, 350)).toEqual({ kind: 'beside', id: 'a', target: 'l1', side: 'right' });
+  assert.deepEqual(at('a', 70, 40, 200), { kind: 'beside', id: 'a', target: 'b', side: 'left' });
+  assert.deepEqual(at('a', 70, 880, 200), { kind: 'beside', id: 'a', target: 'b', side: 'right' });
+  assert.deepEqual(at('a', 70, 890, 350), { kind: 'beside', id: 'a', target: 'r1', side: 'right' });
+  assert.deepEqual(at('l1', 80, 470, 500), { kind: 'beside', id: 'l1', target: 'l2', side: 'right' });
+  assert.deepEqual(at('a', 70, 40, 350), { kind: 'beside', id: 'a', target: 'l1', side: 'left' });
+  assert.deepEqual(at('a', 70, 500, 350), { kind: 'beside', id: 'a', target: 'l1', side: 'right' });
 });
 
 test('a block dragged over another container moves into it at the pointer', () => {
-  expect(at('a', 70, 300, 350)).toEqual({ kind: 'move', id: 'a', to: 'left', index: 0 });
-  expect(at('a', 70, 300, 420)).toEqual({ kind: 'move', id: 'a', to: 'left', index: 1 });
-  expect(at('l1', 80, 700, 590)).toEqual({ kind: 'move', id: 'l1', to: 'right', index: 1 });
-  expect(at('l1', 80, 300, 120)).toEqual({ kind: 'move', id: 'l1', to: null, index: 1 });
+  assert.deepEqual(at('a', 70, 300, 350), { kind: 'move', id: 'a', to: 'left', index: 0 });
+  assert.deepEqual(at('a', 70, 300, 420), { kind: 'move', id: 'a', to: 'left', index: 1 });
+  assert.deepEqual(at('l1', 80, 700, 590), { kind: 'move', id: 'l1', to: 'right', index: 1 });
+  assert.deepEqual(at('l1', 80, 300, 120), { kind: 'move', id: 'l1', to: null, index: 1 });
 });
 
 test('rows and blocks that cannot sit in a column are never placed beside', () => {
-  expect(at('row', 70, 880, 200)).toBeNull();
-  expect(at('a', 70, 880, 700)).toBeNull();
+  assert.equal(at('row', 70, 880, 200), null);
+  assert.equal(at('a', 70, 880, 700), null);
 });
 
 test('a page zone lists its own blocks, not the ones inside its columns', async () => {
@@ -56,7 +57,7 @@ test('a page zone lists its own blocks, not the ones inside its columns', async 
   }${block('page', 1)}</div>`;
   const page = root.firstElementChild as unknown as HTMLElement;
   const column = page.querySelector('[data-block-container]') as unknown as HTMLElement;
-  expect(getSectionRoots(page).map((el) => el.dataset.devContentId)).toEqual(['page-0', 'page-1']);
-  expect(getSectionRoots(column).map((el) => el.dataset.devContentId)).toEqual(['page:block:col-0', 'page:block:col-1']);
-  expect(queryZone(root as unknown as HTMLElement, '[data-dev-content-id]').map((el) => el.dataset.devContentId)).toEqual(['page-0', 'page-1']);
+  assert.deepEqual(getSectionRoots(page).map((el) => el.dataset.devContentId), ['page-0', 'page-1']);
+  assert.deepEqual(getSectionRoots(column).map((el) => el.dataset.devContentId), ['page:block:col-0', 'page:block:col-1']);
+  assert.deepEqual(queryZone(root as unknown as HTMLElement, '[data-dev-content-id]').map((el) => el.dataset.devContentId), ['page-0', 'page-1']);
 });

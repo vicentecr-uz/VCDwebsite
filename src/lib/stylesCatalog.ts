@@ -25,7 +25,9 @@ type PreviewKey =
   | 'ui-segmented-control'
   | 'ui-dev-panel'
   | 'ui-dev-panel-title'
+  | 'ui-dev-card'
   | 'ui-field'
+  | 'ui-label-action'
   | 'ui-range-field'
   | 'ui-filmstrip'
   | 'ui-text-field'
@@ -79,17 +81,6 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     props: 'contents[]', usedOn: ['/sabi/introduction', '/sabi/api', '/sabi/styling'], preview: 'documentation-contents',
   },
   {
-    id: 'component-header',
-    name: 'Header',
-    category: 'site',
-    purpose: 'Global nav, wordmark swap on inner pages, menu overlay.',
-    classRef: '.site-header / .site-header--nav-menu',
-    source: 'src/components/Header.astro',
-    props: 'title?, navMenu? (default true)',
-    usedOn: ['All pages'],
-    preview: 'header',
-  },
-  {
     id: 'component-footer',
     name: 'Footer',
     category: 'site',
@@ -107,7 +98,7 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     purpose: 'Case-study left rail: masthead, project summary, details rows and the scroll-spy On this page outline.',
     classRef: '.project-rail / .site-outline__link',
     source: 'src/components/project/ProjectRail.astro',
-    props: 'title, titleAttrs?, dateLabel?, description?, details?, outline?, editableOutline?',
+    props: 'title, titleAttrs?, dateLabel?, description?, details?, outline?',
     usedOn: [examples.referenceProject.href],
     preview: 'sidebar-nav',
   },
@@ -146,12 +137,12 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
   },
   {
     id: 'component-project-image-grid',
-    name: 'ProjectImageGrid',
+    name: 'ProjectMultiImage',
     category: 'project-media',
-    purpose: 'Responsive multi-image grid with per-cell crop and captions.',
-    classRef: '.project-image-grid / .project-image-grid__item',
-    source: 'src/components/project/ProjectImageGrid.astro',
-    props: 'items[], columns?, defaultAspectRatio?, matchHeight?, constrained?, layouts?, document?, basePath?, spacing?',
+    purpose: 'Responsive multi-image block, laid out as a grid or a carousel, with per-cell crop and captions.',
+    classRef: '.project-multi-image / .project-image-grid / .project-image-carousel / .project-image-grid__item',
+    source: 'src/components/project/ProjectMultiImage.astro',
+    props: 'type, items[], columns?, defaultAspectRatio?, matchHeight?, constrained?, layouts?, orientation?, heightMode?, dotsPlacement?, visible?, breakpoints?, document?, basePath?, spacing?',
     usedOn: [examples.referenceProject.title],
     preview: 'image-grid',
   },
@@ -313,12 +304,23 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     id: 'component-ui-dev-panel',
     name: 'DevPanel',
     category: 'ui-primitives',
-    purpose: 'Live overlay chrome (header, body, traffic lights, resize). Catalog specimens are the same component in embedded mode — dummy title and body only.',
+    purpose: 'Floating dev panel chrome (header, body, working traffic lights, resize). Catalog specimens are the same component in embedded mode — dummy title and body only.',
     classRef: '.dev-overlay / .dev-overlay--portrait / .dev-overlay--landscape / .dev-overlay--embedded',
-    source: 'src/components/DevOverlay.astro',
+    source: 'src/components/DevPanel.astro',
     props: 'title? (override only), titleSuffix?, layout? (portrait | landscape, default portrait), embedded?, storageKey?, panelKey?, defaultHidden?, defaultMinimized?, showMinimize?, ...rest (body via default slot; header from panelKey via DevPanelTitle)',
     usedOn: ['Pages', 'Asset manager', 'Log issue', 'Crop / grid / caption tuners', 'Project settings'],
     preview: 'ui-dev-panel',
+  },
+  {
+    id: 'component-ui-dev-card',
+    name: 'DevCard',
+    category: 'ui-primitives',
+    purpose: 'In-flow card with the panel surface, title and body spacing. No window controls; never floats.',
+    classRef: '.dev-panel / .dev-panel--portrait / .dev-panel--landscape',
+    source: 'src/components/ui/DevCard.astro',
+    props: 'title (required), layout? (portrait | landscape, default portrait), titleTag? (p | h1, default p), class, ...rest (body via default slot)',
+    usedOn: ['Project demos (proximity, adaptive ink, select field)', 'Reports'],
+    preview: 'ui-dev-card',
   },
   {
     id: 'component-ui-dev-panel-title',
@@ -328,7 +330,7 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     classRef: '.dev-overlay__title',
     source: 'src/components/ui/DevPanelTitle.astro, src/lib/devPanelTitles.ts',
     props: 'panelKey?, suffix?, title? (override only)',
-    usedOn: ['DevOverlay header on every live dev panel'],
+    usedOn: ['DevPanel header on every live dev panel'],
     preview: 'ui-dev-panel-title',
   },
   {
@@ -338,9 +340,20 @@ export function stylesComponents(examples: NonNullable<ReturnType<typeof loadPag
     purpose: 'Shared label-over-value shell mirroring the Figma Field Base — every field-like control composes on top of it.',
     classRef: '.dev-field / .dev-field__value',
     source: 'src/components/ui/Field.astro',
-    props: 'label, ...rest (value content via default slot)',
-    usedOn: ['Not yet adopted — Stage 1 primitive'],
+    props: 'label, labelFor?, labelId?, ...rest (value content via default slot; labelAccessory slot at the label row\'s trailing edge for LabelAction and <output> readouts; labelAnnotation slot beside the label for a Keycap size="label" or status icon)',
+    usedOn: ['Every dev panel field'],
     preview: 'ui-field',
+  },
+  {
+    id: 'component-ui-label-action',
+    name: 'LabelAction',
+    category: 'ui-primitives',
+    purpose: 'A compact text or icon action in a field\'s label row, one label line tall, set in the label type, at the row\'s trailing edge.',
+    classRef: '.dev-label-action / .dev-field__label-trail',
+    source: 'src/components/ui/LabelAction.astro, src/components/ui/FieldLabel.astro',
+    props: 'label (text, or the accessible name when icon is set), icon? (raw lucide svg), ...rest (hidden, disabled, data-*)',
+    usedOn: ['Multi image (Clear, Add image)', 'Image crop (Reset)', 'Video (Reset)', 'Reddit board height (Reset)'],
+    preview: 'ui-label-action',
   },
   {
     id: 'component-ui-range-field',

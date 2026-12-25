@@ -1,12 +1,21 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test, afterEach } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { parse } from '@astrojs/compiler';
+import type { ElementNode } from '@astrojs/compiler/types';
 import { Window } from 'happy-dom';
 import { deselectScripts } from '../../node_modules/astro/dist/transitions/swap-functions.js';
-import { devPanels, frontmostOpenPanel } from '../../src/lib/devPanelStack';
-import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
+import { createPageScope } from '../../src/lib/pageLifecycle';
+import { pageHistory } from '../../src/lib/devHistory';
+import { mountTextEditor, unmountTextEditors } from './lib/textEditor';
+
+afterEach(unmountTextEditors);
 
 const componentSource = (name: string) => readFileSync(new URL(`../../src/components/${name}.astro`, import.meta.url), 'utf8');
-const transpile = (source: string) => new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
+const componentScript = async (name: string, attribute: string) => {
+  const { ast } = await parse(componentSource(name));
+  return ast.children.find((node): node is ElementNode => node.type === 'element' && node.name === 'script'
+    && node.attributes.some((candidate) => candidate.name === attribute));
+};
 
 function browserGlobals(window: Window, extra: Record<string, unknown> = {}) {
   const values = {
@@ -23,6 +32,27 @@ function browserGlobals(window: Window, extra: Record<string, unknown> = {}) {
   return () => previous.forEach((descriptor, key) => {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
     else Reflect.deleteProperty(globalThis, key);
+  });
+}
+
+function gridEditorGlobals(window: Window) {
+  window.__vcdPageHistory = { replaying: false, push() {} };
+  window.__vcdRegisterHistoryScope = () => () => {};
+  window.__vcdResolveDevPanelTitle = () => 'Project settings';
+  window.__vcdCreateHistory = () => ({ replaying: false, push() {} });
+  window.__vcdProjectGridPageScope = createPageScope;
+  return browserGlobals(window, {
+    HTMLAnchorElement: window.HTMLAnchorElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLFormElement: window.HTMLFormElement,
+    HTMLImageElement: window.HTMLImageElement,
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLSelectElement: window.HTMLSelectElement,
+    File: window.File,
+    URL: window.URL,
+    DOMException: window.DOMException,
+    AbortController: window.AbortController,
+    fetch: async () => ({ ok: true, json: async () => ({}) }),
   });
 }
 
@@ -54,13 +84,11 @@ test('real Edit controller survives repeated page swaps with one heartbeat and n
   let dispose: (() => void) | undefined;
   try {
     const oldButtons = [renderPage()];
-    const source = componentSource('DevModeController');
-    const script = source.slice(source.indexOf('<script>') + 8, source.indexOf('</script>'))
-      .replace(/^\s*import .*;$/gm, '')
-      .replace('import.meta.hot?.dispose(disposePage);', 'return disposePage;');
-    dispose = new Function('createPageScope', 'onPageLoad', 'devPanels', 'frontmostOpenPanel', 'bindEditorChipMediaInk', transpile(script))(
-      createPageScope, onPageLoad, devPanels, frontmostOpenPanel, () => { chipMounts++; return () => { chipUnmounts++; }; },
-    );
+    mock.module('../../src/scripts/bindEditorChipMediaInk', () => ({
+      bindEditorChipMediaInk: () => { chipMounts++; return () => { chipUnmounts++; }; },
+    }));
+    const { mountDevModeController } = await import('../../src/scripts/devModeController');
+    dispose = mountDevModeController();
     requestMode(true);
     expect(heartbeats.size).toBe(1);
     for (let i = 0; i < 3; i++) {
@@ -112,33 +140,14 @@ test('real Edit controller survives repeated page swaps with one heartbeat and n
 });
 
 test('real gallery editor reruns after Astro deduplicates an identical page script', async () => {
-  const window = new Window({ url: 'http://localhost:4322/' });
-  const restoreGlobals = browserGlobals(window, {
-    HTMLAnchorElement: window.HTMLAnchorElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLFormElement: window.HTMLFormElement,
-    HTMLImageElement: window.HTMLImageElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLSelectElement: window.HTMLSelectElement,
-    File: window.File,
-    URL: window.URL,
-    DOMException: window.DOMException,
-    AbortController: window.AbortController,
-    fetch: async () => ({ ok: true, json: async () => ({}) }),
-  });
-  const source = componentSource('DevProjectGridEditor');
-  const inline = source.match(/<script define:vars[\s\S]*?>([\s\S]*?)<\/script>/)?.[1];
-  const rerunAttribute = /<script define:vars[^>]*data-astro-rerun/.test(source)
+  const pageScript = await componentScript('DevProjectGridEditor', 'define:vars');
+  const window = new Window({ url: 'http://localhost:4322/', settings: { enableJavaScriptEvaluation: true } } as ConstructorParameters<typeof Window>[0]);
+  const restoreGlobals = gridEditorGlobals(window);
+  const inline = pageScript?.children.map((child) => ('value' in child ? child.value : '')).join('');
+  const rerunAttribute = pageScript?.attributes.some((attribute) => attribute.name === 'data-astro-rerun')
     ? ' data-astro-rerun'
     : '';
   expect(inline).toBeTruthy();
-  const scriptBody = transpile(inline!);
-  const history = { replaying: false, push() {} };
-  window.__vcdPageHistory = history;
-  window.__vcdRegisterHistoryScope = () => () => {};
-  window.__vcdResolveDevPanelTitle = () => 'Project settings';
-  window.__vcdCreateHistory = () => ({ replaying: false, push() {} });
-  window.__vcdProjectGridPageScope = createPageScope;
 
   const renderPage = (scriptSource: string) => {
     window.document.body.innerHTML = `
@@ -159,7 +168,11 @@ test('real gallery editor reruns after Astro deduplicates an identical page scri
   const runPageScript = () => {
     const script = window.document.scripts[0]!;
     deselectScripts(window.document);
-    if (script.dataset.astroExec === undefined) new Function(scriptBody)();
+    if (script.dataset.astroExec !== undefined) return;
+    const executed = window.document.createElement('script');
+    for (const attribute of [...script.attributes]) executed.setAttribute(attribute.name, attribute.value);
+    executed.textContent = script.textContent;
+    script.replaceWith(executed);
   };
 
   try {
@@ -173,7 +186,7 @@ test('real gallery editor reruns after Astro deduplicates an identical page scri
       window.document.dispatchEvent(new window.Event('astro:before-swap'));
       currentButton = renderPage(inline!);
       runPageScript();
-      const currentCover = currentButton.closest('[data-dev-project-slug]')?.querySelector('.project-grid__cover')!;
+      const currentCover = currentButton.closest('[data-dev-project-slug]')!.querySelector('.project-grid__cover')!;
       currentButton.click();
       expect(currentCover.classList.contains('is-dev-hover-forced')).toBe(true);
       currentButton.click();
@@ -191,59 +204,94 @@ test('real gallery editor reruns after Astro deduplicates an identical page scri
 });
 
 test('real text preparation guard preserves clean navigation and routes dirty or busy work through beforeunload', async () => {
-  const window = new Window({ url: 'http://localhost:4322/' });
-  const restoreGlobals = browserGlobals(window);
-  const pageScope = createPageScope();
-  const editor = new AbortController();
-  const source = componentSource('DevTextEditor');
-  const start = source.indexOf("    pageScope.listen(document, 'astro:before-preparation'");
-  const end = source.indexOf('    setEditingEnabled(isDevContentEditing());', start);
-  expect(start).toBeGreaterThan(0);
-  expect(end).toBeGreaterThan(start);
-  const state = { actionsBusy: false, pageHistory: { busy: false }, persistedMediaInserts: [] as unknown[], count: 0, draftDirty: false };
-  window.addEventListener('vcd:dev-has-draft', (event) => {
-    (event as unknown as CustomEvent<{ dirty: boolean }>).detail.dirty = state.draftDirty;
+  let draftDirty = false;
+  let releaseSave = () => {};
+  const h = await mountTextEditor(`<main data-dev-project-drop-zone data-page-document="demo">
+    <section data-dev-spacing-document="demo" data-dev-spacing-path='["sections",0,"spacing"]'><p data-dev-text-document="demo" data-dev-text-path='["sections",0,"text"]'>One</p></section>
+    <section data-dev-spacing-document="demo" data-dev-spacing-path='["sections",1,"spacing"]'><p data-dev-text-document="demo" data-dev-text-path='["sections",1,"text"]'>Two</p></section>
+  </main>`, { 'POST /api/content-batch': () => new Promise((resolve) => { releaseSave = () => resolve({}); }) });
+  const { dom: win } = h;
+  const { document } = win;
+  win.addEventListener('vcd:dev-has-draft', (event) => {
+    (event as unknown as CustomEvent<{ dirty: boolean }>).detail.dirty = draftDirty;
   });
-  window.confirm = () => { throw new Error('The preparation guard must defer to the native beforeunload prompt'); };
+  win.confirm = () => { throw new Error('The preparation guard must defer to the native beforeunload prompt'); };
+  const guarded = (type: string) => {
+    const event = new win.Event(type, { cancelable: true });
+    (type === 'beforeunload' ? win : document).dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const edit = (index: number) => {
+    const field = document.querySelectorAll<HTMLElement>('[data-dev-text-path]')[index];
+    field.textContent = `Changed ${index}`;
+    field.dispatchEvent(new win.InputEvent('input', { bubbles: true }));
+  };
+  expect(guarded('astro:before-preparation')).toBe(false);
+  expect(guarded('beforeunload')).toBe(false);
+  win.dispatchEvent(new win.CustomEvent('vcd:dev-section-inserted', { detail: { documentKey: 'demo', index: 2, section: { type: 'image', src: 'placeholder.svg' } } }));
+  expect(guarded('astro:before-preparation')).toBe(false);
+  expect(guarded('beforeunload')).toBe(false);
+  edit(0);
+  expect(guarded('astro:before-preparation')).toBe(true);
+  expect(guarded('beforeunload')).toBe(true);
+  edit(0);
+  document.querySelectorAll<HTMLElement>('[data-dev-text-path]')[0].textContent = 'One';
+  document.querySelectorAll<HTMLElement>('[data-dev-text-path]')[0].dispatchEvent(new win.InputEvent('input', { bubbles: true }));
+  expect(guarded('beforeunload')).toBe(false);
+  draftDirty = true;
+  expect(guarded('astro:before-preparation')).toBe(true);
+  expect(guarded('beforeunload')).toBe(true);
+  draftDirty = false;
+  edit(1);
+  document.querySelector<HTMLButtonElement>('[data-dev-text-save]')!.click();
+  await h.settle();
+  document.querySelectorAll<HTMLElement>('[data-dev-text-path]')[1].textContent = 'Two';
+  document.querySelectorAll<HTMLElement>('[data-dev-text-path]')[1].dispatchEvent(new win.InputEvent('input', { bubbles: true }));
+  expect(guarded('astro:before-preparation')).toBe(true);
+  expect(guarded('beforeunload')).toBe(true);
+  releaseSave();
+  await h.settle();
+  pageHistory.push({ label: 'Slow', undo: () => new Promise(() => {}), redo: () => {} });
+  void pageHistory.undo();
+  expect(guarded('astro:before-preparation')).toBe(true);
+  expect(guarded('beforeunload')).toBe(true);
+  edit(0);
+  h.unmount();
+  expect(guarded('astro:before-preparation')).toBe(false);
+  expect(guarded('beforeunload')).toBe(false);
+});
+
+test('a press on a row\'s editable text keeps its link from starting a drag, a press elsewhere on the row keeps it draggable', async () => {
+  const pageScript = await componentScript('DevProjectGridEditor', 'define:vars');
+  const window = new Window({ url: 'http://localhost:4322/', settings: { enableJavaScriptEvaluation: true } } as ConstructorParameters<typeof Window>[0]);
+  const restoreGlobals = gridEditorGlobals(window);
   try {
-    new Function('env', `with (env) { ${transpile(source.slice(start, end))} }`)({
-      window, document: window.document, pageScope, editorSignal: editor.signal,
-      CustomEvent: window.CustomEvent, pageHistory: state.pageHistory,
-      get actionsBusy() { return state.actionsBusy; },
-      get persistedMediaInserts() { return state.persistedMediaInserts; },
-      unsavedChangeCount: () => state.count,
-    });
-    const guarded = (type: string) => {
-      const event = new window.Event(type, { cancelable: true });
-      (type === 'beforeunload' ? window : window.document).dispatchEvent(event);
-      return event.defaultPrevented;
-    };
-    expect(guarded('astro:before-preparation')).toBe(false);
-    expect(guarded('beforeunload')).toBe(false);
-    state.persistedMediaInserts = [{}];
-    state.count = 1;
-    expect(guarded('astro:before-preparation')).toBe(false);
-    expect(guarded('beforeunload')).toBe(false);
-    state.count = 2;
-    expect(guarded('astro:before-preparation')).toBe(true);
-    expect(guarded('beforeunload')).toBe(true);
-    state.count = 1;
-    for (const key of ['actionsBusy', 'draftDirty'] as const) {
-      state[key] = true;
-      expect(guarded('astro:before-preparation')).toBe(true);
-      expect(guarded('beforeunload')).toBe(true);
-      state[key] = false;
+    window.document.body.innerHTML = `
+      <main id="main-content">
+        <section data-home-list="home"><ul class="home-list__rows">
+          <li data-dev-project-slug="first" data-dev-status="published">
+            <a class="home-list__link" href="/first"><span class="home-list__row">
+              <span class="home-list__title" data-dev-project-title contenteditable="true">First</span>
+              <span class="home-list__date" data-dev-project-subtitle contenteditable="true">11/26</span>
+            </span></a>
+          </li>
+        </ul></section>
+        <div data-dev-panel-key="project-settings" hidden><div data-dev-project-settings-root></div></div>
+      </main>`;
+    const script = window.document.createElement('script');
+    script.textContent = pageScript!.children.map((child) => ('value' in child ? child.value : '')).join('');
+    window.document.body.append(script);
+    const link = window.document.querySelector('a')!;
+    const press = (selector: string) => window.document.querySelector(selector)!.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+
+    for (const field of ['[data-dev-project-title]', '[data-dev-project-subtitle]']) {
+      press(field);
+      expect(link.getAttribute('draggable')).toBe('false');
+      press('.home-list__row');
+      expect(link.hasAttribute('draggable')).toBe(false);
     }
-    state.pageHistory.busy = true;
-    expect(guarded('astro:before-preparation')).toBe(true);
-    expect(guarded('beforeunload')).toBe(true);
-    pageScope.destroy();
-    editor.abort();
-    expect(guarded('astro:before-preparation')).toBe(false);
-    expect(guarded('beforeunload')).toBe(false);
   } finally {
-    pageScope.destroy();
-    editor.abort();
+    (window as unknown as { __vcdProjectGridCleanup?: () => void }).__vcdProjectGridCleanup?.();
     restoreGlobals();
     await window.happyDOM.close();
   }

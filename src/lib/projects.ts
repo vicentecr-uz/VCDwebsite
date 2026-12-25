@@ -53,7 +53,6 @@ export type ProjectDocument = {
   listings?: Partial<Record<'home' | 'play', ProjectListingCard>>;
   teaser?: ProjectTeaserConfig;
   trailingSpacing?: ProjectStackSpacing;
-  scrollFinale?: boolean;
   outline?: Array<Record<string, unknown>>;
   sections: Array<Record<string, unknown>>;
   rail?: Array<Record<string, unknown>>;

@@ -1,8 +1,7 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { spacingButtonsHtml } from '../../src/lib/gapSpacingControl';
 import { createDemoGapSpacing } from '../../src/lib/demoGapSpacing';
-import { readFileSync } from 'node:fs';
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const event = (win: Window, type: string, values: Record<string, unknown> = {}) => {
@@ -147,10 +146,7 @@ test('destroy aborts listeners and clears visible state', () => {
   expect(h.toolbars[1].classList.contains('is-near-spacing')).toBe(false);
 });
 
-test('Astro lifecycle exposes the image framing link and disconnect cleanup', () => {
-  const source = readFileSync(new URL('../../src/components/project/demos/GapSpacingDemo.astro', import.meta.url), 'utf8')
-    .split('<script>')[1].split('</script>')[0].replace(/^\s*import .*?;\s*$/gm, '');
-  const compiled = new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
+test('Astro lifecycle exposes the image framing link and disconnect cleanup', async () => {
   const win = new Window({ url: 'http://localhost/' });
   const { document } = win;
   document.body.innerHTML = `<main data-page-viewport><vcd-gap-spacing-demo><div data-block-guide-cursor></div><div data-reorder-demo-list>
@@ -158,22 +154,23 @@ test('Astro lifecycle exposes the image framing link and disconnect cleanup', ()
     <article data-reorder-demo-block data-demo-spacing data-block-kind="image"><div class="project-image"><img src="/source.jpg"></div><div data-gap-toolbar><div class="dev-gap-toolbar__pill"><div class="dev-gap-toolbar__spacing">${spacingButtonsHtml(false, false)}</div></div></div></article>
     <article data-reorder-demo-block data-demo-spacing data-block-kind="text"><div data-gap-toolbar><div class="dev-gap-toolbar__pill"><div class="dev-gap-toolbar__spacing">${spacingButtonsHtml(false, false)}</div></div></div></article>
     </div><div class="block-demo-actions"><div data-block-save-bar hidden><button data-block-revert disabled>Revert</button><button data-block-save disabled>Save</button></div></div><div class="demo-controls gap-spacing-demo__reset-controls"><button data-gap-reset data-reorder-demo-reset>Reset</button></div></vcd-gap-spacing-demo></main>`;
-  let gapSuppressed = false;
   let lift: (() => void) | undefined;
   let settle: (() => void) | undefined;
   let resetScroll = false;
   let guideStops = 0;
   let guidePlays = 0;
   let gapApi: ReturnType<typeof createDemoGapSpacing> | undefined;
-  const env = {
-    HTMLElement: win.HTMLElement, customElements: win.customElements, document, window: win, AbortController: win.AbortController,
-    createDemoGapSpacing: (root: HTMLElement, options: { onChange?: () => void }) => { gapApi = createDemoGapSpacing(root, options); const api = gapApi; return { ...api, setSuppressed(value: boolean) { gapSuppressed = value; api.setSuppressed(value); } }; },
-    createDemoBlockReorder: (root: HTMLElement, options: { onLift?: () => void; onSettle?: () => void }) => { lift = options.onLift; settle = options.onSettle; const list = root.querySelector<HTMLElement>('[data-reorder-demo-list]')!; return { reset() {}, destroy() {}, getOrder: () => [...list.querySelectorAll<HTMLElement>('[data-reorder-demo-block]')], restore(order: HTMLElement[]) { order.forEach((block) => list.append(block)); }, guideLift: () => false, guideMove() {}, guideDrop: async () => {}, cancel() {}, guideTarget() {} }; },
-    createDemoBlockGuide: () => ({ stop() { guideStops += 1; }, play() { guidePlays += 1; }, destroy() {} }),
-    createDemoIndicatorLayer: () => ({ element: document.body, destroy() {} }),
-    demoHostFrame: () => null,
-  };
-  new Function('env', `with (env) { ${compiled} }`)(env);
+  const realGapSpacing = createDemoGapSpacing;
+  mock.module('../../src/lib/demoGapSpacing', () => ({ createDemoGapSpacing: (root: HTMLElement, options: { onChange?: () => void }) => (gapApi = realGapSpacing(root, options)) }));
+  mock.module('../../src/lib/demoBlockReorder', () => ({ createDemoBlockReorder: (root: HTMLElement, options: { onLift?: () => void; onSettle?: () => void }) => { lift = options.onLift; settle = options.onSettle; const list = root.querySelector<HTMLElement>('[data-reorder-demo-list]')!; return { reset() {}, destroy() {}, getOrder: () => [...list.querySelectorAll<HTMLElement>('[data-reorder-demo-block]')], restore(order: HTMLElement[]) { order.forEach((block) => list.append(block)); }, guideLift: () => false, guideMove() {}, guideDrop: async () => {}, cancel() {}, guideTarget() {} }; } }));
+  mock.module('../../src/lib/demoBlockGuide', () => ({ createDemoBlockGuide: () => ({ stop() { guideStops += 1; }, play() { guidePlays += 1; }, destroy() {} }) }));
+  mock.module('../../src/lib/demoIndicatorLayer', () => ({ createDemoIndicatorLayer: () => ({ element: document.body, destroy() {} }), demoHostFrame: () => null }));
+  const { mountGapSpacingDemo } = await import('../../src/scripts/gapSpacingDemo');
+  win.customElements.define('vcd-gap-spacing-demo', class extends win.HTMLElement {
+    dispose?: () => void;
+    connectedCallback() { this.dispose?.(); this.dispose = mountGapSpacingDemo(this as unknown as HTMLElement); }
+    disconnectedCallback() { this.dispose?.(); this.dispose = undefined; }
+  });
   const demo = document.querySelector('vcd-gap-spacing-demo') as HTMLElement;
   const viewport = document.querySelector<HTMLElement>('[data-page-viewport]')!;
   viewport.scrollTo = () => { resetScroll = true; };
@@ -207,9 +204,9 @@ test('Astro lifecycle exposes the image framing link and disconnect cleanup', ()
   expect(trigger.target).toBe('_top');
   expect(demo.querySelector('[data-crop-active]')).toBeNull();
   lift?.();
-  expect(gapSuppressed).toBe(true);
+  expect(demo.hasAttribute('data-gap-suppressed')).toBe(true);
   settle?.();
-  expect(gapSuppressed).toBe(false);
+  expect(demo.hasAttribute('data-gap-suppressed')).toBe(false);
   document.dispatchEvent(event(win, 'pointerdown', { target: document.body }));
   document.querySelector('[data-gap-reset]')?.dispatchEvent(event(win, 'click'));
   expect(resetScroll).toBe(true);

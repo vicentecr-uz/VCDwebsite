@@ -143,3 +143,15 @@ test('block moves save through the dev API, columns edit as documents, and a mov
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('duplicating a row copies its columns with ids of their own', () => {
+  const data = applyBlockOps(page(), [{ op: 'beside', id: 'a', target: 'c', side: 'right' }]);
+  const row = data.sections[1];
+  applyBlockOps(data, [{ op: 'duplicate', id: row.id }]);
+  const copy = data.sections[2];
+  assert.deepEqual(copy.columns.map((column) => column.blocks.map((block) => block.paragraphs)), [[['c']], [['a']]]);
+  const ids = (block) => [block.id, ...block.columns.flatMap((column) => [column.id, ...column.blocks.map((child) => child.id)])];
+  assert.equal(new Set([...ids(row), ...ids(copy)]).size, 10);
+  assert.equal(locateBlock(data, 'a').containerId, row.columns[1].id);
+  validateProjectDocument(data, 'fixture.json');
+});

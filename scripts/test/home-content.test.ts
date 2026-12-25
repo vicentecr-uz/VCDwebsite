@@ -7,7 +7,8 @@ test('accepts the home rail blocks', () => {
     sections: [
       { type: 'homeBio', id: 'bio', spacing: 'none', summary: ['One <a href="/x">link</a>.'], paragraphs: ['First.', 'Second.'] },
       { type: 'projectList', id: 'physical', title: 'Physical', grid: 'home', spacing: { desktop: 'group', mobile: 'related' } },
-      { type: 'projectList', id: 'digital', title: 'Digital & Writing', grid: 'play' },
+      { type: 'projectList', id: 'digital', title: 'Digital', grid: 'play', display: 'carousel' },
+      { type: 'projectList', id: 'writing', title: 'Writing', grid: 'play', display: 'list' },
     ],
   }, 'home-index.json');
 });
@@ -17,6 +18,7 @@ test('rejects malformed home rail blocks with their field path', () => {
   assert.throws(() => validatePageDocument({ sections: [{ type: 'homeBio', summary: ['One.'] }] }, 'home-index.json'), /home-index\.json: sections\[0\]\.paragraphs/);
   assert.throws(() => validatePageDocument({ sections: [{ type: 'projectList', title: 'Work', grid: 'work' }] }, 'home-index.json'), /home-index\.json: sections\[0\]\.grid/);
   assert.throws(() => validatePageDocument({ sections: [{ type: 'projectList', grid: 'home' }] }, 'home-index.json'), /home-index\.json: sections\[0\]\.title/);
+  assert.throws(() => validatePageDocument({ sections: [{ type: 'projectList', title: 'Work', grid: 'home', display: 'grid' }] }, 'home-index.json'), /home-index\.json: sections\[0\]\.display/);
 });
 
 test('an owned project list needs a duplicate-free array of slugs', () => {

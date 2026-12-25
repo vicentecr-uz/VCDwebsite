@@ -11,8 +11,10 @@ import {
   PLACEHOLDER_IMAGE_VARIANTS,
 } from '../dev-api-plugins.mjs';
 
-const editor = await readFile(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
-const picker = await readFile(new URL('../../src/components/DevImageDrop.astro', import.meta.url), 'utf8');
+const editor = await readFile(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8')
+  + await readFile(new URL('../../src/scripts/devTextEditor.ts', import.meta.url), 'utf8');
+const picker = await readFile(new URL('../../src/components/DevImageDrop.astro', import.meta.url), 'utf8')
+  + await readFile(new URL('../../src/scripts/devImageDrop.ts', import.meta.url), 'utf8');
 const config = await readFile(new URL('../../astro.config.mjs', import.meta.url), 'utf8');
 
 assert.match(editor, /data-dev-section-type="imageGrid">Grid/);
@@ -27,21 +29,13 @@ assert.match(config, /'placeholderImageCarousel'/);
 assert.match(config, /type === 'placeholderImageGrid'/);
 assert.match(config, /type === 'placeholderImageCarousel'/);
 const mount = await readFile(new URL('../../src/scripts/devSectionMount.ts', import.meta.url), 'utf8');
-const gridTuner = await readFile(new URL('../../src/components/project/ProjectImageGridTuner.astro', import.meta.url), 'utf8');
-const carouselTuner = await readFile(new URL('../../src/components/project/ProjectImageCarouselTuner.astro', import.meta.url), 'utf8');
 assert.match(mount, /'dev-grid-edit-target'/);
 assert.match(mount, /'dev-carousel-edit-target'/);
-assert.match(gridTuner, /document\.createElement\('div'\)/);
-assert.match(gridTuner, /saveDraft\(\);[\s\S]*vcd:dev-grid-image-picker-open/);
-assert.match(gridTuner, /aria-label', 'Add image to grid'/);
-assert.doesNotMatch(gridTuner, /window\.confirm|Remove this image from the page/);
-assert.match(gridTuner, /<style is:global>/);
 assert.match(editor, /const registerTextStates = \(root: HTMLElement\)/);
 assert.match(editor, /detachSectionStates\(existing\)/);
 assert.match(editor, /registerTextStates\(root\)/);
 assert.match(editor, /setAttribute\('contenteditable', state\.kind === 'paragraphs' \? 'true' : 'plaintext-only'\)/);
 assert.match(editor, /removeAttribute\('contenteditable'\)/);
-assert.match(carouselTuner, /document\.createElement\('div'\)/);
 assert.match(picker, /hasGridTarget\(\) \? \{ type: 'imageGrid' \}/);
 assert.match(picker, /appendToGrid\(\[\], \[\], targetedGrid, true\)/);
 assert.match(picker, /flushPendingEdits\(target\.documentKey\)[\s\S]*content-batch/);

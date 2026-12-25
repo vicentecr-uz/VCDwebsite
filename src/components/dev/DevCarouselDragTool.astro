@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import '../../styles/project.css';
-import ProjectImageCarousel from '../project/ProjectImageCarousel.astro';
+import ProjectMultiImage from '../project/ProjectMultiImage.astro';
 import tuning from '../../lib/carouselDragTuning.json';
 import { CAROUSEL_DRAG_TUNING_DEFAULTS } from '../../lib/carouselDragTuning';
 
@@ -17,7 +17,7 @@ const items = [1, 2, 3].map((index) => ({
       <p class="carousel-tuning-page__eyebrow">Interaction lab</p>
       <h1>Carousel drag</h1>
     </header>
-    <ProjectImageCarousel items={items} orientation="horizontal" dotsPlacement="over" spacing="group" />
+    <ProjectMultiImage type="imageCarousel" items={items} orientation="horizontal" dotsPlacement="over" spacing="group" />
     <aside class="carousel-tuning" data-carousel-tuning data-carousel-defaults={JSON.stringify(CAROUSEL_DRAG_TUNING_DEFAULTS)} aria-label="Carousel drag tuning controls">
       <h2>Mouse drag</h2>
       <label>Tension <output data-value="tension"></output><input data-control="tension" type="range" min="1" max="80" step="1" value={tuning.tension} /></label>

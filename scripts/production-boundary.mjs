@@ -1,10 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 
-const authoringComponents = new Set([
+export const authoringComponents = new Set([
   'DevAssetManager.astro',
+  'DevAwardBadgeSize.astro',
   'DevAwardBlockSize.astro',
+  'DevFrameReveal.astro',
   'DevVideoEditor.astro',
+  'DevVideoPoster.astro',
   'DevViewportPreview.astro',
   'dev/DevCarouselDragTool.astro',
   'DevGalleryPages.astro',
@@ -20,7 +23,6 @@ const authoringComponents = new Set([
   'DevShortcutsHelp.astro',
   'DevTextEditor.astro',
   'DevComponentNotes.astro',
-  'DevThemeToggle.astro',
   'DevVariantPicker.astro',
   'StyleColorTokenEditor.astro',
   'archive/ArchivedDevPanels.astro',
@@ -28,11 +30,9 @@ const authoringComponents = new Set([
   'home/HomeRowDevControls.astro',
   'home/StageMediaEditor.astro',
   'project/ProjectImageCaptionTuner.astro',
-  'project/ProjectImageCarouselTuner.astro',
   'project/ProjectImageCropTuner.astro',
-  'project/ProjectImageGridTuner.astro',
+  'project/ProjectMultiImageTuner.astro',
   'project/ProjectSectionNavEditor.astro',
-  'project/archive/ProjectCaptionShadowTuner.astro',
 ].map((file) => fileURLToPath(new URL(`../src/components/${file}`, import.meta.url))));
 const canvasShellPage = fileURLToPath(new URL('../src/pages/dev/canvas-shell.astro', import.meta.url));
 const canvasChrome = fileURLToPath(new URL('../src/lib/canvasChrome.ts', import.meta.url));

@@ -239,12 +239,89 @@
   width: 100%;
 }
 
-/* A readout beside the label is set like the label and sits at the row's trailing edge. */
-.dev-field__label-row > output {
-  margin-left: auto;
+.dev-field__label-trail {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--dev-hit-inset) * 3);
+  margin-inline-start: auto;
+  color: var(--sys-color-on-srf-variant);
+}
+
+.dev-field__label-trail:empty {
+  display: none;
+}
+
+.dev-field__label-trail > output {
   font: var(--dev-text-field-label);
   font-variant-numeric: tabular-nums;
+}
+
+.dev-label-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1lh;
+  min-width: 1lh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--dev-radius-checkbox) / 2);
+  background: none;
   color: var(--sys-color-on-srf-variant);
+  font: var(--dev-text-field-label);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color 150ms ease-out, transform var(--motion-press-duration) ease-out;
+}
+
+.dev-label-action::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(var(--dev-hit-inset) * -2) calc(var(--dev-hit-inset) * -1);
+  inset-inline: calc(var(--dev-hit-inset) * -1.5);
+}
+
+.dev-label-action svg {
+  display: block;
+  width: 1lh;
+  height: 1lh;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dev-label-action:hover {
+    color: var(--sys-color-on-srf);
+  }
+}
+
+.dev-label-action::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(var(--dev-panel-label-gap) / -2);
+  border-block-end: 1px solid currentColor;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+
+.dev-label-action:focus-visible {
+  outline: none;
+  color: var(--sys-color-on-srf);
+}
+
+.dev-label-action:focus-visible::after {
+  opacity: 1;
+}
+
+.dev-label-action:active:not(:disabled) {
+  color: var(--sys-color-on-srf);
+  transform: scale(var(--motion-press-scale));
+}
+
+.dev-label-action:disabled {
+  opacity: var(--dev-opacity-disabled);
+  cursor: not-allowed;
 }
 
 .dev-field__value {
@@ -290,6 +367,11 @@
   padding: 0;
 }
 
+.dev-field__value:has(> .dev-segmented) {
+  padding: 0;
+  background: transparent;
+}
+
 .dev-text-field {
   display: flex;
   width: 100%;
@@ -310,6 +392,10 @@
   padding-block: 0;
 }
 
+.dev-text-field[data-stable-input] > .dev-field__input {
+  width: auto;
+}
+
 .dev-text-field__prefix {
   color: var(--sys-color-on-srf-variant);
   opacity: 1;
@@ -325,7 +411,7 @@
   }
 }
 
-.dev-field:hover:not(.dev-field--quiet):not(:has(:is(input, select, textarea, button):disabled, [aria-disabled='true'])) .dev-field__value {
+.dev-field:hover:not(.dev-field--quiet):not(:has(:is(input, select, textarea, button):disabled, [aria-disabled='true'])) .dev-field__value:not(:has(> .dev-segmented)) {
   background: var(--comp-button-soft-container-hover);
 }
 
@@ -333,7 +419,7 @@
   opacity: var(--dev-opacity-disabled);
 }
 
-.dev-field:has(:is(input, select, textarea, button):disabled, [aria-disabled='true']) :where(.dev-field__value, .dev-field__value *) {
+.dev-field:not(.dev-field--quiet):has(:is(input, select, textarea, button):disabled, [aria-disabled='true']) :where(.dev-field__value, .dev-field__value *) {
   cursor: not-allowed;
 }
 
@@ -369,7 +455,7 @@
   cursor: not-allowed;
 }
 
-.dev-field__value:has(:focus-visible):not(.is-error) {
+.dev-field__value:has(:focus-visible):not(.is-error):not(:has(> .dev-segmented)) {
   background: var(--comp-button-soft-container-hover);
 }
 
@@ -653,6 +739,10 @@
   --dev-segmented-selected-fill: var(--comp-button-page-container-selected);
 }
 
+:root[data-theme='dark'] .dev-segmented:not(.dev-picker-bar .dev-segmented) {
+  --dev-segmented-selected-fill: var(--sys-color-srf-container-high);
+}
+
 .dev-segmented .dev-btn {
   padding: 6px 8px;
   min-height: 28px;
@@ -713,7 +803,7 @@
 /* Three fill buttons in one row — flex-basis 0 already equalizes; override
    the base .dev-btn--fill width:100% so they don't each claim the pill. */
 .dev-segmented .dev-btn--fill {
-  width: 0;
+  width: auto;
 }
 
 .dev-segmented .dev-btn:is(.is-selected, .is-active, [aria-pressed='true']) {
@@ -923,30 +1013,6 @@
   color: var(--sys-color-on-srf-variant);
 }
 
-.dev-panel__lights {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-
-.dev-panel__light {
-  width: 15px;
-  height: 15px;
-  border-radius: 8px;
-  background: var(--comp-traffic-light-rest);
-}
-
-/* Decorative here (this is the /styles specimen, not the live draggable
-   DevOverlay), but should still preview the same hover colours. */
-.dev-panel__lights:hover .dev-panel__light:first-child {
-  background: var(--comp-traffic-light-minimize-hover);
-}
-
-.dev-panel__lights:hover .dev-panel__light:last-child {
-  background: var(--comp-traffic-light-hide-hover);
-}
-
 .dev-panel__body {
   display: flex;
   flex-direction: column;
@@ -995,10 +1061,10 @@
   min-width: 0;
   min-height: 90px;
   padding-block: 12px;
-  /* Figma binds this exact solid colour (color/outline-container =
-     sys.color.outline), not the site-wide --dev-edit-dash mix — the master
-     wins over the general convention here. */
-  border: 1px dashed var(--sys-color-outline);
+  /* Figma binds a solid outline (color/outline-container), not the site-wide
+     --dev-edit-dash mix. outline-strong keeps it one step past the pressed
+     fill in dark, where sys.color.outline equals srf-container-high. */
+  border: 1px dashed var(--sys-color-outline-strong);
   border-radius: calc(var(--dev-radius-control) * var(--continuous-corner-scale, 1));
   corner-shape: var(--squircle-shape);
   color: var(--sys-color-on-srf-variant);
@@ -1029,6 +1095,7 @@
    One guard here beats one per panel. */
 .dev-btn[hidden],
 .dev-btn__icon[hidden],
+.dev-label-action[hidden],
 .dev-field[hidden],
 .dev-field__value[hidden],
 .dev-toggle[hidden],
@@ -1041,7 +1108,6 @@
 .dev-drop__well[hidden],
 .dev-panel[hidden],
 .dev-panel__header[hidden],
-.dev-panel__lights[hidden],
 .dev-panel__body[hidden] {
   display: none;
 }
@@ -1064,10 +1130,16 @@
 
 .dev-field__overflow-content { display: block; min-width: 0; width: 100%; }
 
+html.is-dev-mode.is-dev-text-caret #main-content :is(button, [role="button"], select):not(
+  [contenteditable], [contenteditable] *, :has([contenteditable]), [popover] *, [role="dialog"] *
+) {
+  pointer-events: none;
+}
+
 @media (max-width: 40em) {
   html.is-dev-mode.is-remote-editor :is(
     [data-dev-mode-only], [data-dev-edit-trigger], [data-dev-panel-key],
-    .project-grid__item--new, .dev-theme-toggle,
+    .project-grid__item--new,
     .site-draw-controls
   ) {
     display: none !important;
@@ -1078,22 +1150,7 @@
     pointer-events: auto;
   }
 
-  html.is-dev-mode .site-header {
-    transition: opacity 150ms ease-out, visibility 0s;
-  }
-
-  html.is-dev-mode.is-dev-mobile-text-focus .site-header {
-    opacity: 0 !important;
-    pointer-events: none;
-    visibility: hidden;
-    transition: opacity 150ms ease-out, visibility 0s 150ms !important;
-  }
-
   html.is-dev-mode.is-dev-mobile-text-focus #site-wrapper {
     padding-bottom: var(--dev-mobile-format-space, 0px);
-  }
-
-  html.is-dev-mode.is-dev-mobile-text-focus [data-page-shell] {
-    --site-header-visible-height: 0px;
   }
 }

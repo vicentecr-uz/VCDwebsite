@@ -45,12 +45,13 @@ class TestImage extends EventTarget {
   cloneDecode?: () => Promise<void>;
   animations: FakeAnimation[] = [];
   top = 20;
+  width = 0;
   constructor() { super(); images.push(this); }
   getAttribute(name: string) { return this.attributes.get(name) ?? null; }
   setAttribute(name: string, value: string) { this.attributes.set(name, value); }
   removeAttribute(name: string) { this.attributes.delete(name); }
   hasAttribute(name: string) { return this.attributes.has(name); }
-  getBoundingClientRect() { return { top: this.top, left: 20, bottom: this.top + 200, right: 320 }; }
+  getBoundingClientRect() { return { top: this.top, left: 20, bottom: this.top + 200, right: 320, width: this.width }; }
   cloneNode() { const clone = new TestImage(); clone.attributes = new Map(this.attributes); if (this.cloneDecode) clone.decode = () => clone.hasAttribute('data-preview-reveal') ? this.cloneDecode!() : Promise.resolve(); return clone; }
   insertAdjacentElement(_where: string, clone: TestImage) { this.clone = clone; }
   append(...nodes: TestImage[]) { this.children.push(...nodes); }
@@ -429,22 +430,24 @@ try {
   };
   const handoff = await startReveal('/handoff.webp');
   const pair = handoff.image.clone!;
+  assert.equal(handoff.image.classes.has('image-preview-pair-covered'), false, 'the original stays painted until the pair has had time to paint over it');
+  runTimer(150);
   assert.equal(handoff.image.classes.has('image-preview-pair-covered'), true, 'the original is hidden during the paired reveal');
   assert.equal(pair.children[0].hasAttribute('data-preview-thumb'), true);
   assert.equal(pair.children[1].hasAttribute('data-preview-reveal'), true);
-  let finishHandoff!: () => void;
-  handoff.image.decode = () => new Promise(resolve => { finishHandoff = resolve; });
+  handoff.image.decode = () => assert.fail('re-decoding the source drops the bitmap the pair is painting from');
   runTimer(600);
   assert.equal(handoff.image.src, '/handoff.webp');
-  assert.equal(handoff.image.classes.has('image-preview-pair-covered'), true, 'the original remains hidden while its new source decodes');
   assert.equal(pair.isConnected, true, 'the high-res pair covers the source handoff');
-  finishHandoff();
   await flush();
-  assert.equal(pair.isConnected, true, 'decoded source must paint before removing the pair');
+  assert.equal(pair.isConnected, true, 'the source must paint before removing the pair');
+  assert.equal(handoff.image.classes.has('image-preview-pair-covered'), false, 'the original is uncovered beneath the pair before the pair leaves');
+  runTimer(150);
+  await flush();
+  assert.equal(pair.isConnected, true, 'the pair stays until the uncovered original has painted');
   runFrames();
   await flush();
   assert.equal(pair.isConnected, false, 'handoff removes the entire pair after painting');
-  assert.equal(handoff.image.classes.has('image-preview-pair-covered'), false, 'handoff restores the original atomically');
   handoff.upgrade.destroy();
 
   const touch = (type: string, track: TestTrack, identifier = 1) =>
@@ -552,6 +555,35 @@ try {
   runTimer(200);
   assert.equal(decoding.image.clone!.classes.has('is-revealing'), true, 'deferred clone starts when the swipe settles');
   decodingUpgrade.destroy();
+
+  const sized = (name: string, width: number, compact = true) => {
+    const { image, root } = fixture(`/${name}.preview.webp`);
+    if (compact) image.setAttribute('data-image-compact', `/${name}.compact.webp`);
+    image.width = width;
+    return { image, root };
+  };
+  const upgradedSource = async ({ image, root }: ReturnType<typeof sized>) => {
+    const upgrade = createImagePreviewUpgrade();
+    upgrade.bind(root);
+    images.at(-1)!.onload!();
+    await flush();
+    upgrade.open();
+    images.findLast((candidate) => candidate !== image && candidate.src === image.getAttribute('data-image-preview'))!.onload!();
+    await flush();
+    runFrames();
+    runTimer(600);
+    upgrade.destroy();
+    return image.src;
+  };
+  assert.equal(await upgradedSource(sized('phone', 390)), '/phone.compact.webp', 'an image drawn at 1280 device pixels or fewer upgrades to the compact tier');
+  assert.equal(await upgradedSource(sized('edge', 1280)), '/edge.compact.webp', 'the compact tier covers exactly 1280 device pixels');
+  assert.equal(await upgradedSource(sized('desktop', 1600)), '/desktop.preview.webp', 'a wider image keeps the full preview');
+  assert.equal(await upgradedSource(sized('unmeasured', 0)), '/unmeasured.preview.webp', 'an image with no layout width keeps the full preview');
+  assert.equal(await upgradedSource(sized('plain', 390, false)), '/plain.preview.webp', 'an image without a compact tier is unchanged');
+  Object.defineProperty(globalThis, 'devicePixelRatio', { configurable: true, value: 3 });
+  assert.equal(await upgradedSource(sized('dense', 548)), '/dense.compact.webp', 'a 3x screen is budgeted at 2x, so a 548pt image fits the compact tier');
+  assert.equal(await upgradedSource(sized('dense-wide', 700)), '/dense-wide.preview.webp', 'pixel density counts toward the 1280 limit');
+  Reflect.deleteProperty(globalThis, 'devicePixelRatio');
 
   await flush();
   assert.equal(timers.size, 0);

@@ -1,11 +1,7 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { IMAGE_VIEWPORTS } from '../../src/lib/responsiveImage';
-import * as captions from '../../src/lib/imageCaptions';
-import { createPageScope, onPageLoad } from '../../src/lib/pageLifecycle';
-import { createHistory, pageHistory, registerHistoryScope } from '../../src/lib/devHistory';
-import { devEditPendingId } from '../../src/scripts/devEditTarget';
+import { pageHistory } from '../../src/lib/devHistory';
+import { bindProjectImageCaptionTuners } from '../../src/scripts/projectImageCaptionTuner';
 
 test('caption selection, live text and Save survive repeated page replacements', async () => {
   const window = new Window({ url: 'http://localhost:4322/goodhome' });
@@ -26,8 +22,8 @@ test('caption selection, live text and Save survive repeated page replacements',
       </div>
       <div data-dev-panel-key="caption" hidden><div data-project-image-caption-tuner>
         <button data-caption-viewport="desktop"></button><button data-caption-viewport="tablet"></button><button data-caption-viewport="mobile"></button>
-        <button data-caption-style="white"></button><button data-caption-style="below"></button>
-        <select data-caption-position></select><select data-caption-reveal><option value="hover">On hover</option><option value="always">Always visible</option></select>
+        <button data-caption-style="blur"></button><button data-caption-style="below"></button>
+        <select data-caption-position></select><select data-caption-backing><option value="blur">Edge blur</option><option value="scrim">Scrim</option><option value="tint">Artwork tint</option><option value="plain">None</option></select><select data-caption-ink><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select><select data-caption-reveal><option value="hover">On hover</option><option value="always">Always visible</option></select>
         <textarea data-caption-text></textarea><p data-caption-status></p>
         <button data-caption-save></button><button data-caption-cancel></button><button data-caption-revert></button><button data-caption-clear></button>
       </div></div></main>`;
@@ -39,13 +35,7 @@ test('caption selection, live text and Save survive repeated page replacements',
   let dispose: (() => void) | undefined;
   try {
     let tuner = render();
-    const source = readFileSync(new URL('../../src/components/project/ProjectImageCaptionTuner.astro', import.meta.url), 'utf8');
-    const script = source.slice(source.indexOf('<script>') + 8, source.indexOf('</script>'))
-      .replace(/import\s+[\s\S]*?from\s+['"][^'"]+['"];?/g, '')
-      .replace('import.meta.hot?.dispose(disposePage);', 'return disposePage;');
-    const env = { ...captions, IMAGE_VIEWPORTS, createPageScope, onPageLoad, createHistory, pageHistory, registerHistoryScope,
-      devEditPendingId, captionCornerConflictsWithChrome: () => false, refreshProjectCropCovers: () => {} };
-    dispose = new Function(...Object.keys(env), new Bun.Transpiler({ loader: 'ts' }).transformSync(script))(...Object.values(env));
+    dispose = bindProjectImageCaptionTuners();
     const stale: HTMLElement[] = [];
     for (let i = 0; i < 3; i++) {
       if (i) {
@@ -58,16 +48,32 @@ test('caption selection, live text and Save survive repeated page replacements',
       const panel = tuner.parentElement!;
       const target = window.document.querySelector<HTMLElement>('[data-dev-image-target]')!;
       window.dispatchEvent(new window.CustomEvent('vcd:dev-edit-open', { detail: { panel, trigger: target.querySelector('button') } }));
-      const selected = tuner.querySelector<HTMLElement>('[data-caption-style="white"]')!;
+      const selected = tuner.querySelector<HTMLElement>('[data-caption-style="blur"]')!;
       expect(selected.getAttribute('aria-pressed')).toBe('true');
       expect(selected.classList.contains('is-selected')).toBe(true);
       const text = tuner.querySelector<HTMLTextAreaElement>('textarea')!;
       text.value = `caption ${i}`;
       text.dispatchEvent(new window.Event('input', { bubbles: true }));
       expect(target.querySelector('[data-caption-bp="desktop"]')?.textContent).toBe(`caption ${i}`);
+      const field = (selector: string, value: string) => {
+        const select = document.querySelector<HTMLSelectElement>(selector)!;
+        select.value = value;
+        select.dispatchEvent(new Event('change'));
+      };
+      field('select[data-caption-backing]', 'tint');
+      field('select[data-caption-ink]', 'dark');
+      const host = document.querySelector<HTMLElement>('[data-project-image-caption]')!;
+      expect(host.dataset.captionStyle).toBe('tint');
+      expect(host.dataset.captionInk).toBe('dark');
+      expect(selected.getAttribute('aria-pressed')).toBe('true');
+      document.querySelector<HTMLButtonElement>('button[data-caption-style="below"]')!.click();
+      document.querySelector<HTMLButtonElement>('button[data-caption-style="blur"]')!.click();
+      expect(host.dataset.captionStyle).toBe('tint');
       tuner.querySelector<HTMLButtonElement>('[data-caption-save]')!.click();
       expect(pending.length).toBe(i + 1);
       expect(pending.at(-1).payload.captions.desktop).toBe(`caption ${i}`);
+      expect(pending.at(-1).payload.captionStyle).toBe('tint');
+      expect(pending.at(-1).payload.captionInk).toBe('dark');
       expect(target.dataset.devCaptions).toContain(`caption ${i}`);
       expect(panel.hidden).toBe(true);
       stale.forEach(old => old.querySelector<HTMLButtonElement>('[data-caption-save]')!.click());

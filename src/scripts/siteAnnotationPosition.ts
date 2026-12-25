@@ -109,7 +109,7 @@ export const annotationBlockTarget = (section: HTMLElement, anchor: NonNullable<
   if (anchor.surface === 'block') return section;
   let item: HTMLElement | undefined = section;
   for (const id of anchor.itemPath ?? []) {
-    const parent = item;
+    const parent: HTMLElement | undefined = item;
     if (!parent) return null;
     item = [...parent.querySelectorAll<HTMLElement>('[data-grid-item-id]')].find((element) => {
       const ancestor = element.parentElement?.closest('[data-grid-item-id]');

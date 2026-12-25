@@ -38,11 +38,48 @@ export function createPageScope() {
 
 const deferred: Array<() => void> = [];
 let draining = false;
+let waitingDoc: Document | null = null;
+
+const RAIL_WAIT_MS = 2500;
+
+function releaseAfterTransition() {
+  waitingDoc = null;
+  if (!deferred.length) return;
+  const root = document.documentElement;
+  if (root.hasAttribute('data-site-transition')) {
+    waitForTransitionEnd();
+    return;
+  }
+  if (!root.hasAttribute('data-rail-revealing')) { startDraining(); return; }
+  const go = () => { clearTimeout(timer); document.removeEventListener('site:rail-reveal-end', go); startDraining(); };
+  const timer = setTimeout(go, RAIL_WAIT_MS);
+  document.addEventListener('site:rail-reveal-end', go);
+}
+
+function waitForTransitionEnd() {
+  if (waitingDoc === document) return;
+  waitingDoc?.removeEventListener('site:transition-end', releaseAfterTransition);
+  waitingDoc = document;
+  document.addEventListener('site:transition-end', releaseAfterTransition, { once: true });
+}
 
 function drainDeferred() {
-  const next = deferred.shift();
-  if (!next) { draining = false; document.dispatchEvent(new Event('site:setup-end')); return; }
-  const step = () => { try { next(); } finally { drainDeferred(); } };
+  if (document.documentElement.hasAttribute('data-site-transition')) {
+    draining = false;
+    if (deferred.length) waitForTransitionEnd();
+    return;
+  }
+  if (!deferred.length) { draining = false; document.dispatchEvent(new Event('site:setup-end')); return; }
+  const step = () => {
+    if (document.documentElement.hasAttribute('data-site-transition')) {
+      draining = false;
+      if (deferred.length) waitForTransitionEnd();
+      return;
+    }
+    const next = deferred.shift();
+    if (!next) { draining = false; document.dispatchEvent(new Event('site:setup-end')); return; }
+    try { next(); } finally { drainDeferred(); }
+  };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(step, { timeout: 100 });
   else setTimeout(step, 0);
 }
@@ -55,8 +92,6 @@ function startDraining() {
   drainDeferred();
 }
 
-const RAIL_WAIT_MS = 2500;
-
 export function afterSiteTransition(callback: () => void) {
   if (!document.documentElement.hasAttribute('data-site-transition')) {
     callback();
@@ -65,19 +100,15 @@ export function afterSiteTransition(callback: () => void) {
   let cancelled = false;
   const task = () => { if (!cancelled) callback(); };
   deferred.push(task);
-  const release = () => {
-    document.removeEventListener('site:transition-end', release);
-    const root = document.documentElement;
-    if (!root.hasAttribute('data-rail-revealing')) { startDraining(); return; }
-    const go = () => { clearTimeout(timer); document.removeEventListener('site:rail-reveal-end', go); startDraining(); };
-    const timer = setTimeout(go, RAIL_WAIT_MS);
-    document.addEventListener('site:rail-reveal-end', go);
-  };
-  document.addEventListener('site:transition-end', release);
+  waitForTransitionEnd();
   return () => {
     cancelled = true;
     const i = deferred.indexOf(task);
     if (i >= 0) deferred.splice(i, 1);
+    if (!deferred.length && waitingDoc === document) {
+      waitingDoc = null;
+      document.removeEventListener('site:transition-end', releaseAfterTransition);
+    }
   };
 }
 

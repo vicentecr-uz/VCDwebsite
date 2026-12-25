@@ -1,5 +1,9 @@
 ---
 import Button from '../ui/Button.astro';
+import plusIcon from 'lucide-static/icons/plus.svg?raw';
+import ellipsisIcon from 'lucide-static/icons/ellipsis.svg?raw';
+import DetailsSeam from './DetailsSeam.astro';
+import { sizeIcon } from '../../lib/icons';
 import { projectStackClass, spacingDevAttrs, type ProjectStackSpacing } from '../../lib/projectStack';
 import { isSectionNavGroup, type SectionNavItem } from '../../lib/projectOutline';
 
@@ -11,7 +15,6 @@ export type ProjectRailContext = {
   details: Array<{ label: string; value: string; index: number }>;
   detailSectionIndex?: number;
   outline: SectionNavItem[];
-  editableOutline: boolean;
 };
 
 interface Props {
@@ -34,7 +37,7 @@ const textAttrs = (path: Array<string | number>) => editable && context.document
   : undefined;
 const editableDetails = editable && context.documentKey && context.detailSectionIndex !== undefined;
 const empty = (type === 'projectContributions' && context.details.length === 0)
-  || (type === 'projectOutline' && context.outline.length === 0 && !context.editableOutline);
+  || (type === 'projectOutline' && context.outline.length === 0);
 ---
 
 <section
@@ -66,12 +69,27 @@ const empty = (type === 'projectContributions' && context.details.length === 0)
       ))}
     </dl>
   )}
+  {type === 'projectContributions' && editable && context.documentKey && (
+    <Fragment>
+      <Button
+        emphasis="ghost"
+        align="start"
+        label="Add row"
+        class="project-rail__details-add"
+        data-project-rail-details-add
+        data-dev-mode-only
+      ><span slot="icon" aria-hidden="true" set:html={sizeIcon(plusIcon, 16)} /></Button>
+      <template data-project-rail-row-controls>
+        <Button label="" emphasis="ghost" class="project-rail__row-actions" data-project-rail-row-actions data-dev-mode-only aria-label="Row actions" aria-haspopup="menu" aria-expanded="false"><span slot="icon" aria-hidden="true" set:html={sizeIcon(ellipsisIcon, 16)} /></Button>
+        <DetailsSeam />
+      </template>
+    </Fragment>
+  )}
   {type === 'projectOutline' && (
     <nav
       class="project-rail__outline"
       aria-label="On this page"
       data-site-outline
-      data-outline-empty={context.outline.length === 0 ? '' : undefined}
     >
       <ul class="site-outline__list" data-site-outline-list hidden={context.outline.length === 0}>
         {context.outline.map((item) => (
@@ -93,17 +111,6 @@ const empty = (type === 'projectContributions' && context.details.length === 0)
           )
         ))}
       </ul>
-      {context.editableOutline && (
-        <Button
-          emphasis="ghost"
-          label="Edit sections"
-          class="project-rail__outline-edit"
-          data-section-nav-edit
-          data-dev-mode-only
-          aria-pressed="false"
-          hidden
-        />
-      )}
     </nav>
   )}
 </section>

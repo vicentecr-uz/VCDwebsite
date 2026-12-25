@@ -58,7 +58,7 @@ own — every one accepts and spreads arbitrary attributes so callers keep their
 | `TextField.astro` / `TextArea.astro` | `Text Field` / `Text Area` | `label`, `value` |
 | `ToggleRow.astro` | `Toggle Row` | `label`, `checked` |
 | `PanelActions.astro` | `Panel Actions` | `buttons[]` |
-| `DevPanel.astro` | `DevPanel Base` | `title`, slot for body |
+| `DevPanel.astro` (`ui/DevPanelFrame.astro`) | `DevPanel Base` | `title`, `panelKey`, `head-actions` slot, slot for body |
 
 Each must be added to `/styles`, since the project convention is that only components
 listed there may be used.

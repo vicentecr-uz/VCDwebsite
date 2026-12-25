@@ -54,7 +54,6 @@ import { branchUpdateDevWriter } from './scripts/dev-branch-update.mjs';
 import {
   assetsDevWriter,
   normalizeAssetSrc,
-  readImageDimsFromSrc,
   readMediaDimsFromSrc,
   removeMediaItemFromDocument,
 } from './scripts/dev-assets.mjs';
@@ -90,6 +89,7 @@ import { normalizeImageBackground } from './src/lib/imageBackground.mjs';
 import { imageAppearanceChangeError } from './src/lib/imageAppearance.mjs';
 import { isVideoSrc } from './src/lib/imageUpload.mjs';
 import { isPlaceholderSrc } from './src/lib/projectImageFrame';
+import { normalizeImageGridGap } from './src/lib/responsiveImage';
 import { imageDescriptionsDevWriter } from './scripts/dev-image-descriptions.mjs';
 import { devInspectors, lapseInstalled } from './scripts/dev-inspectors.mjs';
 
@@ -287,6 +287,12 @@ function imageGridDevWriter() {
             columns[viewport] = Math.round(count);
           }
 
+          const gap = normalizeImageGridGap(body.gap);
+          if (gap === null) {
+            send(400, { error: 'Use a half or full gap for each display width.' });
+            return;
+          }
+
           const requestedConstrained = body.constrained && typeof body.constrained === 'object'
             ? body.constrained
             : {};
@@ -357,6 +363,11 @@ function imageGridDevWriter() {
           }
 
           node.columns = columns;
+          if (Object.keys(gap).length) {
+            node.gap = gap;
+          } else {
+            delete node.gap;
+          }
           node.constrained = constrained;
           node.defaultAspectRatio = defaultAspectRatio;
           if (body.matchHeight === true) {
@@ -380,6 +391,7 @@ function imageGridDevWriter() {
             ok: true,
             document: documentKey,
             columns,
+            gap,
             constrained,
             defaultAspectRatio,
             matchHeight: body.matchHeight === true,
@@ -926,7 +938,7 @@ export const applyCropChange = (data, change) => {
 };
 
 /** @returns {{ ok: true } | { ok: false, error: string }} */
-const applyGridChange = (data, change) => {
+export const applyGridChange = (data, change) => {
   const fieldPath = change.path;
   if (!isSafeContentPath(fieldPath) || !fieldPath.length) {
     return { ok: false, error: 'That grid is not editable.' };
@@ -951,6 +963,11 @@ const applyGridChange = (data, change) => {
       return { ok: false, error: 'Use 1–6 columns for each display width.' };
     }
     columns[viewport] = Math.round(count);
+  }
+
+  const gap = normalizeImageGridGap(change.gap);
+  if (gap === null) {
+    return { ok: false, error: 'Use a half or full gap for each display width.' };
   }
 
   const requestedConstrained = change.constrained && typeof change.constrained === 'object'
@@ -995,6 +1012,11 @@ const applyGridChange = (data, change) => {
   }
 
   target.columns = columns;
+  if (Object.keys(gap).length) {
+    Object.assign(target, { gap });
+  } else {
+    Reflect.deleteProperty(target, 'gap');
+  }
   target.constrained = constrained;
   target.defaultAspectRatio = defaultAspectRatio;
   if (change.matchHeight === true) {
@@ -1177,6 +1199,92 @@ const applyCarouselChange = (data, change) => {
   return { ok: true };
 };
 
+const MULTI_IMAGE_LAYOUTS = new Set(['grid', 'carousel']);
+
+/** @param {any} carousel */
+const withoutCarouselVisibility = (carousel) => {
+  const { visible: _visible, breakpoints, ...rest } = carousel;
+  if (!breakpoints || typeof breakpoints !== 'object' || Array.isArray(breakpoints)) return { ...rest, breakpoints };
+  return {
+    ...rest,
+    breakpoints: Object.fromEntries(Object.entries(breakpoints).map(([key, value]) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return [key, value];
+      const { visible: _hidden, ...override } = value;
+      return [key, override];
+    })),
+  };
+};
+
+/**
+ * @param {any} data
+ * @param {any} change
+ * @returns {{ ok: true } | { ok: false, error: string }}
+ */
+export const applyMultiImageChange = (data, change) => {
+  const fieldPath = change.path;
+  if (!isSafeContentPath(fieldPath) || !fieldPath.length) {
+    return { ok: false, error: 'That image set is not editable.' };
+  }
+  let resolvedPath;
+  try { resolvedPath = resolveSavePath(data, change); } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'That image set is not editable.' };
+  }
+  const target = /** @type {any} */ (resolvePathTarget(data, resolvedPath));
+  if (target === null || typeof target !== 'object' || Array.isArray(target)
+    || (target.type !== 'imageGrid' && target.type !== 'imageCarousel')) {
+    return { ok: false, error: 'That image set path no longer exists.' };
+  }
+  const isGridType = target.type === 'imageGrid';
+
+  /** @type {Record<string, string>} */
+  const layout = {};
+  if (change.layout != null) {
+    if (typeof change.layout !== 'object' || Array.isArray(change.layout)) {
+      return { ok: false, error: 'Use grid or carousel for each display width.' };
+    }
+    for (const [viewport, value] of Object.entries(change.layout)) {
+      if (!IMAGE_VIEWPORTS.has(viewport) || !MULTI_IMAGE_LAYOUTS.has(value)) {
+        return { ok: false, error: 'Use grid or carousel for each display width.' };
+      }
+      layout[viewport] = value;
+    }
+  }
+  const holdsCarousel = isGridType && Array.isArray(target.items)
+    && target.items.some((/** @type {any} */ item) => item?.type === 'imageCarousel' && Array.isArray(item.items));
+  if (holdsCarousel && Object.values(layout).includes('carousel')) {
+    return { ok: false, error: 'This grid contains a carousel' };
+  }
+
+  const ownPart = isGridType ? change.grid : change.carousel;
+  if (!ownPart || typeof ownPart !== 'object') {
+    return { ok: false, error: `Send the ${isGridType ? 'grid' : 'carousel'} settings for this image set.` };
+  }
+  const shared = { path: change.path, target: change.target, constrained: change.constrained };
+  const otherPart = isGridType ? change.carousel : change.grid;
+  if (otherPart && typeof otherPart === 'object') {
+    const result = isGridType
+      ? applyCarouselChange(data, { ...withoutCarouselVisibility(otherPart), path: change.path, target: change.target })
+      : applyGridChange(data, { ...otherPart, ...shared, layouts: undefined, defaultAspectRatio: change.defaultAspectRatio });
+    if (!result.ok) return result;
+  }
+  const result = isGridType
+    ? applyGridChange(data, { ...ownPart, ...shared, defaultAspectRatio: change.defaultAspectRatio })
+    : applyCarouselChange(data, { ...ownPart, ...shared });
+  if (!result.ok) return result;
+
+  if (!isGridType && change.defaultAspectRatio !== undefined) {
+    const defaultAspectRatio = String(change.defaultAspectRatio || '');
+    if (!isAllowedAspectRatio(defaultAspectRatio)) {
+      return { ok: false, error: 'Use a supported default aspect ratio.' };
+    }
+    if (defaultAspectRatio !== (target.defaultAspectRatio ?? 'original')) target.defaultAspectRatio = defaultAspectRatio;
+  }
+
+  if (Object.keys(layout).length) target.layout = layout;
+  else delete target.layout;
+  return { ok: true };
+};
+
 /** @returns {{ ok: true } | { ok: false, error: string }} */
 const applyCaptionChange = (data, change) => {
   const fieldPath = change.path;
@@ -1187,7 +1295,7 @@ const applyCaptionChange = (data, change) => {
   try { resolvedPath = resolveSavePath(data, change); } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'That image is not editable.' };
   }
-  const target = resolvePathTarget(data, resolvedPath);
+  const target = /** @type {Record<string, unknown> | null} */ (resolvePathTarget(data, resolvedPath));
   if (target === null || typeof target !== 'object' || Array.isArray(target)) {
     return { ok: false, error: 'That image path no longer exists.' };
   }
@@ -1196,12 +1304,14 @@ const applyCaptionChange = (data, change) => {
     delete target.caption;
     delete target.captions;
     delete target.captionStyle;
+    delete target.captionInk;
     delete target.captionPosition;
     delete target.captionReveal;
     return { ok: true };
   }
 
-  const CAPTION_STYLES = new Set(['white', 'black', 'below', 'default']);
+  const CAPTION_STYLES = new Set(['blur', 'scrim', 'tint', 'plain', 'below', 'white', 'black', 'default']);
+  const CAPTION_INKS = new Set(['auto', 'light', 'dark']);
   const CAPTION_POSITIONS = new Set([
     'left',
     'center',
@@ -1245,12 +1355,16 @@ const applyCaptionChange = (data, change) => {
     }
   };
   const CAPTION_REVEALS = new Set(['hover', 'always']);
-  const rawStyle = String(change.captionStyle || 'white');
+  const rawStyle = String(change.captionStyle || 'blur');
   let captionStyle = rawStyle;
   if (!CAPTION_STYLES.has(captionStyle)) {
     return { ok: false, error: 'Use a supported caption style.' };
   }
-  if (captionStyle === 'black' || captionStyle === 'default') captionStyle = 'white';
+  if (captionStyle === 'white' || captionStyle === 'black' || captionStyle === 'default') captionStyle = 'blur';
+  const captionInk = String(change.captionInk || 'auto');
+  if (!CAPTION_INKS.has(captionInk)) {
+    return { ok: false, error: 'Use a supported caption ink.' };
+  }
   const defaultRawPosition = captionStyle === 'below' ? 'left' : 'bottom-left';
   const rawCaptionPosition = String(change.captionPosition || defaultRawPosition);
   if (!CAPTION_POSITIONS.has(rawCaptionPosition)) {
@@ -1274,6 +1388,7 @@ const applyCaptionChange = (data, change) => {
     delete target.caption;
     delete target.captions;
     delete target.captionStyle;
+    delete target.captionInk;
     delete target.captionPosition;
     delete target.captionReveal;
     return { ok: true };
@@ -1306,10 +1421,15 @@ const applyCaptionChange = (data, change) => {
   // known limit: issue #275
   target.caption = captions.desktop;
   target.captionReveal = captionReveal;
-  if (captionStyle === 'white') {
+  if (captionStyle === 'blur') {
     delete target.captionStyle;
   } else {
     target.captionStyle = captionStyle;
+  }
+  if (captionInk === 'auto' || captionStyle === 'below') {
+    delete target.captionInk;
+  } else {
+    target.captionInk = captionInk;
   }
   const defaultPosition = captionStyle === 'below' ? 'left' : 'bottom-left';
   if (captionPosition === defaultPosition) {
@@ -1352,8 +1472,7 @@ function contentBatchDevWriter() {
 
           const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
                     const crops = Array.isArray(body.crops) ? body.crops : [];
-          const grids = Array.isArray(body.grids) ? body.grids : [];
-          const carousels = Array.isArray(body.carousels) ? body.carousels : [];
+          const multiImages = Array.isArray(body.multiImages) ? body.multiImages : [];
           const captions = Array.isArray(body.captions) ? body.captions : [];
           const textChanges = Array.isArray(body.text) ? body.text : [];
           const spacingChanges = Array.isArray(body.spacing) ? body.spacing : [];
@@ -1361,8 +1480,7 @@ function contentBatchDevWriter() {
           if (
             !listChanges.length &&
             !crops.length &&
-            !grids.length &&
-            !carousels.length &&
+            !multiImages.length &&
             !captions.length &&
             !textChanges.length &&
             !spacingChanges.length
@@ -1371,7 +1489,7 @@ function contentBatchDevWriter() {
             return;
           }
 
-          /** @type {Map<string, { crops: any[], grids: any[], carousels: any[], captions: any[], text: any[], spacing: any[] }>} */
+          /** @type {Map<string, { crops: any[], multiImages: any[], captions: any[], text: any[], spacing: any[] }>} */
           const grouped = new Map();
           const resolveBatchChange = (documentKey, fieldPath, stableTarget) => {
             let target;
@@ -1383,7 +1501,7 @@ function contentBatchDevWriter() {
             if (!target?.relativeFile) return null;
             let group = grouped.get(target.relativeFile);
             if (!group) {
-              group = { crops: [], grids: [], carousels: [], captions: [], text: [], spacing: [] };
+              group = { crops: [], multiImages: [], captions: [], text: [], spacing: [] };
               grouped.set(target.relativeFile, group);
             }
             return { group, path: target.path, target: stableTarget };
@@ -1398,23 +1516,14 @@ function contentBatchDevWriter() {
             }
             resolved.group.crops.push({ ...change, path: resolved.path, target: resolved.target });
           }
-          for (const change of grids) {
+          for (const change of multiImages) {
             const documentKey = String(change?.document || '');
             const resolved = resolveBatchChange(documentKey, change?.path, change?.target);
             if (!resolved) {
-              send(400, { error: 'That grid is not editable.' });
+              send(400, { error: 'That image set is not editable.' });
               return;
             }
-            resolved.group.grids.push({ ...change, path: resolved.path, target: resolved.target });
-          }
-          for (const change of carousels) {
-            const documentKey = String(change?.document || '');
-            const resolved = resolveBatchChange(documentKey, change?.path, change?.target);
-            if (!resolved) {
-              send(400, { error: 'That carousel is not editable.' });
-              return;
-            }
-            resolved.group.carousels.push({ ...change, path: resolved.path, target: resolved.target });
+            resolved.group.multiImages.push({ ...change, path: resolved.path, target: resolved.target });
           }
           for (const change of captions) {
             const documentKey = String(change?.document || '');
@@ -1470,6 +1579,7 @@ function contentBatchDevWriter() {
               && Number.isInteger(value)
               && value >= 0
               && value <= 1000;
+            const validDisplay = field === 'display' && (value === 'carousel' || value === 'list');
             const validStageRatio = field === 'stageRatio'
               && !homeStageRatioChangeError(value)
               && (documentKey === 'home-index'
@@ -1481,7 +1591,7 @@ function contentBatchDevWriter() {
               !resolved ||
               !Array.isArray(resolved.path) ||
               resolved.path.length > 8 ||
-              (!validSpacing && !validIntroHeight && !validMaxLines && !validStageRatio) ||
+              (!validSpacing && !validIntroHeight && !validMaxLines && !validDisplay && !validStageRatio) ||
               !isSafeContentPath(resolved.path)
             ) {
               send(400, { error: 'One or more layout fields are not editable.' });
@@ -1528,15 +1638,8 @@ function contentBatchDevWriter() {
                 return;
               }
             }
-            for (const change of group.grids) {
-              const result = applyGridChange(data, change);
-              if (!result.ok) {
-                send(400, { error: result.error });
-                return;
-              }
-            }
-            for (const change of group.carousels) {
-              const result = applyCarouselChange(data, change);
+            for (const change of group.multiImages) {
+              const result = applyMultiImageChange(data, change);
               if (!result.ok) {
                 send(400, { error: result.error });
                 return;
@@ -1637,7 +1740,12 @@ function contentBatchDevWriter() {
                   send(400, { error: 'A line limit is only editable on code blocks.' });
                   return;
                 }
+                if (field === 'display' && target.type !== 'projectList') {
+                  send(400, { error: 'Display is only editable on project lists.' });
+                  return;
+                }
                 if (field === 'maxLines' && change.value === 0) delete target.maxLines;
+                else if (field === 'display' && change.value === 'carousel') delete target.display;
                 else target[field] = change.value;
                 if (field === 'spacing' && Object.prototype.hasOwnProperty.call(target, 'tightTop')) {
                   delete target.tightTop;
@@ -1660,8 +1768,7 @@ function contentBatchDevWriter() {
             ok: true,
             lists: listChanges.length,
             crops: crops.length,
-            grids: grids.length,
-            carousels: carousels.length,
+            multiImages: multiImages.length,
             captions: captions.length,
             text: textChanges.length,
             spacing: spacingChanges.length,
@@ -1777,6 +1884,7 @@ export function contentSectionDevWriter() {
           return;
         }
 
+        /** @param {number} status @param {unknown} payload */
         const send = (status, payload) => {
           res.statusCode = status;
           res.setHeader('content-type', 'application/json');
@@ -1800,6 +1908,8 @@ export function contentSectionDevWriter() {
           const relativeFile = resolveEditableDocument(documentKey);
           const action = body.action === 'restore'
             ? 'restore'
+            : body.action === 'duplicate'
+            ? 'duplicate'
             : body.action === 'delete'
             ? 'delete'
             : body.action === 'fillPlaceholder'
@@ -1833,9 +1943,17 @@ export function contentSectionDevWriter() {
           }
 
           const stableSectionActions = new Set(['delete', 'convert', 'fillPlaceholder', 'updateProjectDetailsRows']);
-          if (body.target !== undefined && (action === 'insert' || action === 'restore')) {
+          if (body.target !== undefined && (action === 'insert' || action === 'restore' || action === 'duplicate')) {
             send(400, { error: 'Stable targets cannot be used for section placement.' });
             return;
+          }
+          if (body.after !== undefined && (action === 'insert' || action === 'restore' || action === 'duplicate')) {
+            try {
+              index = resolveContentTarget(data, ['sections', 0], body.after)[1] + 1;
+            } catch (error) {
+              send(400, { error: error instanceof Error ? error.message : 'The block before this one no longer exists.' });
+              return;
+            }
           }
           if (body.target !== undefined && stableSectionActions.has(action)) {
             try {
@@ -1866,6 +1984,34 @@ export function contentSectionDevWriter() {
             section.rows = rows.map((row) => ({ label: row.label, value: row.value }));
             await writeDevDocument(relativeFile, data);
             send(200, { ok: true, action, index, previousRows, rows: section.rows, section });
+            return;
+          }
+
+          if (action === 'duplicate') {
+            let source;
+            try {
+              const sourceIndex = resolveContentTarget(data, ['sections', Number(body.sourceIndex)], body.source)[1];
+              source = data.sections[sourceIndex];
+            } catch (error) {
+              send(400, { error: error instanceof Error ? error.message : 'The block to duplicate no longer exists.' });
+              return;
+            }
+            if (!source || typeof source !== 'object' || Array.isArray(source)
+              || !Number.isInteger(index) || index < 0 || index > data.sections.length) {
+              send(400, { error: 'That block cannot be duplicated.' });
+              return;
+            }
+            const { annotations: _annotations, ...copy } = structuredClone(source);
+            const ids = new Set(data.sections.map((entry) => entry?.id).filter(Boolean));
+            const prefix = String(source.id || source.type || 'block').replace(/-[a-z0-9]+$/, '') || 'block';
+            let id = `${prefix}-${Date.now().toString(36)}`;
+            for (let n = 2; ids.has(id); n += 1) id = `${prefix}-${Date.now().toString(36)}${n}`;
+            copy.id = id;
+            if (copy.sectionId !== undefined) copy.sectionId = id;
+            data.sections.splice(index, 0, copy);
+            syncOutlineForSectionMutation(data, { action: 'insert', section: copy, index });
+            await writeDevDocument(relativeFile, data);
+            send(200, { ok: true, action, index, id: copy.id, type: copy.type, section: copy });
             return;
           }
 

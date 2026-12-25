@@ -264,6 +264,7 @@ export function stripAssetRefsFromDocument(data, targetSrc) {
     }
   };
 
+  /** @param {any[]} blocks @returns {any[]} */
   const stripBlocks = (blocks) => blocks.filter((node) => {
     if (!node || typeof node !== 'object' || Array.isArray(node)) return true;
     if ((node.type === 'image' || node.type === 'placeholder') && matches(node.src)) {
@@ -449,7 +450,7 @@ export async function readMediaDimsFromSrc(src) {
   const value = String(src || '').trim();
   if (value === 'placeholder.svg') {
     try {
-      const { width, height } = await sharp(path.join(process.cwd(), 'media', value)).metadata();
+      const { width, height } = await sharp(path.join(process.cwd(), 'public/demo-fixtures', value)).metadata();
       return width && height ? { srcWidth: width, srcHeight: height } : null;
     } catch {
       return null;

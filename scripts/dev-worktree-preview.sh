@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SESSION_DIR="$ROOT/.dev-session"
-BUN="$HOME/.bun/bin/bun"
+BUN="$(command -v bun 2>/dev/null || echo "$HOME/.bun/bin/bun")"
 
 mkdir -p "$SESSION_DIR"
 
@@ -74,6 +74,16 @@ fi
 
 if [[ "$PORT" == "4321" ]]; then
   echo "Port 4321 is the main dev session. Use: bun run dev:session"
+  exit 1
+fi
+
+if (( PORT < 4322 )); then
+  echo "Refusing port $PORT: worktree previews must use port 4322 or higher."
+  exit 1
+fi
+
+if [[ "$CMD" == "start" && -d "$ROOT/.git" && "${VCD_ALLOW_PRIMARY_PREVIEW:-0}" != "1" ]]; then
+  echo "Refusing to start a worktree preview from the primary checkout. Use a linked worktree."
   exit 1
 fi
 

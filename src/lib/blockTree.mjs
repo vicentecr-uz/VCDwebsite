@@ -143,6 +143,19 @@ export function placeBeside(data, { id, target, side }) {
   return data;
 }
 
+export function duplicateBlock(data, { id }) {
+  const { blocks, index, block } = locateBlock(data, id);
+  const fresh = (source) => {
+    const { annotations: _annotations, ...copy } = structuredClone(source);
+    copy.id = newBlockId(String(source.type || 'block'));
+    if (copy.sectionId !== undefined) copy.sectionId = copy.id;
+    if (copy.type === 'columns') copy.columns = columnsOf(source).map((column) => ({ ...column, id: newBlockId('column'), blocks: column.blocks.map(fresh) }));
+    return copy;
+  };
+  blocks.splice(index + 1, 0, fresh(block));
+  return data;
+}
+
 const outlineTargets = (data) => new Set(data.sections.filter(isObject).map((block) => String(block.sectionId || block.id || '').trim()));
 
 export function applyBlockOps(data, ops) {
@@ -152,6 +165,7 @@ export function applyBlockOps(data, ops) {
     if (!isObject(op)) throw new Error('Invalid block operation.');
     if (op.op === 'move') moveBlock(data, op);
     else if (op.op === 'beside') placeBeside(data, op);
+    else if (op.op === 'duplicate') duplicateBlock(data, op);
     else if (op.op === 'tidy') normalizeColumns(data);
     else throw new Error('Unsupported block operation.');
   }

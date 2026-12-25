@@ -35,7 +35,7 @@
   }
 
   /* Full bleed drops the side rings, so the top ring is drawn on its own and the ::after ring is
-     clipped to the bottom edge. */
+     only its bottom edge. */
   .project-block.demo-frame::before {
     content: '';
     display: block;
@@ -49,14 +49,8 @@
     clip-path: inset(calc(-1 * var(--smooth-ring-width)) 0 calc(100% - var(--smooth-ring-width)) 0);
   }
 
-  /* The edge sticks under the site header, so it only sticks on pages that render one. */
-  [data-page-shell]:has(.site-header) .project-block.demo-frame::before {
-    position: sticky;
-    /* Clear the header with the ring's outer edge, not its sticky box. */
-    top: calc(var(--site-header-visible-height, var(--site-header-height)) + var(--smooth-ring-width));
-  }
-
   .project-block.demo-frame::after {
-    clip-path: inset(var(--smooth-ring-width) calc(-1 * var(--smooth-ring-width)) calc(-1 * var(--smooth-ring-width)) calc(-1 * var(--smooth-ring-width)));
+    inset-inline: 0;
+    box-shadow: var(--surface-stroke-shadow-bottom);
   }
 }

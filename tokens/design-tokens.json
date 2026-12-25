@@ -1053,7 +1053,7 @@
         "$extensions": {
           "modes": {
             "light": "{ref.palette.grey.500}",
-            "dark": "{ref.palette.grey.600}"
+            "dark": "{ref.palette.grey.400}"
           }
         },
         "$value": "{ref.palette.grey.500}"
@@ -1063,10 +1063,21 @@
         "$extensions": {
           "modes": {
             "light": "{ref.palette.grey.700}",
-            "dark": "{ref.palette.grey.200}"
+            "dark": "{ref.palette.grey.300}"
           }
         },
         "$value": "{ref.palette.grey.700}"
+      },
+      "outline-strong": {
+        "$type": "color",
+        "$extensions": {
+          "modes": {
+            "light": "{ref.palette.grey.700}",
+            "dark": "{ref.palette.grey.400}"
+          }
+        },
+        "$value": "{ref.palette.grey.700}",
+        "$description": "Outline that must stay visible on srf-container-high: one step past it in both modes. Drop Area dashed well."
       },
       "outline-variant": {
         "$type": "color",
@@ -1083,11 +1094,22 @@
         "$extensions": {
           "modes": {
             "light": "{ref.palette.grey.900}",
-            "dark": "{ref.palette.grey.200}"
+            "dark": "{ref.palette.grey.150}"
           }
         },
         "$value": "{ref.palette.grey.900}",
         "$description": "Low-emphasis decorative outlines and separators."
+      },
+      "data-fill": {
+        "$type": "color",
+        "$extensions": {
+          "modes": {
+            "light": "{ref.palette.grey.600}",
+            "dark": "{ref.palette.grey.400}"
+          }
+        },
+        "$value": "{ref.palette.grey.600}",
+        "$description": "Neutral data marks such as chart bars: a fill that carries a value, not a glyph. Shares faint ink's greys today but is a separate role, so either can move without the other."
       },
       "error": {
         "$type": "color",
@@ -1608,6 +1630,13 @@
         "$value": "{sys.color.srf}"
       }
     },
+    "demo-indicator": {
+      "fill": {
+        "$type": "color",
+        "$value": "{ref.palette.grey.950}",
+        "$description": "Demo finger and tap-ripple fill. Stays light in both themes; a dark fill reads as a hole rather than a fingertip."
+      }
+    },
     "field": {
       "container": {
         "$type": "color",
@@ -1686,6 +1715,11 @@
         "$type": "color",
         "$value": "{sys.color.srf-container}",
         "$description": "Chart gridlines from axis ticks: one step off the frame surface so they sit behind the data."
+      },
+      "bar-fill": {
+        "$type": "color",
+        "$value": "{sys.color.data-fill}",
+        "$description": "Fill of a neutral chart bar."
       }
     },
     "documentation": {

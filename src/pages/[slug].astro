@@ -75,8 +75,10 @@ const layoutProps = isWriteup
   <PageLayout title={project.title} description={project.description} next={next} ogImage={ogImage} {...layoutProps}>
     <TeaserGate slug={slug} status={project.status}>
       <div data-dev-project-drop-zone data-page-document={slug} data-dev-block-types={import.meta.env.DEV ? JSON.stringify(Object.fromEntries(sections.map((section) => [section.id, section.type]))) : undefined}>
-        <ProjectSections documentKey={slug} sections={sections} scrollFinale={project.scrollFinale} />
+        <ProjectSections documentKey={slug} sections={sections} />
         <div
+          data-read-end={slug}
+          data-read-layout={isWriteup ? 'writeup' : 'case-study'}
           class:list={[projectStackClass(project.trailingSpacing ?? 'none')]}
           {...(spacingDevAttrs(slug, ['sections', sections.length], project.trailingSpacing ?? 'none', { writePath: ['trailingSpacing'] }) ?? {})}
         />

@@ -1,34 +1,33 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-
-const source = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
-const start = source.indexOf('    const positionFormatBar =');
-const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-  source.slice(start, source.indexOf('    const updateFormatBar =', start)) + '\nreturn positionFormatBar;',
-);
+import { createFormatBarPositioner } from '../../src/scripts/devFormatBarPosition';
 
 function place({ mobile = true, link = false, reveal = false, caretTop = 170, viewport = { offsetLeft: 0, offsetTop: 100, width: 393, height: 300 } } = {}) {
   const window = new Window({ width: 1200, height: 900 });
   const document = window.document;
   document.body.innerHTML = '<div id="bar"><div class="dev-text-format__surface"><div class="dev-text-format__buttons"></div></div></div>';
-  const bar = document.getElementById('bar')!;
+  const bar = document.getElementById('bar') as unknown as HTMLElement;
+  const body = document.body as unknown as HTMLElement;
   const surface = bar.firstElementChild as HTMLElement;
   const buttons = surface.firstElementChild as HTMLElement;
-  Object.defineProperty(window, 'visualViewport', { value: viewport });
   buttons.getBoundingClientRect = () => ({ width: mobile ? 365 : 600, height: mobile ? 44 : 32 }) as DOMRect;
   const rect = { left: 32, width: 0, top: caretTop, bottom: caretTop + 20, height: 20 };
   const scrolls: number[] = [];
-  const position = new Function('env', `with(env) { ${script} }`)({
-    window: { visualViewport: window.visualViewport, innerWidth: 1200, innerHeight: 900, matchMedia: () => ({ matches: mobile }), scrollBy: ({ top }: { top: number }) => scrolls.push(top) },
-    document, formatBar: bar, savedFormatFocusEdge: 'end', linkPanelOpen: link, formatPlacement: 'above',
-    findBlockState: () => ({ state: { element: document.body } }),
-    getFormatEndpointLineRect: () => rect,
+  Object.assign(globalThis, {
+    window: { visualViewport: viewport, innerWidth: 1200, innerHeight: 900, matchMedia: () => ({ matches: mobile }), scrollBy: ({ top }: { top: number }) => scrolls.push(top) },
+    document,
     getComputedStyle: () => ({ paddingLeft: '6', paddingRight: '6', paddingTop: '6', paddingBottom: '6', borderLeftWidth: '0', borderRightWidth: '0', borderTopWidth: '0', borderBottomWidth: '0', rowGap: '4' }),
-    measureLinkPanelHeight: () => 44, FORMAT_BAR_GAP: 8,
-    isFormatBarTarget: () => false, syncFormatSelectionOverlay() {},
   });
-  position({ commonAncestorContainer: document.body, getBoundingClientRect: () => rect }, reveal);
+  const position = createFormatBarPositioner({
+    formatBar: bar, addInlineSidenoteButton: null, gap: 8,
+    isLinkPanelOpen: () => link, focusEdge: () => 'end',
+    findBlockState: () => ({ state: { element: body } }),
+    getFormatEndpointLineRect: () => rect as unknown as DOMRect,
+    isFormatBarTarget: () => false, restoreFormatRange() {}, hideFormatBar() {},
+    inlineSidenoteBlockForRange: () => null,
+    measureLinkPanelHeight: () => 44, syncFormatSelectionOverlay() {},
+  });
+  position({ commonAncestorContainer: body, getBoundingClientRect: () => rect } as unknown as Range, reveal);
   return { bar, surface, scrolls, reserve: document.documentElement.style.getPropertyValue('--dev-mobile-format-space'), left: Number.parseFloat(bar.style.left), top: Number.parseFloat(bar.style.top) };
 }
 

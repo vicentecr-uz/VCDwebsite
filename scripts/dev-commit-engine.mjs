@@ -1,12 +1,13 @@
 // @ts-check
 import { execFile as execFileCb } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { isReviewPreview } from './content-repository.mjs';
+import { createPublishGitHelpers } from './lib/git-publish.mjs';
 
 const execFile = promisify(execFileCb);
 
@@ -59,79 +60,13 @@ const readJsonBody = (req) => new Promise((resolve, reject) => {
   req.on('error', reject);
 });
 
-async function publishRecordPath() {
-  const gitDir = await git('rev-parse', '--absolute-git-dir');
-  return path.join(gitDir, 'vcd-last-publish.json');
-}
-
-async function readPublishRecord() {
-  try {
-    return JSON.parse(await readFile(await publishRecordPath(), 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-async function writePublishRecord(entries) {
-  try {
-    const record = { ...await readPublishRecord(), ...entries };
-    await writeFile(await publishRecordPath(), `${JSON.stringify(record, null, 2)}\n`);
-  } catch {
-  }
-}
-
-async function blobAt(ref, file) {
-  try {
-    return await git('rev-parse', `${ref}:${file}`);
-  } catch {
-    return null;
-  }
-}
-
-async function publishBaseRef() {
-  for (const ref of [`origin/${PUBLISH_BRANCH}`, PUBLISH_BRANCH]) {
-    try {
-      await execFile('git', ['rev-parse', '--verify', '--quiet', ref], { cwd: process.cwd() });
-      return ref;
-    } catch {
-    }
-  }
-  return null;
-}
-
-async function staleFiles(files, target, mergeBase) {
-  const record = await readPublishRecord();
-  const stale = [];
-  for (const file of files) {
-    const theirs = await blobAt(target, file);
-    if (Object.hasOwn(record, file) && record[file] === theirs) continue;
-    if (theirs !== await blobAt(mergeBase, file)) stale.push(file);
-  }
-  return stale;
-}
-
-async function splitAheadBehind(files, target) {
-  if (!files.length) return { files: [], behind: [] };
-
-  const record = await readPublishRecord();
-  let mergeBase = null;
-  try {
-    mergeBase = await git('merge-base', 'HEAD', target);
-  } catch {
-  }
-
-  const ahead = [];
-  const behind = [];
-  for (const file of files) {
-    const absolute = path.join(process.cwd(), file);
-    const ours = existsSync(absolute) ? await git('hash-object', '--', absolute) : null;
-    const lastSynced = Object.hasOwn(record, file)
-      ? record[file]
-      : (mergeBase ? await blobAt(mergeBase, file) : null);
-    (ours === lastSynced ? behind : ahead).push(file);
-  }
-  return { files: ahead, behind };
-}
+const {
+  writePublishRecord,
+  blobAt,
+  publishBaseRef,
+  staleFiles,
+  splitAheadBehind,
+} = createPublishGitHelpers(git, PUBLISH_BRANCH);
 
 async function unpublishedStyles() {
   const base = await publishBaseRef();

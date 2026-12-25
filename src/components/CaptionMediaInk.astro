@@ -1,14 +1,13 @@
----
-import ProjectCaptionShadow from './project/ProjectCaptionShadow.astro';
----
-
-<ProjectCaptionShadow />
-
 <script>
   import { onPageLoad } from '../lib/pageLifecycle';
+  import { bindCaptionBacking } from '../scripts/captionBacking';
   import { bindCaptionMediaInk } from '../scripts/bindCaptionMediaInk';
 
+  const scheduleBacking = bindCaptionBacking();
   const stop = onPageLoad(() => bindCaptionMediaInk());
 
-  if (import.meta.hot) import.meta.hot.dispose(stop);
+  if (import.meta.hot) {
+    import.meta.hot.on('vite:afterUpdate', scheduleBacking);
+    import.meta.hot.dispose(stop);
+  }
 </script>

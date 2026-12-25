@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { applyCropChange } from '../../astro.config.mjs';
-import { normalizeImageVariants, resolveImageGridConstrained } from '../../src/lib/responsiveImage';
+import { applyCropChange, applyGridChange } from '../../astro.config.mjs';
+import { imageGridGapStyle, normalizeImageGridGap, normalizeImageVariants, resolveImageGridConstrained, resolveImageGridGap } from '../../src/lib/responsiveImage';
 
 const desktop = { aspect: '4:3', cx: 0.4, cy: 0.6, w: 1.2 };
 const path = ['sections', 0];
@@ -102,4 +102,48 @@ test('linked cover and hover aspect resets remove local aspects while preserving
   expect(applyCropChange(document, { path, variants: { desktop, tablet: {}, mobile: {} }, hoverVariants: { desktop, tablet: {}, mobile: {} } }).ok).toBe(true);
   expect(reload(document).sections[0].variants).toEqual({ desktop });
   expect(reload(document).sections[0].hoverVariants).toEqual({ desktop });
+});
+
+test('grid gap defaults to full on desktop and tablet and half on mobile without inheriting', () => {
+  expect(resolveImageGridGap(undefined)).toEqual({ desktop: 'full', tablet: 'full', mobile: 'half' });
+  expect(resolveImageGridGap({ mobile: 'full' })).toEqual({ desktop: 'full', tablet: 'full', mobile: 'full' });
+  expect(resolveImageGridGap({ desktop: 'half', tablet: 'half' })).toEqual({ desktop: 'half', tablet: 'half', mobile: 'half' });
+  expect(resolveImageGridGap({ desktop: 'full', tablet: 'full' }).mobile).toBe('half');
+  expect(resolveImageGridGap({ desktop: 'wide', mobile: 3 })).toEqual({ desktop: 'full', tablet: 'full', mobile: 'half' });
+});
+
+test('grid gap emits a style variable only where it leaves the default', () => {
+  expect(imageGridGapStyle(resolveImageGridGap(undefined))).toBe('');
+  expect(imageGridGapStyle(resolveImageGridGap({ mobile: 'full' }))).toBe('--project-image-grid-gap-mobile:var(--space-unit)');
+  expect(imageGridGapStyle(resolveImageGridGap({ desktop: 'half', tablet: 'half' }))).toBe(
+    '--project-image-grid-gap-desktop:calc(var(--space-unit) * 0.5);--project-image-grid-gap-tablet:calc(var(--space-unit) * 0.5)',
+  );
+});
+
+test('grid gap normaliser drops defaults and rejects unknown values', () => {
+  expect(normalizeImageGridGap({ desktop: 'full', tablet: 'full', mobile: 'half' })).toEqual({});
+  expect(normalizeImageGridGap({ desktop: 'half', tablet: 'full', mobile: 'full' })).toEqual({ desktop: 'half', mobile: 'full' });
+  expect(normalizeImageGridGap(undefined)).toEqual({});
+  expect(normalizeImageGridGap({ mobile: 'quarter' })).toBeNull();
+  expect(normalizeImageGridGap({ phone: 'half' })).toBeNull();
+  expect(normalizeImageGridGap('half')).toBeNull();
+});
+
+test('grid Save stores only non-default gaps and removes the field when all are default', () => {
+  const document: any = { sections: [{ type: 'imageGrid', columns: 2, items: [{ id: 'a', src: 'a.jpg' }] }] };
+  const change = {
+    path,
+    columns: { desktop: 2, tablet: 2, mobile: 1 },
+    constrained: { desktop: 100, tablet: 100, mobile: 100 },
+    defaultAspectRatio: '4:3',
+  };
+  expect(applyGridChange(document, { ...change, gap: { desktop: 'full', tablet: 'full', mobile: 'full' } }).ok).toBe(true);
+  expect(document.sections[0].gap).toEqual({ mobile: 'full' });
+  expect(resolveImageGridGap(reload(document).sections[0].gap)).toEqual({ desktop: 'full', tablet: 'full', mobile: 'full' });
+  expect(applyGridChange(document, { ...change, gap: { desktop: 'half', tablet: 'full', mobile: 'half' } }).ok).toBe(true);
+  expect(document.sections[0].gap).toEqual({ desktop: 'half' });
+  expect(resolveImageGridGap(reload(document).sections[0].gap).mobile).toBe('half');
+  expect(applyGridChange(document, { ...change, gap: { desktop: 'full', tablet: 'full', mobile: 'half' } }).ok).toBe(true);
+  expect('gap' in document.sections[0]).toBe(false);
+  expect(applyGridChange(document, { ...change, gap: { mobile: 'quarter' } }).ok).toBe(false);
 });

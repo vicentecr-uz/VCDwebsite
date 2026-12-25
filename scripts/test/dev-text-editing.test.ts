@@ -1,40 +1,39 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { clipboardParagraphHtml, explicitParagraphTextWrap, readParagraphsValue, readPlainDomText, PARAGRAPH_PLACEHOLDER_ATTRIBUTE } from '../../src/lib/devTextDom';
-import { insertRightIndentTab, removeRightIndentTab, breakRightIndentTab } from '../../src/lib/devTextRightTab';
+import { readParagraphsValue } from '../../src/lib/devTextDom';
 import { createHistory } from '../../src/lib/devHistory';
+import { applyInlineMark } from '../../src/lib/devInlineMarks';
+import {
+  collectTextHistory, createTextFieldBinder, ensureParagraphSelection, materializeParagraphs, paragraphsInRange,
+  pushFieldHistory, type EditableTextField, type EditableTextValue,
+} from '../../src/scripts/devTextFields';
 
-const source = readFileSync(new URL('../../src/components/DevTextEditor.astro', import.meta.url), 'utf8');
-const start = source.indexOf('    const bindTextState =');
-const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, source.indexOf('    const TRASH_ICON', start)) + '\nreturn bindTextState;');
-const inlineMarkSource = readFileSync(new URL('../../src/lib/devInlineMarks.ts', import.meta.url), 'utf8');
-const toneScript = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-  inlineMarkSource.replace(/^import .*;$/m, '').replaceAll('export ', '')
-  + '\nreturn (range, tone) => applyInlineMark(range, { tone });',
-);
+const useWindow = (window: Window) => {
+  Object.assign(globalThis, {
+    window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement,
+    HTMLAnchorElement: window.HTMLAnchorElement, HTMLBRElement: window.HTMLBRElement,
+    Node: window.Node, Text: window.Text, Range: window.Range, Event: window.Event,
+  });
+  return window.document;
+};
 
 function applyTone(markup: string, tone: 'emphasis' | 'default' | 'subtle', includeParagraph = false) {
   const window = new Window();
-  const document = window.document;
+  const document = useWindow(window);
   const paragraph = document.createElement('p');
   paragraph.innerHTML = markup;
   document.body.append(paragraph);
   const text = paragraph.querySelector('.text-emphasis')?.firstChild ?? paragraph.firstChild!;
   const range = document.createRange();
   range.selectNodeContents(text);
-  const apply = new Function('env', `with(env) { ${toneScript} }`)({
-    window, document, explicitParagraphTextWrap, Element: window.Element, HTMLElement: window.HTMLElement,
-    HTMLAnchorElement: window.HTMLAnchorElement, HTMLBRElement: window.HTMLBRElement,
-    Node: window.Node, Text: window.Text,
-  });
-  apply(range, tone);
+  applyInlineMark(range as unknown as Range, { tone });
   return includeParagraph ? paragraph.outerHTML : paragraph.innerHTML;
 }
 
 function setup(markup = '<p>Before</p><p>After</p>', editing = true, withHistory = false, shared = false) {
   const window = new Window();
-  const document = window.document;
+  const document = useWindow(window);
+  document.documentElement.classList.toggle('is-dev-mode', editing);
   const element = document.createElement('div');
   element.innerHTML = markup;
   element.contentEditable = 'true';
@@ -43,50 +42,29 @@ function setup(markup = '<p>Before</p><p>After</p>', editing = true, withHistory
   let updates = 0, merges = 0, splits = 0;
   let capture: (() => void) | undefined;
   const history = createHistory();
-  const state = { element, kind: 'paragraphs', document: 'about', path: ['sections', 0, 'paragraphs'] };
-  const env = {
-    window, document, Element: window.Element, Event: window.Event, editorSignal: new window.AbortController().signal,
-    removeParagraphRootWhitespace() {},
-    clipboardParagraphHtml,
-    insertRightIndentTab, removeRightIndentTab, breakRightIndentTab,
-    isDevContentEditing: () => editing,
-    stickyStatus: '', linkPanelOpen: false, pageHistory: history,
-    textStates: [state],
-    readValue: (candidate: typeof state) => candidate.element.textContent ?? '',
-    renderValue: (candidate: typeof state, value: string | string[]) => { candidate.element.textContent = Array.isArray(value) ? value.join('\n') : value; },
-    hideFormatBar() {}, setStickyStatus() {},
-    updateActions() { updates++; if (capture) queueMicrotask(capture); },
-    tryMergeBlockAtCaret() { merges++; return false; },
-    splitBlockAtCaret() { splits++; },
-  };
+  const state: EditableTextField = { element: element as unknown as HTMLElement, kind: 'paragraphs', document: 'about', path: ['sections', 0, 'paragraphs'] };
+  const textStates = [state];
   let mirror: HTMLElement | undefined;
   if (shared) {
-    mirror = document.createElement('div');
+    mirror = document.createElement('div') as unknown as HTMLElement;
     mirror.textContent = element.textContent;
-    document.body.append(mirror);
-    env.textStates.push({ ...state, element: mirror });
+    document.body.append(mirror as never);
+    textStates.push({ ...state, element: mirror });
   }
+  const updateActions = () => { updates++; if (capture) queueMicrotask(capture); };
   if (withHistory) {
-    Object.assign(globalThis, { Element: window.Element });
-    const valueStart = source.indexOf('    const createParagraphPlaceholderBreak =');
-    const valueScript = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-      source.slice(valueStart, source.indexOf('    const textStates =', valueStart)) + '\nreturn { readValue, renderValue, valuesMatch };',
-    );
-    Object.assign(env, new Function('env', `with(env) { ${valueScript} }`)({
-      ...env, PARAGRAPH_PLACEHOLDER_ATTRIBUTE, readParagraphsValue, readPlainDomText,
-    }), {
-      textStates: env.textStates, spacingStates: [], textHistoryValues: new WeakMap(),
-      historyReady: true, historyCaptureQueued: false, suppressHistory: false, actionsBusy: false,
-    });
-    const captureStart = source.indexOf('    const captureFieldHistory =');
-    const captureScript = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-      source.slice(captureStart, source.indexOf('    const updateActions =', captureStart)) + '\nreturn captureFieldHistory;',
-    );
-    capture = new Function('env', `with(env) { ${captureScript} }`)(env);
-    capture!();
+    const values = new WeakMap<EditableTextField, EditableTextValue>();
+    capture = () => pushFieldHistory(history, collectTextHistory(textStates, values), updateActions);
+    capture();
   }
   document.execCommand = (...args: unknown[]) => { commands.push(args); return true; };
-  new Function('env', `with(env) { ${script} }`)(env)(state);
+  createTextFieldBinder({
+    textStates, editorSignal: new AbortController().signal, pageHistory: history,
+    isLinkPanelOpen: () => false, clearStickyStatus() {}, setStickyStatus() {}, updateActions, hideFormatBar() {},
+    removeParagraphRootWhitespace() {}, detailsFieldKey: () => false,
+    tryMergeBlockAtCaret() { merges++; return false; },
+    splitBlockAtCaret() { splits++; },
+  })(state);
   const select = (node = element.lastChild!.firstChild!, offset = node.textContent!.length) => {
     window.getSelection().setPosition(node, offset);
   };
@@ -261,21 +239,11 @@ test('text tone preserves inline marks, link attributes, and unselected tones', 
 
 function sectionCommands(markup: string) {
   const window = new Window();
-  const document = window.document;
+  const document = useWindow(window);
   const element = document.createElement('div');
   element.innerHTML = markup;
   document.body.append(element);
-  const between = (from: string, to: string) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
-  const commands = between('    const placeCaretInParagraph =', '    const fragmentHasContent =')
-    + between('    const materializeParagraphs =', '    const inlineJoinParagraph =');
-  const env = {
-    window, document, HTMLElement: window.HTMLElement, Node: window.Node,
-    createParagraphPlaceholderBreak: () => document.createElement('br'),
-    fragmentHasContent: (node: Node) => Boolean(node.textContent),
-  };
-  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(commands);
-  const api = new Function('env', `with(env) { ${script}; return { ensureParagraphSelection, materializeParagraphs }; }`)(env);
-  return { window, element, ...api };
+  return { window, element, ensureParagraphSelection, materializeParagraphs };
 }
 
 test('explicit section commands keep the caret inside native DIV paragraphs', () => {
@@ -314,13 +282,10 @@ test('changing text tone preserves a paragraph wrapping override', () => {
 
 test('wrapping targets only paragraphs touched by the selection, including native DIVs', () => {
   const window = new Window();
-  const document = window.document;
+  const document = useWindow(window);
   const element = document.createElement('div');
   element.innerHTML = '<p>First</p><div>Second</div><p>Third</p>';
-  const start = source.indexOf('    const paragraphsInRange =');
-  const end = source.indexOf('    let syncingTextWrap =', start);
-  const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end) + '\nreturn paragraphsInRange;');
-  const paragraphs = new Function('document', 'Range', 'Node', code)(document, window.Range, window.Node);
+  const paragraphs = paragraphsInRange;
   const range = document.createRange();
   range.setStart(element.children[0].firstChild!, 1);
   range.setEnd(element.children[2].firstChild!, 0);

@@ -1,3 +1,4 @@
+import { trackEvent } from '../lib/analytics';
 import { createPageScope } from '../lib/pageLifecycle';
 import {
   focalRowIndex,
@@ -27,6 +28,7 @@ const ENTER_FILTER = 'blur(12px) brightness(1.18) contrast(0.86)';
 const DECODE_WAIT_MS = 400;
 const AUTO_ADVANCE_MS = 5000;
 const HOVER_INTENT_MS = 80;
+const PREVIEW_DWELL_MS = 600;
 const HOVER_GROUP_MS = 300;
 const TOUCH_HOVER_MS = 50;
 const SCROLL_HOVER_MS = 120;
@@ -51,6 +53,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   const desktop = window.matchMedia('(min-width: 56em)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const animations = new WeakMap<HTMLElement, Animation[]>();
+  const pinnedStage = () => desktop.matches || root.dataset.variant !== 'split';
 
   const rows = () => [...root.querySelectorAll<HTMLElement>('[data-site-row]')].filter((row) => row.getClientRects().length > 0);
   const slides = () => [...(frame?.querySelectorAll<HTMLElement>('[data-stage-slide]') ?? [])];
@@ -65,8 +68,10 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   let request = 0;
   let layer = 1;
   let videoTimer = 0;
+  let mediaTicket = 0;
   let autoTimer = 0;
   let hoverTimer = 0;
+  let previewTimer = 0;
   let hoveredRow: HTMLElement | null = null;
   let hoverGroupUntil = 0;
   let hoverSuspended = false;
@@ -104,6 +109,9 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   };
 
   const keepsVideo = (slide: HTMLElement) => readMedia(slide).mode === 'video' && !reducedMotion.matches;
+  const showsStill = (media: StageMedia) => media.mode === 'image'
+    || reducedMotion.matches
+    || (media.mode === 'sequence' && document.documentElement.classList.contains('is-dev-mode'));
 
   const rest = (slide: HTMLElement) => {
     cancelAnimations(slide);
@@ -111,8 +119,11 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     slide.style.zIndex = '';
     const video = slide.hasAttribute('data-active') ? null : slide.querySelector('video');
     if (!video) return;
-    if (!keepsVideo(slide)) video.removeAttribute('data-visible');
-    else if (video.readyState > 0) video.currentTime = 0;
+    const poster = slide.querySelector('.home-proto-poster');
+    const fades = poster && getComputedStyle(poster).opacity === '1';
+    if (!keepsVideo(slide) || fades) video.removeAttribute('data-visible');
+    if (fades) scope.timeout(() => { if (!slide.hasAttribute('data-active') && video.readyState > 0) video.currentTime = 0; }, 420);
+    else if (keepsVideo(slide) && video.readyState > 0) video.currentTime = 0;
   };
 
   const columns = root.matches('.home-columns') ? root : root.querySelector<HTMLElement>('.home-columns');
@@ -267,7 +278,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const entering = [fade];
     const targetInner = reduced ? null : innerOf(target);
     if (targetInner) {
-      const enterFilter = getComputedStyle(target).getPropertyValue('--home-stage-enter-filter').trim() || ENTER_FILTER;
+      const enterFilter = getComputedStyle(target).getPropertyValue('--media-enter-filter').trim() || ENTER_FILTER;
       entering.push(targetInner.animate(
         [
           { transform: 'scale(1.03)', filter: enterFilter },
@@ -285,7 +296,11 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     };
   };
 
+  const entered = (element: Element) =>
+    Promise.allSettled(element.closest('[data-home-enter]')?.getAnimations().map((animation) => animation.finished) ?? []);
+
   const stopVideos = () => {
+    mediaTicket += 1;
     window.clearTimeout(videoTimer);
     videoTimer = 0;
     frame?.querySelectorAll<HTMLVideoElement>('video').forEach((video) => {
@@ -302,9 +317,9 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     if (!slide || !host) return;
     const media = readMedia(slide);
     let video = slide.querySelector<HTMLVideoElement>('video');
-    if (media.mode === 'image' || reducedMotion.matches) {
+    if (showsStill(media)) {
       const stale = video;
-      if (stale) scope.timeout(() => { if (readMedia(slide).mode === 'image' || reducedMotion.matches) stale.remove(); }, 420);
+      if (stale) scope.timeout(() => { if (showsStill(readMedia(slide))) stale.remove(); }, 420);
       return;
     }
     if (!video) {
@@ -342,8 +357,11 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
       if (player.readyState > 0) player.currentTime = 0;
       void player.play().catch(() => {});
     };
-    if (media.mode === 'video') play();
-    else videoTimer = window.setTimeout(play, media.delay * 1000);
+    if (media.mode === 'video') return play();
+    const ticket = ++mediaTicket;
+    void entered(slide).then(() => {
+      if (ticket === mediaTicket && shownSlug === slug) videoTimer = window.setTimeout(play, media.delay * 1000);
+    });
   };
 
   const decoded = (slide: HTMLElement) => {
@@ -381,7 +399,13 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   const clearHoverIntent = () => {
     window.clearTimeout(hoverTimer);
+    window.clearTimeout(previewTimer);
     hoverTimer = 0;
+  };
+
+  const preview = (slug: string | undefined) => {
+    follow(slug);
+    if (slug) previewTimer = scope.timeout(() => trackEvent('home-project-preview', { project: slug }), PREVIEW_DWELL_MS);
   };
 
   const enterRow = (row: HTMLElement) => {
@@ -392,13 +416,13 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
     const slug = row.dataset.siteRow;
     if (now < hoverGroupUntil) {
       hoverGroupUntil = now + HOVER_GROUP_MS;
-      follow(slug);
+      preview(slug);
       return;
     }
     hoverTimer = window.setTimeout(() => {
       hoverTimer = 0;
       hoverGroupUntil = performance.now() + HOVER_GROUP_MS;
-      follow(slug);
+      preview(slug);
     }, HOVER_INTENT_MS);
   };
 
@@ -415,11 +439,16 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   const autoAdvancePaused = () =>
     (!desktop.matches && focusEngaged) || reducedMotion.matches || document.hidden || pinned !== null
-    || pointerInRail || pointerInStage || focusInRail;
+    || pointerInRail || pointerInStage || focusInRail || bio?.hasAttribute('data-animating') || !pinnedStage();
 
   const restartAutoAdvance = () => {
     window.clearInterval(autoTimer);
+    if (frame?.closest('[data-home-enter]')?.getAnimations().length) {
+      void entered(frame).then(restartAutoAdvance);
+      return;
+    }
     autoTimer = window.setInterval(() => {
+      if (frame?.closest('[data-home-enter]')?.getAnimations().length) return restartAutoAdvance();
       if (autoAdvancePaused()) return;
       const covers = slides()
         .filter((slide) => slide.dataset.stageKind === 'cover')
@@ -455,7 +484,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   };
 
   const stickyTop = () => sticky?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY;
-  const cushionEnabled = () => Boolean(sticky) && !desktop.matches && !reducedMotion.matches;
+  const cushionEnabled = () => Boolean(sticky) && pinnedStage() && !desktop.matches && !reducedMotion.matches;
 
   const cushion = (now: number) => {
     const y = window.scrollY;
@@ -482,7 +511,7 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
   };
 
   const syncEngaged = () => {
-    const engaged = !desktop.matches && stickyTop() <= FOCUS_ENGAGE_PX;
+    const engaged = !desktop.matches && pinnedStage() && stickyTop() <= FOCUS_ENGAGE_PX;
     if (engaged === focusEngaged) return engaged;
     focusEngaged = engaged;
     root.toggleAttribute('data-stage-focus', engaged);
@@ -547,6 +576,10 @@ export function mountHomeStage(root: HTMLElement): HomeStageController {
 
   scope.listen(reducedMotion, 'change', () => {
     stopSpring();
+    if (shownSlug) applyMedia(shownSlug);
+  });
+
+  scope.listen(window, 'vcd:dev-mode-change', () => {
     if (shownSlug) applyMedia(shownSlug);
   });
 

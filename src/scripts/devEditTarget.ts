@@ -18,10 +18,10 @@ export function editsRemovedMedia(edit: FieldChange, removal: FieldChange & { it
     && removedIds.every((id, index) => editedIds[index] === id));
 }
 
-export function devEditPendingId(kind: 'crop' | 'caption' | 'grid' | 'carousel', element: HTMLElement): string {
+export function devEditPendingId(kind: 'crop' | 'caption' | 'multiImage', element: HTMLElement): string {
   const documentKey = element.dataset.devDocument || '';
-  const rawPath = (kind === 'grid' ? element.dataset.devGridPath
-    : kind === 'carousel' ? element.dataset.devCarouselPath : element.dataset.devImagePath) || '[]';
+  const rawPath = (kind === 'multiImage' ? element.dataset.devGridPath || element.dataset.devCarouselPath
+    : element.dataset.devImagePath) || '[]';
   const change = withDevEditTarget<FieldChange>({ document: documentKey, path: JSON.parse(rawPath) }, element);
   return `${kind}:${documentKey}:${change.target ? `id:${JSON.stringify(change.target)}` : rawPath}`;
 }
@@ -47,7 +47,7 @@ export function withDevEditTarget<T extends FieldChange>(change: T, element?: HT
     while (path[mediaPathLength] === 'items' && typeof path[mediaPathLength + 1] === 'number') mediaPathLength += 2;
     const item = element?.closest<HTMLElement>('[data-grid-item-id]')
       ?? [...root.querySelectorAll<HTMLElement>('[data-grid-item-id]')].find((candidate) => {
-        const itemPath = JSON.parse(candidate.dataset.devImagePath || candidate.dataset.devItemPath || '[]');
+        const itemPath: unknown[] = JSON.parse(candidate.dataset.devImagePath || candidate.dataset.devItemPath || '[]');
         return itemPath.length === mediaPathLength && itemPath.every((part, index) => part === path[index]);
       });
     if (item && root.contains(item)) {
@@ -76,7 +76,7 @@ export function canConvertImageToCarousel(target: HTMLElement) {
 }
 
 export function canConvertCarouselToImage(target: HTMLElement) {
-  if (!target.matches('[data-dev-carousel-target]')) return false;
+  if (!target.matches('[data-multi-image][data-dev-multi-image-type="imageCarousel"]')) return false;
   try {
     const items = JSON.parse(target.dataset.devCarouselItems || '[]');
     return Array.isArray(items) && items.length === 1

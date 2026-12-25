@@ -1,17 +1,9 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import { createPageScope } from '../../src/lib/pageLifecycle';
-import { imageVariantSettingSource, setImageVariantSetting } from '../../src/lib/imageVariantInheritance';
-import { coverWidthFraction, normalizeImageVariants } from '../../src/lib/responsiveImage';
+import { createImageReplacement, type ReplacementDims } from '../../src/lib/imageReplacement';
 
-const source = readFileSync(new URL('../../src/components/project/ProjectImageCropTuner.astro', import.meta.url), 'utf8');
-const between = (start: string, end: string) => {
-  const index = source.indexOf(start);
-  if (index < 0 || source.indexOf(end, index) < 0) throw new Error(`Missing test boundary: ${start}`);
-  return source.slice(index, source.indexOf(end, index));
-};
-const compile = (body: string, env: object) => new Function('env', `with(env) { ${new Bun.Transpiler({ loader: 'ts' }).transformSync(body)} }`)(env);
+type Entry = { src: string; srcWidth: number; srcHeight: number };
+
 const deferred = <T,>() => {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
@@ -19,9 +11,11 @@ const deferred = <T,>() => {
   return { promise, resolve, reject };
 };
 const tick = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const file = new File(['png'], 'replacement.png', { type: 'image/png' });
 
 function setup() {
-  const win = new Window();
+  const browser = new Window();
+  const document = browser.document as unknown as Document;
   const probes: Probe[] = [];
   class Probe extends EventTarget {
     src = '';
@@ -37,156 +31,199 @@ function setup() {
       this.dispatchEvent(new Event('load'));
     }
   }
-  const target = win.document.createElement('figure');
-  target.dataset.devImageSrcWidth = '1600';
-  target.dataset.devImageSrcHeight = '1200';
+  const target = document.createElement('figure');
   target.setAttribute('data-dev-image-target', '');
+  const panel = document.createElement('aside');
+  panel.hidden = true;
+  const saveButton = document.createElement('button');
+  const status = document.createElement('p');
   const image = { src: '/images/placeholder.svg', getAttribute: () => image.src, decode: () => Promise.resolve() };
   const preview = { src: image.src, decode: () => Promise.resolve() };
   const uploads: ReturnType<typeof deferred<string>>[] = [];
-  const handlers = new Map<string, (event: any) => void>();
-  const panel = win.document.createElement('aside');
-  const env: any = {
-    pageScope: createPageScope(),
-    Image: Probe, HTMLElement: win.HTMLElement, projectImage: (src: string) => `/images/${src}`,
-    editTarget: target, activeSlot: 'cover', selectedViewport: 'desktop', replacementSession: 1,
-    sourceRevision: 1, replacementAttempt: 0, replacementPending: false,
-    saveButton: win.document.createElement('button'), status: win.document.createElement('p'),
-    draftSrc: 'placeholder.svg', draftSrcWidth: 1600, draftSrcHeight: 1200,
-    draftVariants: { desktop: { aspect: 'original', cx: 0.5, cy: 0.5, w: 1 } },
-    draftHoverVariants: null, draft: {}, undoStack: [], redoStack: [],
-    authored: { cover: { desktop: { aspect: 'original', cx: 0.5, cy: 0.5, w: 1 } }, hover: {}, constrained: {} },
-    imageVariantSettingSource, setImageVariantSetting, coverWidthFraction, syncAuthorship: () => {},
-    isListingCover: () => false, VIEWPORTS: ['desktop'], coverW: () => 1,
-    pageStage: null, previewImage: preview, editedImage: image,
-    targetWasCropped: false, liveApply: false, editingSession: true,
-    renderDraft: () => {}, mountPageStage: () => {}, syncDraftDirty: () => {}, draftDirty: false,
-    isAcceptedImageFile: (file: any) => file.type === 'image/png',
-    uploadReplaceFile: () => { const job = deferred<string>(); uploads.push(job); return job.promise; },
-    tuner: { closest: () => panel },
-    window: {
-      addEventListener: (name: string, handler: any) => handlers.set(name, handler),
-      dispatchEvent: (event: any) => { if (event.type === 'vcd:dev-edit-open') env.editTarget = event.detail.trigger; },
+  const opened: unknown[] = [];
+  const state = {
+    target: target as HTMLElement,
+    slot: 'cover' as 'cover' | 'hover',
+    sourceRevision: 1,
+    draft: { src: 'placeholder.svg', srcWidth: 1600, srcHeight: 1200 } as Entry,
+    undo: [] as Entry[],
+    redo: [] as Entry[],
+    pick: (async () => ({ srcs: [] })) as () => Promise<{ srcs?: unknown } | undefined>,
+  };
+  const showSource = (entry: Entry) => {
+    state.sourceRevision += 1;
+    image.src = `/images/${entry.src}`;
+    target.dataset.devImageSrcWidth = String(entry.srcWidth);
+    target.dataset.devImageSrcHeight = String(entry.srcHeight);
+  };
+  const applyEntry = (entry: Entry) => {
+    replacement.invalidate();
+    state.draft = { ...entry };
+    showSource(entry);
+  };
+  const win = {
+    Image: Probe,
+    HTMLElement: browser.HTMLElement,
+    CustomEvent: browser.CustomEvent,
+    dispatchEvent: (event: CustomEvent) => { opened.push(event.detail); return true; },
+  } as unknown as Window & typeof globalThis;
+  const replacement = createImageReplacement<Entry>({
+    win,
+    signal: new AbortController().signal,
+    saveButton,
+    status,
+    target: () => state.target,
+    slot: () => state.slot,
+    panel: () => panel,
+    sourceRevision: () => state.sourceRevision,
+    draftSrc: () => state.draft.src,
+    previewImage: () => preview as unknown as HTMLImageElement,
+    upload: () => { const job = deferred<string>(); uploads.push(job); return job.promise; },
+    pickFromLibrary: () => state.pick(),
+    snapshot: () => ({ ...state.draft }),
+    undoStack: () => state.undo,
+    redoStack: () => state.redo,
+    applySource: (src: string, dims: ReplacementDims) => {
+      state.undo.push({ ...state.draft });
+      if (state.undo.length > 20) state.undo.shift();
+      state.redo = [];
+      state.draft = { src, ...dims };
+      showSource(state.draft);
+      preview.src = image.src;
+      return image as unknown as HTMLImageElement;
     },
-    replaceAssetsButton: { addEventListener: (_: string, handler: any) => handlers.set('library', handler) },
+    finishReplacement: (dims: ReplacementDims) => {
+      state.draft = { ...state.draft, ...dims };
+    },
+    restoreHistory: (undo: Entry[], redo: Entry[], before: Entry) => {
+      state.undo = undo;
+      state.redo = redo;
+      applyEntry(before);
+    },
+  });
+  const undo = () => {
+    const previous = state.undo.pop();
+    if (!previous) return;
+    state.redo.push({ ...state.draft });
+    applyEntry(previous);
   };
-  env.resolveAuthoredDraft = () => { env.draftVariants = normalizeImageVariants(env.authored.cover, 'original'); env.draft = env.draftVariants.desktop; };
-  env.snapshotViewport = () => ({ src: env.draftSrc, srcWidth: env.draftSrcWidth, srcHeight: env.draftSrcHeight });
-  env.pushUndo = () => { env.undoStack.push(env.snapshotViewport()); if (env.undoStack.length > 20) env.undoStack.shift(); env.redoStack = []; };
-  env.applySrcLive = (_: unknown, src: string, dims: any) => {
-    env.sourceRevision++;
-    image.src = `/images/${src}`;
-    target.dataset.devImageSrcWidth = String(dims.srcWidth);
-    target.dataset.devImageSrcHeight = String(dims.srcHeight);
-    return image;
+  const redo = () => {
+    const next = state.redo.pop();
+    if (!next) return;
+    state.undo.push({ ...state.draft });
+    applyEntry(next);
   };
-  env.applyUndoEntry = (entry: any) => {
-    api.invalidateReplacement();
-    env.draftSrc = entry.src; env.draftSrcWidth = entry.srcWidth; env.draftSrcHeight = entry.srcHeight;
-    env.applySrcLive(target, entry.src, entry);
-  };
-  const api = compile([
-    between('    const invalidateReplacement =', '    const applyUndoEntry ='),
-    between('    type ReplacementContext =', '    const replaceControlFrom ='),
-    'return { invalidateReplacement, replacementContext, startReplacement, replaceWithFile, setReplacementPending, setReplacementError, isCurrentReplacement };',
-  ].join('\n'), env);
-  Object.assign(env, api);
-  compile(between("    pageScope.listen(window, 'vcd:dev-before-save'", "    pageScope.listen(window, 'vcd:dev-has-draft'"), env);
-  compile(between("    pageScope.listen(window, 'vcd:dev-image-replace'", '    const teardownEditSession ='), env);
-  compile(between("    pageScope.listen(replaceAssetsButton, 'click'", '    // Stop page-level image-drop'), env);
-  return { env, api, image, preview, probes, uploads, handlers, target };
+  return { replacement, state, image, preview, probes, uploads, opened, target, panel, saveButton, status, undo, redo, browser };
 }
-const file = { type: 'image/png' };
 
 test('upload blocks Save until canonical image dimensions and page decode are ready', async () => {
   const h = setup();
-  h.api.replaceWithFile(file);
-  expect(h.env.saveButton.disabled).toBe(true);
-  expect(h.env.saveButton.getAttribute('aria-busy')).toBe('true');
-  expect(h.env.saveButton.textContent).toBe('Uploading…');
+  h.replacement.replaceWithFile(file);
+  expect(h.saveButton.disabled).toBe(true);
+  expect(h.saveButton.getAttribute('aria-busy')).toBe('true');
+  expect(h.saveButton.textContent).toBe('Uploading…');
   const save = new Event('vcd:dev-before-save', { cancelable: true });
-  h.handlers.get('vcd:dev-before-save')!(save);
+  expect(h.replacement.blockSave(save)).toBe(true);
   expect(save.defaultPrevented).toBe(true);
   h.uploads[0].resolve('replacement.png'); await tick();
   expect(h.probes[0].src).toBe('/images/replacement.png');
-  expect(h.env.draftSrc).toBe('placeholder.svg');
+  expect(h.state.draft.src).toBe('placeholder.svg');
   h.probes[0].load(); await tick();
-  expect(h.env.draftSrc).toBe('replacement.png');
-  expect(h.env.draftSrcWidth).toBe(4000);
-  expect(h.env.draftSrcHeight).toBe(2650);
+  expect(h.state.draft).toEqual({ src: 'replacement.png', srcWidth: 4000, srcHeight: 2650 });
   expect(h.target.dataset.devImageSrcWidth).toBe('4000');
-  expect(h.env.saveButton.disabled).toBe(false);
-  expect(h.env.saveButton.hasAttribute('aria-busy')).toBe(false);
+  expect(h.saveButton.disabled).toBe(false);
+  expect(h.saveButton.hasAttribute('aria-busy')).toBe(false);
+  expect(h.status.textContent).toBe('Image replaced — unsaved changes.');
+  expect(h.replacement.blockSave(new Event('vcd:dev-before-save', { cancelable: true }))).toBe(false);
+  h.undo();
+  expect(h.state.draft).toEqual({ src: 'placeholder.svg', srcWidth: 1600, srcHeight: 1200 });
+  h.redo();
+  expect(h.state.draft).toEqual({ src: 'replacement.png', srcWidth: 4000, srcHeight: 2650 });
 });
 
 for (const action of ['cancel', 'switch', 'reopen', 'undo']) {
   test(`late upload cannot apply after ${action}`, async () => {
-    const h = setup(); h.api.replaceWithFile(file);
-    if (action === 'switch') h.env.editTarget = {};
-    else if (action === 'reopen') h.env.replacementSession++;
-    else h.api.invalidateReplacement();
+    const h = setup(); h.replacement.replaceWithFile(file);
+    if (action === 'switch') h.state.target = h.browser.document.createElement('figure') as unknown as HTMLElement;
+    else if (action === 'reopen') h.replacement.resetSession();
+    else h.replacement.invalidate();
     h.uploads[0].resolve('late.png'); await tick();
     expect(h.probes).toHaveLength(0);
-    expect(h.env.draftSrc).toBe('placeholder.svg');
+    expect(h.state.draft.src).toBe('placeholder.svg');
   });
 }
 
 test('latest upload wins when requests complete out of order', async () => {
-  const h = setup(); h.api.replaceWithFile(file); h.api.replaceWithFile(file);
+  const h = setup(); h.replacement.replaceWithFile(file); h.replacement.replaceWithFile(file);
   h.uploads[1].resolve('newest.png'); await tick();
   h.probes[0].load(); await tick();
   h.uploads[0].resolve('old.png'); await tick();
-  expect(h.env.draftSrc).toBe('newest.png');
+  expect(h.state.draft.src).toBe('newest.png');
   expect(h.probes).toHaveLength(1);
 });
 
 test('preload failure leaves source and undo intact and exposes the error', async () => {
-  const h = setup(); h.env.undoStack = [{ existing: true }];
-  h.api.replaceWithFile(file); h.uploads[0].resolve('broken.png'); await tick();
+  const h = setup();
+  const existing = { src: 'older.png', srcWidth: 800, srcHeight: 600 };
+  h.state.undo = [existing];
+  h.replacement.replaceWithFile(file); h.uploads[0].resolve('broken.png'); await tick();
   h.probes[0].dispatchEvent(new Event('error')); await tick();
-  expect(h.env.draftSrc).toBe('placeholder.svg');
-  expect(h.env.undoStack).toEqual([{ existing: true }]);
-  expect(h.env.status.dataset.replacementError).toBe('true');
-  expect(h.env.saveButton.disabled).toBe(false);
+  expect(h.state.draft).toEqual({ src: 'placeholder.svg', srcWidth: 1600, srcHeight: 1200 });
+  expect(h.image.src).toBe('/images/placeholder.svg');
+  expect(h.state.undo).toEqual([existing]);
+  expect(h.status.dataset.replacementError).toBe('true');
+  expect(h.status.textContent).toBe('Could not load the replacement image.');
+  expect(h.saveButton.disabled).toBe(false);
+  h.undo();
+  expect(h.state.draft).toEqual(existing);
 });
 
 test('secondary decode failure restores source and full undo/redo history at its cap', async () => {
   const h = setup();
-  const previousUndo = Array.from({ length: 20 }, (_, i) => ({ i }));
-  h.env.undoStack = structuredClone(previousUndo); h.env.redoStack = [{ redo: true }];
+  const previousUndo = Array.from({ length: 20 }, (_, i) => ({ src: `old-${i}.png`, srcWidth: 100 + i, srcHeight: 50 + i }));
+  const previousRedo = [{ src: 'redo.png', srcWidth: 300, srcHeight: 200 }];
+  h.state.undo = structuredClone(previousUndo); h.state.redo = structuredClone(previousRedo);
   h.preview.decode = () => Promise.reject(new Error('decode failed'));
-  h.api.replaceWithFile(file); h.uploads[0].resolve('broken.png'); await tick();
+  h.replacement.replaceWithFile(file); h.uploads[0].resolve('broken.png'); await tick();
   h.probes[0].load(); await tick();
-  expect(h.env.draftSrc).toBe('placeholder.svg');
+  expect(h.state.draft).toEqual({ src: 'placeholder.svg', srcWidth: 1600, srcHeight: 1200 });
   expect(h.image.src).toBe('/images/placeholder.svg');
-  expect(h.env.undoStack).toEqual(previousUndo);
-  expect(h.env.redoStack).toEqual([{ redo: true }]);
-  expect(h.env.status.dataset.replacementError).toBe('true');
+  expect(h.target.dataset.devImageSrcWidth).toBe('1600');
+  expect(h.state.undo).toEqual(previousUndo);
+  expect(h.state.redo).toEqual(previousRedo);
+  expect(h.status.dataset.replacementError).toBe('true');
+  h.redo();
+  expect(h.state.draft).toEqual(previousRedo[0]);
+  h.undo(); h.undo();
+  expect(h.state.draft).toEqual(previousUndo[19]);
 });
 
 test('late library cancellation cannot clear a newer upload pending state', async () => {
-  const h = setup(); const pick = deferred<any>();
-  h.env.pickReplaceFromAssetManager = () => pick.promise;
-  h.handlers.get('library')!({ stopPropagation() {} });
-  h.api.replaceWithFile(file);
+  const h = setup(); const pick = deferred<{ srcs: string[] }>();
+  h.state.pick = () => pick.promise;
+  h.replacement.replaceFromLibrary(new Event('click'));
+  h.replacement.replaceWithFile(file);
   pick.resolve({ srcs: [] }); await tick();
-  expect(h.env.replacementPending).toBe(true);
-  expect(h.env.saveButton.disabled).toBe(true);
+  expect(h.replacement.isPending()).toBe(true);
+  expect(h.saveButton.disabled).toBe(true);
 });
 
 test('empty library selection releases Save', async () => {
-  const h = setup(); h.env.pickReplaceFromAssetManager = async () => ({ srcs: [] });
-  h.handlers.get('library')!({ stopPropagation() {} }); await tick();
-  expect(h.env.replacementPending).toBe(false);
-  expect(h.env.saveButton.disabled).toBe(false);
+  const h = setup();
+  h.replacement.replaceFromLibrary(new Event('click')); await tick();
+  expect(h.replacement.isPending()).toBe(false);
+  expect(h.saveButton.disabled).toBe(false);
+  expect(h.status.textContent).toBe('Replacement cancelled.');
 });
 
 test('claimed replacement event cannot start another upload', () => {
   const h = setup();
-  const event = new CustomEvent('vcd:dev-image-replace', { cancelable: true, detail: { target: h.target, file } });
-  h.handlers.get('vcd:dev-image-replace')!(event);
+  const event = new h.browser.CustomEvent('vcd:dev-image-replace', { cancelable: true, detail: { target: h.target, file } }) as unknown as CustomEvent;
+  h.replacement.replaceFromRequest(event);
   expect(event.defaultPrevented).toBe(true);
+  expect(h.panel.hidden).toBe(false);
+  expect(h.opened).toEqual([{ trigger: h.target, panel: h.panel }]);
   expect(h.uploads).toHaveLength(1);
-  h.handlers.get('vcd:dev-image-replace')!(event);
+  h.replacement.replaceFromRequest(event);
   expect(h.uploads).toHaveLength(1);
 });

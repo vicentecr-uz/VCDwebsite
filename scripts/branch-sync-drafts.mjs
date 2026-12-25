@@ -65,7 +65,7 @@ export function updateWithDrafts(cwd, upstream) {
       git('-c', 'rebase.autoStash=false', '-c', 'rebase.updateRefs=false', 'rebase', '--no-autostash', '--rebase-merges', target);
     }
     for (const { git, stash } of repositories) if (stash) git('stash', 'apply', '--index', stash);
-  } catch (error) {
+  } catch {
     try {
       for (const { git, head, stash } of repositories) {
         if (!replaying && !stash) continue;

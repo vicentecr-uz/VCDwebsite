@@ -1,312 +1,208 @@
-import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
+import { mountDevImageDrop } from '../../src/scripts/devImageDrop';
+import { installDom } from './lib/globals';
 
-const source = readFileSync(new URL('../../src/components/DevImageDrop.astro', import.meta.url), 'utf8');
-const between = (start: string, end: string) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
-const script = [
-  between('  const clearDragState =', '  const closeMultiDropChoice ='),
-  between('  const prevent =', '  pickButtons.forEach('),
-].join('\n');
-const geometryScript = source.slice(source.indexOf('  const spacingBlocks ='), source.indexOf('  const hasPreferredType ='));
+const ASSET = 'application/x-vcd-asset-src';
+const cleanups: Array<() => void> = [];
+afterEach(() => { cleanups.splice(0).reverse().forEach((cleanup) => cleanup()); });
 
-function setup(options: { placeholder?: boolean; preventReplacement?: boolean; carousel?: boolean } = {}) {
-  class Element {
-    dataset: Record<string, string> = {};
-    constructor(public cover = false) {}
-    closest(selector: string) { return this.cover && selector === '[data-dev-cover-drop]' ? this : null; }
-  }
-  const pageDropVeil = new Element();
-  const calls: unknown[][] = [];
-  const dataset: Record<string, string> = {};
-  const placeholder = new Element();
-  const env = {
-    Element, HTMLElement: Element, Node: Element, pageDropVeil,
-    ASSET_DRAG_TYPE: 'application/x-vcd-asset-src', dragDepth: 0, pendingInsertIndex: 0,
-    document: { documentElement: {
-      dataset, classList: { contains: () => true },
-      removeAttribute: () => { delete dataset.devImageDrag; },
-    } },
-    root: { contains: () => true },
-    window: {
-      dispatchEvent: (event: CustomEvent) => {
-        calls.push(['replace', event.type, event.detail]);
-        if (options.preventReplacement) event.preventDefault();
-        return !event.defaultPrevented;
-      },
-      alert: (message: string) => calls.push(['alert', message]),
-    },
-    getDropZone: () => new Element(),
-    isAcceptedVideoFile: (file: { type?: string }) => file.type?.startsWith('video/'),
-    isAcceptedImageFile: (file: { type?: string }) => file.type?.startsWith('image/'),
-    zoneForElement: (element: InstanceType<typeof Element>) => element.cover ? null : element,
-    beginTransaction: (_documentKey: string, element?: InstanceType<typeof Element>) => ({
-      documentKey: 'home',
-      dropZone: element && !element.cover ? element : new Element(),
-    }),
-    clearCarouselDropTarget: () => {}, clearPlaceholderTarget: () => {},
-    closeMultiDropChoice: () => {}, carouselAtPoint: () => options.carousel ? new Element() : null,
-    carouselTargetFromElement: (target: InstanceType<typeof Element>) => options.carousel
-      ? { documentKey: 'home', path: ['sections', 0], target }
-      : null,
-    placeholderAtPoint: () => options.placeholder ? placeholder : null,
-    setCarouselDropTarget: () => {}, setPlaceholderTarget: () => {},
-    insertIndexForY: () => 3,
-    handleFiles: (...args: unknown[]) => calls.push(['files', ...args]),
-    insertSection: async (...args: unknown[]) => { calls.push(['insert', ...args]); },
-  };
-  const handlers = new Function('env', `with (env) { ${script}; return { onDragEnter, onDragOver, onDrop }; }`)(env);
-  const event = (cover: boolean, asset = false) => ({
-    target: new Element(cover), clientX: 100, clientY: 200, relatedTarget: null,
-    dataTransfer: {
-      types: [asset ? env.ASSET_DRAG_TYPE : 'Files'],
-      items: [{ kind: 'file', type: 'image/png' }],
-      files: [{ name: 'photo.png', type: 'image/png' }],
-      getData: () => asset ? 'existing/photo.png' : '',
-    },
-    preventDefault: () => calls.push(['prevent']),
+type Options = { replacementHandled?: boolean; hiddenHome?: boolean };
+
+function setup(options: Options = {}) {
+  const win = new Window({ url: 'http://localhost:4322/' });
+  const document = win.document as unknown as Document;
+  document.documentElement.classList.add('is-dev-mode');
+  document.body.innerHTML = `
+    <div data-dev-image-drop><span data-dev-image-drop-label></span></div>
+    <div data-dev-image-picker hidden data-document-key="home"><h2 class="dev-overlay__title"></h2></div>
+    ${options.hiddenHome ? '<div hidden><div data-dev-project-drop-zone data-page-document="home"></div></div>' : ''}
+    <main data-dev-project-drop-zone data-page-document="home-index">
+      <section id="first" data-dev-spacing-document="home-index" data-dev-spacing-path='["sections",0,"spacing"]'>First</section>
+      <figure id="placeholder" data-dev-image-target class="project-media--placeholder" data-dev-document="home-index" data-dev-image-path='["sections",1]'><img src="/images/placeholder.svg"></figure>
+      <div id="carousel" data-dev-carousel-target data-dev-document="home-index" data-dev-carousel-path='["sections",2]'></div>
+      <div id="cover" data-dev-cover-drop><img></div>
+      <div id="gap"></div>
+      <div id="sentinel" data-dev-spacing-document="home-index" data-dev-spacing-path='["sections",1,"spacing"]' data-dev-spacing-write-path='["trailingSpacing"]'></div>
+    </main>`;
+  const byId = (id: string) => document.getElementById(id)!;
+  byId('first').getBoundingClientRect = () => ({ top: 100, height: 100 }) as DOMRect;
+  byId('sentinel').getBoundingClientRect = () => ({ top: 220, height: 40 }) as DOMRect;
+  let pointed: Element | null = null;
+  document.elementFromPoint = () => pointed;
+
+  const replacements: Array<Record<string, unknown>> = [];
+  const alerts: string[] = [];
+  const inserts: Array<Record<string, unknown>> = [];
+  const uploads: unknown[] = [];
+  win.addEventListener('vcd:dev-image-replace', (event: any) => {
+    replacements.push(event.detail);
+    if (options.replacementHandled) event.preventDefault();
   });
-  return { ...handlers, env, calls, dataset, pageDropVeil, event };
+  win.addEventListener('vcd:dev-flush-pending-edits', (event: any) => event.detail.resolve());
+  win.alert = (message: string) => { alerts.push(message); };
+  const fetch = async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (url === '/api/upload') { uploads.push(body); return { ok: true, json: async () => ({ filenames: body.files?.map((file: { filename: string }) => file.filename) ?? ['upload.png'] }) }; }
+    inserts.push(body);
+    return { ok: true, json: async () => ({ section: { type: 'image' } }) };
+  };
+  const restore = installDom(win, { fetch, AbortController: win.AbortController, HTMLImageElement: win.HTMLImageElement });
+  const dispose = mountDevImageDrop();
+  cleanups.push(() => { dispose(); restore(); });
+
+  const file = (name: string, type: string) => new win.File(['x'], name, { type });
+  const drag = (type: string, at: Element, init: { asset?: string; files?: File[]; point?: Element | null; relatedTarget?: Element | null } = {}) => {
+    pointed = init.point === undefined ? at : init.point;
+    const files = init.files ?? (init.asset ? [] : [file('photo.png', 'image/png') as unknown as File]);
+    const event = new win.Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperties(event, {
+      clientX: { value: 100 }, clientY: { value: 500 }, relatedTarget: { value: init.relatedTarget ?? null },
+      dataTransfer: { value: {
+        types: [init.asset ? ASSET : 'Files'],
+        items: files.map((entry) => ({ kind: 'file', type: entry.type })),
+        files,
+        dropEffect: 'none',
+        getData: (format: string) => format === ASSET ? init.asset ?? '' : '',
+      } },
+    });
+    at.dispatchEvent(event);
+    return event;
+  };
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
+  const dragging = () => document.documentElement.dataset.devImageDrag;
+  const veil = () => byId('gap').ownerDocument.querySelector<HTMLElement>('[data-dev-image-drop]')!.dataset.active;
+  return { win, document, byId, drag, file, settle, dragging, veil, replacements, alerts, inserts, uploads };
 }
 
-test('a placeholder drop is offered to the replacement flow before page routing', () => {
-  const h = setup({ placeholder: true, preventReplacement: true });
-  const event = h.event(false);
-  h.onDrop(event);
-  expect(h.calls[1]).toEqual(['replace', 'vcd:dev-image-replace', {
-    target: expect.any(Object),
-    file: event.dataTransfer.files[0],
-  }]);
-  expect(h.calls).toHaveLength(2);
+test('a placeholder drop is offered to the replacement flow before page routing', async () => {
+  const h = setup({ replacementHandled: true });
+  const photo = h.file('photo.png', 'image/png') as unknown as File;
+  h.drag('drop', h.byId('placeholder'), { files: [photo] });
+  await h.settle();
+  expect(h.replacements).toEqual([{ target: h.byId('placeholder'), file: photo }]);
+  expect(h.inserts).toEqual([]);
+  expect(h.alerts).toEqual([]);
 });
 
-test('a placeholder drop wins over carousel append routing', () => {
-  const h = setup({ placeholder: true, carousel: true, preventReplacement: true });
-  h.onDrop(h.event(false));
-  expect(h.calls.some(([kind]) => kind === 'replace')).toBe(true);
-  expect(h.calls.some(([kind]) => kind === 'insert')).toBe(false);
+test('a placeholder drop wins over carousel append routing', async () => {
+  const h = setup({ replacementHandled: true });
+  h.byId('carousel').append(h.byId('placeholder'));
+  h.drag('drop', h.byId('placeholder'));
+  await h.settle();
+  expect(h.replacements).toHaveLength(1);
+  expect(h.inserts).toEqual([]);
 });
 
 test('an asset drop sends its source when no file is available', () => {
-  const h = setup({ placeholder: true, preventReplacement: true });
-  const event = h.event(false, true);
-  event.dataTransfer.files = [];
-  h.onDrop(event);
-  expect(h.calls[1]).toEqual(['replace', 'vcd:dev-image-replace', {
-    target: expect.any(Object),
-    src: 'existing/photo.png',
-  }]);
+  const h = setup({ replacementHandled: true });
+  h.drag('drop', h.byId('placeholder'), { asset: 'existing/photo.png' });
+  expect(h.replacements).toEqual([{ target: h.byId('placeholder'), src: 'existing/photo.png' }]);
 });
 
 test('placeholder replacement prefers the first accepted file', () => {
-  const h = setup({ placeholder: true, preventReplacement: true });
-  const event = h.event(false);
-  const image = { name: 'first.png', type: 'image/png' };
-  event.dataTransfer.files = [{ name: 'notes.txt', type: 'text/plain' }, image, { name: 'second.jpg', type: 'image/jpeg' }];
-  h.onDrop(event);
-  expect(h.calls[1]?.[2]).toMatchObject({ file: image });
+  const h = setup({ replacementHandled: true });
+  const image = h.file('first.png', 'image/png') as unknown as File;
+  h.drag('drop', h.byId('placeholder'), { files: [h.file('notes.txt', 'text/plain') as unknown as File, image, h.file('second.jpg', 'image/jpeg') as unknown as File] });
+  expect(h.replacements[0]).toMatchObject({ file: image });
 });
 
-test('an unhandled placeholder replacement stops without page routing', () => {
-  const h = setup({ placeholder: true });
-  const event = h.event(false);
-  h.onDrop(event);
-  expect(h.calls[1]?.[0]).toBe('replace');
-  expect(h.calls.at(-1)).toEqual(['alert', 'Could not replace that image. Reload the editor and try again.']);
+test('an unhandled placeholder replacement stops without page routing', async () => {
+  const h = setup();
+  h.drag('drop', h.byId('placeholder'));
+  await h.settle();
+  expect(h.replacements).toHaveLength(1);
+  expect(h.alerts).toEqual(['Could not replace that image. Reload the editor and try again.']);
+  expect(h.inserts).toEqual([]);
 });
 
 test('entering a gallery cover leaves its drag feedback to the gallery editor', () => {
   const h = setup();
-  h.onDragEnter(h.event(true));
-  expect(h.dataset.devImageDrag).toBeUndefined();
-  expect(h.calls).toEqual([]);
-  h.onDragEnter(h.event(false));
-  expect(h.dataset.devImageDrag).toBe('true');
+  const enter = h.drag('dragenter', h.byId('cover'));
+  expect(h.dragging()).toBeUndefined();
+  expect(enter.defaultPrevented).toBe(false);
+  h.drag('dragenter', h.byId('gap'));
+  expect(h.dragging()).toBe('true');
 });
 
 test('moving from a page gap onto a cover clears page drop feedback', () => {
   const h = setup();
-  h.onDragEnter(h.event(false));
-  h.onDragOver(h.event(false));
-  expect(h.pageDropVeil.dataset.active).toBe('true');
-  h.onDragOver(h.event(true));
-  expect(h.dataset.devImageDrag).toBeUndefined();
-  expect(h.pageDropVeil.dataset.active).toBeUndefined();
-  expect(h.env.dragDepth).toBe(0);
+  h.drag('dragenter', h.byId('gap'));
+  h.drag('dragover', h.byId('gap'));
+  expect(h.veil()).toBe('true');
+  h.drag('dragover', h.byId('cover'));
+  expect(h.dragging()).toBeUndefined();
+  expect(h.veil()).toBeUndefined();
+  h.drag('dragenter', h.byId('gap'));
+  h.drag('dragleave', h.byId('gap'), { relatedTarget: null });
+  expect(h.dragging()).toBeUndefined();
 });
 
-test('a child drop that stops propagation still clears page feedback', () => {
-  const browser = new Window();
-  const document = browser.document;
-  const pageDropVeil = document.createElement('div');
-  pageDropVeil.dataset.active = 'true';
-  document.documentElement.dataset.devImageDrag = 'true';
-  document.body.append(pageDropVeil);
-  const cleanupScript = between('  const clearDragState =', '  const closeMultiDropChoice =');
-  const registrationScript = between(
-    '  const root = document;',
-    "  scope.listen(window, 'vcd:dev-mode-change'",
-  );
-  let pageInsertionCalls = 0;
-  const runtime = new Function('env', `with (env) {
-    let dragDepth = 1;
-    ${cleanupScript}
-    ${registrationScript}
-    return { getDragDepth: () => dragDepth };
-  }`)({
-    document,
-    scope: { listen: (target: EventTarget, type: string, handler: EventListener, options?: any) => target.addEventListener(type, handler, options) },
-    window: browser,
-    pageDropVeil,
-    HTMLElement: browser.HTMLElement,
-    clearCarouselDropTarget: () => {},
-    clearPlaceholderTarget: () => {},
-    onDragEnter: () => {},
-    onDragOver: () => {},
-    onDragLeave: () => {},
-    onDrop: () => {
-      pageInsertionCalls += 1;
-    },
-  });
-  let childDropCalls = 0;
-  const child = document.createElement('div');
-  child.addEventListener('drop', (event) => {
-    childDropCalls += 1;
-    event.stopPropagation();
-  });
-  document.body.append(child);
-
-  child.dispatchEvent(new browser.Event('drop', { bubbles: true }));
-
-  expect(childDropCalls).toBe(1);
-  expect(pageInsertionCalls).toBe(0);
-  expect(runtime.getDragDepth()).toBe(0);
-  expect(pageDropVeil.dataset.active).toBeUndefined();
-  expect(document.documentElement.dataset.devImageDrag).toBeUndefined();
-
-  document.body.dispatchEvent(new browser.Event('drop', { bubbles: true }));
-  expect(pageInsertionCalls).toBe(1);
+test('a child drop that stops propagation still clears page feedback', async () => {
+  const h = setup();
+  h.drag('dragenter', h.byId('gap'));
+  h.drag('dragover', h.byId('gap'));
+  const child = h.byId('gap');
+  let childDrops = 0;
+  child.addEventListener('drop', (event) => { childDrops += 1; event.stopPropagation(); });
+  h.drag('drop', child, { asset: 'existing/photo.png' });
+  await h.settle();
+  expect(childDrops).toBe(1);
+  expect(h.inserts).toEqual([]);
+  expect(h.veil()).toBeUndefined();
+  expect(h.dragging()).toBeUndefined();
+  h.drag('drop', h.byId('first'), { asset: 'existing/photo.png' });
+  await h.settle();
+  expect(h.inserts).toHaveLength(1);
 });
 
-test('below a single real section appends before the trailing spacing sentinel', () => {
-  const real = {
-    dataset: { devSpacingPath: '["sections",0,"spacing"]' },
-    getBoundingClientRect: () => ({ top: 100, height: 100 }),
-  };
-  const sentinel = {
-    dataset: {
-      devSpacingPath: '["sections",1,"spacing"]',
-      devSpacingWritePath: '["trailingSpacing"]',
-    },
-    getBoundingClientRect: () => ({ top: 220, height: 40 }),
-  };
-  const env = {
-    document: { querySelectorAll: () => [real, sentinel] },
-    currentTransaction: () => ({ dropZone: null }),
-  };
-  const { spacingBlocks, insertIndexForY } = new Function('env', `with (env) { ${geometryScript}; return { spacingBlocks, insertIndexForY }; }`)(env);
-  expect(spacingBlocks()).toHaveLength(2);
-  expect(insertIndexForY(500)).toBe(1);
+test('below a single real section appends before the trailing spacing sentinel', async () => {
+  const h = setup();
+  h.drag('drop', h.byId('gap'), { asset: 'existing/photo.png' });
+  await h.settle();
+  expect(h.inserts[0]).toMatchObject({ document: 'home-index', index: 1 });
 });
 
 for (const asset of [false, true]) {
-  test(`${asset ? 'asset' : 'file'} drops on a gallery cover do not insert page blocks`, () => {
+  test(`${asset ? 'asset' : 'file'} drops on a gallery cover do not insert page blocks`, async () => {
     const h = setup();
-    h.onDrop(h.event(true, asset));
-    expect(h.calls).toEqual([]);
+    const drop = h.drag('drop', h.byId('cover'), asset ? { asset: 'existing/photo.png' } : {});
+    await h.settle();
+    expect(drop.defaultPrevented).toBe(false);
+    expect(h.inserts).toEqual([]);
+    expect(h.uploads).toEqual([]);
   });
 
-  test(`${asset ? 'asset' : 'file'} drops outside covers still insert page blocks`, () => {
+  test(`${asset ? 'asset' : 'file'} drops outside covers still insert page blocks`, async () => {
     const h = setup();
-    const event = h.event(false, asset);
-    h.onDrop(event);
-    expect(h.calls).toEqual([
-      ['prevent'],
-      asset
-        ? ['insert', 'image', [], ['existing/photo.png'], expect.any(Object)]
-        : ['files', event.dataTransfer.files, 200, 100, expect.any(Object)],
-    ]);
-    if (asset) expect(h.env.pendingInsertIndex).toBe(3);
+    const drop = h.drag('drop', h.byId('gap'), asset ? { asset: 'existing/photo.png' } : {});
+    await h.settle();
+    expect(drop.defaultPrevented).toBe(true);
+    expect(h.inserts).toHaveLength(1);
+    expect(h.inserts[0]).toMatchObject({ document: 'home-index', index: 1, type: 'image', ...(asset ? { srcs: ['existing/photo.png'] } : {}) });
+    if (!asset) expect(h.uploads).toHaveLength(1);
   });
 }
 
-function transactionSetup() {
-  class Element {
-    dataset: Record<string, string> = {};
-    hidden = false;
-    parent: Element | null = null;
-    constructor(documentKey?: string, hidden = false) {
-      this.hidden = hidden;
-      if (documentKey) this.dataset.pageDocument = documentKey;
-    }
-    closest(selector: string) {
-      if (selector === '[hidden], [inert]') return this.hidden ? this : null;
-      if (selector === '[data-dev-project-drop-zone]') return this;
-      return null;
-    }
-    querySelector() { return null; }
-    querySelectorAll() { return []; }
-  }
-  const home = new Element('home', true);
-  const exposed = new Element('home-index');
-  const zones = [home, exposed];
-  const env = {
-    Element, HTMLElement: Element, fallbackDocumentKey: 'home', activeTransaction: null,
-    document: { querySelectorAll: () => zones },
-    getDropZone: (documentKey?: string) => documentKey
-      ? zones.find((zone) => zone.dataset.pageDocument === documentKey) ?? null
-      : zones.find((zone) => !zone.hidden) ?? null,
-  };
-  const ownership = new Function('env', `with (env) {
-    ${between('  const isUsableZone =', '  const dropLabel =')}
-    return { beginTransaction };
-  }`)(env);
-  return { env, home, exposed, beginTransaction: ownership.beginTransaction };
-}
-
-test('transactions stay on the exposed zone and reject inactive or unknown documents', () => {
-  const h = transactionSetup();
-  expect(h.beginTransaction('home')).toBeNull();
-  expect(h.beginTransaction('missing')).toBeNull();
-  expect(h.beginTransaction()).toEqual({ documentKey: 'home-index', dropZone: h.exposed });
+test('transactions stay on the exposed zone and reject inactive or unknown documents', async () => {
+  const h = setup({ hiddenHome: true });
+  const picker = h.document.querySelector<HTMLElement>('[data-dev-image-picker]')!;
+  const open = (documentKey: string) => h.win.dispatchEvent(new h.win.CustomEvent('vcd:dev-image-picker-open', { detail: { documentKey, index: 0 } }));
+  open('home');
+  expect(picker.hidden).toBe(true);
+  open('missing');
+  expect(picker.hidden).toBe(true);
+  h.drag('drop', h.byId('gap'), { asset: 'existing/photo.png' });
+  await h.settle();
+  expect(h.inserts[0]).toMatchObject({ document: 'home-index' });
 });
 
 test('insertSection keeps the captured document and index across async state changes', async () => {
-  const calls: Array<Record<string, unknown>> = [];
-  let pendingInsertIndex = 1;
-  let activeTransaction = { documentKey: 'home', dropZone: null };
-  const window = {
-    dispatchEvent(event: CustomEvent) {
-      if (event.type === 'vcd:dev-flush-pending-edits') {
-        pendingInsertIndex = 9;
-        activeTransaction = { documentKey: 'home', dropZone: null };
-        event.detail.resolve();
-      }
-    },
-  };
-  const fetch = async (_url: string, init: RequestInit) => {
-    calls.push(JSON.parse(String(init.body)));
-    return { ok: true, json: async () => ({ section: { type: 'image' } }) };
-  };
-  const env = {
-    pendingInsertIndex,
-    activeTransaction,
-    window,
-    fetch,
-    flushPendingEdits: (documentKey: string) => new Promise<void>((resolve) => {
-      window.dispatchEvent(new CustomEvent('vcd:dev-flush-pending-edits', {
-        detail: { documentKey, resolve, reject: () => {} },
-      }));
-    }),
-    closePicker: () => {},
-  };
-  const insertSection = new Function('env', `with (env) {
-    const pageFetch = fetch;
-    const scope = { signal: new AbortController().signal };
-    ${between('  const insertSection =', '  const appendToCarousel =')}
-    return insertSection;
-  }`)(env);
-  const target = { documentKey: 'home-index', dropZone: null, insertIndex: 1 };
-  await insertSection('image', ['intro.png'], [], target);
-  expect(calls).toEqual([{ document: 'home-index', index: 1, type: 'image', filenames: ['intro.png'] }]);
+  const h = setup();
+  h.win.addEventListener('vcd:dev-flush-pending-edits', () => {
+    h.win.dispatchEvent(new h.win.CustomEvent('vcd:dev-image-picker-open', { detail: { documentKey: 'home-index', index: 9 } }));
+  }, { capture: true });
+  h.drag('drop', h.byId('gap'), { asset: 'intro.png' });
+  await h.settle();
+  expect(h.inserts).toEqual([{ document: 'home-index', index: 1, type: 'image', srcs: ['intro.png'] }]);
 });

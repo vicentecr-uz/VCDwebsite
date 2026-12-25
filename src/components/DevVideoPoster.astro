@@ -1,5 +1,5 @@
 ---
-import DevOverlay from './DevOverlay.astro';
+import DevPanel from './DevPanel.astro';
 import Field from './ui/Field.astro';
 import Filmstrip from './ui/Filmstrip.astro';
 import RangeField from './ui/RangeField.astro';
@@ -11,7 +11,7 @@ import { loadVideoPageMaxHeights } from '../lib/videoPageMaxHeight';
 const savedMaxHeights = loadVideoPageMaxHeights();
 ---
 
-<DevOverlay storageKey="video-poster" panelKey="video-poster" defaultHidden>
+<DevPanel storageKey="video-poster" panelKey="video-poster" defaultHidden>
   <div class="dev-video-poster" data-dev-video-poster data-saved-max-heights={JSON.stringify(savedMaxHeights)}>
     <ViewportSelector dataAttr="data-poster-viewport" />
     <RangeField label="Max height" id="video-page-max-height" unit="vh" min="30" max="100" step="1" value="100" data-poster-max-height />
@@ -25,7 +25,7 @@ const savedMaxHeights = loadVideoPageMaxHeights();
       <Button emphasis="filled" label="Save" data-poster-save />
     </PanelActions>
   </div>
-</DevOverlay>
+</DevPanel>
 
 <style>
   .dev-video-poster { display: grid; gap: var(--space-unit); }

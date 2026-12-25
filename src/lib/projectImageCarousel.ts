@@ -7,14 +7,22 @@ import {
   type ImageViewport,
 } from './projectImageCarouselSettings';
 import {
-  applyMediaGround,
   cropHostFor,
   groundForBox,
   lumaGridFor,
   opaqueBackground,
   readCropVars,
+  type MediaGround,
 } from '../scripts/adaptiveMediaInk';
 import dragTuningConfig from './carouselDragTuning.json';
+import {
+  applyMultiImageLayout,
+  applyMultiImagePlacement,
+  layoutOf,
+  multiImageLayoutAt,
+  pinPlacement,
+  resolveMultiImagePlacement,
+} from './multiImage';
 import {
   carouselRubberbandGive,
   normalizeCarouselDragTuning,
@@ -34,6 +42,9 @@ interface Carousel {
   dotStrip: HTMLElement | null;
   dotWindow: HTMLElement | null;
   dots: HTMLElement[];
+  inkStrip: HTMLElement | null;
+  inkDots: HTMLElement[];
+  grounds: (MediaGround | null)[];
   captions: HTMLElement[];
   axis: Axis;
   heightMode: string;
@@ -48,6 +59,15 @@ interface Carousel {
   rebindGeometryObservers?: () => void;
   releaseSmoothingTimer: number;
 }
+
+const MULTI_IMAGE_ROOT = '[data-multi-image], [data-project-image-carousel]';
+
+const owned = (block: HTMLElement, selector: string) => [...block.querySelectorAll<HTMLElement>(selector)]
+  .filter((node) => node.closest(MULTI_IMAGE_ROOT) === block);
+
+const inCarousel = (carousel: Carousel) => layoutOf(carousel.block) === 'carousel';
+
+const liveOrder = new WeakMap<HTMLElement, string[]>();
 
 const scrollPos = (carousel: Carousel) => (
   carousel.axis === 'vertical' ? carousel.track.scrollTop : carousel.track.scrollLeft
@@ -110,8 +130,77 @@ export function carouselCaptionOpacity(slideIndex: number, progress: number, fad
   return Math.max(0, 1 - Math.abs(progress - slideIndex) / fadeEnd);
 }
 
+const inkMaskColor = (ground: MediaGround | null, ink: MediaGround) => (
+  ground ? (ground === ink ? '#000' : 'transparent') : `var(--project-carousel-dot-gutter-${ink}-mask)`
+);
+
+function renderDotInk(carousel: Carousel): void {
+  const { dotWindow } = carousel;
+  if (!dotWindow) return;
+  const vertical = carousel.axis === 'vertical';
+  const windowRect = dotWindow.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const snap = (value: number) => Math.round(value * dpr) / dpr;
+  const start = snap(vertical ? windowRect.top : windowRect.left);
+  const length = vertical ? windowRect.height : windowRect.width;
+  const crossStart = snap(vertical ? windowRect.left : windowRect.top);
+  const crossLength = vertical ? windowRect.width : windowRect.height;
+  type Column = { from: number; to: number; ground: MediaGround | null; crossFrom: number; crossTo: number };
+  const slides: Column[] = [];
+  const clipRect = carousel.clip.getBoundingClientRect();
+  if (carousel.block.dataset.dotsPlacement === 'over') {
+    carousel.slides.forEach((slide, index) => {
+      const frameRect = (slide.querySelector<HTMLElement>('[data-carousel-frame]') ?? slide).getBoundingClientRect();
+      const top = snap(Math.max(frameRect.top, clipRect.top));
+      const bottom = snap(Math.min(frameRect.bottom, clipRect.bottom));
+      const left = snap(Math.max(frameRect.left, clipRect.left));
+      const right = snap(Math.min(frameRect.right, clipRect.right));
+      const from = Math.max(0, (vertical ? top : left) - start);
+      const to = Math.min(length, (vertical ? bottom : right) - start);
+      const crossFrom = Math.min(crossLength, Math.max(0, (vertical ? left : top) - crossStart));
+      const crossTo = Math.max(crossFrom, Math.min(crossLength, (vertical ? right : bottom) - crossStart));
+      if (to > from) slides.push({ from, to, ground: carousel.grounds[index] ?? null, crossFrom, crossTo });
+    });
+  }
+  slides.sort((a, b) => a.from - b.from);
+  const columns: Column[] = [];
+  let cursor = 0;
+  const gutter = (from: number, to: number) => {
+    if (to > from) columns.push({ from, to, ground: null, crossFrom: 0, crossTo: 0 });
+  };
+  slides.forEach((column) => {
+    gutter(cursor, column.from);
+    const from = Math.max(cursor, column.from);
+    if (column.to > from) columns.push({ ...column, from });
+    cursor = Math.max(cursor, column.to);
+  });
+  gutter(cursor, Math.max(cursor, length));
+
+  const px = (value: number) => `${value.toFixed(3)}px`;
+  const offset = 'var(--project-carousel-dot-offset, 0) * var(--project-carousel-dot-slot)';
+  const along = (value: number) => `calc(${px(value)} + ${offset})`;
+  const positions = columns.map(({ from }) => (vertical ? `0 ${along(from)}` : `${along(from)} 0`)).join(', ');
+  const sizes = columns.map(({ from, to }) => (vertical ? `100% ${px(to - from + 0.5)}` : `${px(to - from + 0.5)} 100%`)).join(', ');
+  const layers = (ink: MediaGround) => columns.map(({ ground, crossFrom, crossTo }) => {
+    const outside = inkMaskColor(null, ink);
+    const inside = inkMaskColor(ground, ink);
+    return `linear-gradient(to ${vertical ? 'right' : 'bottom'}, ${outside} ${px(crossFrom)}, ${inside} ${px(crossFrom)} ${px(crossTo)}, ${outside} ${px(crossTo)})`;
+  }).join(', ') || 'linear-gradient(transparent, transparent)';
+  const next: Record<string, string> = {
+    '--project-carousel-dot-light-mask': layers('light'),
+    '--project-carousel-dot-dark-mask': layers('dark'),
+    '--project-carousel-dot-mask-position': positions || '0 0',
+    '--project-carousel-dot-mask-size': sizes || '100% 100%',
+  };
+  Object.entries(next).forEach(([name, value]) => {
+    if (dotWindow.style.getPropertyValue(name) !== value) dotWindow.style.setProperty(name, value);
+  });
+}
+
 function renderDots(carousel: Carousel): void {
-  const { dots, dotStrip, dotWindow } = carousel;
+  if (!inCarousel(carousel)) return;
+  renderDotInk(carousel);
+  const { dots, inkDots, dotStrip, dotWindow } = carousel;
   const count = dots.length;
   const videoProgress = lerpByProgress(carousel, (index) => carousel.slides[index]?.querySelector('video') ? 1 : 0).toFixed(4);
   if (carousel.block.style.getPropertyValue('--project-carousel-video-progress') !== videoProgress) {
@@ -131,12 +220,15 @@ function renderDots(carousel: Carousel): void {
     const { activeness, scale } = carouselDotAppearance(index, carousel.progress, centre);
     const nextActiveness = activeness.toFixed(3);
     const nextScale = scale.toFixed(3);
-    if (dot.style.getPropertyValue('--project-carousel-dot-activeness') !== nextActiveness) {
-      dot.style.setProperty('--project-carousel-dot-activeness', nextActiveness);
-    }
-    if (dot.style.getPropertyValue('--project-carousel-dot-scale') !== nextScale) {
-      dot.style.setProperty('--project-carousel-dot-scale', nextScale);
-    }
+    [dot, inkDots[index]].forEach((mark) => {
+      if (!mark) return;
+      if (mark.style.getPropertyValue('--project-carousel-dot-activeness') !== nextActiveness) {
+        mark.style.setProperty('--project-carousel-dot-activeness', nextActiveness);
+      }
+      if (mark.style.getPropertyValue('--project-carousel-dot-scale') !== nextScale) {
+        mark.style.setProperty('--project-carousel-dot-scale', nextScale);
+      }
+    });
     const ariaCurrent = index === activeIndex ? 'true' : 'false';
     if (dot.getAttribute('aria-current') !== ariaCurrent) dot.setAttribute('aria-current', ariaCurrent);
   });
@@ -146,66 +238,57 @@ function renderDots(carousel: Carousel): void {
   if (dotWindow.style.getPropertyValue('--project-carousel-dot-count') !== nextCount) {
     dotWindow.style.setProperty('--project-carousel-dot-count', nextCount);
   }
-  if (dotStrip.style.getPropertyValue('--project-carousel-dot-offset') !== nextOffset) {
-    dotStrip.style.setProperty('--project-carousel-dot-offset', nextOffset);
+  if (dotWindow.style.getPropertyValue('--project-carousel-dot-offset') !== nextOffset) {
+    dotWindow.style.setProperty('--project-carousel-dot-offset', nextOffset);
   }
 }
 
 const mediaInkGeneration = new WeakMap<Carousel, number>();
 
-function clearCarouselMediaInk(dots: HTMLElement): void {
-  dots.style.removeProperty('--media-ink');
-  dots.style.removeProperty('--media-ink-subtle');
-  delete dots.dataset.mediaGround;
-}
-
-async function refreshCarouselMediaInk(carousel: Carousel): Promise<void> {
-  const generation = (mediaInkGeneration.get(carousel) || 0) + 1;
-  mediaInkGeneration.set(carousel, generation);
-  const dots = carousel.dotWindow;
-  if (!dots) return;
-
-  if (carousel.block.dataset.dotsPlacement !== 'over') {
-    clearCarouselMediaInk(dots);
-    return;
-  }
-
-  const slide = carousel.slides[carousel.active];
-  const frame = slide?.querySelector<HTMLElement>('[data-carousel-frame]');
-  const image = frame?.querySelector<HTMLImageElement>('img.project-image-grid__image');
-  if (!frame || !image || !dots.getBoundingClientRect().width) {
-    clearCarouselMediaInk(dots);
-    return;
-  }
-
-  const src = image.currentSrc || image.src;
-  if (slide?.classList.contains('project-media--placeholder')) {
-    clearCarouselMediaInk(dots);
-    return;
-  }
+async function groundForSlide(carousel: Carousel, slide: HTMLElement): Promise<MediaGround | null> {
+  const frame = slide.querySelector<HTMLElement>('[data-carousel-frame]');
+  const media = frame?.querySelector<HTMLImageElement | HTMLVideoElement>('.project-image-grid__image');
+  if (!frame || !media || slide.classList.contains('project-media--placeholder')) return null;
+  const src = media instanceof HTMLVideoElement ? media.poster : media.currentSrc || media.src;
   const decoded = src ? await lumaGridFor(src) : null;
-  if (generation !== mediaInkGeneration.get(carousel)) return;
-  if (!decoded) {
-    clearCarouselMediaInk(dots);
-    return;
-  }
+  const dots = carousel.dotWindow;
+  if (!decoded || !dots) return null;
 
-  const naturalWidth = Number((decoded as HTMLImageElement).naturalWidth) || 0;
-  const naturalHeight = Number((decoded as HTMLImageElement).naturalHeight) || 0;
+  const restShift = scrollPos(carousel) - slideOffset(carousel, slide);
+  const dotsRect = dots.getBoundingClientRect();
+  if (!dotsRect.width) return null;
+  const restRise = carousel.axis === 'horizontal' && carousel.heightMode === 'dynamic'
+    ? (carousel.frameHeights[carousel.slides.indexOf(slide)] ?? 0)
+      - lerpByProgress(carousel, (index) => carousel.frameHeights[index] ?? 0)
+    : 0;
+  const restRect = carousel.axis === 'vertical'
+    ? new DOMRect(dotsRect.x, dotsRect.y - restShift, dotsRect.width, dotsRect.height)
+    : new DOMRect(dotsRect.x - restShift, dotsRect.y + restRise, dotsRect.width, dotsRect.height);
   const frameRect = frame.getBoundingClientRect();
-  const background = opaqueBackground(frame) ?? '#fff';
-  const ground = groundForBox(
-    dots,
+  return groundForBox(
+    restRect,
     frame,
     decoded,
     { width: frameRect.width, height: frameRect.height },
-    { width: naturalWidth, height: naturalHeight },
+    {
+      width: Number((decoded as HTMLImageElement).naturalWidth) || 0,
+      height: Number((decoded as HTMLImageElement).naturalHeight) || 0,
+    },
     readCropVars(cropHostFor(frame) ?? frame, false),
-    background,
+    opaqueBackground(frame) ?? '#fff',
   );
-  if (generation === mediaInkGeneration.get(carousel) && ground) {
-    applyMediaGround(dots, ground);
-  }
+}
+
+async function refreshCarouselMediaInk(carousel: Carousel): Promise<void> {
+  if (!inCarousel(carousel)) return;
+  const generation = (mediaInkGeneration.get(carousel) || 0) + 1;
+  mediaInkGeneration.set(carousel, generation);
+  const grounds = carousel.block.dataset.dotsPlacement === 'over'
+    ? await Promise.all(carousel.slides.map((slide) => groundForSlide(carousel, slide)))
+    : [];
+  if (generation !== mediaInkGeneration.get(carousel)) return;
+  carousel.grounds = grounds;
+  renderDotInk(carousel);
 }
 
 function slideForCaption(carousel: Carousel, caption: HTMLElement): HTMLElement | undefined {
@@ -270,6 +353,7 @@ function lerpByProgress(carousel: Carousel, valueAt: (index: number) => number):
 }
 
 function syncCaptions(carousel: Carousel): void {
+  if (!inCarousel(carousel)) return;
   const slot = carousel.block.querySelector<HTMLElement>('[data-carousel-caption-slot]');
   if (!slot) return;
 
@@ -304,6 +388,7 @@ function syncCaptions(carousel: Carousel): void {
 }
 
 function refreshGeometry(carousel: Carousel): void {
+  if (!inCarousel(carousel)) return;
   carousel.frameHeights = carousel.slides.map((slide) => {
     const frame = slide.querySelector<HTMLElement>('[data-carousel-frame]') ?? slide;
     return frame.getBoundingClientRect().height;
@@ -359,7 +444,7 @@ function clearReleaseSmoothing(carousel: Carousel): void {
 }
 
 function scheduleGeometryRefresh(carousel: Carousel): void {
-  if (carousel.geometryRefreshFrame) return;
+  if (carousel.geometryRefreshFrame || !inCarousel(carousel)) return;
   carousel.geometryRefreshFrame = carousel.scope.frame(() => {
     carousel.geometryRefreshFrame = 0;
     refreshGeometry(carousel);
@@ -369,6 +454,7 @@ function scheduleGeometryRefresh(carousel: Carousel): void {
 }
 
 function applyHeight(carousel: Carousel): void {
+  if (!inCarousel(carousel)) return;
   const { track, clip, heightMode, axis } = carousel;
   if (heightMode === 'tallest' && axis === 'horizontal') {
     clip.style.removeProperty('--project-carousel-track-size');
@@ -405,16 +491,16 @@ function applyHeight(carousel: Carousel): void {
 }
 
 function sync(carousel: Carousel): void {
+  if (!inCarousel(carousel)) return;
   carousel.progress = progressFor(carousel);
   const next = activeIndexFor(carousel);
   if (next !== carousel.active) {
     carousel.active = next;
     carousel.block.dataset.activeIndex = String(next);
   }
+  applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
-  applyHeight(carousel);
-  void refreshCarouselMediaInk(carousel);
 }
 
 function scrollToIndex(carousel: Carousel, index: number, smooth = true): void {
@@ -429,16 +515,16 @@ function scrollToIndex(carousel: Carousel, index: number, smooth = true): void {
 
 export function restoreCarouselActiveItem(block: HTMLElement, itemId: string): boolean {
   const carousel = registry.get(block);
-  if (!carousel || !itemId) return false;
+  if (!carousel || !itemId || !inCarousel(carousel)) return false;
   const index = carousel.slides.findIndex((slide) => slide.dataset.gridItemId === itemId);
   if (index < 0) return false;
   carousel.active = index;
   carousel.progress = index;
   block.dataset.activeIndex = String(index);
   scrollToIndex(carousel, index, false);
+  applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
-  applyHeight(carousel);
   return true;
 }
 
@@ -598,7 +684,7 @@ function bindDrag(carousel: Carousel): void {
   });
 
   track.addEventListener('pointerdown', (event) => {
-    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    if (!inCarousel(carousel) || event.pointerType !== 'mouse' || event.button !== 0) return;
     const target = event.target as HTMLElement;
     if (target.closest('button, a, [contenteditable="true"]') || touchesVideoControl(event)) {
       cancelMomentum();
@@ -672,10 +758,13 @@ function bindDrag(carousel: Carousel): void {
   track.addEventListener('pointerleave', (event) => {
     if (dragging && event.pointerId === pointerId && !track.hasPointerCapture(event.pointerId)) endDrag(event, false);
   });
-  track.addEventListener('wheel', cancelMomentum, { passive: true });
-  track.addEventListener('touchstart', cancelMomentum, { passive: true });
-  carousel.scope.listen(window, 'resize', cancelMomentum, { passive: true });
-  carousel.scope.listen(window, 'pagehide', cancelMomentum, { passive: true });
+  const interrupt = () => {
+    if (inCarousel(carousel)) cancelMomentum();
+  };
+  track.addEventListener('wheel', interrupt, { passive: true });
+  track.addEventListener('touchstart', interrupt, { passive: true });
+  carousel.scope.listen(window, 'resize', interrupt, { passive: true });
+  carousel.scope.listen(window, 'pagehide', interrupt, { passive: true });
   carousel.scope.add(() => { cancelMomentum(); clearRubberband(false); });
 }
 
@@ -735,17 +824,24 @@ function readSettingsSource(block: HTMLElement): CarouselSettingsSource {
 }
 
 function itemIdsForBlock(block: HTMLElement): string[] {
-  return [...block.querySelectorAll<HTMLElement>('[data-carousel-slide][data-grid-item-id]')]
+  return owned(block, '[data-carousel-slide][data-grid-item-id]')
     .map((slide) => slide.dataset.gridItemId || '')
     .filter(Boolean);
 }
+
+const setParked = (node: HTMLElement, parked: boolean) => {
+  if (parked) node.dataset.carouselParked = 'true';
+  else delete node.dataset.carouselParked;
+};
 
 export function applyCarouselViewportSettings(
   block: HTMLElement,
   viewport: ImageViewport = matchCarouselViewport(),
 ): void {
+  if (layoutOf(block) !== 'carousel') return;
   const itemIds = itemIdsForBlock(block);
-  const resolved = resolveCarouselSettings(readSettingsSource(block), itemIds);
+  const source = readSettingsSource(block);
+  const resolved = resolveCarouselSettings(source, itemIds);
   const live = resolved.byViewport[viewport];
 
   block.dataset.orientation = resolved.orientation;
@@ -765,60 +861,98 @@ export function applyCarouselViewportSettings(
     block.dataset.devCarouselMaxVh = '';
   }
 
+  const placement = resolveMultiImagePlacement(itemIds, { visible: source.visible, breakpoints: source.breakpoints });
+  const applied = viewport === matchCarouselViewport() ? placement : pinPlacement(placement, viewport);
   const visibleSet = new Set(live.visible);
-  const track = block.querySelector<HTMLElement>('[data-carousel-track]');
-  const strip = block.querySelector<HTMLElement>('[data-carousel-dot-strip]');
-  const captionSlot = block.querySelector<HTMLElement>('[data-carousel-caption-slot]');
-  const order = [
-    ...live.visible,
-    ...itemIds.filter((id) => !visibleSet.has(id)),
-  ];
+  const order = [...live.visible, ...itemIds.filter((id) => !visibleSet.has(id))];
+  liveOrder.set(block, live.visible);
 
-  order.forEach((id) => {
+  owned(block, '[data-carousel-slide][data-grid-item-id]').forEach((slide) => {
+    applyMultiImagePlacement(slide, applied);
+    setParked(slide, !visibleSet.has(slide.dataset.gridItemId || ''));
+  });
+  owned(block, '[data-carousel-dot][data-carousel-item-id]').forEach((dot) => {
+    const id = dot.dataset.carouselItemId || '';
     const parked = !visibleSet.has(id);
-    const slide = block.querySelector<HTMLElement>(`[data-carousel-slide][data-grid-item-id="${CSS.escape(id)}"]`);
-    if (slide && track) {
-      if (parked) slide.dataset.carouselParked = 'true';
-      else delete slide.dataset.carouselParked;
-      track.append(slide);
+    setParked(dot, parked);
+    if (parked) {
+      dot.setAttribute('aria-hidden', 'true');
+      dot.tabIndex = -1;
+    } else {
+      dot.removeAttribute('aria-hidden');
+      dot.tabIndex = 0;
     }
-    const dot = block.querySelector<HTMLElement>(`[data-carousel-dot][data-carousel-item-id="${CSS.escape(id)}"]`);
-    if (dot && strip) {
-      if (parked) {
-        dot.dataset.carouselParked = 'true';
-        dot.setAttribute('aria-hidden', 'true');
-        dot.tabIndex = -1;
-      } else {
-        delete dot.dataset.carouselParked;
-        dot.removeAttribute('aria-hidden');
-        dot.tabIndex = 0;
-      }
-      strip.append(dot);
-    }
-    const caption = block.querySelector<HTMLElement>(`[data-carousel-caption][data-carousel-item-id="${CSS.escape(id)}"]`);
-    if (caption && captionSlot) {
-      if (parked) caption.dataset.carouselParked = 'true';
-      else delete caption.dataset.carouselParked;
-      captionSlot.append(caption);
-    }
+    dot.style.order = String(order.indexOf(id));
+  });
+  owned(block, '[data-carousel-caption][data-carousel-item-id]').forEach((caption) => {
+    setParked(caption, !visibleSet.has(caption.dataset.carouselItemId || ''));
   });
 }
 
+function syncLayout(carousel: Carousel): void {
+  const { block, track, clip } = carousel;
+  const active = inCarousel(carousel);
+  applyMultiImageLayout(block, layoutOf(block));
+  if (active) return;
+  ['height', 'scroll-snap-type', '--project-carousel-track-size', '--project-carousel-track-port-size']
+    .forEach((name) => track.style.removeProperty(name));
+  track.scrollLeft = 0;
+  track.scrollTop = 0;
+  clip.style.removeProperty('--project-carousel-track-size');
+  block.querySelector<HTMLElement>(':scope > [data-carousel-caption-slot]')?.style.removeProperty('height');
+  block.style.removeProperty('--project-carousel-video-progress');
+  clearReleaseSmoothing(carousel);
+  delete block.dataset.activeIndex;
+}
+
 function collectVisible(carousel: Carousel): void {
-  carousel.slides = [...carousel.block.querySelectorAll<HTMLElement>('[data-carousel-slide]')]
-    .filter((slide) => !isParked(slide));
-  carousel.dots = [...carousel.block.querySelectorAll<HTMLElement>('[data-carousel-dot]')]
-    .filter((dot) => !isParked(dot));
-  carousel.captions = [...carousel.block.querySelectorAll<HTMLElement>('[data-carousel-caption]')]
+  if (!inCarousel(carousel)) {
+    carousel.slides = [];
+    carousel.dots = [];
+    carousel.captions = [];
+    carousel.inkDots = [];
+    carousel.inkStrip?.replaceChildren();
+    return;
+  }
+  const order = liveOrder.get(carousel.block);
+  const rank = (id: string | undefined) => (order ? order.indexOf(id || '') : 0);
+  const slides = owned(carousel.block, '[data-carousel-slide]');
+  slides.filter(isParked).forEach((slide) => {
+    slide.removeAttribute('data-carousel-index');
+    slide.removeAttribute('aria-label');
+  });
+  carousel.slides = slides
+    .filter((slide) => !isParked(slide))
+    .sort((a, b) => rank(a.dataset.gridItemId) - rank(b.dataset.gridItemId));
+  carousel.dots = owned(carousel.block, '[data-carousel-dot]')
+    .filter((dot) => !isParked(dot))
+    .sort((a, b) => rank(a.dataset.carouselItemId) - rank(b.dataset.carouselItemId));
+  carousel.captions = owned(carousel.block, '[data-carousel-caption]')
     .filter((caption) => !isParked(caption));
 
+  const count = carousel.slides.length;
+  carousel.track.setAttribute('aria-label', `Image carousel, ${count} images`);
   carousel.slides.forEach((slide, index) => {
     slide.dataset.carouselIndex = String(index);
+    slide.setAttribute('aria-label', `${index + 1} of ${count}`);
   });
   carousel.dots.forEach((dot, index) => {
     dot.dataset.carouselIndex = String(index);
     dot.setAttribute('aria-label', `Go to image ${index + 1}`);
   });
+  if (carousel.dotStrip && !carousel.inkStrip) {
+    carousel.inkStrip = Object.assign(document.createElement('div'), {
+      className: 'project-image-carousel__dot-strip project-image-carousel__dot-strip--ink',
+    });
+    carousel.inkStrip.setAttribute('aria-hidden', 'true');
+    carousel.dotStrip.after(carousel.inkStrip);
+  }
+  carousel.inkDots = carousel.dots.map(() => {
+    const dot = Object.assign(document.createElement('span'), { className: 'project-image-carousel__dot-echo' });
+    dot.append(Object.assign(document.createElement('span'), { className: 'project-image-carousel__dot-mark' }));
+    return dot;
+  });
+  carousel.inkStrip?.replaceChildren(...carousel.inkDots);
   const slideIndexById = new Map(
     carousel.slides.map((slide, index) => [slide.dataset.gridItemId || '', index]),
   );
@@ -834,8 +968,10 @@ function collectVisible(carousel: Carousel): void {
 function refreshSettings(carousel: Carousel): void {
   carousel.axis = carousel.block.dataset.orientation === 'vertical' ? 'vertical' : 'horizontal';
   carousel.heightMode = carousel.block.dataset.heightMode || 'dynamic';
+  syncLayout(carousel);
   collectVisible(carousel);
   carousel.rebindGeometryObservers?.();
+  if (!inCarousel(carousel)) return;
   refreshGeometry(carousel);
   const isolated = document.documentElement.classList.contains('is-dev-mode')
     ? carousel.slides.findIndex((slide) => slide.classList.contains('dev-crop-stage-host'))
@@ -852,9 +988,9 @@ function refreshSettings(carousel: Carousel): void {
   applyHeight(carousel);
   scrollToIndex(carousel, carousel.active, false);
   carousel.progress = progressFor(carousel);
+  applyHeight(carousel);
   renderDots(carousel);
   syncCaptions(carousel);
-  applyHeight(carousel);
   void refreshCarouselMediaInk(carousel);
 }
 
@@ -863,17 +999,24 @@ function syncViewportSettings(carousel: Carousel, force = false): void {
   const viewport = matchCarouselViewport();
   if (!force && viewport === carousel.viewport) return;
   carousel.viewport = viewport;
+  const layout = multiImageLayoutAt(carousel.block, viewport);
+  if (layout !== layoutOf(carousel.block)) {
+    applyMultiImageLayout(carousel.block, layout, viewport);
+    carousel.active = 0;
+  }
   applyCarouselViewportSettings(carousel.block, viewport);
   refreshSettings(carousel);
 }
 
 function initCarousel(block: HTMLElement): void {
   if (block.dataset.carouselInitialized === 'true') return;
-  const track = block.querySelector<HTMLElement>('[data-carousel-track]');
+  const track = block.querySelector<HTMLElement>('.project-image-carousel__track, [data-carousel-track]');
   if (!track) return;
   block.dataset.carouselInitialized = 'true';
 
   const viewport = matchCarouselViewport();
+  const layout = multiImageLayoutAt(block, viewport);
+  if (layout !== layoutOf(block)) applyMultiImageLayout(block, layout, viewport);
   applyCarouselViewportSettings(block, viewport);
 
   const carousel: Carousel = {
@@ -887,6 +1030,9 @@ function initCarousel(block: HTMLElement): void {
     dotStrip: block.querySelector<HTMLElement>('[data-carousel-dot-strip]'),
     dotWindow: block.querySelector<HTMLElement>('[data-carousel-dot-window]'),
     dots: [],
+    inkStrip: null,
+    inkDots: [],
+    grounds: [],
     captions: [],
     axis: block.dataset.orientation === 'vertical' ? 'vertical' : 'horizontal',
     heightMode: block.dataset.heightMode || 'dynamic',
@@ -900,6 +1046,7 @@ function initCarousel(block: HTMLElement): void {
     geometryRefreshFrame: 0,
     releaseSmoothingTimer: 0,
   };
+  syncLayout(carousel);
   collectVisible(carousel);
   refreshGeometry(carousel);
   track.style.setProperty('--project-carousel-drag-tension', String(DEFAULT_DRAG_TUNING.tension));
@@ -907,11 +1054,13 @@ function initCarousel(block: HTMLElement): void {
   track.style.setProperty('--project-carousel-spring-back', `${DEFAULT_DRAG_TUNING.springBackMs}ms`);
 
   registry.set(block, carousel);
-  block.dataset.activeIndex = '0';
-  carousel.progress = progressFor(carousel);
-  renderDots(carousel);
-  syncCaptions(carousel);
-  applyHeight(carousel);
+  if (inCarousel(carousel)) {
+    block.dataset.activeIndex = '0';
+    carousel.progress = progressFor(carousel);
+    applyHeight(carousel);
+    renderDots(carousel);
+    syncCaptions(carousel);
+  }
   carousel.scope.frame(() => block.classList.add('is-carousel-ready'));
   if (document.fonts?.ready) {
     document.fonts.ready.then(() => {
@@ -933,14 +1082,15 @@ function initCarousel(block: HTMLElement): void {
     });
   }, { passive: true });
 
-  carousel.dots.forEach((dot) => {
+  owned(block, '[data-carousel-dot]').forEach((dot) => {
     dot.addEventListener('click', () => {
+      if (!inCarousel(carousel)) return;
       scrollToIndex(carousel, Number(dot.dataset.carouselIndex) || 0);
     });
   });
 
   track.addEventListener('keydown', (event) => {
-    if (touchesVideoControl(event)) return;
+    if (!inCarousel(carousel) || touchesVideoControl(event)) return;
     const back = carousel.axis === 'vertical' ? 'ArrowUp' : 'ArrowLeft';
     const forward = carousel.axis === 'vertical' ? 'ArrowDown' : 'ArrowRight';
     if (event.key !== back && event.key !== forward) return;
@@ -952,12 +1102,13 @@ function initCarousel(block: HTMLElement): void {
   bindTouchSnap(carousel);
   carousel.scope.listen(track, 'touchstart', () => clearReleaseSmoothing(carousel), { passive: true });
   carousel.scope.listen(track, 'touchend', (event) => {
-    if ((event.touches?.length ?? 0) > 0) return;
+    if ((event.touches?.length ?? 0) > 0 || !inCarousel(carousel)) return;
     if (carousel.axis === 'horizontal' && carousel.heightMode === 'dynamic') {
       carousel.block.dataset.carouselReleaseSmoothing = 'true';
     }
   }, { passive: true });
   carousel.scope.listen(track, 'touchcancel', () => {
+    if (!inCarousel(carousel)) return;
     if (carousel.axis === 'horizontal' && carousel.heightMode === 'dynamic') {
       carousel.block.dataset.carouselReleaseSmoothing = 'true';
     }
@@ -1032,10 +1183,10 @@ let refreshBound = false;
 
 function queryCarouselsIn(root: ParentNode): HTMLElement[] {
   const matches: HTMLElement[] = [];
-  if (root instanceof HTMLElement && root.matches('[data-project-image-carousel]')) {
+  if (root instanceof HTMLElement && root.matches(MULTI_IMAGE_ROOT)) {
     matches.push(root);
   }
-  root.querySelectorAll<HTMLElement>('[data-project-image-carousel]').forEach((el) => {
+  root.querySelectorAll<HTMLElement>(MULTI_IMAGE_ROOT).forEach((el) => {
     matches.push(el);
   });
   return matches;

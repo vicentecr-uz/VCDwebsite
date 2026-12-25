@@ -8,17 +8,22 @@ export function trackEvent(name: string, data?: Record<string, string>) {
   const script = document.querySelector<HTMLScriptElement>('script[data-website-id]');
   const domains = script?.dataset.domains?.split(/[\s,]+/).filter(Boolean) ?? [];
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
-  const track = win.umami?.track;
-  if (!script || typeof track !== 'function' || !domains.includes(location.hostname) || pathname === '/analytics' ||
+  if (!script || !domains.includes(location.hostname) || pathname === '/analytics' ||
     pathname === '/dev' || pathname.startsWith('/dev/')) return;
+  const track = win.umami?.track;
+  if (typeof track !== 'function') {
+    script.addEventListener('load', () => trackEvent(name, data), { once: true });
+    return;
+  }
   try {
     if (window.localStorage.getItem('umami.disabled')) return;
   } catch {
     return;
   }
   const tracked = win.__vcdTrackedEvents ??= new Set<string>();
-  if (tracked.has(name)) return;
-  tracked.add(name);
+  const key = data ? `${name} ${JSON.stringify(data)}` : name;
+  if (tracked.has(key)) return;
+  tracked.add(key);
   try {
     const result = track.call(win.umami, name, data);
     if (result && typeof result.then === 'function') result.catch(() => {});

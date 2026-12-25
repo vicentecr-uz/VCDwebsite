@@ -53,3 +53,7 @@ pnpm-debug.log*
 /scripts/build-view.mjs
 /uploads/
 /.github/workflows/content-deploy.yml
+
+# Playwright smoke test output
+/test-results/
+/playwright-report/
