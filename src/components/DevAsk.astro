@@ -47,7 +47,7 @@ import TextField from './ui/TextField.astro';
     <DevPanelTitle title="Public on GitHub" />
     <p class="dev-ask-review__warning" role="alert" data-review-warning hidden></p>
     <TextField label="Title" maxlength="100" autocomplete="off" data-review-title />
-    <Field label="Description"><p class="dev-ask-review__text" data-review-description></p></Field>
+    <Field label="Description"><pre class="dev-ask-review__lines" data-review-description></pre></Field>
     <Field label="Files"><pre class="dev-ask-review__lines" data-review-files></pre></Field>
     <Field label="Changed lines"><pre class="dev-ask-review__lines" tabindex="0" role="region" aria-label="Changed lines" data-review-diff></pre></Field>
     <PanelActions>
