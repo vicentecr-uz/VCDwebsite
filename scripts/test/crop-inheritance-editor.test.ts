@@ -95,3 +95,27 @@ test('undo and redo restore override ownership independently of matching values'
   h.editCrop({ cx: 0.9 });
   expect(h.resolved().mobile.cx).toBe(0.9);
 });
+
+test('mobile width defaults to text, preserves full bleed across Save and returns to text on reset', () => {
+  const h = editor({}, {});
+  expect(h.authorship.resolveConstrained()).toEqual({ desktop: 100, tablet: 100, mobile: 'text' });
+  expect(h.authorship.resolveConstrained(true).mobile).toBe(100);
+  h.authorship.setWidth('mobile', 100);
+  const document = { sections: [{ type: 'image', src: 'image.jpg' }] };
+  expect(applyCropChange(document, h.save()).ok).toBe(true);
+  const reopened = editor({}, JSON.parse(JSON.stringify(document)).sections[0].constrained);
+  expect(reopened.authorship.resolveConstrained().mobile).toBe(100);
+  reopened.switchViewport('mobile');
+  reopened.reset('width');
+  expect(reopened.authorship.resolveConstrained().mobile).toBe('text');
+  expect(applyCropChange(document, reopened.save()).ok).toBe(true);
+  expect(document.sections[0]).not.toHaveProperty('constrained');
+});
+
+test('Save keeps explicit full bleed on a lead and an older boolean width on an inline image', () => {
+  const document = { sections: [{ type: 'heroImage', src: 'lead.jpg' }, { type: 'image', src: 'image.jpg' }] };
+  expect(applyCropChange(document, { path: ['sections', 0], mobileInset: false }).ok).toBe(true);
+  expect(applyCropChange(document, { path: ['sections', 1], constrained: false }).ok).toBe(true);
+  expect(document.sections[0]).toHaveProperty('mobileInset', false);
+  expect(document.sections[1]).toHaveProperty('constrained', false);
+});

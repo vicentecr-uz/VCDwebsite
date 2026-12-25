@@ -26,7 +26,7 @@
   "src/components/dev/ComponentNoteDrawer.tsx": 2,
   "src/components/project/ProjectCodeBlock.astro": 9,
   "src/components/project/ProjectCodeCopy.astro": 2,
-  "src/components/project/ProjectImage.astro": 15,
+  "src/components/project/ProjectImage.astro": 14,
   "src/components/project/ProjectImageCaptionTuner.astro": 2,
   "src/components/project/ProjectImageCropTuner.astro": 3,
   "src/components/project/ProjectInteractiveDemo.astro": 5,

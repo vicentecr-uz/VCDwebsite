@@ -118,8 +118,8 @@ export function createCropAuthorship(initial: CropAuthorship) {
       IMAGE_VIEWPORTS.forEach((viewport) => { hover[viewport].aspect = cover[viewport].aspect; });
       return hover;
     },
-    resolveConstrained() {
-      return resolveImageGridConstrained(authored.constrained);
+    resolveConstrained(mobileInset = false) {
+      return resolveImageGridConstrained(authored.constrained, mobileInset ? 100 : 'text');
     },
     restore(value: CropAuthorship) {
       pending.clear();

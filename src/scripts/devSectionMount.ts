@@ -88,6 +88,7 @@ const buildInlineImageFigure = (
   section: MountedSection,
   documentKey: string,
   sectionPath: Array<string | number>,
+  resolvedConstrained: ReturnType<typeof resolveImageGridConstrained>,
 ) => {
   const src = String(section.src ?? '');
   const variants = section.variants as ImageVariants | undefined;
@@ -96,7 +97,6 @@ const buildInlineImageFigure = (
   const cropId = String(section.id ?? 'image');
   const placeholder = isPlaceholderSrc(src);
   const video = isVideoSrc(src);
-  const resolvedConstrained = resolveImageGridConstrained(section.constrained as never);
   const hasWidthConstraint = imageHasWidthConstraint(resolvedConstrained);
   const centered = section.centered === true || hasWidthConstraint;
   const maxVh = resolveMaxVh(section);
@@ -112,7 +112,7 @@ const buildInlineImageFigure = (
     src,
     srcWidth: Number(section.srcWidth),
     srcHeight: Number(section.srcHeight),
-    constrained: section.constrained as never,
+    constrained: resolvedConstrained,
     authoredConstrained: section.constrained as never,
     centered,
     maxVh,
@@ -192,7 +192,7 @@ export function mountImageSection(
 ): HTMLElement {
   const spacing = (section.spacing ?? 'group') as ProjectStackSpacing;
   const sectionPath = ['sections', index];
-  const resolvedConstrained = resolveImageGridConstrained(section.constrained as never);
+  const resolvedConstrained = resolveImageGridConstrained(section.constrained as never, section.mobileInset === true ? 100 : 'text');
   const hasWidthConstraint = imageHasWidthConstraint(resolvedConstrained);
   const maxVh = resolveMaxVh(section);
   const block = document.createElement('div');
@@ -203,7 +203,7 @@ export function mountImageSection(
   ].filter(Boolean).join(' ');
   applyDataAttrs(block, spacingDevAttrs(documentKey, sectionPath, spacing, { contentId: String(section.id ?? '') }));
   block.setAttribute('data-dev-section-deletable', 'image');
-  block.append(buildInlineImageFigure(section, documentKey, sectionPath));
+  block.append(buildInlineImageFigure(section, documentKey, sectionPath, resolvedConstrained));
   return block;
 }
 
@@ -235,7 +235,7 @@ function mountMultiImageSection(
   const items = Array.isArray(section.items) ? section.items as MountedSection[] : [];
   const columns = resolveImageGridColumns(section.columns as never);
   const gap = resolveImageGridGap(section.gap);
-  const constrained = resolveImageGridConstrained(section.constrained as never);
+  const constrained = resolveImageGridConstrained(section.constrained as never, resolvedLayout.mobile === 'carousel' ? 'text' : 100);
   const defaultAspectRatio = String(section.defaultAspectRatio ?? (isGridType ? '4:3' : 'original'));
   const matchHeight = section.matchHeight === true;
   const layouts = (isGridType && section.layouts && typeof section.layouts === 'object')

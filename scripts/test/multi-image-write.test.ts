@@ -70,10 +70,10 @@ test('settings of a layout not sent are left untouched, and visibility keeps the
   assert.equal('heightMode' in gridSection, false);
 });
 
-test('the shared width follows the block type’s own rule when the other layout is also sent', () => {
+test('an explicit full-width carousel survives Save even when grid settings are also sent', () => {
   const document: any = { sections: [{ type: 'imageCarousel', items: structuredClone(items) }] };
   assert.equal(applyMultiImageChange(document, { path, layout: { desktop: 'grid', mobile: 'carousel' }, grid, carousel, ...shared }).ok, true);
-  assert.equal('constrained' in document.sections[0], false);
+  assert.deepEqual(document.sections[0].constrained, shared.constrained);
   assert.deepEqual(document.sections[0].columns, grid.columns);
 });
 

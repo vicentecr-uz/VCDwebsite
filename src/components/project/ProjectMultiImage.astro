@@ -168,7 +168,7 @@ const usesCarousel = multiImageUses(resolvedLayout, 'carousel');
 const isGrid = resolvedLayout.desktop === 'grid';
 const columns = resolveImageGridColumns(columnsProp);
 const gap = resolveImageGridGap(gapProp);
-const constrained = resolveImageGridConstrained(constrainedProp);
+const constrained = resolveImageGridConstrained(constrainedProp, resolvedLayout.mobile === 'carousel' ? 'text' : 100);
 const itemIds = items.map((item, index) => item.id ?? `item-${index}`);
 const showDevEditing = import.meta.env.DEV && !!documentKey && Array.isArray(basePath);
 const stackClass = projectStackClass(spacing);

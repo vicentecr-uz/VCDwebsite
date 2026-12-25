@@ -633,13 +633,12 @@ const resolvePathTarget = (data, fieldPath) => {
 const applyImageWidthFlags = (target, change) => {
   let touched = false;
   if (typeof change.mobileInset === 'boolean') {
-    if (change.mobileInset) target.mobileInset = true;
+    if (change.mobileInset || target.type === 'heroImage') target.mobileInset = change.mobileInset;
     else delete target.mobileInset;
     touched = true;
   }
   if (typeof change.constrained === 'boolean') {
-    if (change.constrained) target.constrained = true;
-    else delete target.constrained;
+    target.constrained = change.constrained;
     touched = true;
   } else if (change.constrained && typeof change.constrained === 'object' && !Array.isArray(change.constrained)) {
     const constrained = Object.fromEntries(Object.entries(change.constrained)
@@ -1185,11 +1184,7 @@ const applyCarouselChange = (data, change) => {
       }
       constrained[viewport] = value;
     }
-    if ([...IMAGE_VIEWPORTS].every((v) => constrained[v] === 100)) {
-      delete target.constrained;
-    } else {
-      target.constrained = constrained;
-    }
+    target.constrained = constrained;
   }
 
   return { ok: true };

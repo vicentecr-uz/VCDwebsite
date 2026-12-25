@@ -1,5 +1,5 @@
 {
-  "astro.config.mjs": 233,
+  "astro.config.mjs": 232,
   "scripts/build-tokens.mjs": 30,
   "scripts/check-comments.mjs": 40,
   "scripts/check-tokens.mjs": 4,

@@ -93,7 +93,7 @@ const sectionSpacing = (
         sectionId={section.sectionId as string | undefined}
         contentId={section.id as string | undefined}
         spacing={spacing}
-        mobileInset={section.mobileInset === true}
+        mobileInset={section.mobileInset !== false}
         outline={section.outline as boolean | undefined}
         rounded={section.rounded as boolean | undefined}
         audio={section.audio as never}
