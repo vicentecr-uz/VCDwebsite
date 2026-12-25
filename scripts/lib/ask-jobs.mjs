@@ -21,6 +21,8 @@ const SENDING = ['reviewing', 'publishing'];
 
 const WHOLE_CHANGE = 'When you answer, describe the whole change so far, not only this step.';
 
+const HALF_SENT = 'The change may already be on GitHub, but its pull request didn’t open. Try again, or discard it to take it down.';
+
 const plain = (error, fallback) => (error instanceof AskError ? error.message : fallback);
 
 export function createAskJobs({ tools, load = () => [], save = () => {}, log = () => {}, now = Date.now }) {
@@ -144,7 +146,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
       Object.assign(job, { status: job.commit ? 'ready' : 'failed', step: '', notice: 'The editor restarted while this was being worked on. Reply to carry on, or discard it.' });
       record(job, 'failed', job.notice);
     }
-    if (!job.discarded && SENDING.includes(job.status)) Object.assign(job, { status: 'kept', step: '', notice: 'The editor restarted before the pull request was opened. The change is saved on this Mac.' });
+    if (!job.discarded && SENDING.includes(job.status)) Object.assign(job, { status: 'kept', step: '', notice: job.pushed?.length ? HALF_SENT : 'The editor restarted before the pull request was opened. The change is saved on this Mac.' });
     jobs.set(job.id, job);
     void tools.clearStray(job).then(() => job.cleanup === 'pending' && cleanUp(job));
   }
@@ -258,7 +260,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
         } catch (error) {
           if (job.status !== 'publishing') return;
           if (!(error instanceof AskError)) tools.note(job, error);
-          move(job, 'kept', { outgoing: null, notice: plain(error, job.pushed?.length ? 'The change may already be on GitHub, but its pull request didn’t open. Try again, or discard it to take it down.' : 'The pull request could not be opened. The change is saved on this Mac, so try again.') });
+          move(job, 'kept', { outgoing: null, notice: plain(error, job.pushed?.length ? HALF_SENT : 'The pull request could not be opened. The change is saved on this Mac, so try again.') });
         }
       })();
       return { job: view(job), done };
