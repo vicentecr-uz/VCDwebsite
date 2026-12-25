@@ -1,6 +1,6 @@
 import { createPageScope, onPageLoad } from '../lib/pageLifecycle';
 
-type Status = 'preparing' | 'working' | 'checking' | 'ready' | 'failed' | 'keeping' | 'kept';
+type Status = 'preparing' | 'working' | 'checking' | 'ready' | 'failed' | 'keeping' | 'kept' | 'reviewing' | 'publishing' | 'published';
 type Job = {
   id: string;
   status: Status;
@@ -12,7 +12,8 @@ type Job = {
   selector: string;
   pullRequest?: string;
 };
-type Action = 'discard' | 'reply' | 'open' | 'keep' | 'close' | 'pull-request';
+type Review = { tree: string; title: string; description: string; files: string[]; diff: string; wording: string[] };
+type Action = 'review' | 'discard' | 'reply' | 'open' | 'keep' | 'close' | 'pull-request';
 
 const POLL_MS = 1000;
 const RETRY_MS = 3000;
@@ -25,10 +26,13 @@ const CARD_ACTIONS: Record<Status, Action[]> = {
   ready: ['discard', 'open'],
   failed: ['discard', 'reply'],
   keeping: [],
-  kept: ['discard', 'pull-request'],
+  kept: ['discard', 'open', 'review'],
+  reviewing: [],
+  publishing: [],
+  published: ['discard', 'pull-request'],
 };
-const DISCARD_LABEL: Partial<Record<Status, string>> = { preparing: 'Stop', working: 'Stop', checking: 'Stop', kept: 'Close' };
-const isRunning = (job: Job) => ['preparing', 'working', 'checking', 'keeping'].includes(job.status);
+const DISCARD_LABEL: Partial<Record<Status, string>> = { preparing: 'Stop', working: 'Stop', checking: 'Stop', published: 'Close' };
+const isRunning = (job: Job) => ['preparing', 'working', 'checking', 'keeping', 'reviewing', 'publishing'].includes(job.status);
 
 const DEV_CHROME = '[data-dev-mode-only], [data-dev-spacing-control], .dev-section-drag-handle, .dev-section-drag-bridge, script, style, template';
 const STYLES = ['display', 'width', 'padding', 'margin', 'gap', 'font', 'letter-spacing', 'text-align', 'color', 'background-color', 'border-radius'];
@@ -114,8 +118,9 @@ export function mountDevAsk() {
     const template = document.querySelector<HTMLTemplateElement>('[data-dev-ask-card]');
     const dialog = document.querySelector<HTMLDialogElement>('[data-dev-ask-result]');
     const bar = dialog?.querySelector<HTMLElement>('.dev-ask-result__bar');
+    const reviewDialog = document.querySelector<HTMLDialogElement>('[data-dev-ask-review]');
     const resultCard = bar?.querySelector<HTMLElement>('.dev-ask-result__card');
-    if (!region || !template || !dialog || !bar || !resultCard) return;
+    if (!region || !template || !dialog || !bar || !resultCard || !reviewDialog) return;
     const scope = createPageScope();
     const root = document.documentElement;
     const cards = new Map<string, HTMLElement>();
@@ -145,7 +150,7 @@ export function mountDevAsk() {
 
     const paint = (card: HTMLElement, job: Job, actions: Action[]) => {
       card.querySelector('[data-task-title]')!.textContent = job.request;
-      const message = opening === job.id ? 'Opening' : isRunning(job) ? job.step || 'Working' : job.status === 'kept' ? 'Pull request opened' : job.notice || (card === resultCard ? job.summary : 'Ready');
+      const message = opening === job.id ? 'Opening' : isRunning(job) ? job.step || 'Working' : job.status === 'published' ? 'Pull request opened' : job.notice || (card === resultCard ? job.summary : job.status === 'kept' ? 'Saved on this Mac' : 'Ready');
       const line = card.querySelector<HTMLElement>('[data-task-message]')!;
       if (line.textContent !== message) line.textContent = message;
       card.querySelector<HTMLElement>('[data-task-busy]')!.hidden = !isRunning(job) && opening !== job.id;
@@ -172,6 +177,7 @@ export function mountDevAsk() {
       }
       const current = jobs.find((job) => job.id === shown);
       if (current?.status === 'ready') paint(resultCard, current, ['close', 'discard', 'reply', 'keep']);
+      else if (current?.status === 'kept') paint(resultCard, current, ['close', 'discard', 'reply', 'review']);
       else if (shown) closeResult();
     };
 
@@ -186,6 +192,7 @@ export function mountDevAsk() {
             const was = before.get(job.id);
             if (was === job.status || !root.classList.contains('is-dev-mode')) continue;
             if (job.status === 'ready' && was !== 'keeping') toast('Change ready', 'success');
+            if (job.status === 'published') toast('Pull request opened', 'success');
           }
           offline = false;
           render();
@@ -281,8 +288,43 @@ export function mountDevAsk() {
       card.querySelector<HTMLElement>('[data-task-action="reply"]')?.focus({ preventScroll: true });
     };
 
+    let approving: { id: string; tree: string } | null = null;
+    const reviewPart = <T extends HTMLElement = HTMLElement>(name: string) => reviewDialog.querySelector<T>(`[data-review-${name}]`)!;
+    const closeReview = () => {
+      const card = approving && cards.get(approving.id);
+      approving = null;
+      if (!reviewDialog.open) return;
+      reviewDialog.close();
+      card?.focus({ preventScroll: true });
+    };
+    const openReview = async (job: Job) => {
+      closeResult();
+      job.status = 'reviewing';
+      job.step = 'Comparing with GitHub';
+      render();
+      const { review, job: changed } = await post('review', { id: job.id }) as { review?: Review; job?: Job };
+      if (changed) return accept(changed);
+      await refresh();
+      if (!review || reviewDialog.open) return;
+      if (document.activeElement?.closest('[contenteditable], input, textarea')) return toast('Pull request ready to check');
+      approving = { id: job.id, tree: review.tree };
+      reviewPart<HTMLInputElement>('title').value = review.title;
+      reviewPart('description').textContent = review.description;
+      reviewPart('files').textContent = review.files.join('\n');
+      reviewPart('diff').textContent = review.diff;
+      reviewPart('warning').hidden = !review.wording.length;
+      reviewPart('warning').textContent = review.wording.length ? `Contains words from your pages: “${review.wording.join('”, “')}”` : '';
+      const form = reviewPart('form');
+      form.inert = true;
+      reviewDialog.showModal();
+      reviewDialog.scrollTop = 0;
+      reviewDialog.focus({ preventScroll: true });
+      scope.timeout(() => { form.inert = false; }, SETTLE_MS);
+    };
+
     const run: Record<Action, (job: Job, card: HTMLElement) => unknown> = {
       open: openResult,
+      review: openReview,
       close: closeResult,
       reply: (_job, card) => setReplying(card, true),
       keep: async (job) => accept((await post('keep', { id: job.id })).job),
@@ -358,6 +400,19 @@ export function mountDevAsk() {
       scope.listen(surface, 'submit', onSubmit);
       scope.listen(surface, 'keydown', onKeydown);
     }
+    scope.listen(reviewDialog, 'keydown', (event) => event.stopPropagation());
+    scope.listen(reviewDialog, 'cancel', (event) => { event.preventDefault(); closeReview(); });
+    scope.listen(reviewDialog, 'click', async (event) => {
+      const target = event.target as Element;
+      if (target.closest('[data-review-cancel]')) return closeReview();
+      if (!approving || !target.closest('[data-review-publish]')) return;
+      const { id, tree } = approving;
+      const title = reviewPart<HTMLInputElement>('title').value;
+      if (!title.trim()) return reviewPart('title').focus();
+      closeReview();
+      try { accept((await post('publish', { id, tree, title })).job); }
+      catch (error) { report(error); }
+    });
     scope.listen(dialog, 'cancel', (event) => { event.preventDefault(); closeResult(); });
 
     scope.listen(window, 'vcd:dev-ask-send', (async (event: CustomEvent<{ element: HTMLElement; exact: Element; text: string; failed: () => void }>) => {
@@ -392,6 +447,7 @@ export function mountDevAsk() {
 
     return () => {
       closeResult();
+      closeReview();
       cards.clear();
       root.removeAttribute('data-dev-ask-ready');
       scope.destroy();

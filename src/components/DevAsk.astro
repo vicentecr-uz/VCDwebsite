@@ -1,7 +1,11 @@
 ---
 import SegmentedControl from './ui/SegmentedControl.astro';
 import Button from './ui/Button.astro';
+import DevPanelTitle from './ui/DevPanelTitle.astro';
+import Field from './ui/Field.astro';
+import PanelActions from './ui/PanelActions.astro';
 import TaskCard from './ui/TaskCard.astro';
+import TextField from './ui/TextField.astro';
 ---
 
 <div class="dev-ask" data-dev-ask aria-label="Requested changes" role="region" tabindex="-1"></div>
@@ -13,6 +17,7 @@ import TaskCard from './ui/TaskCard.astro';
       { key: 'discard', label: 'Discard' },
       { key: 'reply', label: 'Reply' },
       { key: 'open', label: 'See it', emphasis: 'filled' },
+      { key: 'review', label: 'Pull request…', emphasis: 'soft' },
       { key: 'pull-request', label: 'View', emphasis: 'soft' },
     ]}
   />
@@ -31,8 +36,24 @@ import TaskCard from './ui/TaskCard.astro';
         { key: 'discard', label: 'Discard' },
         { key: 'reply', label: 'Reply' },
         { key: 'keep', label: 'Keep', emphasis: 'filled' },
+        { key: 'review', label: 'Pull request…', emphasis: 'soft' },
       ]}
     />
+  </div>
+</dialog>
+
+<dialog class="dev-ask-review dev-surface" data-dev-ask-review aria-label="Public on GitHub" tabindex="-1">
+  <div class="dev-ask-review__body" data-review-form>
+    <DevPanelTitle title="Public on GitHub" />
+    <p class="dev-ask-review__warning" role="alert" data-review-warning hidden></p>
+    <TextField label="Title" maxlength="100" autocomplete="off" data-review-title />
+    <Field label="Description"><p class="dev-ask-review__text" data-review-description></p></Field>
+    <Field label="Files"><pre class="dev-ask-review__lines" data-review-files></pre></Field>
+    <Field label="Changed lines"><pre class="dev-ask-review__lines" tabindex="0" role="region" aria-label="Changed lines" data-review-diff></pre></Field>
+    <PanelActions>
+      <Button label="Cancel" emphasis="ghost" data-review-cancel />
+      <Button label="Open pull request" emphasis="filled" data-review-publish />
+    </PanelActions>
   </div>
 </dialog>
 
@@ -114,6 +135,31 @@ import TaskCard from './ui/TaskCard.astro';
     align-items: flex-start;
     gap: calc(var(--space-unit) / 2);
     width: min(20rem, calc(100vw - 2em));
+  }
+
+  .dev-ask-review {
+    width: min(44rem, calc(100vw - 2em));
+    max-height: calc(100dvh - 2em);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    border-radius: calc(var(--dev-radius-panel) * var(--continuous-corner-scale, 1));
+    corner-shape: var(--squircle-shape);
+    outline: 0;
+    color: var(--sys-color-on-srf);
+    font: var(--dev-text-label);
+  }
+
+  .dev-ask-review::backdrop { background: rgb(0 0 0 / 0.2); }
+  .dev-ask-review__body { display: flex; flex-direction: column; gap: 16px; padding: 12px; }
+  .dev-ask-review__body p, .dev-ask-review__body pre { min-width: 0; margin: 0; }
+  .dev-ask-review__lines {
+    width: 100%;
+    max-height: 45dvh;
+    overflow: auto;
+    font: 400 12px/18px var(--font-mono, ui-monospace, monospace);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   .dev-ask-result__versions { box-shadow: var(--elevated-surface-shadow); }

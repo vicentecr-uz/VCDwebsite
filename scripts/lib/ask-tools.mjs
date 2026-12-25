@@ -8,10 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { AskError, firstPrompt, runClaude } from './ask-agent.mjs';
 import { PREVIEW_PORTS } from './ask-gate.mjs';
+import { createPublisher, publicTitle } from './ask-publish.mjs';
 import { bunPath, spawnSandboxed, stopGroup } from './ask-sandbox.mjs';
 
 const execFile = promisify(execFileCallback);
-const REPO = 'vicentecr-uz/VCDwebsite';
 const CONTENT = ['src/content', 'media', 'public/images', 'public/videos'];
 const PICTURE = '.dev-session/ask/area.png';
 const PICTURE_LIMIT_MS = 5000;
@@ -20,22 +20,6 @@ const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const squash = (text) => text.replace(/\s+/g, ' ').trim();
 
 export const changeAllowed = (file) => /^(?:src|public)\//.test(file) && !isContent(file) && !file.split('/').some((part) => part === '..' || part.startsWith('.'));
-
-const stringsIn = (value) => (typeof value === 'string' ? [value]
-  : value && typeof value === 'object' ? Object.values(value).flatMap(stringsIn) : []);
-
-export function privateWording(added, documents) {
-  const text = squash(added).toLowerCase();
-  return documents.some(({ slug, status, data }) => (status !== 'published' && new RegExp(`["'\`/]${slug.toLowerCase()}["'\`/]`).test(text))
-    || stringsIn(data).map((entry) => squash(entry.replace(/<[^>]+>/g, '')).toLowerCase()).some((entry) => entry.length >= 24 && entry.includes(' ') && text.includes(entry)));
-}
-
-export function publicTitle(title, documents) {
-  const line = squash(String(title ?? '')).slice(0, 72);
-  const names = documents.flatMap(({ slug, data }) => [slug, slug.replaceAll('-', ' '), data?.title]).filter((name) => typeof name === 'string' && name.length > 3).map((name) => name.toLowerCase());
-  const clean = /^(feat|fix|style|refactor|perf)(\([a-z0-9 -]+\))?: \S/.test(line) && !/[@#<>`[\]]|https?:/.test(line) && !names.some((name) => line.toLowerCase().includes(name));
-  return clean ? line : 'feat: change requested from the editor';
-}
 
 export async function findSources(root, { type, files }) {
   const listed = files.filter((file) => /^src\/[\w./[\]-]+\.(astro|tsx|css)$/.test(file) && !file.includes('..') && existsSync(path.join(root, file)));
@@ -56,7 +40,10 @@ export function createAskTools({ root, livePort }) {
   const agents = new Map();
   const reserved = new Set();
 
-  const git = async (args, options = {}) => (await execFile('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args], { cwd: root, maxBuffer: 32 * 1024 * 1024, ...options })).stdout.trimEnd();
+  const git = async (args, { raw = false, ...options } = {}) => {
+    const { stdout } = await execFile('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args], { cwd: root, maxBuffer: 32 * 1024 * 1024, ...options });
+    return raw ? stdout : stdout.trimEnd();
+  };
   const gh = async (args) => (await execFile('gh', args, { cwd: root, timeout: 60_000 })).stdout;
   const inCopy = (job) => ({ cwd: job.worktree, env: { ...process.env, GIT_DIR: job.gitDir, GIT_WORK_TREE: job.worktree } });
   const note = (job, error) => {
@@ -158,11 +145,11 @@ export function createAskTools({ root, livePort }) {
   };
 
   const documents = async () => {
-    const folder = path.join(root, 'src/content/projects');
-    const files = existsSync(folder) ? (await readdir(folder)).filter((file) => file.endsWith('.json')) : [];
+    const folder = path.join(root, 'src/content');
+    const files = existsSync(folder) ? (await readdir(folder, { recursive: true })).filter((file) => file.endsWith('.json')) : [];
     return Promise.all(files.map(async (file) => {
       const data = JSON.parse(await readFile(path.join(folder, file), 'utf8'));
-      return { slug: file.replace(/\.json$/, ''), status: data.status, data };
+      return { slug: path.basename(file, '.json'), status: data?.status, data };
     }));
   };
 
@@ -170,13 +157,6 @@ export function createAskTools({ root, livePort }) {
     base: await git(['rev-parse', 'HEAD']),
     target: await git(['branch', '--show-current']) || 'main',
   });
-
-  const publicTarget = async (job) => {
-    const listed = await git(['ls-remote', '--heads', 'origin', `refs/heads/${job.target}`], { timeout: 30_000 });
-    const target = listed ? job.target : 'main';
-    await git(['fetch', '--quiet', 'origin', `+refs/heads/${target}:refs/remotes/origin/${target}`], { timeout: 30_000 });
-    return target;
-  };
 
   const changedFiles = async (job) => {
     const output = await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'], inCopy(job));
@@ -225,7 +205,14 @@ export function createAskTools({ root, livePort }) {
     await git(['clean', '-fdq', '--', 'src', 'public'], inCopy(job));
   };
 
-  const refresh = async (job) => {
+  const refreshing = new Map();
+  const refresh = (job) => {
+    const next = (refreshing.get(job.id) ?? Promise.resolve()).catch(() => {}).then(() => matchCommit(job));
+    refreshing.set(job.id, next);
+    return next;
+  };
+
+  const matchCommit = async (job) => {
     await undo(job);
     await Promise.all(CONTENT.filter((folder) => existsSync(path.join(root, folder))).map(async (folder) => {
       await mkdir(path.join(job.worktree, folder), { recursive: true });
@@ -242,6 +229,8 @@ export function createAskTools({ root, livePort }) {
     await git(['branch', '-D', job.branch]).catch(() => {});
   };
 
+  const publisher = createPublisher({ git, gh, inCopy, documents });
+
   const stopAll = () => {
     for (const child of agents.values()) stopGroup(child);
     for (const { child } of previews.values()) stopGroup(child);
@@ -256,13 +245,19 @@ export function createAskTools({ root, livePort }) {
     undo,
     refresh,
     stopAll,
+    outgoing: publisher.outgoing,
+    publish: publisher.publish,
+    rest: (job) => stopGroup(previews.get(job.id)?.child),
     allFiles: async (job) => (await git(['diff', '--name-only', job.base, job.commit], inCopy(job))).split('\n').filter(Boolean),
     ensurePreview,
 
-    async clearStray({ previewPid }) {
-      if (!previewPid) return;
-      const { stdout } = await execFile('/bin/ps', ['-o', 'command=', '-p', String(previewPid)]).catch(() => ({ stdout: '' }));
-      if (stdout.includes('astro.mjs dev --port 439')) try { process.kill(-previewPid, 'SIGKILL'); } catch {}
+    async clearStray(job) {
+      if (!job.previewPid || !job.worktree) return;
+      const pid = String(job.previewPid);
+      const read = (program, args) => execFile(program, args).then(({ stdout }) => stdout, () => '');
+      const [group, command] = (await read('/bin/ps', ['-o', 'pgid=,command=', '-p', pid])).trim().split(/\s+(.*)/s);
+      const folder = /^n(.+)$/m.exec(await read('/usr/sbin/lsof', ['-a', '-p', pid, '-d', 'cwd', '-Fn']))?.[1];
+      if (group === pid && command?.includes('astro.mjs dev --port') && folder === job.worktree) try { process.kill(-job.previewPid, 'SIGKILL'); } catch {}
     },
 
     async prepare(job) {
@@ -303,30 +298,6 @@ export function createAskTools({ root, livePort }) {
       return problems.join('\n\n');
     },
 
-    async publish(job) {
-      const known = await documents();
-      const diff = await git(['diff', '--unified=0', job.base, job.commit], inCopy(job));
-      const added = diff.split('\n').filter((line) => line.startsWith('+') && !line.startsWith('+++')).map((line) => line.slice(1)).join('\n');
-      if (privateWording(added, known)) throw new AskError('This change writes wording from your pages into the site’s code, which is public. Reply and ask for it to come from the page instead.');
-      const existing = JSON.parse(await gh(['pr', 'list', '--repo', REPO, '--head', job.branch, '--state', 'open', '--json', 'url']));
-      if (existing.length) return existing[0].url;
-      const target = await publicTarget(job);
-      const title = publicTitle(job.title, known);
-      const tree = await git(['merge-tree', '--write-tree', `--merge-base=${job.base}`, `origin/${target}`, job.commit], inCopy(job)).catch((error) => {
-        if (error.code === 1) throw new AskError('This change builds on work that isn’t published yet, or the site has moved on since. Publish or update first, then ask again.');
-        throw error;
-      });
-      const published = await git(['commit-tree', tree, '-p', `origin/${target}`, '-m', title], inCopy(job));
-      job.pushed = true;
-      await git(['push', '--quiet', 'origin', `+${published}:refs/heads/${job.branch}`], { timeout: 60_000 });
-      const files = (await git(['diff', '--name-only', `origin/${target}`, published], inCopy(job))).split('\n');
-      const body = `## Why\n\nRequested from the site’s editor and approved on a preview.\n\n## What changed\n\n${files.map((file) => `- \`${file}\``).join('\n')}\n\n## Verification\n\nTypes, lint and comment checks passed before pushing. The rest run here.\n`;
-      const stdout = await gh(['pr', 'create', '--repo', REPO, '--base', target, '--head', job.branch, '--title', title, '--body', body]);
-      const url = /https:\/\/github\.com\/\S+\/pull\/\d+/.exec(stdout)?.[0];
-      if (!url) throw new Error(`No pull request address in: ${stdout}`);
-      return url;
-    },
-
     async remove(job) {
       stopGroup(agents.get(job.id));
       job.removed = true;
@@ -336,7 +307,7 @@ export function createAskTools({ root, livePort }) {
       if (!job.worktree) return;
       await wait(200);
       await dropCopy(job);
-      if (job.pushed && !job.pullRequest) await git(['push', '--quiet', 'origin', '--delete', job.branch], { timeout: 60_000 }).catch((error) => note(job, error));
+      await publisher.withdraw(job).catch((error) => note(job, error));
     },
   };
 }

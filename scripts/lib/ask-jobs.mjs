@@ -10,10 +10,14 @@ const NEXT = {
   ready: ['ready', 'working', 'keeping'],
   failed: ['working', 'preparing'],
   keeping: ['ready', 'working', 'kept'],
-  kept: [],
+  kept: ['working', 'reviewing', 'publishing'],
+  reviewing: ['kept', 'ready'],
+  publishing: ['kept', 'published'],
+  published: [],
 };
 const HOLDS_PREVIEW = ['preparing', 'working', 'checking', 'ready', 'keeping', 'failed'];
 const RUNNING = ['preparing', 'working', 'checking', 'keeping'];
+const SENDING = ['reviewing', 'publishing'];
 
 const WHOLE_CHANGE = 'When you answer, describe the whole change so far, not only this step.';
 
@@ -135,6 +139,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
       Object.assign(job, { status: job.commit ? 'ready' : 'failed', step: '', notice: 'The editor restarted while this was being worked on. Reply to carry on, or discard it.' });
       record(job, 'failed', job.notice);
     }
+    if (!job.discarded && SENDING.includes(job.status)) Object.assign(job, { status: 'kept', step: '', notice: 'The editor restarted before the pull request was opened. The change is saved on this Mac.' });
     jobs.set(job.id, job);
     void tools.clearStray(job).then(() => job.cleanup === 'pending' && cleanUp(job));
   }
@@ -154,14 +159,14 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
     },
     reply(id, text) {
       const job = get(id);
-      if (!['ready', 'failed'].includes(job.status)) throw new AskError('This is still being worked on.');
+      if (!['ready', 'failed', 'kept'].includes(job.status)) throw new AskError('This is still being worked on.');
       job.turns.push(text);
       if (!job.asked) {
         move(job, 'preparing', { step: 'Copying the site', notice: '' });
         return { job: view(job), done: prepareAndRun(job) };
       }
       const undone = job.notice ? 'Your edits since the last finished result were undone, so read the files again before editing.\n\n' : '';
-      move(job, 'working', { step: 'Reading your reply', notice: '' });
+      move(job, 'working', { step: 'Reading your reply', notice: '', outgoing: null });
       const done = (async () => {
         try {
           await tools.refresh(job);
@@ -175,7 +180,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
     },
     async open(id) {
       const job = get(id);
-      if (job.status !== 'ready') throw new AskError('There is nothing to show yet.');
+      if (!['ready', 'kept'].includes(job.status)) throw new AskError('There is nothing to show yet.');
       await tools.refresh(job);
       return { port: await tools.ensurePreview(job), path: job.context.page.path };
     },
@@ -193,26 +198,70 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
             move(job, 'ready', { notice: 'The site’s own checks needed a small fix. Have another look, then keep it.' });
             return;
           }
-          job.step = 'Opening the pull request';
-          const pullRequest = await timed(job, 'keep', () => tools.publish(job));
-          move(job, 'kept', { pullRequest });
+          move(job, 'kept', { checked: job.commit, outgoing: null });
           record(job, 'kept');
-          await cleanUp(job);
+          tools.rest(job);
         } catch (error) {
           if (job.status === 'kept' || cancelled.has(job.id)) return;
           if (!(error instanceof AskError)) tools.note(job, error);
           await tools.undo(job).catch(() => {});
-          move(job, 'ready', { notice: plain(error, 'The pull request could not be opened. The change is safe here, so try Keep again.') });
+          move(job, 'ready', { notice: plain(error, 'The code could not be checked, so this isn’t saved yet. Try Keep again.') });
+        }
+      })();
+      return { job: view(job), done };
+    },
+    async review(id) {
+      const job = get(id);
+      if (job.status !== 'kept') throw new AskError('Keep this first.');
+      move(job, 'reviewing', { step: 'Comparing with GitHub', notice: '' });
+      const before = { base: job.base, commit: job.commit, target: job.target };
+      try {
+        if (job.checked !== job.commit) throw new AskError('This hasn’t been checked since it changed. Reply to carry on with it.');
+        const { moved, ...outgoing } = await tools.outgoing(job);
+        if (!moved) {
+          move(job, 'kept', { outgoing });
+          return { review: outgoing };
+        }
+        Object.assign(job, moved);
+        await tools.refresh(job);
+        const problem = await tools.renderProblem(job, await tools.allFiles(job));
+        if (problem) throw new AskError('This change needs work of yours that isn’t on GitHub yet, so it can’t go there on its own. It stays saved on this Mac.');
+        move(job, 'ready', { checked: null, outgoing: null, notice: 'Without your unpublished work this may look different. Have another look, then keep it again.' });
+        return { job: view(job) };
+      } catch (error) {
+        if (!(error instanceof AskError)) tools.note(job, error);
+        if (job.commit !== before.commit) {
+          Object.assign(job, before);
+          await tools.refresh(job).catch((problem) => tools.note(job, problem));
+        }
+        move(job, 'kept', { outgoing: null, notice: plain(error, 'GitHub could not be reached, or the change could not be fully checked. It stays saved on this Mac.') });
+        return { job: view(job) };
+      }
+    },
+    publish(id, approved) {
+      const job = get(id);
+      if (job.status !== 'kept' || !job.outgoing) throw new AskError('Open the pull request step again.');
+      move(job, 'publishing', { step: 'Opening the pull request', notice: '' });
+      const done = (async () => {
+        try {
+          const pullRequest = await timed(job, 'publish', () => tools.publish(job, approved));
+          move(job, 'published', { pullRequest, outgoing: null });
+          record(job, 'published');
+          await cleanUp(job);
+        } catch (error) {
+          if (job.status !== 'publishing') return;
+          if (!(error instanceof AskError)) tools.note(job, error);
+          move(job, 'kept', { outgoing: null, notice: plain(error, 'The pull request could not be opened. The change is saved on this Mac, so try again.') });
         }
       })();
       return { job: view(job), done };
     },
     discard(id) {
       const job = get(id);
-      if (job.status === 'keeping') throw new AskError('This is being kept. Wait a moment, then try again.');
+      if (['keeping', ...SENDING].includes(job.status)) throw new AskError('This is being saved or sent. Wait a moment, then try again.');
       cancelled.add(job.id);
       job.discarded = true;
-      if (job.status !== 'kept') record(job, 'discarded');
+      if (job.status !== 'published') record(job, 'discarded');
       return { done: job.cleanup === 'done' ? Promise.resolve(jobs.delete(job.id)).then(persist) : cleanUp(job) };
     },
   };

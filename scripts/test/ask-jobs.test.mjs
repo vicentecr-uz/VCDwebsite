@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { AskError, agentArgs, explainFailure, firstPrompt } from '../lib/ask-agent.mjs';
 import { createAskJobs, MAX_OPEN } from '../lib/ask-jobs.mjs';
-import { changeAllowed, privateWording, publicTitle } from '../lib/ask-tools.mjs';
+import { changeAllowed } from '../lib/ask-tools.mjs';
 import { readContext } from '../dev-ask.mjs';
 
 const context = readContext({ page: { path: '/a-page' }, viewport: { width: 1200, height: 800 }, target: { type: 'quote', label: 'quote block' } });
@@ -13,7 +13,7 @@ const setup = (overrides = {}, options = {}) => {
   const tools = {
     prepare: async () => {}, firstPrompt: async () => 'prompt', runAgent: async () => changed,
     changedFiles: async () => ['src/a.astro'], allFiles: async () => ['src/a.astro'], renderProblem: async () => '',
-    commit: async () => 'c1', refresh: async () => {}, checkCode: async () => '', undo: async () => { calls.push('undo'); }, publish: async () => 'https://github.com/o/r/pull/1',
+    commit: async () => 'c1', refresh: async () => {}, checkCode: async () => '', rest: () => {}, outgoing: async (job) => ({ tree: 't1', title: 'feat: a', commit: job.commit }), undo: async () => { calls.push('undo'); }, publish: async () => 'https://github.com/o/r/pull/1',
     remove: async () => { calls.push('remove'); }, ensurePreview: async () => 4391, note: () => {}, clearStray: async () => {}, ...overrides,
   };
   const jobs = createAskJobs({ tools, log: (entry) => endings.push([entry.ending, entry.reason]), ...options });
@@ -31,9 +31,13 @@ test('a request becomes a result, takes a correction, and is kept', async () => 
   await jobs.reply(job.id, 'Smaller').done;
   expect(prompts[1]).toContain('Smaller');
   await jobs.keep(job.id).done;
-  expect(jobs.list()[0]).toMatchObject({ status: 'kept', pullRequest: 'https://github.com/o/r/pull/1' });
+  expect(jobs.list()[0]).toMatchObject({ status: 'kept', pullRequest: undefined });
+  expect(calls).toEqual([]);
+  expect((await jobs.review(job.id)).review.tree).toBe('t1');
+  await jobs.publish(job.id, { tree: 't1', title: 'feat: a' }).done;
+  expect(jobs.list()[0]).toMatchObject({ status: 'published', pullRequest: 'https://github.com/o/r/pull/1' });
   expect(calls).toEqual(['remove']);
-  expect(endings).toEqual([['kept', undefined]]);
+  expect(endings).toEqual([['kept', undefined], ['published', undefined]]);
 });
 
 test('a request the agent cannot do says why, is undone, and can be tried again', async () => {
@@ -71,28 +75,63 @@ test('a page that breaks is sent back once, then undone', async () => {
   expect(fixed.jobs.list()[0].status).toBe('ready');
 });
 
-test('a failed pull request keeps the change', async () => {
-  const { jobs } = setup({ publish: async () => { throw new Error('offline'); } });
+test('keeping sends nothing, and nothing can be sent without looking first', async () => {
+  let sent = 0;
+  const { jobs } = setup({ publish: async () => { sent += 1; throw new Error('offline'); } });
+  const { job, done } = jobs.start({ request: 'One', context });
+  await done;
+  expect(() => jobs.publish(job.id, { tree: 't1', title: 'a' })).toThrow(AskError);
+  await jobs.keep(job.id).done;
+  expect(() => jobs.publish(job.id, { tree: 't1', title: 'a' })).toThrow(AskError);
+  expect(sent).toBe(0);
+  await jobs.review(job.id);
+  await jobs.publish(job.id, { tree: 't1', title: 'a' }).done;
+  expect(jobs.list()[0]).toMatchObject({ status: 'kept' });
+  expect(() => jobs.publish(job.id, { tree: 't1', title: 'a' })).toThrow(AskError);
+});
+
+test('an incomplete check keeps the change on this Mac', async () => {
+  const { jobs } = setup({ outgoing: async () => { throw new Error('unreadable page'); } });
   const { job, done } = jobs.start({ request: 'One', context });
   await done;
   await jobs.keep(job.id).done;
-  expect(jobs.list()[0]).toMatchObject({ status: 'ready' });
-  expect(jobs.list()[0].notice).toContain('try Keep again');
+  expect((await jobs.review(job.id)).review).toBeUndefined();
+  expect(jobs.list()[0].notice).toContain('stays saved on this Mac');
+  expect(() => jobs.publish(job.id, { tree: 't1', title: 'a' })).toThrow(AskError);
+});
+
+test('a change moved onto the published site is shown again before it can be kept', async () => {
+  const { jobs } = setup({ outgoing: async () => ({ moved: { base: 'b2', commit: 'c2', target: 'main' } }) });
+  const { job, done } = jobs.start({ request: 'One', context });
+  await done;
+  await jobs.keep(job.id).done;
+  expect((await jobs.review(job.id)).job).toMatchObject({ status: 'ready' });
+  expect(() => jobs.publish(job.id, { tree: 't1', title: 'a' })).toThrow(AskError);
+});
+
+test('a move that breaks the page is taken back', async () => {
+  let kept = false;
+  const seen = [];
+  const { jobs } = setup({ outgoing: async () => ({ moved: { base: 'b2', commit: 'c2', target: 'main' } }), renderProblem: async () => (kept ? 'boom' : ''), refresh: async (job) => { seen.push(job.commit); } });
+  const { job, done } = jobs.start({ request: 'One', context });
+  await done;
+  await jobs.keep(job.id).done;
+  kept = true;
+  expect((await jobs.review(job.id)).job).toMatchObject({ status: 'kept' });
+  expect(seen.slice(-2)).toEqual(['c2', 'c1']);
 });
 
 test('a fix made while keeping comes back for another look before anything is published', async () => {
   let problem = 'lint: unused variable';
-  const published = [];
-  const { jobs } = setup({ checkCode: async () => problem, commit: async () => (problem ? 'fixed' : 'c1'), publish: async (job) => { published.push(job.commit); return 'https://github.com/o/r/pull/1'; } });
+  const { jobs } = setup({ checkCode: async () => problem, commit: async () => (problem ? 'fixed' : 'c1') });
   const { job, done } = jobs.start({ request: 'One', context });
   await done;
   await jobs.keep(job.id).done;
-  expect(published).toEqual([]);
   expect(jobs.list()[0]).toMatchObject({ status: 'ready' });
   expect(jobs.list()[0].notice).toContain('another look');
   problem = '';
   await jobs.keep(job.id).done;
-  expect(published).toEqual(['fixed']);
+  expect((await jobs.review(job.id)).review.commit).toBe('fixed');
 });
 
 test('trying again after an interrupted first attempt starts a new conversation', async () => {
@@ -169,15 +208,6 @@ test('only site source outside the content folders can change', () => {
 
 test('page addresses stay on this site', () => {
   for (const path of ['//evil.example', 'https://evil.example', '/\\evil.example', '/api/publish', '/@fs/etc/hosts', '']) expect(() => readContext({ page: { path } })).toThrow(AskError);
-});
-
-test('private pages stay out of public code and titles', () => {
-  const documents = [{ slug: 'secret-client', status: 'draft', data: { title: 'Secret Client', sections: [{ paragraphs: ['<p>Forty branches moved to the new rota in a month.</p>'] }] } }];
-  expect(privateWording('const a = "Forty branches moved to the new rota in a month.";', documents)).toBe(true);
-  expect(privateWording("if (slug === 'secret-client') {}", documents)).toBe(true);
-  expect(privateWording('padding: var(--space-unit);', documents)).toBe(false);
-  expect(publicTitle('feat: larger quotes', documents)).toBe('feat: larger quotes');
-  for (const title of ['feat: larger quotes for Secret Client', 'larger quotes', 'feat: ask @someone', '']) expect(publicTitle(title, documents)).toBe('feat: change requested from the editor');
 });
 
 test('failures explain themselves', () => {
