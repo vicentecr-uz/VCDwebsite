@@ -1,0 +1,170 @@
+---
+import SegmentedControl from './ui/SegmentedControl.astro';
+import Button from './ui/Button.astro';
+import DevPanelTitle from './ui/DevPanelTitle.astro';
+import Field from './ui/Field.astro';
+import PanelActions from './ui/PanelActions.astro';
+import TaskCard from './ui/TaskCard.astro';
+import TextField from './ui/TextField.astro';
+---
+
+<div class="dev-ask" data-dev-ask aria-label="Requested changes" role="region" tabindex="-1"></div>
+
+<template data-dev-ask-card>
+  <TaskCard
+    data-dev-ask-item
+    actions={[
+      { key: 'discard', label: 'Discard' },
+      { key: 'reply', label: 'Reply' },
+      { key: 'open', label: 'See it', emphasis: 'filled' },
+      { key: 'review', label: 'Pull request…', emphasis: 'soft' },
+      { key: 'pull-request', label: 'View', emphasis: 'soft' },
+    ]}
+  />
+</template>
+
+<dialog class="dev-ask-result" data-dev-ask-result aria-label="Requested change" tabindex="-1">
+  <div class="dev-ask-result__bar">
+    <SegmentedControl label="Version" class="dev-ask-result__versions">
+      <Button label="Before" emphasis="ghost" data-dev-ask-version="before" aria-pressed="false" />
+      <Button label="After" emphasis="ghost" data-dev-ask-version="after" aria-pressed="true" />
+    </SegmentedControl>
+    <TaskCard
+      class="dev-ask-result__card"
+      actions={[
+        { key: 'close', label: 'Close' },
+        { key: 'discard', label: 'Discard' },
+        { key: 'reply', label: 'Reply' },
+        { key: 'keep', label: 'Keep', emphasis: 'filled' },
+        { key: 'review', label: 'Pull request…', emphasis: 'soft' },
+      ]}
+    />
+  </div>
+</dialog>
+
+<dialog class="dev-ask-review dev-surface" data-dev-ask-review aria-label="Public on GitHub" tabindex="-1">
+  <div class="dev-ask-review__body" data-review-form>
+    <DevPanelTitle title="Public on GitHub" />
+    <p class="dev-ask-review__warning" role="alert" data-review-warning hidden></p>
+    <TextField label="Title and commit message" maxlength="100" autocomplete="off" data-review-title />
+    <Field label="Description"><pre class="dev-ask-review__lines" data-review-description></pre></Field>
+    <Field label="GitHub"><pre class="dev-ask-review__lines" data-review-repository></pre></Field>
+    <Field label="Branches"><pre class="dev-ask-review__lines" data-review-target></pre></Field>
+    <Field label="Commit"><pre class="dev-ask-review__lines" data-review-commit></pre></Field>
+    <Field label="GitHub activity"><pre class="dev-ask-review__lines">PR checks, notifications and configured webhooks</pre></Field>
+    <Field label="Files"><pre class="dev-ask-review__lines" data-review-files></pre></Field>
+    <Field label="Changed lines"><pre class="dev-ask-review__lines" tabindex="0" role="region" aria-label="Changed lines" data-review-diff></pre></Field>
+    <PanelActions>
+      <Button label="Cancel" emphasis="ghost" data-review-cancel />
+      <Button label="Open pull request" emphasis="filled" data-review-publish />
+    </PanelActions>
+  </div>
+</dialog>
+
+<script>
+  import { mountDevAsk } from '../scripts/devAsk';
+  import.meta.hot?.dispose(mountDevAsk());
+</script>
+
+<style is:global>
+  .dev-ask {
+    position: fixed;
+    z-index: 90;
+    left: max(1em, env(safe-area-inset-left));
+    bottom: max(1em, env(safe-area-inset-bottom));
+    display: none;
+    flex-direction: column;
+    gap: calc(var(--space-unit) / 2);
+    width: min(20rem, calc(100vw - 2em));
+    outline: 0;
+    pointer-events: none;
+  }
+
+  html.is-dev-mode .dev-ask { display: flex; }
+
+  .dev-ask [data-dev-ask-item] {
+    opacity: 1;
+    transition: opacity 0.28s ease;
+  }
+
+  @starting-style {
+    .dev-ask [data-dev-ask-item] { opacity: 0; }
+  }
+
+  .dev-ask [data-task-action][hidden] { display: none; }
+
+  html.is-dev-mode [data-ask-target] {
+    outline: 1px solid var(--sys-color-on-srf-variant);
+    outline-offset: 3px;
+  }
+
+  .dev-ask-result {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+  }
+
+  .dev-ask-result::backdrop { background: none; }
+
+  .dev-ask-result iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .dev-ask-result iframe[data-loaded] {
+    background: var(--sys-color-srf);
+    opacity: 1;
+  }
+
+  .dev-ask-result[data-version='before'] iframe { opacity: 0; pointer-events: none; }
+
+  .dev-ask-result__bar {
+    position: absolute;
+    z-index: 1;
+    left: max(1em, env(safe-area-inset-left));
+    bottom: max(1em, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(var(--space-unit) / 2);
+    width: min(20rem, calc(100vw - 2em));
+  }
+
+  .dev-ask-review {
+    width: min(44rem, calc(100vw - 2em));
+    max-height: calc(100dvh - 2em);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    border-radius: calc(var(--dev-radius-panel) * var(--continuous-corner-scale, 1));
+    corner-shape: var(--squircle-shape);
+    outline: 0;
+    color: var(--sys-color-on-srf);
+    font: var(--dev-text-label);
+  }
+
+  .dev-ask-review::backdrop { background: rgb(0 0 0 / 0.2); }
+  .dev-ask-review__body { display: flex; flex-direction: column; gap: 16px; padding: 12px; }
+  .dev-ask-review__body p, .dev-ask-review__body pre { min-width: 0; margin: 0; }
+  .dev-ask-review__lines {
+    width: 100%;
+    max-height: 45dvh;
+    overflow: auto;
+    font: 400 12px/18px var(--font-mono, ui-monospace, monospace);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .dev-ask-result__versions { box-shadow: var(--elevated-surface-shadow); }
+</style>
