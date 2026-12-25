@@ -4,6 +4,7 @@ import {
   spacingDevAttrs,
   type ProjectStackSpacing,
 } from '../../lib/projectStack';
+import ProjectSectionLink from './ProjectSectionLink.astro';
 import SiteAnnotationLayer from './SiteAnnotationLayer.astro';
 
 type TitleVisibility = {
@@ -95,5 +96,6 @@ const normalizedIntroHeight = Number.isFinite(rawIntroHeight)
     data-dev-text-path={editable ? JSON.stringify([...sectionPath, 'title']) : undefined}
     data-dev-text-kind={editable ? 'text' : undefined}
   >{title}</Tag>
+  {sectionId && <ProjectSectionLink />}
   {contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}
 </div>

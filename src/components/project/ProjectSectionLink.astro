@@ -1,0 +1,93 @@
+---
+import linkIcon from 'lucide-static/icons/link.svg?raw';
+import checkIcon from 'lucide-static/icons/check.svg?raw';
+import { sizeIcon } from '../../lib/icons';
+import '../../styles/dev-chrome.css';
+---
+
+<button
+  type="button"
+  class="dev-btn dev-btn--ghost section-link"
+  aria-label="Copy link to section"
+  data-section-link
+>
+  <span class="dev-btn__icon section-link__icons" aria-hidden="true">
+    <span class="section-link__glyph section-link__glyph--link" set:html={sizeIcon(linkIcon, 16)} />
+    <span class="section-link__glyph section-link__glyph--check" set:html={sizeIcon(checkIcon, 16)} />
+  </span>
+  <span class="sr-only" role="status"></span>
+</button>
+
+<script>
+  import { mountSectionLinks } from '../../scripts/sectionLinks';
+
+  mountSectionLinks();
+</script>
+
+<style>
+  :global(.project-block:has(> [data-section-link])) {
+    position: relative;
+  }
+
+  .section-link {
+    position: absolute;
+    z-index: 2;
+    top: var(--section-link-y, 50%);
+    left: var(--section-link-x, 0);
+    margin-inline-start: var(--dev-hit-inset);
+    translate: 0 -50%;
+    color: var(--sys-color-on-srf-subtle);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity 150ms ease-out,
+      color 150ms ease-out,
+      background-color 150ms ease-out,
+      transform var(--motion-press-duration) ease-out;
+  }
+
+  :global(.project-block:hover) > .section-link,
+  .section-link:focus-visible,
+  .section-link[data-copied] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .section-link:is(:hover, :focus-visible) {
+    color: var(--comp-button-label);
+  }
+
+  .section-link__icons {
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  .section-link__glyph {
+    grid-area: 1 / 1;
+    transition:
+      opacity var(--icon-swap-dur) var(--icon-swap-ease),
+      filter var(--icon-swap-dur) var(--icon-swap-ease),
+      transform var(--icon-swap-dur) var(--icon-swap-ease);
+  }
+
+  .section-link:not([data-copied]) .section-link__glyph--check,
+  .section-link[data-copied] .section-link__glyph--link {
+    opacity: 0;
+    filter: blur(var(--icon-swap-blur));
+    transform: scale(var(--icon-swap-start-scale));
+  }
+
+  @media (hover: none) {
+    .section-link {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .section-link {
+      --icon-swap-blur: 0px;
+      --icon-swap-start-scale: 1;
+    }
+  }
+</style>
