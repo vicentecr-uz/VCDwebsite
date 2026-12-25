@@ -145,17 +145,62 @@ test('a move that breaks the page is taken back', async () => {
   expect(seen.slice(-2)).toEqual(['c2', 'c1']);
 });
 
-test('a fix made while keeping comes back for another look before anything is published', async () => {
-  let problem = 'lint: unused variable';
-  const { jobs } = setup({ checkCode: async () => problem, commit: async () => (problem ? 'fixed' : 'c1') });
+test('failed Keep checks stay local and a reply requires a fresh Keep and review', async () => {
+  const prompts = [];
+  const diagnostic = 'lint: unused variable';
+  const notes = [];
+  let checks = 0;
+  let commits = 0;
+  let reviews = 0;
+  let pushes = 0;
+  const { jobs } = setup({
+    runAgent: async (_job, prompt) => { prompts.push(prompt); return changed; },
+    commit: async () => `c${++commits}`,
+    checkCode: async () => ++checks === 1 ? diagnostic : '',
+    outgoing: async (job) => { reviews++; return { commit: job.commit }; },
+    publish: async () => { pushes++; },
+    note: (_job, problem) => notes.push(problem),
+  });
   const { job, done } = jobs.start({ request: 'One', context });
   await done;
   await jobs.keep(job.id).done;
-  expect(jobs.list()[0]).toMatchObject({ status: 'ready' });
-  expect(jobs.list()[0].notice).toContain('another look');
-  problem = '';
+  expect(prompts).toEqual(['prompt']);
+  expect(notes).toEqual([diagnostic]);
+  expect({ checks, commits, reviews, pushes }).toEqual({ checks: 1, commits: 1, reviews: 0, pushes: 0 });
+  const result = jobs.list()[0];
+  expect(result).toMatchObject({ status: 'ready', summary: changed.summary });
+  expect(result.notice).toContain('Reply');
+  expect(result.notice).not.toContain(diagnostic);
+  await expect(jobs.review(job.id)).rejects.toThrow(AskError);
+  expect(() => jobs.publish(job.id, {})).toThrow(AskError);
+
+  await jobs.reply(job.id, 'Fix the checks').done;
+  expect(prompts).toHaveLength(2);
+  expect(prompts[1]).toContain('Fix the checks');
+  expect(prompts[1]).not.toContain(diagnostic);
+  expect(jobs.list()[0]).toMatchObject({ status: 'ready', notice: '' });
+  await expect(jobs.review(job.id)).rejects.toThrow(AskError);
   await jobs.keep(job.id).done;
-  expect((await jobs.review(job.id)).review.commit).toBe('fixed');
+  expect(() => jobs.publish(job.id, {})).toThrow(AskError);
+  expect((await jobs.review(job.id)).review.commit).toBe('c2');
+  expect({ checks, commits, reviews, pushes }).toEqual({ checks: 2, commits: 2, reviews: 1, pushes: 0 });
+  expect(prompts).toHaveLength(2);
+});
+
+test('retrying Keep after a failed check rechecks the original change without asking the agent', async () => {
+  let checks = 0;
+  let runs = 0;
+  const { jobs } = setup({
+    runAgent: async () => { runs++; return changed; },
+    checkCode: async () => ++checks === 1 ? 'lint failed' : '',
+  });
+  const { job, done } = jobs.start({ request: 'One', context });
+  await done;
+  await jobs.keep(job.id).done;
+  await jobs.keep(job.id).done;
+  expect(checks).toBe(2);
+  expect(runs).toBe(1);
+  expect((await jobs.review(job.id)).review.commit).toBe('c1');
 });
 
 test('trying again after an interrupted first attempt starts a new conversation', async () => {

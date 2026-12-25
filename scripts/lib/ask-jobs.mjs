@@ -7,9 +7,9 @@ const NEXT = {
   preparing: ['working', 'failed'],
   working: ['checking', 'ready', 'failed'],
   checking: ['working', 'ready', 'failed'],
-  ready: ['ready', 'working', 'keeping'],
+  ready: ['working', 'keeping'],
   failed: ['working', 'preparing'],
-  keeping: ['ready', 'working', 'kept'],
+  keeping: ['ready', 'kept'],
   kept: ['working', 'reviewing', 'publishing'],
   reviewing: ['kept', 'ready'],
   publishing: ['kept', 'published'],
@@ -78,7 +78,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
     job.step = step;
   }));
 
-  const turn = async (job, prompt, unchanged) => {
+  const turn = async (job, prompt) => {
     let answer = await ask(job, prompt);
     job.asked = true;
     if (answer.outcome === 'cannot') {
@@ -86,7 +86,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
       throw new AskError(answer.summary);
     }
     let files = await tools.changedFiles(job);
-    if (!files.length) throw new AskError(unchanged ?? (answer.summary || 'Nothing on the page needed to change.'));
+    if (!files.length) throw new AskError(answer.summary || 'Nothing on the page needed to change.');
     move(job, 'checking', { step: 'Checking the page' });
     const problem = await timed(job, 'check', () => tools.renderProblem(job, files));
     if (problem) {
@@ -173,12 +173,12 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
         move(job, 'preparing', { step: 'Copying the site', notice: '' });
         return { job: view(job), done: prepareAndRun(job) };
       }
-      const undone = job.notice ? 'Your edits since the last finished result were undone, so read the files again before editing.\n\n' : '';
+      const reminder = job.notice ? 'Read the current files again before editing.\n\n' : '';
       move(job, 'working', { step: 'Reading your reply', notice: '', outgoing: null });
       const done = (async () => {
         try {
           await tools.refresh(job);
-          await turn(job, `${undone}The owner replied:\n${text}\n\n${WHOLE_CHANGE}`);
+          await turn(job, `${reminder}The owner replied:\n${text}\n\n${WHOLE_CHANGE}`);
         } catch (error) {
           await tools.undo(job).catch(() => {});
           fail(job, error, 'That reply could not be worked on. Reply to try again, or discard it.');
@@ -202,9 +202,8 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
           await tools.refresh(job);
           const problem = await timed(job, 'keep', () => tools.checkCode(job));
           if (problem) {
-            move(job, 'working', { step: 'Fixing a mistake' });
-            await turn(job, `The owner is happy with how it looks, but the code checks failed. Fix only that, without changing how anything looks or behaves. ${WHOLE_CHANGE}\n\n${problem}`, 'The site’s own checks turned this down and it couldn’t be fixed. Reply to describe it another way, or discard it.');
-            move(job, 'ready', { notice: 'The site’s own checks needed a small fix. Have another look, then keep it.' });
+            tools.note(job, problem);
+            move(job, 'ready', { notice: 'Code checks failed. Reply to ask for a fix, or try Keep again.' });
             return;
           }
           move(job, 'kept', { checked: job.commit, outgoing: null });
