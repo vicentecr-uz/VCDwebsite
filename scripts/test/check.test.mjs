@@ -104,3 +104,36 @@ test('one failing step fails the check, still reports the rest, and is never rem
   expect(check().code).toBe(1);
   expect(await runs()).toBe(2);
 });
+
+test('skipped steps do not run and every other step does', () => {
+  const skipped = ['typecheck', 'test:unit'];
+  for (const extra of [{}, { CI: 'true' }]) {
+    const { code, output } = check(skipped.flatMap((step) => ['--skip', step]), extra);
+    expect(code).toBe(0);
+    expect(STEPS.filter((step) => output.includes(`── ${step} passed`))).toEqual(STEPS.filter((step) => !skipped.includes(step)));
+  }
+});
+
+test('a failure beside skipped steps still fails the check', async () => {
+  await writeFile(path.join(root, 'engine.txt'), 'bad');
+  expect(check(['--skip', 'typecheck'], { CI: 'true' }).code).toBe(1);
+});
+
+test('an unknown step name or option fails before anything runs', async () => {
+  for (const args of [['--skip', 'typo'], ['--skip', 'typecheck,lint'], ['--skip'], ['--skp', 'lint']]) {
+    const { code, output } = check(args);
+    expect(code).not.toBe(0);
+    expect(output).not.toContain('passed in');
+  }
+  expect(check(['--skip', 'typo']).output).toContain('Unknown step: typo');
+});
+
+test('a run with skipped steps never records a pass', async () => {
+  expect(check(['--skip', 'lint']).code).toBe(0);
+  check();
+  expect(await runs()).toBe(2);
+
+  check(['--force', '--skip', 'lint']);
+  check();
+  expect(await runs()).toBe(4);
+});

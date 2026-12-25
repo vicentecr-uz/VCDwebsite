@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { CONTENT_REPO_PATHS } from './content-repository.mjs';
 
 const STEPS = ['typecheck', 'lint', 'lint:comments', 'lint:unused', 'lint:test-slicing', 'tokens:check', 'test:unit'];
@@ -50,8 +51,8 @@ async function runStep(name) {
   return { name, code, output: (stdout + stderr).trim(), seconds: ((performance.now() - started) / 1000).toFixed(1) };
 }
 
-async function runTogether() {
-  const results = await Promise.all(STEPS.map(runStep));
+async function runTogether(steps) {
+  const results = await Promise.all(steps.map(runStep));
   for (const result of results.filter(({ name, code }) => code !== 0 && NEEDS_QUIET.has(name))) {
     const alone = await runStep(result.name);
     const note = `Failed beside the other steps, ${alone.code === 0 ? 'passed' : 'failed again'} alone.`;
@@ -60,27 +61,34 @@ async function runTogether() {
   return results;
 }
 
-async function runInTurn() {
+async function runInTurn(steps) {
   const results = [];
-  for (const name of STEPS) results.push(await runStep(name));
+  for (const name of steps) results.push(await runStep(name));
   return results;
 }
 
 async function main() {
+  const { force, skip } = parseArgs({ options: { force: { type: 'boolean' }, skip: { type: 'string', multiple: true, default: [] } } }).values;
+  const unknown = skip.filter((name) => !STEPS.includes(name));
+  if (unknown.length) {
+    console.error(`Unknown step: ${unknown.join(', ')}. Steps: ${STEPS.join(', ')}.`);
+    process.exit(1);
+  }
+  const steps = STEPS.filter((name) => !skip.includes(name));
   const ci = Boolean(process.env.CI);
   const key = treeKey();
-  if (!ci && !process.argv.includes('--force') && readStamp() === key) {
+  if (!ci && !force && readStamp() === key) {
     console.log('This exact tree already passed. Run `bun run check --force` to repeat it.');
     return;
   }
   const claim = `running ${randomUUID()}`;
   if (!ci) writeStamp(claim);
-  const results = await (ci ? runInTurn() : runTogether());
+  const results = await (ci ? runInTurn(steps) : runTogether(steps));
   for (const { name, code, output, seconds } of results.sort((a, b) => Number(a.code !== 0) - Number(b.code !== 0))) {
     console.log(`\n── ${name} ${code === 0 ? 'passed' : 'FAILED'} in ${seconds}s\n${output}`);
   }
   if (results.some(({ code }) => code !== 0)) process.exit(1);
-  if (!ci && readStamp() === claim && treeKey() === key) writeStamp(key);
+  if (!ci && !skip.length && readStamp() === claim && treeKey() === key) writeStamp(key);
 }
 
 if (import.meta.main) await main();
