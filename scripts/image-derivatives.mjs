@@ -1,6 +1,6 @@
 // @ts-check
 import { createReadStream, readFileSync } from 'node:fs';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { constants, copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
@@ -175,15 +175,22 @@ export async function generateDerivativeBuffer(originalPath, kind) {
 export async function generatePosterBuffer(originalPath) {
   const digest = await hashFile(originalPath);
   return cached(cacheKey('poster', digest), async () => {
-    const { stdout } = await execFileAsync(ffmpeg.path, [
-      '-v', 'error',
-      '-i', originalPath,
-      '-frames:v', '1',
-      '-f', 'image2pipe',
-      '-vcodec', 'png',
-      'pipe:1',
-    ], { timeout: 15_000, maxBuffer: 16 * 1024 * 1024, encoding: 'buffer' });
-    const image = await encodeWebp(stdout, PREVIEW_SIZE);
-    return { image, store: digest.equals(await hashFile(originalPath)) };
+    const folder = await mkdtemp(path.join(os.tmpdir(), 'vcd-poster-'));
+    try {
+      const copy = path.join(folder, `video${path.extname(originalPath)}`);
+      await copyFile(originalPath, copy, constants.COPYFILE_FICLONE);
+      const store = digest.equals(await hashFile(copy));
+      const { stdout } = await execFileAsync(ffmpeg.path, [
+        '-v', 'error',
+        '-i', copy,
+        '-frames:v', '1',
+        '-f', 'image2pipe',
+        '-vcodec', 'png',
+        'pipe:1',
+      ], { timeout: 15_000, maxBuffer: 16 * 1024 * 1024, encoding: 'buffer' });
+      return { image: await encodeWebp(stdout, PREVIEW_SIZE), store };
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 }

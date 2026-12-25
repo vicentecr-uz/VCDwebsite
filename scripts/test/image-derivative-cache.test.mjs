@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
+import ffmpeg from '@ffmpeg-installer/ffmpeg';
 import sharp from 'sharp';
 import { generateDerivativeBuffer } from '../image-derivatives.mjs';
 
@@ -70,4 +72,25 @@ test('an unwritable cache still returns the image', async () => {
   assert.ok(await red(await generateDerivativeBuffer(original, 'thumb')));
   await rm(cacheDir());
   await mkdir(cacheDir());
+});
+
+test('a video swapped and restored during encoding never stores the wrong poster', async () => {
+  const film = (color) => {
+    const file = path.join(root, `${color}.mp4`);
+    execFileSync(ffmpeg.path, ['-v', 'error', '-f', 'lavfi', '-i', `color=c=${color}:s=640x360:d=1`, '-pix_fmt', 'yuv420p', file]);
+    return file;
+  };
+  const [first, second] = [film('red'), film('blue')];
+  const video = path.join(root, 'clip.mp4');
+  for (const delay of [0, 2, 5, 10, 20, 40]) {
+    await rm(cacheDir(), { recursive: true, force: true });
+    await copyFile(first, video);
+    const encoding = generateDerivativeBuffer(video, 'poster').catch(() => null);
+    await new Promise((resolve) => { setTimeout(resolve, delay); });
+    await copyFile(second, video);
+    await new Promise((resolve) => { setTimeout(resolve, 30); });
+    await copyFile(first, video);
+    await encoding;
+    assert.ok(await red(await generateDerivativeBuffer(video, 'poster')), `swapped after ${delay} ms`);
+  }
 });
