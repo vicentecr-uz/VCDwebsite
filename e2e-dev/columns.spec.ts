@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+const slug = 'sample-modern';
 const projectsDir = 'src/content/projects';
 const pageWithColumns = readdirSync(projectsDir)
   .map((file) => JSON.parse(readFileSync(path.join(projectsDir, file), 'utf8')) as { slug?: string; stack?: string; sections?: Array<{ type: string }> })
@@ -26,8 +27,24 @@ test('a row and the first block inside it each have a drag handle of their own',
   }
 });
 
-test('typing through a drop and its undo follows the block and survives Save', async ({ page }) => {
-  const slug = 'sample-modern';
+function sampleEditor(page: Page) {
+  const block = (id: string) => page.locator(`[data-dev-content-id="${id}"]`).first();
+  const field = (id: string) => block(id).locator('[data-dev-text-document]').first();
+  const holdResponse = async (url: string) => {
+    const held = Promise.withResolvers<void>();
+    const ready = Promise.withResolvers<void>();
+    await page.route(url, async (route) => {
+      const response = await route.fetch();
+      ready.resolve();
+      await held.promise;
+      await route.fulfill({ response });
+    }, { times: 1 });
+    return { pending: ready.promise, resume: held.resolve };
+  };
+  return { block, field, holdResponse };
+}
+
+async function withSample(page: Page, run: (editor: ReturnType<typeof sampleEditor>) => Promise<void>) {
   const file = path.join(projectsDir, `${slug}.json`);
   const original = readFileSync(`scripts/test/fixtures/content/${file}`, 'utf8');
   test.skip(!existsSync(file) || readFileSync(file, 'utf8') !== original, 'Requires the unmodified sample project.');
@@ -38,19 +55,14 @@ test('typing through a drop and its undo follows the block and survives Save', a
     await page.setViewportSize({ width: 1280, height: 1800 });
     await page.goto(`/${slug}/`, { waitUntil: 'networkidle' });
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('vcd:dev-mode-request', { detail: { active: true } })));
-    const block = (id: string) => page.locator(`[data-dev-content-id="${id}"]`).first();
-    const field = (id: string) => block(id).locator('[data-dev-text-document]').first();
-    const holdResponse = async (url: string) => {
-      const held = Promise.withResolvers<void>();
-      const ready = Promise.withResolvers<void>();
-      await page.route(url, async (route) => {
-        const response = await route.fetch();
-        ready.resolve();
-        await held.promise;
-        await route.fulfill({ response });
-      }, { times: 1 });
-      return { pending: ready.promise, resume: held.resolve };
-    };
+    await run(sampleEditor(page));
+  } finally {
+    writeFileSync(file, original);
+  }
+}
+
+test('typing through a drop and its undo follows the block and survives Save', async ({ page }) => {
+  await withSample(page, async ({ block, field, holdResponse }) => {
     const drop = await holdResponse('**/api/content-blocks');
     await block('copy').hover();
     await block('copy').locator('> .dev-section-drag-handle').hover();
@@ -98,7 +110,46 @@ test('typing through a drop and its undo follows the block and survives Save', a
     await page.reload({ waitUntil: 'networkidle' });
     await expect(field('second')).toHaveText('Keep typing here');
     await expect(field('row-copy')).toHaveText('Left column.');
-  } finally {
-    writeFileSync(file, original);
-  }
+  });
+});
+
+test('Redo restores typing in a duplicate removed by a pending Undo', async ({ page }) => {
+  await withSample(page, async ({ block, field, holdResponse }) => {
+    await block('row').evaluate((element) => window.dispatchEvent(new CustomEvent('vcd:dev-section-duplicate-request', { detail: element })));
+    const rows = page.locator('.project-columns');
+    await expect(rows).toHaveCount(2);
+    const copy = rows.nth(1).locator('[data-dev-text-document]').first();
+    const id = await copy.evaluate((element) => element.closest<HTMLElement>('[data-dev-content-id]')!.dataset.devContentId!);
+    expect(id).not.toBe('row-copy');
+
+    const undo = await holdResponse('**/api/content-blocks');
+    await page.keyboard.press('ControlOrMeta+z');
+    await undo.pending;
+    await field(id).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Draft');
+    await expect(field(id)).toHaveText('Left column. Draft');
+    undo.resume();
+    await expect(rows).toHaveCount(1);
+    await expect(field('row-copy')).toHaveText('Left column.');
+
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(field(id)).toHaveText('Left column. Draft');
+    await expect(field(id)).toHaveClass(/is-dev-text-dirty/);
+    await expect(field('row-copy')).toHaveText('Left column.');
+    await page.keyboard.press('Alt+s');
+    await expect(field(id)).not.toHaveClass(/is-dev-text-dirty/);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(field(id)).toHaveText('Left column.');
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(field(id)).toHaveText('Left column. Draft');
+    await expect(field(id)).not.toHaveClass(/is-dev-text-dirty/);
+
+    await field('row-copy').fill('Original edited independently');
+    await page.keyboard.press('Alt+s');
+    await expect(field('row-copy')).not.toHaveClass(/is-dev-text-dirty/);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(field(id)).toHaveText('Left column. Draft');
+    await expect(field('row-copy')).toHaveText('Original edited independently');
+  });
 });

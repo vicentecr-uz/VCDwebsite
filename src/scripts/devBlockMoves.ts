@@ -1,6 +1,6 @@
 import { pageHistory, type HistoryCommand } from '../lib/devHistory';
 import { COLUMN_CHILD_TYPES, MAX_COLUMNS } from '../lib/blockTree.mjs';
-import { BLOCK_REFRESH } from '../lib/persistentPageSwap';
+import { BlockRefresh } from '../lib/persistentPageSwap';
 import { getSectionRootsInDomOrder } from './devSectionPaths';
 import { resolveBlockDrop, sideBand, type BlockDrop, type Box, type DropBlock, type DropColumn } from '../lib/blockDropTarget';
 
@@ -365,7 +365,7 @@ const savePending = async () => {
   if (detail.result && !(await detail.result)) throw new Error('Save your changes before moving that block.');
 };
 
-async function refreshPage(revealId?: string) {
+async function refreshPage(info = new BlockRefresh(), revealId?: string) {
   const scrollY = window.scrollY;
   const { navigate, transitionEnabledOnThisPage } = await import('astro:transitions/client');
   if (!transitionEnabledOnThisPage()) {
@@ -380,19 +380,19 @@ async function refreshPage(revealId?: string) {
     document.querySelector<HTMLElement>(`[data-dev-content-id="${CSS.escape(revealId)}"]`)
       ?.animate({ opacity: [0, 1] }, { duration: 200, easing: 'ease-out' });
   }, { once: true });
-  await navigate(window.location.href, { history: 'replace', info: BLOCK_REFRESH });
+  await navigate(window.location.href, { history: 'replace', info });
   await loaded;
   window.dispatchEvent(new Event('vcd:dev-content-written'));
 }
 
-type Move = { document: string; id: string; label: string; before: unknown; after: unknown };
+type Move = { document: string; id: string; label: string; before: unknown; after: unknown; refresh: BlockRefresh };
 const moves: Move[] = [];
 let applied = 0;
 
 const forgetMoves = () => { moves.length = 0; applied = 0; };
 let refreshing = false;
 document.addEventListener('astro:before-preparation', (event) => {
-  refreshing = (event as Event & { info?: unknown }).info === BLOCK_REFRESH;
+  refreshing = (event as Event & { info?: unknown }).info instanceof BlockRefresh;
 });
 document.addEventListener('astro:after-swap', () => { if (!refreshing) forgetMoves(); });
 
@@ -400,7 +400,7 @@ async function replay(move: Move, forward: boolean) {
   await savePending();
   await postBlocks({ document: move.document, restore: forward ? move.after : move.before, expect: forward ? move.before : move.after });
   applied += forward ? 1 : -1;
-  await refreshPage(move.id);
+  await refreshPage(move.refresh, move.id);
 }
 
 export function seedMoveHistory() {
@@ -412,9 +412,10 @@ async function commitOps({ document, id, label, ops, ready }: Pick<Move, 'docume
   const { before, after } = await postBlocks({ document, ops });
   await ready;
   moves.length = applied;
-  moves.push({ document, id, label, before, after });
+  const refresh = new BlockRefresh();
+  moves.push({ document, id, label, before, after, refresh });
   applied = moves.length;
-  await refreshPage();
+  await refreshPage(refresh);
 }
 
 const toastFailure = (error: unknown, fallback: string) => window.dispatchEvent(new CustomEvent('vcd:edit-toast', {

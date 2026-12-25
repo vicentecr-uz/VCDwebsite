@@ -68,8 +68,10 @@ const refreshKey = ({ element, document, path, kind }: EditableTextField) => {
   return JSON.stringify(id ? [kind, document.split(BLOCK_DOCUMENT_INFIX)[0], id, path.slice(2)] : [kind, document, path]);
 };
 
-export function captureBlockText(fields: Array<EditableTextField & { savedValue: EditableTextValue }>) {
-  const drafts = new Map<string, EditableTextValue>();
+export function captureBlockText(
+  fields: Array<EditableTextField & { savedValue: EditableTextValue }>,
+  drafts: Map<string, EditableTextValue>,
+) {
   const active = fields.find(({ element }) => element === document.activeElement);
   const focusKey = active && refreshKey(active);
   const { anchorNode, anchorOffset = 0, focusNode, focusOffset = 0 } = window.getSelection() ?? {};
@@ -80,10 +82,12 @@ export function captureBlockText(fields: Array<EditableTextField & { savedValue:
   }
   return (next: EditableTextField[]) => {
     if (!active && !drafts.size) return;
+    const values = new Map(drafts);
     let focused = false;
     for (const field of next) {
       const key = refreshKey(field);
-      const value = drafts.get(key);
+      const value = values.get(key);
+      drafts.delete(key);
       const { element } = field;
       if (!active || focused || key !== focusKey || element.hidden) {
         if (value !== undefined) renderValue(field, value);

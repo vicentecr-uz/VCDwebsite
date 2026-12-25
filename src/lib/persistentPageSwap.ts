@@ -1,4 +1,8 @@
-export const BLOCK_REFRESH = 'vcd:block-refresh';
+import type { EditableTextValue } from '../scripts/devTextFields';
+
+export class BlockRefresh {
+  readonly drafts = new Map<string, EditableTextValue>();
+}
 
 export function copyAttributes(current: Element, incoming: Element) {
   for (const { name } of [...current.attributes]) current.removeAttribute(name);

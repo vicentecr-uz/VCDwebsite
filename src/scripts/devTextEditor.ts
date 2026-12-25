@@ -40,7 +40,7 @@ import {
   queryZone,
 } from './devSectionPaths';
 import { changeRow, seedMoveHistory, tidyColumns } from './devBlockMoves';
-import { BLOCK_REFRESH } from '../lib/persistentPageSwap';
+import { BlockRefresh } from '../lib/persistentPageSwap';
 import plusIcon from 'lucide-static/icons/plus.svg?raw';
 import rotateIcon from 'lucide-static/icons/rotate-ccw.svg?raw';
 import { sizeIcon } from '../lib/icons';
@@ -5641,10 +5641,11 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       setEditingEnabled(isDevContentEditing());
     }, { signal: editorSignal });
     pageScope.listen(document, 'astro:before-swap', (event) => {
-      if ((event as Event & { info?: unknown }).info === BLOCK_REFRESH) restoreBlockText = captureBlockText(textStates);
+      const { info } = event as Event & { info?: unknown };
+      if (info instanceof BlockRefresh) restoreBlockText = captureBlockText(textStates, info.drafts);
     }, { capture: true });
     pageScope.listen(document, 'astro:before-preparation', (event) => {
-      if ((event as Event & { info?: unknown }).info === BLOCK_REFRESH) return;
+      if ((event as Event & { info?: unknown }).info instanceof BlockRefresh) return;
       const draft = { dirty: false };
       window.dispatchEvent(new CustomEvent('vcd:dev-has-draft', { detail: draft }));
       const hasContentEdits = actionsBusy || pageHistory.busy || draft.dirty

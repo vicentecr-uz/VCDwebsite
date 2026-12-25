@@ -1,6 +1,6 @@
 import { swapFunctions } from 'astro:transitions/client';
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from 'astro:transitions/client';
-import { BLOCK_REFRESH, sitePageKind, supportsPersistentPage, swapPageContent } from '../lib/persistentPageSwap';
+import { BlockRefresh, sitePageKind, supportsPersistentPage, swapPageContent } from '../lib/persistentPageSwap';
 import { setIntroFoldOffsets } from '../lib/safeVh';
 import { stripLeadImages } from '../lib/frameReveal';
 import { prepareSiteTransition, siteMotionEnabled } from './siteTransitions';
@@ -39,7 +39,7 @@ export function installPersistentNavigation(hooks: Hooks) {
     swapped = false;
     siteTransition = undefined;
     delete root.dataset.siteFrom;
-    if (event.info === BLOCK_REFRESH) {
+    if (event.info instanceof BlockRefresh) {
       const load = event.loader;
       event.loader = async () => {
         await load();
