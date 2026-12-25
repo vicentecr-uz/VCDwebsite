@@ -15,7 +15,7 @@ import { isHeicUpload, isAcceptedVideoFile, isVideoSrc, uploadFilename } from '.
 import { normalizeListingStage, stageVideoUrl } from '../src/lib/listingStage.mjs';
 import { standalonePageByKey } from '../src/lib/standalonePages.mjs';
 import { applyProjectRailView, isRailDocumentKey, projectRailView, railDocumentSlug } from '../src/lib/projectRail.mjs';
-import { applyBlockOps, applyContainerView, containerView, isBlockDocumentKey, parseBlockDocumentKey } from '../src/lib/blockTree.mjs';
+import { applyBlockOps, applyContainerView, containerView, isBlockDocumentKey, isContainerId, parseBlockDocumentKey } from '../src/lib/blockTree.mjs';
 import {
   derivativeKind,
   findOriginal,
@@ -288,7 +288,7 @@ const STATIC_EDITABLE_DOCUMENTS = new Map([
 export function resolveEditableDocument(documentKey) {
   if (isBlockDocumentKey(documentKey)) {
     const { rootKey, containerId } = parseBlockDocumentKey(documentKey);
-    const file = /^[\w-]+$/.test(containerId) ? resolveEditableDocument(rootKey) : undefined;
+    const file = isContainerId(containerId) ? resolveEditableDocument(rootKey) : undefined;
     return file && !isDocumentView(file) ? `${file}${BLOCK_VIEW_INFIX}${containerId}` : undefined;
   }
   if (isRailDocumentKey(documentKey)) {
@@ -1291,6 +1291,13 @@ export function blockOpsDevWriter() {
               send(400, { error: error instanceof Error ? error.message : 'Could not move that block.' });
               return;
             }
+          }
+          const { validatePageDocument, validateProjectDocument } = await server.ssrLoadModule('/src/lib/content-schema.ts');
+          try {
+            (relativeFile.startsWith('src/content/projects/') ? validateProjectDocument : validatePageDocument)(data, relativeFile);
+          } catch (error) {
+            send(400, { error: error instanceof Error ? error.message : 'That change would break the page.' });
+            return;
           }
           await writeDevDocument(relativeFile, data);
           send(200, { ok: true, before, after: snapshot() });

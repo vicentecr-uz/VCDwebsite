@@ -94,7 +94,7 @@ test('a heading moved into a column leaves the page outline without an orphan en
 
 const handlerFor = (plugin) => {
   let handler;
-  plugin.configureServer({ middlewares: { use(_path, next) { handler = next; } } });
+  plugin.configureServer({ middlewares: { use(_path, next) { handler = next; } }, ssrLoadModule: (file) => import(`../..${file}`) });
   return async (body) => {
     let resolve;
     const done = new Promise((next) => { resolve = next; });
@@ -138,6 +138,14 @@ test('block moves save through the dev API, columns edit as documents, and a mov
     const restored = await blocks({ document: 'fixture', restore: moved.body.before, expect: { sections: current.sections, outline: current.outline } });
     assert.equal(restored.status, 200);
     assert.deepEqual(await read(), page());
+
+    const untouched = await readFile(file, 'utf8');
+    const { sections, outline } = await read();
+    const broken = [{ ...text('a'), paragraphs: 'not a list' }];
+    const refused = await blocks({ document: 'fixture', restore: { sections: broken }, expect: { sections, outline } });
+    assert.equal(refused.status, 400);
+    assert.match(refused.body.error, /sections\[0\]\.paragraphs/);
+    assert.equal(await readFile(file, 'utf8'), untouched);
   } finally {
     process.chdir(previous);
     await rm(root, { recursive: true, force: true });
@@ -178,4 +186,13 @@ test('saving a column leaves unset trailing spacing unset', () => {
   const id = data.sections[1].columns[0].id;
   applyContainerView(data, id, containerView(data, id));
   assert.deepEqual(data, before);
+});
+
+test('a page with columns needs addressable column ids and ids used once', () => {
+  const row = (first, second, child = 'a') => ({ ...page(), sections: [
+    { type: 'columns', id: 'row', columns: [{ id: first, blocks: [text(child)] }, { id: second, blocks: [text('b')] }] }, text('c')] });
+  validateProjectDocument(row('one', 'two'), 'fixture.json');
+  assert.throws(() => validateProjectDocument(row('has a space', 'two'), 'fixture.json'), /columns\[0\]\.id/);
+  assert.throws(() => validateProjectDocument(row('same', 'same'), 'fixture.json'), /"same" is used more than once/);
+  assert.throws(() => validateProjectDocument(row('one', 'two', 'c'), 'fixture.json'), /"c" is used more than once/);
 });

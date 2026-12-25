@@ -36,7 +36,7 @@ function readPage(dragRoot: HTMLElement) {
   const page = own?.dataset.blockContainer ? own.parentElement?.closest<HTMLElement>('[data-dev-project-drop-zone]') : own;
   const dragId = dragRoot.dataset.devContentId;
   if (!own || !page?.dataset.devBlockTypes || !page.dataset.pageDocument || !dragId) return null;
-  if (!placeable(blockTypes(own)[dragId])) return null;
+  if (dragRoot.dataset.devIntro === 'true' || !placeable(blockTypes(own)[dragId])) return null;
   return { page, dragRoot, dragId, document: page.dataset.pageDocument, size: dragRoot.getBoundingClientRect(), gap: spaceGroup(page) };
 }
 
@@ -48,7 +48,7 @@ function measure(page: HTMLElement) {
     const id = root.dataset.devContentId;
     if (!id || root.classList.contains('dev-section-drop-indicator')) return;
     const isColumns = container === null && root.classList.contains('project-columns');
-    blocks.push({ id, container, rect: box(root.getBoundingClientRect()), ...(isColumns ? { kind: 'row' as const } : container !== null || placeable(types[id]) ? {} : { kind: 'fixed' as const }) });
+    blocks.push({ id, container, rect: box(root.getBoundingClientRect()), ...(isColumns ? { kind: 'row' as const } : container !== null || (placeable(types[id]) && root.dataset.devIntro !== 'true') ? {} : { kind: 'fixed' as const }) });
     if (!isColumns) return;
     root.querySelectorAll<HTMLElement>(':scope > [data-block-container]').forEach((column) => {
       columns.push({ id: column.dataset.blockContainer!, owner: id, rect: box(column.getBoundingClientRect()) });

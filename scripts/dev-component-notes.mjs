@@ -1,6 +1,6 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { isBlockDocumentKey, parseBlockDocumentKey } from '../src/lib/blockTree.mjs';
+import { isBlockDocumentKey, isContainerId, parseBlockDocumentKey } from '../src/lib/blockTree.mjs';
 import { writeAtomicJson, readDevDocument, resolveEditableDocument } from './dev-api-plugins.mjs';
 
 const MAX_TEXT = 8000;
@@ -10,7 +10,7 @@ const safeKey = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/
 const safeDocument = (value) => {
   if (isBlockDocumentKey(value)) {
     const { rootKey, containerId } = parseBlockDocumentKey(value);
-    return safeKey(rootKey) && safeKey(containerId);
+    return safeKey(rootKey) && isContainerId(containerId);
   }
   return typeof value === 'string' && value.endsWith(':rail')
     ? safeKey(value.slice(0, -':rail'.length)) : safeKey(value);

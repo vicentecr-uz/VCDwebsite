@@ -8,6 +8,14 @@ export const COLUMN_CHILD_TYPES = [
   'quote', 'divider', 'codeBlock', 'placeholder', 'award',
 ];
 
+export const isContainerId = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+
+export function repeatedBlockId(sections) {
+  const seen = new Set();
+  const ids = sections.flatMap((block) => [block, ...columnsOf(block).flatMap((column) => [column, ...column.blocks])]).map((entry) => entry.id).filter(Boolean);
+  return ids.find((id) => seen.size === seen.add(id).size);
+}
+
 export const isBlockDocumentKey = (documentKey) => typeof documentKey === 'string' && documentKey.includes(BLOCK_DOCUMENT_INFIX);
 
 export const blockDocumentKey = (rootKey, containerId) => `${rootKey}${BLOCK_DOCUMENT_INFIX}${containerId}`;

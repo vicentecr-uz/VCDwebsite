@@ -1,7 +1,7 @@
 import { z } from 'astro/zod';
 import { craftDemo } from './craftDemos';
 import { isHomeStageRatio } from './homeStageRatio.mjs';
-import { COLUMN_CHILD_TYPES, MAX_COLUMNS } from './blockTree.mjs';
+import { COLUMN_CHILD_TYPES, isContainerId, MAX_COLUMNS, repeatedBlockId } from './blockTree.mjs';
 import { projectListError } from './projectLists.mjs';
 import { RAIL_SECTION_TYPES } from './projectRail.mjs';
 import { standalonePages } from './standalonePages.mjs';
@@ -78,7 +78,7 @@ const modern: Record<string, z.ZodRawShape> = {
     projects: strings.refine((slugs) => !projectListError(slugs), 'A project can appear in a list only once.').optional(),
     display: z.enum(['carousel', 'list']).optional(),
   },
-  columns: { columns: z.array(object.extend({ id: text.min(1), blocks: z.array(sectionBase) })).min(1).max(MAX_COLUMNS) },
+  columns: { columns: z.array(object.extend({ id: text.refine(isContainerId, 'Use letters, digits, hyphens or underscores.'), blocks: z.array(sectionBase) })).min(1).max(MAX_COLUMNS) },
 };
 const legacy: Record<string, z.ZodRawShape> = {
   ...shared,
@@ -182,9 +182,16 @@ function validateSections(sections: Array<z.infer<typeof sectionBase>>, stack: '
   });
 }
 
+function validateBlockIds(sections: Array<z.infer<typeof sectionBase>>, file: string) {
+  if (!sections.some((section) => section.type === 'columns')) return;
+  const repeated = repeatedBlockId(sections);
+  if (repeated) throw new Error(`${file}: sections: the id "${repeated}" is used more than once`);
+}
+
 export function validateProjectDocument(input: unknown, file = 'project document') {
   const project = validate(projectSchema, input, file);
   validateSections(project.sections, project.stack ?? 'modern', file);
+  validateBlockIds(project.sections, file);
   if (project.rail) validateSections(project.rail, 'rail', file, 'rail');
   return project;
 }
@@ -192,6 +199,7 @@ export function validateProjectDocument(input: unknown, file = 'project document
 export function validatePageDocument(input: unknown, file = 'page document') {
   const page = validate(document, input, file);
   validateSections(page.sections, 'modern', file);
+  validateBlockIds(page.sections, file);
   return page;
 }
 
