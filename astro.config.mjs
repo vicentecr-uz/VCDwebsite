@@ -3047,6 +3047,7 @@ export default defineConfig({
       ],
     },
     server: {
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '.dev.vars', '**/.dev-session/**', '**/.debug-records/**', '**/.content.git/**'] },
       watch: {
         ignored: [
           fileURLToPath(new URL('./.claude/worktrees/', import.meta.url)) + '**',

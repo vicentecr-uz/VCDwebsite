@@ -4,9 +4,9 @@ import { gateRefusal, isPreviewWrite } from '../lib/ask-gate.mjs';
 const token = 'a'.repeat(43);
 const local = { host: 'localhost:4321', origin: 'http://localhost:4321', 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', 'x-vcd-ask': token };
 const tailnet = { ...local, host: '4321.dev.vicentecr.uz', origin: 'https://4321.dev.vicentecr.uz', 'x-forwarded-for': '100.68.1.2' };
-const ask = (headers, rest = {}) => gateRefusal({ method: 'POST', headers, remoteAddress: '127.0.0.1', port: 4321, ...rest }, token);
+const ask = (headers, rest = {}) => gateRefusal({ method: 'POST', headers, remoteAddress: '127.0.0.1', port: 4321, own: ['127.0.0.1', '100.68.1.2'], ...rest }, token);
 
-test('the editor on this Mac and on the private network may ask', () => {
+test('the editor in a browser on this Mac may ask, directly or through the private address', () => {
   expect(ask(local)).toBeNull();
   expect(ask({ ...local, host: '127.0.0.1:4321', origin: 'http://127.0.0.1:4321' })).toBeNull();
   expect(ask(tailnet, { remoteAddress: '::ffff:127.0.0.1' })).toBeNull();
@@ -23,6 +23,7 @@ test.each([
   ['a tunnel that rewrites the host', { ...local, 'cf-ray': '1' }, 'tunnel'],
   ['another preview behind the proxy', { ...tailnet, host: '4391.dev.vicentecr.uz', origin: 'https://4391.dev.vicentecr.uz' }, 'host'],
   ['a proxied stranger', { ...tailnet, 'x-forwarded-for': '192.168.1.20' }, 'forwarded'],
+  ['another device on the private network', { ...tailnet, 'x-forwarded-for': '100.68.1.3' }, 'forwarded'],
   ['a stranger hiding behind a private address', { ...tailnet, 'x-forwarded-for': '100.68.1.2, 8.8.8.8' }, 'forwarded'],
   ['a proxy that hides the caller', { ...tailnet, 'x-forwarded-for': undefined }, 'forwarded'],
   ['an unknown proxy in front of localhost', { ...local, 'x-forwarded-for': '100.68.1.2' }, 'forwarded'],
