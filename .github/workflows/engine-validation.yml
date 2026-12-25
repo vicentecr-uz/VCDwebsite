@@ -32,8 +32,8 @@ jobs:
               bun run lint:comments --against FETCH_HEAD
               bun run lint:test-slicing --against FETCH_HEAD
               bun run typecheck --against FETCH_HEAD
-              jq -r '.scripts.check' package.json | sed 's/ && /\n/g' | grep -vxE 'bun run (typecheck|lint:comments|lint:test-slicing|test:unit)' > "$RUNNER_TEMP/remaining-checks.sh"
-              bash -euxo pipefail "$RUNNER_TEMP/remaining-checks.sh"
+              remaining=$(jq -er '.scripts.check' package.json | sed -E 's/bun run (typecheck|lint:comments|lint:test-slicing|test:unit)( &&|$)/true\2/g')
+              bash -euxo pipefail -c "$remaining"
           - name: unit tests
             run: |
               bun run astro sync
