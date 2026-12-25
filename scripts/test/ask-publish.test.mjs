@@ -112,11 +112,24 @@ test('a branch this request did not push is never overwritten or deleted', async
   expect(await remote('feat/ask-1')).toBe(base);
 });
 
+test('a commit is remembered before it is sent, so a restart can still take it down', async () => {
+  const { write, save, base, publisher, remote } = await site();
+  write('src/a.css', 'a { color: blue }\n');
+  const job = { base, commit: await save('one'), target: 'main', branch: 'feat/ask-1', title: '' };
+  job.outgoing = await publisher.outgoing(job);
+  let saved;
+  let there;
+  await publisher.publish(job, { tree: job.outgoing.tree, title: 'feat: a' }, () => { saved = structuredClone(job); there = remote('feat/ask-1'); });
+  expect(await there).toBe('');
+  await publisher.withdraw(saved);
+  expect(await remote('feat/ask-1')).toBe('');
+});
+
 test('hidden characters are shown, and files that cannot be read as lines stay local', async () => {
   const { write, save, base, publisher } = await site();
-  write('src/a.css', 'a { color: blue }\u202e\n');
+  write('src/a.css', 'a { color: blue }\u202e\u{e0100}\n');
   const job = { base, commit: await save('one'), target: 'main', branch: 'feat/ask-1', title: '' };
-  expect((await publisher.outgoing(job)).diff).toContain('⟨U+202E⟩');
+  expect((await publisher.outgoing(job)).diff).toContain('⟨U+202E⟩⟨U+E0100⟩');
   write('public/a.bin', 'a\0b');
   job.commit = await save('two');
   await expect(publisher.outgoing(job)).rejects.toThrow('line by line');

@@ -11,8 +11,9 @@ type Job = {
   path: string;
   selector: string;
   pullRequest?: string;
+  pushed?: boolean;
 };
-type Review = { tree: string; title: string; description: string; files: string[]; diff: string; wording: string[] };
+type Review = { tree: string; target: string; title: string; description: string; files: string[]; diff: string; wording: string[] };
 type Action = 'review' | 'discard' | 'reply' | 'open' | 'keep' | 'close' | 'pull-request';
 
 const POLL_MS = 1000;
@@ -150,7 +151,7 @@ export function mountDevAsk() {
 
     const paint = (card: HTMLElement, job: Job, actions: Action[]) => {
       card.querySelector('[data-task-title]')!.textContent = job.request;
-      const message = opening === job.id ? 'Opening' : isRunning(job) ? job.step || 'Working' : job.status === 'published' ? 'Pull request opened' : job.notice || (card === resultCard ? job.summary : job.status === 'kept' ? 'Saved on this Mac' : 'Ready');
+      const message = opening === job.id ? 'Opening' : isRunning(job) ? job.step || 'Working' : job.status === 'published' ? 'Pull request opened' : job.notice || (card === resultCard ? job.summary : job.status !== 'kept' ? 'Ready' : job.pushed ? 'On GitHub without a pull request' : 'Saved on this Mac');
       const line = card.querySelector<HTMLElement>('[data-task-message]')!;
       if (line.textContent !== message) line.textContent = message;
       card.querySelector<HTMLElement>('[data-task-busy]')!.hidden = !isRunning(job) && opening !== job.id;
@@ -310,6 +311,7 @@ export function mountDevAsk() {
       approving = { id: job.id, tree: review.tree };
       reviewPart<HTMLInputElement>('title').value = review.title;
       reviewPart('description').textContent = review.description;
+      reviewPart('target').textContent = review.target;
       reviewPart('files').textContent = review.files.join('\n');
       reviewPart('diff').textContent = review.diff;
       reviewPart('warning').hidden = !review.wording.length;
@@ -438,7 +440,7 @@ export function mountDevAsk() {
       await refresh();
       const wanted = jobs.find((job) => job.id === sessionStorage.getItem('vcd:ask-open'));
       sessionStorage.removeItem('vcd:ask-open');
-      if (wanted?.status === 'ready') await openResult(wanted).catch(report);
+      if (wanted && ['ready', 'kept'].includes(wanted.status)) await openResult(wanted).catch(report);
     };
     root.removeAttribute('data-dev-ask-ready');
     scope.listen(window, 'vcd:dev-mode-change', () => void enter());

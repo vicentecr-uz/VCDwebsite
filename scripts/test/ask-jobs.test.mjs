@@ -90,6 +90,30 @@ test('keeping sends nothing, and nothing can be sent without looking first', asy
   expect(() => jobs.publish(job.id, { tree: 't1', title: 'a' })).toThrow(AskError);
 });
 
+test('a branch that reached GitHub without a pull request is never called local', async () => {
+  const { jobs } = setup({ publish: async (job) => { job.pushed = ['c9']; throw new Error('signed out'); } });
+  const { job, done } = jobs.start({ request: 'One', context });
+  await done;
+  await jobs.keep(job.id).done;
+  await jobs.review(job.id);
+  await jobs.publish(job.id, { tree: 't1', title: 'a' }).done;
+  expect(jobs.list()[0]).toMatchObject({ status: 'kept', pushed: true });
+  expect(jobs.list()[0].notice).toContain('may already be on GitHub');
+});
+
+test('previews of kept changes make way for the next one', async () => {
+  const rested = [];
+  const { jobs } = setup({ rest: (job) => { rested.push(job.id); } });
+  const { job, done } = jobs.start({ request: 'One', context });
+  await done;
+  await jobs.keep(job.id).done;
+  rested.length = 0;
+  await jobs.open(job.id);
+  expect(rested).toEqual([]);
+  await jobs.start({ request: 'Two', context }).done;
+  expect(rested).toEqual([job.id]);
+});
+
 test('an incomplete check keeps the change on this Mac', async () => {
   const { jobs } = setup({ outgoing: async () => { throw new Error('unreadable page'); } });
   const { job, done } = jobs.start({ request: 'One', context });

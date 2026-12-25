@@ -41,7 +41,7 @@ const chosenTitle = (title) => {
   return line;
 };
 
-const showHidden = (text) => text.replace(/[^\P{C}\t\n]/gu, (character) => `⟨U+${character.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}⟩`);
+const showHidden = (text) => text.replace(/[^\P{C}\t\n]|\p{Default_Ignorable_Code_Point}/gu, (character) => `⟨U+${character.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}⟩`);
 
 export function createPublisher({ git, gh, inCopy, documents }) {
   const treeOf = (job, commit) => git(['rev-parse', '--verify', `${commit}^{tree}`], inCopy(job));
@@ -83,7 +83,7 @@ export function createPublisher({ git, gh, inCopy, documents }) {
       return { base: job.base, commit: job.commit, tree: await treeOf(job, job.commit), target, title, description: DESCRIPTION, branch: job.branch, files, diff: showHidden(diff), wording: wordingFromPages(`${files.join('\n')}\n${added}`, known) };
     },
 
-    async publish(job, { tree, title }) {
+    async publish(job, { tree, title }, remember = () => {}) {
       const { outgoing } = job;
       const line = chosenTitle(title);
       if (!outgoing || outgoing.tree !== tree || outgoing.commit !== job.commit || outgoing.base !== job.base || await treeOf(job, job.commit) !== tree) {
@@ -93,6 +93,7 @@ export function createPublisher({ git, gh, inCopy, documents }) {
       const commit = await git(['commit-tree', tree, '-p', job.base, '-m', line], inCopy(job));
       if (await treeOf(job, commit) !== tree) throw new Error('The commit to publish does not match the approved change');
       job.pushed = [...(job.pushed ?? []), commit];
+      remember();
       const ref = `refs/heads/${job.branch}`;
       await git(['push', '--quiet', `--force-with-lease=${ref}:${head}`, 'origin', `${commit}:${ref}`], { timeout: 60_000 });
       const [existing] = JSON.parse(await gh(['pr', 'list', '--repo', REPO, '--head', job.branch, '--state', 'open', '--json', 'url']));

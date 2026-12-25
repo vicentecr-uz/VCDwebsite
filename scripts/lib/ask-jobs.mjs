@@ -132,7 +132,12 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
     path: job.context.page.path,
     selector: job.context.target.selector,
     pullRequest: job.pullRequest,
+    pushed: Boolean(job.pushed?.length),
   });
+
+  const restKept = (except) => {
+    for (const job of jobs.values()) if (job.status === 'kept' && job.id !== except) tools.rest(job);
+  };
 
   for (const job of load()) {
     if (!job.discarded && RUNNING.includes(job.status)) {
@@ -151,6 +156,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
       if ([...jobs.values()].filter((job) => !job.discarded && HOLDS_PREVIEW.includes(job.status)).length >= MAX_OPEN) {
         throw new AskError(`${MAX_OPEN} changes are already open. Keep or discard one, then ask again.`);
       }
+      restKept();
       const job = { id: randomBytes(4).toString('hex'), status: 'preparing', step: 'Copying the site', turns: [request], context, timings: {}, createdAt: now(), notice: '', summary: '' };
       jobs.set(job.id, job);
       persist();
@@ -181,6 +187,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
     async open(id) {
       const job = get(id);
       if (!['ready', 'kept'].includes(job.status)) throw new AskError('There is nothing to show yet.');
+      restKept(id);
       await tools.refresh(job);
       return { port: await tools.ensurePreview(job), path: job.context.page.path };
     },
@@ -244,14 +251,14 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
       move(job, 'publishing', { step: 'Opening the pull request', notice: '' });
       const done = (async () => {
         try {
-          const pullRequest = await timed(job, 'publish', () => tools.publish(job, approved));
+          const pullRequest = await timed(job, 'publish', () => tools.publish(job, approved, persist));
           move(job, 'published', { pullRequest, outgoing: null });
           record(job, 'published');
           await cleanUp(job);
         } catch (error) {
           if (job.status !== 'publishing') return;
           if (!(error instanceof AskError)) tools.note(job, error);
-          move(job, 'kept', { outgoing: null, notice: plain(error, 'The pull request could not be opened. The change is saved on this Mac, so try again.') });
+          move(job, 'kept', { outgoing: null, notice: plain(error, job.pushed?.length ? 'The change may already be on GitHub, but its pull request didn’t open. Try again, or discard it to take it down.' : 'The pull request could not be opened. The change is saved on this Mac, so try again.') });
         }
       })();
       return { job: view(job), done };

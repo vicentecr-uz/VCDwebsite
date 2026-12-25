@@ -192,6 +192,7 @@ export function createAskTools({ root, livePort }) {
   };
 
   const runAgent = async (job, prompt, onStep) => {
+    if (job.removed) throw new AskError('Discarded.');
     try {
       return await runClaude({ worktree: job.worktree, sessionId: job.sessionId, resume: Boolean(job.asked), prompt, onStep, onStart: (child) => agents.set(job.id, child) });
     } finally {
@@ -302,12 +303,12 @@ export function createAskTools({ root, livePort }) {
       stopGroup(agents.get(job.id));
       job.removed = true;
       stopGroup(previews.get(job.id)?.child);
-      await starting.get(job.id)?.catch(() => {});
+      await Promise.all([starting.get(job.id)?.catch(() => {}), refreshing.get(job.id)?.catch(() => {})]);
       stopGroup(previews.get(job.id)?.child);
       if (!job.worktree) return;
       await wait(200);
       await dropCopy(job);
-      await publisher.withdraw(job).catch((error) => note(job, error));
+      await publisher.withdraw(job);
     },
   };
 }
