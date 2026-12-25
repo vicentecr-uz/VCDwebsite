@@ -814,10 +814,16 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
 
     const settling = new Map<HTMLElement, Animation>();
 
+    const markBoardDragging = (root: HTMLElement) => {
+      root.toggleAttribute('data-image-board-dragging', Boolean(root.querySelector('.project-multi-image-tuner__avatar')));
+    };
+
     const settle = (node: HTMLElement, avatar: HTMLElement) => {
+      const root = avatar.ownerDocument.documentElement;
       const done = () => {
         settling.delete(node);
         avatar.remove();
+        markBoardDragging(root);
         node.classList.remove('is-slot');
       };
       const to = node.getBoundingClientRect();
@@ -917,6 +923,7 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       Object.assign(avatar.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
       tuner.append(avatar);
       avatar.showPopover();
+      markBoardDragging(avatar.ownerDocument.documentElement);
       session.avatar = avatar;
       markDropAvailable(session.node);
       session.node.classList.add('is-slot');
@@ -1429,6 +1436,8 @@ export const mountProjectMultiImageTuners = () => onPageLoad(() => {
       unregisterHistoryScope = null;
       unpinTarget?.();
       unpinTarget = null;
+      tuner.querySelectorAll('.project-multi-image-tuner__avatar').forEach((avatar) => avatar.remove());
+      markBoardDragging(tuner.ownerDocument.documentElement);
       delete tuner.dataset.initialized;
     });
   };
