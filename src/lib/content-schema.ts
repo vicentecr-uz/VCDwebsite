@@ -1,7 +1,7 @@
 import { z } from 'astro/zod';
 import { craftDemo } from './craftDemos';
 import { isHomeStageRatio } from './homeStageRatio.mjs';
-import { COLUMN_CHILD_TYPES, isContainerId, MAX_COLUMNS, repeatedBlockId } from './blockTree.mjs';
+import { COLUMN_CHILD_TYPES, isContainerId, MAX_COLUMNS, validateBlockIds } from './blockTree.mjs';
 import { projectListError } from './projectLists.mjs';
 import { RAIL_SECTION_TYPES } from './projectRail.mjs';
 import { standalonePages } from './standalonePages.mjs';
@@ -180,12 +180,6 @@ function validateSections(sections: Array<z.infer<typeof sectionBase>>, stack: '
       validateSections(column.blocks, stack, file, columnLabel);
     });
   });
-}
-
-function validateBlockIds(sections: Array<z.infer<typeof sectionBase>>, file: string) {
-  if (!sections.some((section) => section.type === 'columns')) return;
-  const repeated = repeatedBlockId(sections);
-  if (repeated) throw new Error(`${file}: sections: the id "${repeated}" is used more than once`);
 }
 
 export function validateProjectDocument(input: unknown, file = 'project document') {

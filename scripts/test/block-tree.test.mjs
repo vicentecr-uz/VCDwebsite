@@ -104,7 +104,7 @@ const handlerFor = (plugin) => {
   };
 };
 
-test('block moves save through the dev API, columns edit as documents, and a move restores exactly', async () => {
+async function withProject(run) {
   const previous = process.cwd();
   const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-blocks-'));
   const file = path.join(root, 'src/content/projects/fixture.json');
@@ -114,43 +114,71 @@ test('block moves save through the dev API, columns edit as documents, and a mov
   process.chdir(root);
   const read = async () => JSON.parse(await readFile(file, 'utf8'));
   try {
-    const blocks = handlerFor(blockOpsDevWriter());
-    const moved = await blocks({ document: 'fixture', ops: [{ op: 'beside', id: 'a', target: 'c', side: 'right' }] });
-    assert.equal(moved.status, 200);
-    assert.deepEqual(shape(await read()), ['b', [['c'], ['a']], 'hero']);
-    const column = (await read()).sections[1].columns[1].id;
-    const key = blockDocumentKey('fixture', column);
-
-    const inserted = await handlerFor(contentSectionDevWriter())({ document: key, action: 'insert', type: 'bodyText', index: 1 });
-    assert.equal(inserted.status, 200);
-    assert.equal((await read()).sections[1].columns[1].blocks.length, 2);
-    const rejected = await handlerFor(contentSectionDevWriter())({ document: key, action: 'insert', type: 'projectDetails', index: 0 });
-    assert.equal(rejected.status, 400);
-    const added = (await read()).sections[1].columns[1].blocks[1].id;
-    const ordered = await handlerFor(sectionOrderDevWriter())({ document: key, order: [1, 0], orderIds: [added, 'a'] });
-    assert.equal(ordered.status, 200);
-    assert.deepEqual(shape(await read()), ['b', [['c'], [added, 'a']], 'hero']);
-
-    assert.equal((await blocks({ document: key, ops: [{ op: 'move', id: 'a', to: null, index: 0 }] })).status, 400);
-    assert.equal((await blocks({ document: 'fixture', ops: [{ op: 'beside', id: 'hero', target: 'b', side: 'left' }] })).status, 400);
-    assert.equal((await blocks({ document: 'fixture', restore: moved.body.before, expect: moved.body.after })).status, 409);
-    const current = await read();
-    const restored = await blocks({ document: 'fixture', restore: moved.body.before, expect: { sections: current.sections, outline: current.outline } });
-    assert.equal(restored.status, 200);
-    assert.deepEqual(await read(), page());
-
-    const untouched = await readFile(file, 'utf8');
-    const { sections, outline } = await read();
-    const broken = [{ ...text('a'), paragraphs: 'not a list' }];
-    const refused = await blocks({ document: 'fixture', restore: { sections: broken }, expect: { sections, outline } });
-    assert.equal(refused.status, 400);
-    assert.match(refused.body.error, /sections\[0\]\.paragraphs/);
-    assert.equal(await readFile(file, 'utf8'), untouched);
+    await run({ file, read, blocks: handlerFor(blockOpsDevWriter()), section: handlerFor(contentSectionDevWriter()) });
   } finally {
     process.chdir(previous);
     await rm(root, { recursive: true, force: true });
   }
-});
+}
+
+test('the section writer duplicates a row at the requested index with fresh descendant ids', () => withProject(async ({ blocks, section, read }) => {
+  await blocks({ document: 'fixture', ops: [{ op: 'beside', id: 'a', target: 'c', side: 'right' }] });
+  const row = (await read()).sections[1];
+  const result = await section({ document: 'fixture', action: 'duplicate', index: 0, sourceIndex: 1, source: { sectionId: row.id } });
+  assert.equal(result.status, 200);
+  const data = await read();
+  validateProjectDocument(data, 'fixture.json');
+  assert.deepEqual(data.sections[0], result.body.section);
+  assert.deepEqual(data.sections[2], row);
+  assert.deepEqual(data.sections[0].columns.map((column) => column.blocks[0].paragraphs), [['c'], ['a']]);
+}));
+
+test('a restore receipt cannot reuse a child id that has since returned elsewhere', () => withProject(async ({ blocks, section, read }) => {
+  const moved = await blocks({ document: 'fixture', ops: [{ op: 'beside', id: 'a', target: 'c', side: 'right' }] });
+  const deleted = await section({ document: 'fixture', action: 'delete', index: 1 });
+  assert.equal(deleted.status, 200);
+  const { sections, outline } = await read();
+  const restored = await blocks({ document: 'fixture', restore: moved.body.before, expect: { sections, outline } });
+  assert.equal(restored.status, 200);
+  const result = await section({ document: 'fixture', action: 'restore', index: 1, restoreToken: deleted.body.restoreToken });
+  assert.equal(result.status, 400);
+  assert.match(result.body.error, /used more than once/);
+  assert.deepEqual(await read(), page());
+}));
+
+test('block moves save through the dev API, columns edit as documents, and a move restores exactly', () => withProject(async ({ file, read, blocks, section }) => {
+  const moved = await blocks({ document: 'fixture', ops: [{ op: 'beside', id: 'a', target: 'c', side: 'right' }] });
+  assert.equal(moved.status, 200);
+  assert.deepEqual(shape(await read()), ['b', [['c'], ['a']], 'hero']);
+  const column = (await read()).sections[1].columns[1].id;
+  const key = blockDocumentKey('fixture', column);
+
+  const inserted = await section({ document: key, action: 'insert', type: 'bodyText', index: 1 });
+  assert.equal(inserted.status, 200);
+  assert.equal((await read()).sections[1].columns[1].blocks.length, 2);
+  const rejected = await section({ document: key, action: 'insert', type: 'projectDetails', index: 0 });
+  assert.equal(rejected.status, 400);
+  const added = (await read()).sections[1].columns[1].blocks[1].id;
+  const ordered = await handlerFor(sectionOrderDevWriter())({ document: key, order: [1, 0], orderIds: [added, 'a'] });
+  assert.equal(ordered.status, 200);
+  assert.deepEqual(shape(await read()), ['b', [['c'], [added, 'a']], 'hero']);
+
+  assert.equal((await blocks({ document: key, ops: [{ op: 'move', id: 'a', to: null, index: 0 }] })).status, 400);
+  assert.equal((await blocks({ document: 'fixture', ops: [{ op: 'beside', id: 'hero', target: 'b', side: 'left' }] })).status, 400);
+  assert.equal((await blocks({ document: 'fixture', restore: moved.body.before, expect: moved.body.after })).status, 409);
+  const current = await read();
+  const restored = await blocks({ document: 'fixture', restore: moved.body.before, expect: { sections: current.sections, outline: current.outline } });
+  assert.equal(restored.status, 200);
+  assert.deepEqual(await read(), page());
+
+  const untouched = await readFile(file, 'utf8');
+  const { sections, outline } = await read();
+  const broken = [{ ...text('a'), paragraphs: 'not a list' }];
+  const refused = await blocks({ document: 'fixture', restore: { sections: broken }, expect: { sections, outline } });
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /sections\[0\]\.paragraphs/);
+  assert.equal(await readFile(file, 'utf8'), untouched);
+}));
 
 test('duplicating a row copies its columns with ids of their own', () => {
   const data = applyBlockOps(page(), [{ op: 'beside', id: 'a', target: 'c', side: 'right' }]);

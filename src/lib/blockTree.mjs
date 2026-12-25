@@ -8,10 +8,12 @@ export const COLUMN_CHILD_TYPES = [
 
 export const isContainerId = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 
-export function repeatedBlockId(sections) {
+export function validateBlockIds(sections, file) {
+  if (!sections.some((section) => section?.type === 'columns')) return;
   const seen = new Set();
   const ids = sections.flatMap((block) => [block, ...columnsOf(block).flatMap((column) => [column, ...column.blocks])]).map((entry) => entry.id).filter(Boolean);
-  return ids.find((id) => seen.size === seen.add(id).size);
+  const repeated = ids.find((id) => seen.size === seen.add(id).size);
+  if (repeated) throw new Error(`${file}: sections: the id "${repeated}" is used more than once`);
 }
 
 export const isBlockDocumentKey = (documentKey) => typeof documentKey === 'string' && documentKey.includes(BLOCK_DOCUMENT_INFIX);
@@ -151,16 +153,17 @@ export function placeBeside(data, { id, target, side }) {
   return data;
 }
 
+export function copyBlock(source) {
+  const { annotations: _annotations, outlineEntries: _outlineEntries, ...copy } = structuredClone(source);
+  copy.id = newBlockId(String(source.type || 'block'));
+  if (copy.sectionId !== undefined) copy.sectionId = copy.id;
+  if (copy.type === 'columns') copy.columns = columnsOf(source).map((column) => ({ ...column, id: newBlockId('column'), blocks: column.blocks.map(copyBlock) }));
+  return copy;
+}
+
 export function duplicateBlock(data, { id }) {
   const { blocks, index, block } = locateBlock(data, id);
-  const fresh = (source) => {
-    const { annotations: _annotations, outlineEntries: _outlineEntries, ...copy } = structuredClone(source);
-    copy.id = newBlockId(String(source.type || 'block'));
-    if (copy.sectionId !== undefined) copy.sectionId = copy.id;
-    if (copy.type === 'columns') copy.columns = columnsOf(source).map((column) => ({ ...column, id: newBlockId('column'), blocks: column.blocks.map(fresh) }));
-    return copy;
-  };
-  blocks.splice(index + 1, 0, fresh(block));
+  blocks.splice(index + 1, 0, copyBlock(block));
   return data;
 }
 

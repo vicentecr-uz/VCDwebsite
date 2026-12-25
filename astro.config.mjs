@@ -82,7 +82,7 @@ import { componentNotesDevApi } from './scripts/dev-component-notes.mjs';
 import { debugRecordDevApi } from './scripts/dev-debug-record.mjs';
 import { createSectionRestoreStore } from './scripts/dev-section-restore.mjs';
 import { isSafeContentPath, resolveContentTarget } from './src/lib/devContentTarget.mjs';
-import { COLUMN_CHILD_TYPES } from './src/lib/blockTree.mjs';
+import { COLUMN_CHILD_TYPES, copyBlock } from './src/lib/blockTree.mjs';
 import { buildProjectListSection, projectListError, supportsProjectList } from './src/lib/projectLists.mjs';
 import { buildRailSection, railInsertError } from './src/lib/projectRail.mjs';
 import { normalizeImageBackground } from './src/lib/imageBackground.mjs';
@@ -2001,13 +2001,7 @@ export function contentSectionDevWriter() {
               send(400, { error: 'That block cannot be duplicated.' });
               return;
             }
-            const { annotations: _annotations, ...copy } = structuredClone(source);
-            const ids = new Set(data.sections.map((entry) => entry?.id).filter(Boolean));
-            const prefix = String(source.id || source.type || 'block').replace(/-[a-z0-9]+$/, '') || 'block';
-            let id = `${prefix}-${Date.now().toString(36)}`;
-            for (let n = 2; ids.has(id); n += 1) id = `${prefix}-${Date.now().toString(36)}${n}`;
-            copy.id = id;
-            if (copy.sectionId !== undefined) copy.sectionId = id;
+            const copy = copyBlock(source);
             data.sections.splice(index, 0, copy);
             syncOutlineForSectionMutation(data, { action: 'insert', section: copy, index });
             await writeDevDocument(relativeFile, data);

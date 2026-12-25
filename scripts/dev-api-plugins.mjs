@@ -15,7 +15,7 @@ import { isHeicUpload, isAcceptedVideoFile, isVideoSrc, uploadFilename } from '.
 import { normalizeListingStage, stageVideoUrl } from '../src/lib/listingStage.mjs';
 import { standalonePageByKey } from '../src/lib/standalonePages.mjs';
 import { applyProjectRailView, isRailDocumentKey, projectRailView, railDocumentSlug } from '../src/lib/projectRail.mjs';
-import { applyBlockOps, applyContainerView, containerView, isBlockDocumentKey, isContainerId, parseBlockDocumentKey } from '../src/lib/blockTree.mjs';
+import { applyBlockOps, applyContainerView, containerView, isBlockDocumentKey, isContainerId, parseBlockDocumentKey, validateBlockIds } from '../src/lib/blockTree.mjs';
 import {
   derivativeKind,
   findOriginal,
@@ -80,6 +80,7 @@ export async function writeAtomicJson(file, data) {
 }
 
 async function writeProjectJson(file, data) {
+  if (Array.isArray(data.sections)) validateBlockIds(data.sections, path.basename(file));
   await writeAtomicJson(file, data);
 }
 
