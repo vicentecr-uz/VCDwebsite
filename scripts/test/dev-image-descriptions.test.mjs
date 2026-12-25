@@ -415,3 +415,21 @@ test('purges cached drafts after public loss and regenerates after restoration',
     assert.equal(fixture.service.rows()[0].status, 'Ready');
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
 });
+
+test('images inside columns match their published copies', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vcd-image-descriptions-'));
+  try {
+    const image = await sharp({ create: { width: 2, height: 2, channels: 4, background: '#d8d8d8' } }).png().toBuffer();
+    for (const name of ['single.png', 'grid.png']) await writeFile(path.join(root, name), image);
+    const data = { title: 'Home', sections: [{ type: 'columns', id: 'row', columns: [
+      { id: 'left', blocks: [{ type: 'image', id: 'single', src: 'single.png', alt: '', altIntent: 'auto' }] },
+      { id: 'right', blocks: [{ type: 'imageGrid', id: 'grid', items: [{ id: 'cell', src: 'grid.png', alt: '', altIntent: 'auto' }] }] },
+    ] }] };
+    const fetchImpl = async (url) => (String(url) === 'https://example.test/'
+      ? response('<section id="single"><img data-image-original="/images/single.png"></section><section id="grid"><div data-grid-item-id="cell"><img data-image-original="/images/grid.png"></div></section>')
+      : /images/.test(String(url)) ? response(image, 'image/png') : response('', 'text/html', 404));
+    const service = createImageDescriptionsService({ site: 'https://example.test', documentKeys: ['home'], mediaDir: root, cacheFile: path.join(root, 'cache.json'), readDocument: async () => structuredClone(data), writeDocument: async () => {}, fetchImpl, requestAgent: async () => ({ description: 'A grey square.', provider: 'p', model: 'm' }) });
+    await service.check();
+    assert.deepEqual(service.rows().map((row) => [row.ids.join('/'), row.description]), [['single', 'A grey square.'], ['grid/cell', 'A grey square.']]);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

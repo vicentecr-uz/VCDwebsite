@@ -12,6 +12,13 @@ export const DEV_PATH_ATTRS = [
 
 export const SECTION_ORDER_ID_ATTR = 'data-dev-section-order-id';
 
+export function queryZone(zone: HTMLElement, selector: string): HTMLElement[] {
+  return [...zone.querySelectorAll<HTMLElement>(selector)].filter((el) => {
+    const column = el.parentElement?.closest<HTMLElement>('[data-block-container]');
+    return !column || column === zone || !zone.contains(column);
+  });
+}
+
 const SINGLETON_SECTION_TYPES = new Set(['projectTitle', 'projectDescription', 'projectContributions', 'projectOutline', 'homeBio']);
 
 export const canDuplicateSection = (root: HTMLElement) =>
@@ -60,7 +67,7 @@ export function getSectionRoots(dropZone?: HTMLElement | null): HTMLElement[] {
 
   const byIndex = new Map<number, HTMLElement>();
 
-  zone.querySelectorAll<HTMLElement>('[data-dev-spacing-document][data-dev-spacing-path]').forEach((el) => {
+  queryZone(zone, '[data-dev-spacing-document][data-dev-spacing-path]').forEach((el) => {
     const idx = sectionIndexFromElement(el);
     if (idx === null) return;
     const existing = byIndex.get(idx);
@@ -112,7 +119,7 @@ export function shiftSectionOrderIds(
   const zone = dropZone ?? getDropZone();
   if (!zone) return;
 
-  zone.querySelectorAll<HTMLElement>(`[${SECTION_ORDER_ID_ATTR}]`).forEach((root) => {
+  queryZone(zone, `[${SECTION_ORDER_ID_ATTR}]`).forEach((root) => {
     const current = Number(root.getAttribute(SECTION_ORDER_ID_ATTR));
     if (!Number.isInteger(current)) return;
     if (delta > 0 ? current < fromIndex : current <= fromIndex) return;
@@ -146,7 +153,7 @@ export function remapSectionPaths(indexMap: Record<number, number>, documentKey?
   const zone = getDropZone(documentKey);
   if (!zone) return;
   const nodes = new Set([
-    ...zone.querySelectorAll<HTMLElement>(DEV_PATH_ATTRS.map((attr) => `[${attr}]`).join(',')),
+    ...queryZone(zone, DEV_PATH_ATTRS.map((attr) => `[${attr}]`).join(',')),
     ...(documentKey ? [...document.querySelectorAll<HTMLElement>('[data-dev-text-document][data-dev-text-path]')]
       .filter((el) => el.dataset.devTextDocument === documentKey) : []),
   ]);

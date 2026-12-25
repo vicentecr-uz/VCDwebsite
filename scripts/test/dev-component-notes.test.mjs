@@ -94,3 +94,12 @@ test('rail blocks keep notes in their own file', () => fixture(async (directory,
   expect(JSON.parse(await readFile(path.join(directory, 'sabi.rail.json'), 'utf8')).notes['rail-outline'].revision).toBe(1);
   await expect(store.get('sabi:other')).rejects.toMatchObject({ code: 'bad' });
 }));
+
+test('a note stays with its block when the block moves into a column', () => fixture(async (directory, store) => {
+  await store.set(payload());
+  const moved = createComponentNotesStore({ directory, readDocument: async (key) => ({ sections: key === 'sabi:block:column-1' ? [{ id: 'one' }] : [{ id: 'two' }] }) });
+  expect((await moved.get('sabi:block:column-1')).notes.one.text).toBe('Adjust framing');
+  await moved.set(payload({ document: 'sabi:block:column-1', text: 'Updated', revision: 1 }));
+  expect((await moved.get('sabi')).notes.one).toEqual({ text: 'Updated', revision: 2 });
+  await expect(moved.get('sabi:block:../secret')).rejects.toMatchObject({ code: 'bad' });
+}));

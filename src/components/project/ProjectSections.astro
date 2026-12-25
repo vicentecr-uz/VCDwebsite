@@ -26,6 +26,7 @@ import { getProjectGridListings } from '../../lib/projects';
 import { introRun, resolveIntroHeight } from '../../lib/projectIntro';
 import SiteAnnotationLayer from './SiteAnnotationLayer.astro';
 import ProjectRailBlock, { type ProjectRailContext } from './ProjectRailBlock.astro';
+import ProjectColumns from './ProjectColumns.astro';
 
 interface Props {
   documentKey: string;
@@ -71,6 +72,10 @@ const sectionSpacing = (
 
   if (railContext && (type === 'projectTitle' || type === 'projectDescription' || type === 'projectContributions' || type === 'projectOutline')) {
     return <ProjectRailBlock type={type} context={railContext} documentKey={documentKey} sectionPath={path} spacing={spacing} contentId={section.id as string | undefined} />;
+  }
+
+  if (type === 'columns') {
+    return <ProjectColumns columns={(section.columns ?? []) as never} documentKey={documentKey} sectionPath={path} spacing={spacing} contentId={section.id as string | undefined} />;
   }
 
   if (type === 'interactiveDemo') {

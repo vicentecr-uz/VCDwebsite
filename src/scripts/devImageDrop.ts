@@ -3,7 +3,7 @@ import { bindVideoReplacement } from './devVideoReplacement';
 import { devEditPendingId, withDevEditTarget } from './devEditTarget';
 import { multiImageRootChange } from '../lib/multiImage';
 import { getLastPointerPosition } from '../lib/lastPointer';
-import { dropZoneRect, getDropZone } from './devSectionPaths';
+import { dropZoneRect, getDropZone, queryZone } from './devSectionPaths';
 import { isAcceptedImageFile, isAcceptedVideoFile } from '../lib/imageUpload.mjs';
 
 export const mountDevImageDrop = () => onPageLoad(() => {
@@ -260,9 +260,9 @@ export const mountDevImageDrop = () => onPageLoad(() => {
     }
   };
 
-  const spacingBlocks = (zone: ParentNode | null = currentTransaction()!.dropZone) => Array.from(
-    (zone || document).querySelectorAll<HTMLElement>('[data-dev-spacing-document]'),
-  );
+  const spacingBlocks = (zone: ParentNode | null = currentTransaction()!.dropZone) => (zone instanceof HTMLElement
+    ? queryZone(zone, '[data-dev-spacing-document]')
+    : Array.from((zone || document).querySelectorAll<HTMLElement>('[data-dev-spacing-document]')));
 
   const spacingBlockForInsertIndex = (insertIndex: number, zone?: ParentNode | null) => spacingBlocks(zone).find((block) => {
     try {

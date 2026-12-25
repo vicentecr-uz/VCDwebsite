@@ -1,6 +1,6 @@
 import { swapFunctions } from 'astro:transitions/client';
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from 'astro:transitions/client';
-import { sitePageKind, supportsPersistentPage, swapPageContent } from '../lib/persistentPageSwap';
+import { BlockRefresh, sitePageKind, supportsPersistentPage, swapPageContent } from '../lib/persistentPageSwap';
 import { setIntroFoldOffsets } from '../lib/safeVh';
 import { stripLeadImages } from '../lib/frameReveal';
 import { prepareSiteTransition, siteMotionEnabled } from './siteTransitions';
@@ -39,6 +39,15 @@ export function installPersistentNavigation(hooks: Hooks) {
     swapped = false;
     siteTransition = undefined;
     delete root.dataset.siteFrom;
+    if (event.info instanceof BlockRefresh) {
+      const load = event.loader;
+      event.loader = async () => {
+        await load();
+        if (!supportsPersistentPage(document) || !supportsPersistentPage(event.newDocument)) event.preventDefault();
+        skipVeil = true;
+      };
+      return;
+    }
     if (document.documentElement.dataset.devTransition === 'visible') event.to.searchParams.set('dev-transition', 'visible');
     const outgoingDocs = Boolean(document.querySelector('[data-page-shell][data-documentation-page]'));
     const veilFlow = Boolean(sitePageKind(document)) && 'startViewTransition' in document && !siteMotionEnabled();

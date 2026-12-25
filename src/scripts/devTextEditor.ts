@@ -7,7 +7,7 @@ import { createFormatBarPositioner } from './devFormatBarPosition';
 import { syncEmptyZoneState as syncEmptyPages } from './devEmptyPage';
 import { replaceConvertedBlock } from './devBlockIdentity';
 import { createSectionCommands, isRailSectionType, projectStackClassName, type RailSectionType, type InsertableSectionType, type EditableTextState, type EditableSpacingState, type EditableIntroHeightState, type PendingMediaChange, type PendingSectionDelete } from './devSectionCommands';
-import { type EditableTextValue, createParagraphPlaceholderBreak, fillParagraph, readValue, valuesMatch, renderValue, placeCaretInParagraph, ensureParagraphSelection, materializeParagraphs, paragraphsInRange, createTextFieldBinder, collectTextHistory, pushFieldHistory } from './devTextFields';
+import { type EditableTextValue, captureBlockText, createParagraphPlaceholderBreak, fillParagraph, readValue, valuesMatch, renderValue, placeCaretInParagraph, ensureParagraphSelection, materializeParagraphs, paragraphsInRange, createTextFieldBinder, collectTextHistory, pushFieldHistory } from './devTextFields';
 import { bindProjectAwardEditors } from './projectAwardEditor';
 import { initProjectDetailsEditor } from './projectDetailsEditor';
 import { normalizeHref } from '../lib/normalizeHref.mjs';
@@ -37,7 +37,10 @@ import {
   getSectionRootsInDomOrder,
   remapSectionPaths,
   resetSectionOrderIds,
+  queryZone,
 } from './devSectionPaths';
+import { changeRow, seedMoveHistory, tidyColumns } from './devBlockMoves';
+import { BlockRefresh } from '../lib/persistentPageSwap';
 import plusIcon from 'lucide-static/icons/plus.svg?raw';
 import rotateIcon from 'lucide-static/icons/rotate-ccw.svg?raw';
 import { sizeIcon } from '../lib/icons';
@@ -58,6 +61,8 @@ import {
   GAP_INTENT_DELAY as SPACING_INTENT_DELAY_MS, GAP_FAST_POINTER as SPACING_FAST_POINTER_PX_PER_MS,
 } from '../lib/gapSpacingControl';
 import { siteDrawMode } from '../lib/siteDrawMode';
+
+let restoreBlockText: ReturnType<typeof captureBlockText> | undefined;
 
 export const mountDevTextEditor = () => onPageLoad(() => {
   const pageScope = createPageScope();
@@ -481,6 +486,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         const projectListMenuItem = supportsProjectList(docKey)
           ? '<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="projectList">Project list</button>'
           : '';
+        const inColumn = Boolean(element.closest('[data-block-container]'));
         const zoneSectionTypes = element.closest<HTMLElement>('[data-dev-project-drop-zone]')?.dataset.devSectionTypes?.split(' ').filter(Boolean);
         const isIntro = element.dataset.devIntro === 'true';
         const introHeightControl = isIntro
@@ -538,10 +544,10 @@ export const mountDevTextEditor = () => onPageLoad(() => {
                 ${zoneSectionTypes ? zoneSectionTypes.map((type) => `<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="${type}">${RAIL_SECTION_LABELS[type] ?? type}</button>`).join('') : `
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="bodyText">Text section</button>
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="sectionTitle">Section header</button>
-                <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="projectDetails">Project details &amp; credits</button>
+                ${inColumn ? '' : '<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="projectDetails">Project details &amp; credits</button>'}
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="award">Award</button>
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="quote">Quote</button>
-                <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="sidenotes">Sidenotes</button>
+                ${inColumn ? '' : '<button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="sidenotes">Sidenotes</button>'}
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="divider">Divider</button>
                 ${projectListMenuItem}
                 <button type="button" class="dev-btn dev-btn--page" role="menuitem" data-dev-section-type="image">Image</button>
@@ -1377,21 +1383,20 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       }
 
       if (dirtyText.length) {
+        const changes = dirtyText.map((state) => withDevEditTarget({
+          document: state.document,
+          path: state.path,
+          value: readValue(state),
+        }, state.element));
         const response = await fetch('/api/content-text', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            changes: dirtyText.map((state) => withDevEditTarget({
-              document: state.document,
-              path: state.path,
-              value: readValue(state),
-            }, state.element)),
-          }),
+          body: JSON.stringify({ changes }),
         });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || 'Could not save pending text before inserting images.');
-        dirtyText.forEach((state) => {
-          state.savedValue = readValue(state);
+        dirtyText.forEach((state, index) => {
+          state.savedValue = changes[index].value;
         });
       }
 
@@ -2362,7 +2367,9 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     let duplicateSectionAt: (element: HTMLElement) => void = () => {};
 
     window.addEventListener('vcd:dev-section-delete-request', ((event: CustomEvent<HTMLElement>) => {
-      if (event.detail instanceof HTMLElement) void deleteSectionAt(event.detail);
+      if (!(event.detail instanceof HTMLElement)) return;
+      if (event.detail.classList.contains('project-columns')) void changeRow(event.detail, 'delete');
+      else void deleteSectionAt(event.detail);
     }) as EventListener, { signal: editorSignal });
 
     window.addEventListener('vcd:dev-section-duplicate-request', ((event: CustomEvent<HTMLElement>) => {
@@ -2484,7 +2491,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
 
     const sectionRoots = (documentKey?: string) => {
       const zone = getDropZone(documentKey);
-      return [...(zone?.querySelectorAll<HTMLElement>('[data-dev-spacing-document]') ?? [])];
+      return zone ? queryZone(zone, '[data-dev-spacing-document]') : [];
     };
     const refreshSectionMenu = (state: EditableSpacingState) => {
       const roots = sectionRoots(state.document);
@@ -2703,6 +2710,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       const documentKey = element.dataset.devSpacingDocument;
       const type = element.dataset.devSectionDeletable || '';
       if (index === null || !documentKey || !canDuplicateSection(element)) return;
+      if (element.classList.contains('project-columns')) { void changeRow(element, 'duplicate'); return; }
       captureFieldHistory();
       pageHistory.breakGroup();
       closeSectionMenus();
@@ -4936,8 +4944,9 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       })();
     }, { signal: editorSignal });
 
-    const performSave = async (): Promise<PublishManifest | null> => {
-      if (actionsBusy || pageHistory.busy) return null;
+    let savingForBlockMove = false;
+    const performSave = async (duringHistory = false): Promise<PublishManifest | null> => {
+      if (actionsBusy || (pageHistory.busy && !duringHistory)) return null;
       if (!window.dispatchEvent(new Event('vcd:dev-before-save', { cancelable: true }))) return null;
       captureFieldHistory();
       pageHistory.breakGroup();
@@ -5360,6 +5369,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         }
         setStickyStatus('Saved.');
         window.dispatchEvent(new CustomEvent('vcd:edit-toast', { detail: { message: 'Saved', icon: 'success' } }));
+        if (!savingForBlockMove) pageScope.timeout(() => void tidyColumns().catch(() => {}));
         return manifest;
       } catch (error) {
         setStickyStatus(error instanceof Error ? error.message : 'Could not save changes.');
@@ -5372,6 +5382,14 @@ export const mountDevTextEditor = () => onPageLoad(() => {
         updateActions();
       }
     };
+
+    window.addEventListener('vcd:dev-save-request', ((event: CustomEvent<{ result?: Promise<boolean> }>) => {
+      const draft = { dirty: false };
+      window.dispatchEvent(new CustomEvent('vcd:dev-has-draft', { detail: draft }));
+      if (!hasPendingEdits() && !draft.dirty) return;
+      savingForBlockMove = true;
+      event.detail.result = performSave(true).then(Boolean).finally(() => { savingForBlockMove = false; });
+    }) as EventListener, { signal: editorSignal });
 
     saveButton.addEventListener('click', () => {
       if (branchUpdateBusy) return;
@@ -5622,7 +5640,12 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     window.addEventListener('vcd:section-nav-editor-change', () => {
       setEditingEnabled(isDevContentEditing());
     }, { signal: editorSignal });
+    pageScope.listen(document, 'astro:before-swap', (event) => {
+      const { info } = event as Event & { info?: unknown };
+      if (info instanceof BlockRefresh) restoreBlockText = captureBlockText(textStates, info.drafts);
+    }, { capture: true });
     pageScope.listen(document, 'astro:before-preparation', (event) => {
+      if ((event as Event & { info?: unknown }).info instanceof BlockRefresh) return;
       const draft = { dirty: false };
       window.dispatchEvent(new CustomEvent('vcd:dev-has-draft', { detail: draft }));
       const hasContentEdits = actionsBusy || pageHistory.busy || draft.dirty
@@ -5641,6 +5664,17 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     }, { signal: editorSignal });
 
     setEditingEnabled(isDevContentEditing());
+    const restore = restoreBlockText;
+    restoreBlockText = undefined;
+    if (restore) {
+      const resume = () => {
+        seedMoveHistory();
+        restore(textStates);
+        updateActions();
+      };
+      if (pageHistory.busy) pageScope.listen(window, 'vcd:dev-history-change', resume, { once: true });
+      else queueMicrotask(resume);
+    }
   };
 
   initDevTextEditor();

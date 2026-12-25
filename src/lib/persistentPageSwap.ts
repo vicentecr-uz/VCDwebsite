@@ -1,3 +1,9 @@
+import type { EditableTextValue } from '../scripts/devTextFields';
+
+export class BlockRefresh {
+  readonly drafts = new Map<string, EditableTextValue>();
+}
+
 export function copyAttributes(current: Element, incoming: Element) {
   for (const { name } of [...current.attributes]) current.removeAttribute(name);
   for (const { name, value } of [...incoming.attributes]) current.setAttribute(name, value);

@@ -26,6 +26,9 @@ import {
   listingOrderDevWriter,
   galleryMembershipDevWriter,
   sectionOrderDevWriter,
+  blockOpsDevWriter,
+  isDocumentView,
+  blockViewId,
   projectCreateDevWriter,
   projectDeleteDevWriter,
   projectRenameDevWriter,
@@ -79,6 +82,7 @@ import { componentNotesDevApi } from './scripts/dev-component-notes.mjs';
 import { debugRecordDevApi } from './scripts/dev-debug-record.mjs';
 import { createSectionRestoreStore } from './scripts/dev-section-restore.mjs';
 import { isSafeContentPath, resolveContentTarget } from './src/lib/devContentTarget.mjs';
+import { COLUMN_CHILD_TYPES, copyBlock } from './src/lib/blockTree.mjs';
 import { buildProjectListSection, projectListError, supportsProjectList } from './src/lib/projectLists.mjs';
 import { buildRailSection, railInsertError } from './src/lib/projectRail.mjs';
 import { normalizeImageBackground } from './src/lib/imageBackground.mjs';
@@ -1607,7 +1611,7 @@ function contentBatchDevWriter() {
             const sectionId = change?.target?.sectionId;
             const known = new Set(
               (change && Array.isArray(change.projects) ? change.projects : [])
-                .filter((slug) => typeof slug === 'string' && resolveEditableDocument(slug)?.startsWith('src/content/projects/') && !isRailView(resolveEditableDocument(slug))),
+                .filter((slug) => typeof slug === 'string' && resolveEditableDocument(slug)?.startsWith('src/content/projects/') && !isDocumentView(resolveEditableDocument(slug))),
             );
             const error = projectListError(change?.projects, known);
             if (error) {
@@ -1880,6 +1884,7 @@ export function contentSectionDevWriter() {
           return;
         }
 
+        /** @param {number} status @param {unknown} payload */
         const send = (status, payload) => {
           res.statusCode = status;
           res.setHeader('content-type', 'application/json');
@@ -1996,13 +2001,7 @@ export function contentSectionDevWriter() {
               send(400, { error: 'That block cannot be duplicated.' });
               return;
             }
-            const { annotations: _annotations, ...copy } = structuredClone(source);
-            const ids = new Set(data.sections.map((entry) => entry?.id).filter(Boolean));
-            const prefix = String(source.id || source.type || 'block').replace(/-[a-z0-9]+$/, '') || 'block';
-            let id = `${prefix}-${Date.now().toString(36)}`;
-            for (let n = 2; ids.has(id); n += 1) id = `${prefix}-${Date.now().toString(36)}${n}`;
-            copy.id = id;
-            if (copy.sectionId !== undefined) copy.sectionId = id;
+            const copy = copyBlock(source);
             data.sections.splice(index, 0, copy);
             syncOutlineForSectionMutation(data, { action: 'insert', section: copy, index });
             await writeDevDocument(relativeFile, data);
@@ -2488,6 +2487,11 @@ export function contentSectionDevWriter() {
             send(400, { error: railError });
             return;
           }
+          const columnTypes = [...COLUMN_CHILD_TYPES, 'placeholderImageGrid', 'placeholderImageCarousel'];
+          if (blockViewId(relativeFile) !== undefined && !columnTypes.includes(type)) {
+            send(400, { error: 'That block cannot go in a column.' });
+            return;
+          }
           if ((!railView && !INSERTABLE_SECTION_TYPES.has(type)) || index > data.sections.length) {
             send(400, { error: 'That section cannot be inserted.' });
             return;
@@ -2859,7 +2863,7 @@ export function contentNavDevWriter() {
             outline = outlineFromNav(nav);
           }
 
-          if (!relativeFile || isRailView(relativeFile) || !outline) {
+          if (!relativeFile || isDocumentView(relativeFile) || !outline) {
             send(400, { error: 'That section outline cannot be updated.' });
             return;
           }
@@ -3015,6 +3019,7 @@ export default defineConfig({
       listingOrderDevWriter(),
       galleryMembershipDevWriter(),
       sectionOrderDevWriter(),
+      blockOpsDevWriter(),
       projectSettingsDevWriter(),
       publishDevWriter(),
       issueDevWriter(),

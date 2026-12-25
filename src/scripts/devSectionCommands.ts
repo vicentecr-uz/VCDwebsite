@@ -1,4 +1,4 @@
-import { DEV_PATH_ATTRS, getDropZone, shiftSectionOrderIds } from './devSectionPaths';
+import { DEV_PATH_ATTRS, getDropZone, queryZone, shiftSectionOrderIds } from './devSectionPaths';
 import { isDevContentEditing, stampInsertedBlock, syncDevModeOnSection } from './devSectionMount';
 import { getDevSectionOutline, remapDevSectionOutlineId } from './devSectionOutlineSync';
 import { sectionEditTarget } from './devEditTarget';
@@ -248,7 +248,7 @@ export const createSectionCommands = ({
     if (!zone) return;
     shiftSectionOrderIds(fromIndex, delta, zone);
     const pathNodes = new Set([
-      ...zone.querySelectorAll<HTMLElement>(DEV_PATH_ATTRS.map((attr) => `[${attr}]`).join(',')),
+      ...queryZone(zone, DEV_PATH_ATTRS.map((attr) => `[${attr}]`).join(',')),
       ...[...document.querySelectorAll<HTMLElement>('[data-dev-text-document][data-dev-text-path]')]
         .filter((el) => el.dataset.devTextDocument === documentKey),
     ]);

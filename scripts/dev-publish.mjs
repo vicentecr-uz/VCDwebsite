@@ -46,6 +46,7 @@ const RENDERING_PATHS = [
   'src/lib/multiImage.ts',
   'src/scripts/multiImageLayout.js',
   'src/lib/projects.ts',
+  'src/lib/blockTree.mjs',
   'src/components/Header.astro',
   'src/pages/index.astro',
   'src/components/home/',

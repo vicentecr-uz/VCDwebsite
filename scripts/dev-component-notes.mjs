@@ -1,14 +1,21 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { isBlockDocumentKey, isContainerId, parseBlockDocumentKey } from '../src/lib/blockTree.mjs';
 import { writeAtomicJson, readDevDocument, resolveEditableDocument } from './dev-api-plugins.mjs';
 
 const MAX_TEXT = 8000;
 const MAX_BODY = 32768;
 const safeKey = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)
   && !['__proto__', 'constructor', 'prototype'].includes(value);
-const safeDocument = (value) => typeof value === 'string' && value.endsWith(':rail')
-  ? safeKey(value.slice(0, -':rail'.length)) : safeKey(value);
-const storedName = (document) => `${document.replace(/:rail$/, '.rail')}.json`;
+const safeDocument = (value) => {
+  if (isBlockDocumentKey(value)) {
+    const { rootKey, containerId } = parseBlockDocumentKey(value);
+    return safeKey(rootKey) && isContainerId(containerId);
+  }
+  return typeof value === 'string' && value.endsWith(':rail')
+    ? safeKey(value.slice(0, -':rail'.length)) : safeKey(value);
+};
+const storedName = (document) => isBlockDocumentKey(document) ? `${parseBlockDocumentKey(document).rootKey}.json` : `${document.replace(/:rail$/, '.rail')}.json`;
 const plain = (value) => value !== null && typeof value === 'object'
   && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
 const fail = (code, extra = {}) => Object.assign(new Error(code), { code, ...extra });
