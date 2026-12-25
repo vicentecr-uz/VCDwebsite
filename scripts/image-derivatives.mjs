@@ -79,7 +79,7 @@ export async function findOriginal(mediaDir, token) {
   return null;
 }
 
-const ENCODER = createHash('sha256')
+export const ENCODER = createHash('sha256')
   .update(readFileSync(fileURLToPath(import.meta.url)))
   .update(JSON.stringify([sharp.versions, ffmpeg.version, process.platform, process.arch]))
   .digest('hex');
@@ -126,7 +126,7 @@ const pending = new Map();
 
 /**
  * @param {string} key
- * @param {() => Promise<{ image: Buffer, store: boolean }>} encode
+ * @param {() => Promise<Buffer>} encode
  * @returns {Promise<Buffer>}
  */
 function cached(key, encode) {
@@ -136,8 +136,8 @@ function cached(key, encode) {
   const work = (async () => {
     const hit = await readCached(file);
     if (hit) return hit;
-    const { image, store } = await encode();
-    if (store) await writeCached(file, image);
+    const image = await encode();
+    await writeCached(file, image);
     return image;
   })().finally(() => pending.delete(key));
   pending.set(key, work);
@@ -165,7 +165,7 @@ export async function generateDerivativeBuffer(originalPath, kind) {
   const size = { thumb: THUMB_SIZE, compact: COMPACT_SIZE, preview: PREVIEW_SIZE }[kind];
   const original = await readFile(originalPath);
   const digest = createHash('sha256').update(original).digest();
-  return cached(cacheKey(kind, digest), async () => ({ image: await encodeWebp(original, size), store: true }));
+  return cached(cacheKey(kind, digest), () => encodeWebp(original, size));
 }
 
 /**
@@ -173,13 +173,11 @@ export async function generateDerivativeBuffer(originalPath, kind) {
  * @returns {Promise<Buffer>}
  */
 export async function generatePosterBuffer(originalPath) {
-  const digest = await hashFile(originalPath);
-  return cached(cacheKey('poster', digest), async () => {
-    const folder = await mkdtemp(path.join(os.tmpdir(), 'vcd-poster-'));
-    try {
-      const copy = path.join(folder, `video${path.extname(originalPath)}`);
-      await copyFile(originalPath, copy, constants.COPYFILE_FICLONE);
-      const store = digest.equals(await hashFile(copy));
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'vcd-poster-'));
+  try {
+    const copy = path.join(folder, `video${path.extname(originalPath)}`);
+    await copyFile(originalPath, copy, constants.COPYFILE_FICLONE);
+    return await cached(cacheKey('poster', await hashFile(copy)), async () => {
       const { stdout } = await execFileAsync(ffmpeg.path, [
         '-v', 'error',
         '-i', copy,
@@ -188,9 +186,9 @@ export async function generatePosterBuffer(originalPath) {
         '-vcodec', 'png',
         'pipe:1',
       ], { timeout: 15_000, maxBuffer: 16 * 1024 * 1024, encoding: 'buffer' });
-      return { image: await encodeWebp(stdout, PREVIEW_SIZE), store };
-    } finally {
-      await rm(folder, { recursive: true, force: true });
-    }
-  });
+      return encodeWebp(stdout, PREVIEW_SIZE);
+    });
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 }
