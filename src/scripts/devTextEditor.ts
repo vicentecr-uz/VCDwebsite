@@ -7,7 +7,7 @@ import { createFormatBarPositioner } from './devFormatBarPosition';
 import { syncEmptyZoneState as syncEmptyPages } from './devEmptyPage';
 import { replaceConvertedBlock } from './devBlockIdentity';
 import { createSectionCommands, isRailSectionType, projectStackClassName, type RailSectionType, type InsertableSectionType, type EditableTextState, type EditableSpacingState, type EditableIntroHeightState, type PendingMediaChange, type PendingSectionDelete } from './devSectionCommands';
-import { type EditableTextValue, createParagraphPlaceholderBreak, fillParagraph, readValue, valuesMatch, renderValue, placeCaretInParagraph, ensureParagraphSelection, materializeParagraphs, paragraphsInRange, createTextFieldBinder, collectTextHistory, pushFieldHistory } from './devTextFields';
+import { type EditableTextValue, captureBlockText, createParagraphPlaceholderBreak, fillParagraph, readValue, valuesMatch, renderValue, placeCaretInParagraph, ensureParagraphSelection, materializeParagraphs, paragraphsInRange, createTextFieldBinder, collectTextHistory, pushFieldHistory } from './devTextFields';
 import { bindProjectAwardEditors } from './projectAwardEditor';
 import { initProjectDetailsEditor } from './projectDetailsEditor';
 import { normalizeHref } from '../lib/normalizeHref.mjs';
@@ -39,7 +39,7 @@ import {
   resetSectionOrderIds,
   queryZone,
 } from './devSectionPaths';
-import { changeRow, tidyColumns } from './devBlockMoves';
+import { changeRow, seedMoveHistory, tidyColumns } from './devBlockMoves';
 import { BLOCK_REFRESH } from '../lib/persistentPageSwap';
 import plusIcon from 'lucide-static/icons/plus.svg?raw';
 import rotateIcon from 'lucide-static/icons/rotate-ccw.svg?raw';
@@ -61,6 +61,8 @@ import {
   GAP_INTENT_DELAY as SPACING_INTENT_DELAY_MS, GAP_FAST_POINTER as SPACING_FAST_POINTER_PX_PER_MS,
 } from '../lib/gapSpacingControl';
 import { siteDrawMode } from '../lib/siteDrawMode';
+
+let restoreBlockText: ReturnType<typeof captureBlockText> | undefined;
 
 export const mountDevTextEditor = () => onPageLoad(() => {
   const pageScope = createPageScope();
@@ -1381,21 +1383,20 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       }
 
       if (dirtyText.length) {
+        const changes = dirtyText.map((state) => withDevEditTarget({
+          document: state.document,
+          path: state.path,
+          value: readValue(state),
+        }, state.element));
         const response = await fetch('/api/content-text', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            changes: dirtyText.map((state) => withDevEditTarget({
-              document: state.document,
-              path: state.path,
-              value: readValue(state),
-            }, state.element)),
-          }),
+          body: JSON.stringify({ changes }),
         });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || 'Could not save pending text before inserting images.');
-        dirtyText.forEach((state) => {
-          state.savedValue = readValue(state);
+        dirtyText.forEach((state, index) => {
+          state.savedValue = changes[index].value;
         });
       }
 
@@ -5639,6 +5640,9 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     window.addEventListener('vcd:section-nav-editor-change', () => {
       setEditingEnabled(isDevContentEditing());
     }, { signal: editorSignal });
+    pageScope.listen(document, 'astro:before-swap', (event) => {
+      if ((event as Event & { info?: unknown }).info === BLOCK_REFRESH) restoreBlockText = captureBlockText(textStates);
+    }, { capture: true });
     pageScope.listen(document, 'astro:before-preparation', (event) => {
       if ((event as Event & { info?: unknown }).info === BLOCK_REFRESH) return;
       const draft = { dirty: false };
@@ -5659,6 +5663,17 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     }, { signal: editorSignal });
 
     setEditingEnabled(isDevContentEditing());
+    const restore = restoreBlockText;
+    restoreBlockText = undefined;
+    if (restore) {
+      const resume = () => {
+        seedMoveHistory();
+        restore(textStates);
+        updateActions();
+      };
+      if (pageHistory.busy) pageScope.listen(window, 'vcd:dev-history-change', resume, { once: true });
+      else queueMicrotask(resume);
+    }
   };
 
   initDevTextEditor();

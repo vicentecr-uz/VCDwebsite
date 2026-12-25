@@ -1,6 +1,8 @@
 import { PARAGRAPH_PLACEHOLDER_ATTRIBUTE, readParagraphsValue, readPlainDomText, clearBlankText, clipboardParagraphHtml } from '../lib/devTextDom';
 import { insertRightIndentTab, removeRightIndentTab, breakRightIndentTab } from '../lib/devTextRightTab';
 import type { createHistory } from '../lib/devHistory';
+import { BLOCK_DOCUMENT_INFIX } from '../lib/blockTree.mjs';
+import { sectionEditTarget } from './devEditTarget';
 import { isDevContentEditing } from './devSectionMount';
 
 export type EditableTextValue = string | string[];
@@ -60,6 +62,43 @@ export const renderValue = (state: Pick<EditableTextField, 'element' | 'kind'>, 
   }
   state.element.textContent = typeof value === 'string' ? value : value.join('\n');
 };
+
+const refreshKey = ({ element, document, path, kind }: EditableTextField) => {
+  const id = path[0] === 'sections' && sectionEditTarget(element)?.sectionId;
+  return JSON.stringify(id ? [kind, document.split(BLOCK_DOCUMENT_INFIX)[0], id, path.slice(2)] : [kind, document, path]);
+};
+
+export function captureBlockText(fields: Array<EditableTextField & { savedValue: EditableTextValue }>) {
+  const drafts = new Map<string, EditableTextValue>();
+  const active = fields.find(({ element }) => element === document.activeElement);
+  const focusKey = active && refreshKey(active);
+  const { anchorNode, anchorOffset = 0, focusNode, focusOffset = 0 } = window.getSelection() ?? {};
+  const hasCaret = active && anchorNode && focusNode && active.element.contains(anchorNode) && active.element.contains(focusNode);
+  for (const field of fields) {
+    const value = readValue(field);
+    if (!valuesMatch(field.savedValue, value)) drafts.set(refreshKey(field), value);
+  }
+  return (next: EditableTextField[]) => {
+    if (!active && !drafts.size) return;
+    let focused = false;
+    for (const field of next) {
+      const key = refreshKey(field);
+      const value = drafts.get(key);
+      const { element } = field;
+      if (!active || focused || key !== focusKey || element.hidden) {
+        if (value !== undefined) renderValue(field, value);
+        continue;
+      }
+      focused = true;
+      element.replaceChildren(...active.element.childNodes);
+      element.focus({ preventScroll: true });
+      if (hasCaret) {
+        const target = (node: Node) => node === active.element ? element : node;
+        window.getSelection()?.setBaseAndExtent(target(anchorNode), anchorOffset, target(focusNode), focusOffset);
+      }
+    }
+  };
+}
 
 export const placeCaretInParagraph = (paragraph: HTMLElement, atStart: boolean) => {
   const selection = window.getSelection();

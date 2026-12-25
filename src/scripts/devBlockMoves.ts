@@ -401,10 +401,9 @@ async function replay(move: Move, forward: boolean) {
   await postBlocks({ document: move.document, restore: forward ? move.after : move.before, expect: forward ? move.before : move.after });
   applied += forward ? 1 : -1;
   await refreshPage(move.id);
-  window.setTimeout(seedMoveHistory);
 }
 
-function seedMoveHistory() {
+export function seedMoveHistory() {
   const command = (move: Move): HistoryCommand => ({ label: move.label, undo: () => replay(move, false), redo: () => replay(move, true) });
   pageHistory.seed(moves.slice(0, applied).map(command), moves.slice(applied).reverse().map(command));
 }
@@ -440,7 +439,6 @@ export async function commitBlockDrop(release: BlockDropRelease, dragRoot: HTMLE
     const { kind, ...op } = drop;
     await commitOps({ document: documentKey, id: drop.id, label: 'Move block', ops: [{ op: kind, ...op }], ready: glided });
     release.settle();
-    seedMoveHistory();
   } catch (error) {
     dragRoot.classList.remove(GLIDE);
     GLIDE_STYLES.forEach((name) => dragRoot.style.removeProperty(name));
@@ -463,7 +461,6 @@ export async function changeRow(root: HTMLElement, op: keyof typeof ROW_OPS) {
   try {
     await savePending();
     await commitOps({ document: documentKey, id, label: ROW_OPS[op].label, ops: [{ op, id }] });
-    seedMoveHistory();
   } catch (error) {
     toastFailure(error, ROW_OPS[op].failure);
   }

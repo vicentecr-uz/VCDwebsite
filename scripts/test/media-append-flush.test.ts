@@ -110,3 +110,30 @@ test('a canceled before-save event aborts the append flush with a clear error', 
   await h.flush('project');
   expect(h.batches[0].crops).toHaveLength(1);
 });
+
+test('text typed during an image insert flush remains pending for the next save', async () => {
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const h = await mountTextEditor(page, {
+    'POST /api/content-text': () => {
+      started.resolve();
+      return finish.promise;
+    },
+  });
+  const field = h.document.querySelector<HTMLElement>('[data-dev-text-document]')!;
+  const flush = () => new Promise<void>((resolve, reject) => {
+    h.win.dispatchEvent(new h.win.CustomEvent('vcd:dev-flush-pending-edits', { detail: { documentKey: 'project', resolve, reject } }));
+  });
+  field.textContent = 'First';
+  const pending = flush();
+  await started.promise;
+  field.textContent = 'Second';
+  finish.resolve();
+  await pending;
+  expect(field.classList.contains('is-dev-text-dirty')).toBe(true);
+  await flush();
+  expect(h.requests.filter(({ url }) => url === '/api/content-text').map(({ body }) => body)).toMatchObject([
+    { changes: [{ value: 'First' }] },
+    { changes: [{ value: 'Second' }] },
+  ]);
+});
