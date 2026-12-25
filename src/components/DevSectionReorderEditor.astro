@@ -1092,7 +1092,7 @@ import '../styles/sectionReorderChrome.css';
       root.prepend(bridge);
     }
 
-    let handle = root.querySelector<HTMLButtonElement>(`[${DRAG_HANDLE_ATTR}]`);
+    let handle = root.querySelector<HTMLButtonElement>(`:scope > [${DRAG_HANDLE_ATTR}]`);
     if (!handle) {
       handle = createSectionReorderHandle(document);
       root.append(handle);
@@ -1120,7 +1120,7 @@ import '../styles/sectionReorderChrome.css';
       if (isChromeNode(root)) return;
       mountDragHandle(root);
       root.toggleAttribute('data-dev-section-reorderable', reorderActive);
-      const handle = root.querySelector<HTMLButtonElement>(`[${DRAG_HANDLE_ATTR}]`);
+      const handle = root.querySelector<HTMLButtonElement>(`:scope > [${DRAG_HANDLE_ATTR}]`);
       if (handle) {
         handle.hidden = !reorderActive;
         handle.tabIndex = -1;

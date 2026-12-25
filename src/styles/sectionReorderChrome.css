@@ -570,6 +570,8 @@
     pointer-events: none !important;
   }
 
+  .project-columns > .dev-section-drag-handle { top: -1.115em; }
+
   .is-dev-mode .project-columns:has(.is-section-lifted-session) { z-index: 61; }
 
   html.is-section-reorder-dragging .project-columns__column:has(> .is-section-lifted-session) { z-index: 71; }
@@ -609,7 +611,7 @@
 
   html:is(.is-block-drop-target, .is-block-drop-landing) .dev-section-drop-indicator .dev-section-drop-indicator__body {
     height: 0;
-    opacity: 0;
+    opacity: 0 !important;
   }
 
   html:is(.is-block-drop-target, .is-block-drop-landing) .dev-section-source-gap-indicator { display: none; }
