@@ -25,6 +25,7 @@ import DevProjectGridEditor from '../components/DevProjectGridEditor.astro';
 import DevGalleryReorder from '../components/DevGalleryReorder.astro';
 import DevSectionReorderEditor from '../components/DevSectionReorderEditor.astro';
 import DevLogIssue from '../components/DevLogIssue.astro';
+import DevAsk from '../components/DevAsk.astro';
 import DevNewProject from '../components/DevNewProject.astro';
 import ProjectImageCropTuner from '../components/project/ProjectImageCropTuner.astro';
 import DevGalleryPages from '../components/DevGalleryPages.astro';
@@ -343,6 +344,7 @@ const initialThemeColor = resolveToken(designTokens, 'sys.color.srf');
     {showDevTools && <DevRedditBoardHeight />}
     {showDevTools && <DevSectionReorderEditor />}
     {showDevTools && <DevLogIssue />}
+    {showDevTools && <DevAsk />}
     {showDevTools && <DevNewProject />}
     {showDevTools && <ProjectImageCropTuner />}
     {showDevTools && <DevGalleryPages />}
