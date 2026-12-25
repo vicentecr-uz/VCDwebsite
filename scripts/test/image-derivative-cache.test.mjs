@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -82,15 +82,19 @@ test('a video swapped and restored during encoding never stores the wrong poster
   };
   const [first, second] = [film('red'), film('blue')];
   const video = path.join(root, 'clip.mp4');
-  for (const delay of [0, 2, 5, 10, 20, 40]) {
+  const swap = async (source) => {
+    await copyFile(source, `${video}.next`);
+    await rename(`${video}.next`, video);
+  };
+  for (const hold of [5, 10, 15, 20, 25, 30, 35, 10, 15, 20, 25, 30]) {
     await rm(cacheDir(), { recursive: true, force: true });
-    await copyFile(first, video);
-    const encoding = generateDerivativeBuffer(video, 'poster').catch(() => null);
-    await new Promise((resolve) => { setTimeout(resolve, delay); });
-    await copyFile(second, video);
-    await new Promise((resolve) => { setTimeout(resolve, 30); });
-    await copyFile(first, video);
+    await swap(first);
+    const encoding = generateDerivativeBuffer(video, 'poster');
+    await new Promise((resolve) => { setTimeout(resolve, 4); });
+    await swap(second);
+    await new Promise((resolve) => { setTimeout(resolve, hold); });
+    await swap(first);
     await encoding;
-    assert.ok(await red(await generateDerivativeBuffer(video, 'poster')), `swapped after ${delay} ms`);
+    assert.ok(await red(await generateDerivativeBuffer(video, 'poster')), `restored after ${hold} ms`);
   }
 });
