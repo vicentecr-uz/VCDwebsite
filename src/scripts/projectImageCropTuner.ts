@@ -651,7 +651,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
           ? { width: hoverDims.srcWidth, height: hoverDims.srcHeight } : undefined);
       }
       draftVariants = activeSlot === 'hover' && draftHoverVariants ? draftHoverVariants : draftCoverVariants;
-      draftConstrained = authorship.resolveConstrained();
+      draftConstrained = authorship.resolveConstrained(draftMobileInset);
       draft = { ...draftVariants[selectedViewport] };
     };
     const commitDraftSettings = () => {
@@ -2882,7 +2882,7 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
         draftMobileInset = value === 'inset';
         applyMobileInsetLive(editTarget, draftMobileInset);
       }
-      draftConstrained = authorship.resolveConstrained();
+      draftConstrained = authorship.resolveConstrained(draftMobileInset);
       syncAuthorship(editTarget, authored);
       syncInheritanceUi();
       applyFrameFlagsLive(editTarget, {

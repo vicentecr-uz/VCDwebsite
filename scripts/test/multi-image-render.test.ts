@@ -62,3 +62,45 @@ for (const [label, section] of [
     assert.equal(Boolean(script?.textContent?.includes('vcdMultiImageLayout')), mixed);
   });
 }
+
+test('unset width follows the mobile layout and explicit full width stays full', async () => {
+  for (const [section, width] of [
+    [{ type: 'imageCarousel' }, 'text'],
+    [{ type: 'imageGrid', layout: { mobile: 'carousel' } }, 'text'],
+    [{ type: 'imageGrid' }, 100],
+    [{ type: 'imageCarousel', layout: { mobile: 'grid' } }, 100],
+    [{ type: 'imageCarousel', constrained: { mobile: 100 } }, 100],
+  ] as const) {
+    const { rendered, mounted } = await both(section);
+    assert.deepEqual(JSON.parse(mounted.dataset.devGridConstrained!), { desktop: 100, tablet: 100, mobile: width });
+    assert.deepEqual(rootShape(rendered), rootShape(mounted));
+    assert.equal(rendered.style.getPropertyValue('--project-image-grid-width-mobile').includes('--page-text-max-width'), width === 'text');
+  }
+});
+
+test('single images and videos mount at the rendered width without inventing an override', async () => {
+  const image = new URL('../../src/components/project/ProjectImage.astro', import.meta.url);
+  for (const src of ['photo.jpg', 'clip.webm']) {
+    const holder = document.createElement('div');
+    holder.innerHTML = await renderAstro(image, { props: { src } });
+    const rendered = holder.querySelector<HTMLElement>('.project-media')!;
+    const mounted = mountInsertedSection({ type: 'image', src }, 'fixture', 0).querySelector<HTMLElement>('.project-media')!;
+    assert.deepEqual(JSON.parse(mounted.dataset.devConstrained!), { desktop: 100, tablet: 100, mobile: 'text' });
+    assert.deepEqual(JSON.parse(mounted.dataset.devImageConstrainedAuthored!), {});
+    for (const frame of [rendered, mounted]) {
+      assert.equal(frame.dataset.mobileBleedEligible, 'false');
+      assert.match(frame.style.getPropertyValue('--project-image-grid-width-mobile'), /--page-text-max-width/);
+    }
+  }
+});
+
+test('lead images keep the inset switch available even after choosing full bleed', async () => {
+  const image = new URL('../../src/components/project/ProjectImage.astro', import.meta.url);
+  for (const mobileInset of [true, false]) {
+    const holder = document.createElement('div');
+    holder.innerHTML = await renderAstro(image, { props: { kind: 'lead', src: 'photo.jpg', mobileInset } });
+    const lead = holder.querySelector<HTMLElement>('.project-image')!;
+    assert.equal(lead.dataset.mobileInset, String(mobileInset));
+    assert.equal(lead.dataset.mobileBleedEligible, 'true');
+  }
+});

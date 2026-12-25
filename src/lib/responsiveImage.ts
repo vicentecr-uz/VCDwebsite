@@ -137,12 +137,13 @@ export function imageGridGapStyle(gap: Record<ImageViewport, ImageGridGap>): str
 
 export function resolveImageGridConstrained(
   constrained: ImageGridConstrained | undefined,
+  mobileDefault: 100 | 'text' = 100,
 ): Record<ImageViewport, ImageGridConstrainPercent> {
   if (typeof constrained === 'boolean' || typeof constrained === 'number' || constrained === 'text') {
     const percent = normalizeConstrainPercent(constrained, 100);
     return { desktop: percent, tablet: percent, mobile: percent };
   }
-  if (constrained && typeof constrained === 'object') {
+  if (constrained && VIEWPORTS.some((viewport) => constrained[viewport] !== undefined)) {
     const desktop = normalizeConstrainPercent(constrained.desktop, 100);
     const tablet = constrained.tablet === undefined
       ? desktop
@@ -152,7 +153,7 @@ export function resolveImageGridConstrained(
       : normalizeConstrainPercent(constrained.mobile, tablet);
     return { desktop, tablet, mobile };
   }
-  return { desktop: 100, tablet: 100, mobile: 100 };
+  return { desktop: 100, tablet: 100, mobile: mobileDefault };
 }
 
 export function imageGridConstrainedStyle(

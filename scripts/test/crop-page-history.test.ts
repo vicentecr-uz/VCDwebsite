@@ -169,7 +169,8 @@ test('mobile Width resets an inherited inset and follows viewport and height cha
   expect(width.value).toBe('inset');
   expect(reset.hidden).toBe(false);
   reset.click();
-  expect(width.value).toBe('100');
+  expect(width.value).toBe('text');
+  expect(h.target('photo').dataset.mobileBleedEligible).toBe('false');
   expect(h.target('photo').dataset.mobileInset).toBe('false');
   expect(reset.hidden).toBe(true);
   choose(width, '80');
