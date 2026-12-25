@@ -16,7 +16,7 @@ interface Props {
 const { actions, title = '', message = '', busy = false, class: className, ...rest } = Astro.props;
 ---
 
-<div class:list={['dev-task-card', 'dev-surface', className]} {...rest}>
+<div class:list={['dev-task-card', 'dev-surface', className]} role="group" aria-label="Requested change" tabindex="-1" {...rest}>
   <p class="dev-task-card__title" data-task-title>{title}</p>
   <p class="dev-task-card__message" role="status">
     <span class="dev-task-card__spinner" data-task-busy aria-hidden="true" hidden={!busy} set:html={spinnerMarkup} />
@@ -46,6 +46,7 @@ const { actions, title = '', message = '', busy = false, class: className, ...re
     corner-shape: var(--squircle-shape);
     color: var(--sys-color-on-srf);
     font: var(--dev-text-label);
+    outline: 0;
     pointer-events: auto;
   }
 

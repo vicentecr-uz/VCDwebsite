@@ -256,7 +256,7 @@ const commands = contextual ? [
         if (!target || target.closest('input, textarea, select, video, media-controller')) return;
         const field = target.closest('[contenteditable="true"], [contenteditable="plaintext-only"]');
         if (field && focusBeforePress && field.contains(focusBeforePress)) return;
-        if (!populate(target, event.type === 'contextmenu' && !target.closest(CHROME_SELECTOR))) return;
+        if (!populate(target, event.type === 'contextmenu' && !target.closest(CHROME_SELECTOR) && !target.closest('a[href]'))) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         const rect = target.getBoundingClientRect();

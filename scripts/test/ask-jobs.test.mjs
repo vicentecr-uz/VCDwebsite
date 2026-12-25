@@ -13,7 +13,7 @@ const setup = (overrides = {}, options = {}) => {
   const tools = {
     prepare: async () => {}, firstPrompt: async () => 'prompt', runAgent: async () => changed,
     changedFiles: async () => ['src/a.astro'], allFiles: async () => ['src/a.astro'], renderProblem: async () => '',
-    commit: async () => 'c1', undo: async () => { calls.push('undo'); }, publish: async () => 'https://github.com/o/r/pull/1',
+    commit: async () => 'c1', refresh: async () => {}, checkCode: async () => '', undo: async () => { calls.push('undo'); }, publish: async () => 'https://github.com/o/r/pull/1',
     remove: async () => { calls.push('remove'); }, ensurePreview: async () => 4391, note: () => {}, clearStray: async () => {}, ...overrides,
   };
   const jobs = createAskJobs({ tools, log: (entry) => endings.push([entry.ending, entry.reason]), ...options });
@@ -78,6 +78,34 @@ test('a failed pull request keeps the change', async () => {
   await jobs.keep(job.id).done;
   expect(jobs.list()[0]).toMatchObject({ status: 'ready' });
   expect(jobs.list()[0].notice).toContain('try Keep again');
+});
+
+test('a fix made while keeping comes back for another look before anything is published', async () => {
+  let problem = 'lint: unused variable';
+  const published = [];
+  const { jobs } = setup({ checkCode: async () => problem, commit: async () => (problem ? 'fixed' : 'c1'), publish: async (job) => { published.push(job.commit); return 'https://github.com/o/r/pull/1'; } });
+  const { job, done } = jobs.start({ request: 'One', context });
+  await done;
+  await jobs.keep(job.id).done;
+  expect(published).toEqual([]);
+  expect(jobs.list()[0]).toMatchObject({ status: 'ready' });
+  expect(jobs.list()[0].notice).toContain('another look');
+  problem = '';
+  await jobs.keep(job.id).done;
+  expect(published).toEqual(['fixed']);
+});
+
+test('trying again after an interrupted first attempt starts a new conversation', async () => {
+  const sessions = [];
+  let stop = true;
+  const { jobs } = setup({ runAgent: async ({ sessionId, asked }) => { sessions.push([sessionId, Boolean(asked)]); if (stop) throw new AskError('Signed out.'); return changed; } });
+  const { job, done } = jobs.start({ request: 'One', context });
+  await done;
+  stop = false;
+  await jobs.reply(job.id, 'Again').done;
+  expect(sessions[0][0]).not.toBe(sessions[1][0]);
+  expect(sessions[1][1]).toBe(false);
+  expect(jobs.list()[0].status).toBe('ready');
 });
 
 test('stopping during setup removes the copy once it exists', async () => {

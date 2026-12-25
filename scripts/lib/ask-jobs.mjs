@@ -7,13 +7,15 @@ const NEXT = {
   preparing: ['working', 'failed'],
   working: ['checking', 'ready', 'failed'],
   checking: ['working', 'ready', 'failed'],
-  ready: ['working', 'keeping'],
+  ready: ['ready', 'working', 'keeping'],
   failed: ['working', 'preparing'],
-  keeping: ['ready', 'kept'],
+  keeping: ['ready', 'working', 'kept'],
   kept: [],
 };
 const HOLDS_PREVIEW = ['preparing', 'working', 'checking', 'ready', 'keeping', 'failed'];
 const RUNNING = ['preparing', 'working', 'checking', 'keeping'];
+
+const WHOLE_CHANGE = 'When you answer, describe the whole change so far, not only this step.';
 
 const plain = (error, fallback) => (error instanceof AskError ? error.message : fallback);
 
@@ -97,6 +99,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
   };
 
   const prepareAndRun = async (job) => {
+    job.sessionId = randomUUID();
     try {
       await timed(job, 'prepare', () => tools.prepare(job));
       const prompt = await timed(job, 'prepare', () => tools.firstPrompt(job));
@@ -143,7 +146,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
       if ([...jobs.values()].filter((job) => !job.discarded && HOLDS_PREVIEW.includes(job.status)).length >= MAX_OPEN) {
         throw new AskError(`${MAX_OPEN} changes are already open. Keep or discard one, then ask again.`);
       }
-      const job = { id: randomBytes(4).toString('hex'), sessionId: randomUUID(), status: 'preparing', step: 'Copying the site', turns: [request], context, timings: {}, createdAt: now(), notice: '', summary: '' };
+      const job = { id: randomBytes(4).toString('hex'), status: 'preparing', step: 'Copying the site', turns: [request], context, timings: {}, createdAt: now(), notice: '', summary: '' };
       jobs.set(job.id, job);
       persist();
       const done = prepareAndRun(job);
@@ -157,10 +160,12 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
         move(job, 'preparing', { step: 'Copying the site', notice: '' });
         return { job: view(job), done: prepareAndRun(job) };
       }
+      const undone = job.notice ? 'Your edits since the last finished result were undone, so read the files again before editing.\n\n' : '';
       move(job, 'working', { step: 'Reading your reply', notice: '' });
       const done = (async () => {
         try {
-          await turn(job, `The owner replied:\n${text}\n\nWhen you answer, describe the whole change so far, not only this reply.`);
+          await tools.refresh(job);
+          await turn(job, `${undone}The owner replied:\n${text}\n\n${WHOLE_CHANGE}`);
         } catch (error) {
           await tools.undo(job).catch(() => {});
           fail(job, error, 'That reply could not be worked on. Reply to try again, or discard it.');
@@ -171,6 +176,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
     async open(id) {
       const job = get(id);
       if (job.status !== 'ready') throw new AskError('There is nothing to show yet.');
+      await tools.refresh(job);
       return { port: await tools.ensurePreview(job), path: job.context.page.path };
     },
     keep(id) {
@@ -179,13 +185,23 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
       move(job, 'keeping', { step: 'Checking the code', notice: '' });
       const done = (async () => {
         try {
-          const pullRequest = await timed(job, 'keep', () => tools.publish(job, (step) => { job.step = step; }));
+          await tools.refresh(job);
+          const problem = await timed(job, 'keep', () => tools.checkCode(job));
+          if (problem) {
+            move(job, 'working', { step: 'Fixing a mistake' });
+            await turn(job, `The owner is happy with how it looks, but the code checks failed. Fix only that, without changing how anything looks or behaves. ${WHOLE_CHANGE}\n\n${problem}`);
+            move(job, 'ready', { notice: 'The site’s own checks needed a small fix. Have another look, then keep it.' });
+            return;
+          }
+          job.step = 'Opening the pull request';
+          const pullRequest = await timed(job, 'keep', () => tools.publish(job));
           move(job, 'kept', { pullRequest });
           record(job, 'kept');
           await cleanUp(job);
         } catch (error) {
-          if (job.status !== 'keeping') return;
+          if (job.status === 'kept' || cancelled.has(job.id)) return;
           if (!(error instanceof AskError)) tools.note(job, error);
+          await tools.undo(job).catch(() => {});
           move(job, 'ready', { notice: plain(error, 'The pull request could not be opened. The change is safe here, so try Keep again.') });
         }
       })();

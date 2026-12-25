@@ -56,6 +56,7 @@ export function createAskTools({ root, livePort }) {
   const reserved = new Set();
 
   const git = async (args, options = {}) => (await execFile('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args], { cwd: root, maxBuffer: 32 * 1024 * 1024, ...options })).stdout.trimEnd();
+  const gh = async (args) => (await execFile('gh', args, { cwd: root, timeout: 60_000 })).stdout;
   const inCopy = (job) => ({ cwd: job.worktree, env: { ...process.env, GIT_DIR: job.gitDir, GIT_WORK_TREE: job.worktree } });
   const note = (job, error) => {
     const file = path.join(root, '.dev-session/ask', `${job.id}.log`);
@@ -164,14 +165,16 @@ export function createAskTools({ root, livePort }) {
     }));
   };
 
-  const chooseBase = async () => {
-    await git(['fetch', '--quiet', 'origin'], { timeout: 10_000 }).catch(() => {});
-    const branch = await git(['branch', '--show-current']);
-    const remote = branch && await git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`]).catch(() => '');
-    const head = await git(['rev-parse', 'HEAD']);
-    if (!remote) return { base: await git(['rev-parse', 'origin/main']), target: 'main' };
-    const pushed = await git(['merge-base', '--is-ancestor', head, remote]).then(() => true, () => false);
-    return { base: pushed ? head : remote, target: branch };
+  const chooseBase = async () => ({
+    base: await git(['rev-parse', 'HEAD']),
+    target: await git(['branch', '--show-current']) || 'main',
+  });
+
+  const publicTarget = async (job) => {
+    const listed = await git(['ls-remote', '--heads', 'origin', `refs/heads/${job.target}`], { timeout: 30_000 });
+    const target = listed ? job.target : 'main';
+    await git(['fetch', '--quiet', 'origin', `+refs/heads/${target}:refs/remotes/origin/${target}`], { timeout: 30_000 });
+    return target;
   };
 
   const changedFiles = async (job) => {
@@ -209,7 +212,7 @@ export function createAskTools({ root, livePort }) {
 
   const runAgent = async (job, prompt, onStep) => {
     try {
-      return await runClaude({ worktree: job.worktree, sessionId: job.sessionId, resume: Boolean(job.asked || job.opened), prompt, onStep, onStart: (child) => { job.opened = true; agents.set(job.id, child); } });
+      return await runClaude({ worktree: job.worktree, sessionId: job.sessionId, resume: Boolean(job.asked), prompt, onStep, onStart: (child) => agents.set(job.id, child) });
     } finally {
       agents.delete(job.id);
     }
@@ -221,6 +224,23 @@ export function createAskTools({ root, livePort }) {
     await git(['clean', '-fdq', '--', 'src', 'public'], inCopy(job));
   };
 
+  const refresh = async (job) => {
+    await undo(job);
+    await Promise.all(CONTENT.filter((folder) => existsSync(path.join(root, folder))).map(async (folder) => {
+      await mkdir(path.join(job.worktree, folder), { recursive: true });
+      await execFile('/usr/bin/rsync', ['-a', '--delete', `${path.join(root, folder)}/`, `${path.join(job.worktree, folder)}/`]);
+    }));
+  };
+
+  const dropCopy = async (job) => {
+    if (!/^VCDwebsite-ask-[0-9a-f]{8}$/.test(path.basename(job.worktree))) return;
+    await git(['worktree', 'remove', '--force', job.worktree]).catch(async () => {
+      await rm(job.worktree, { recursive: true, force: true, maxRetries: 3 });
+      if (path.basename(job.gitDir ?? '') === path.basename(job.worktree)) await rm(job.gitDir, { recursive: true, force: true });
+    });
+    await git(['branch', '-D', job.branch]).catch(() => {});
+  };
+
   const stopAll = () => {
     for (const child of agents.values()) stopGroup(child);
     for (const { child } of previews.values()) stopGroup(child);
@@ -229,9 +249,11 @@ export function createAskTools({ root, livePort }) {
   return {
     note,
     changedFiles,
+    checkCode,
     commit,
     runAgent,
     undo,
+    refresh,
     stopAll,
     allFiles: async (job) => (await git(['diff', '--name-only', job.base, job.commit], inCopy(job))).split('\n').filter(Boolean),
     ensurePreview,
@@ -243,14 +265,16 @@ export function createAskTools({ root, livePort }) {
     },
 
     async prepare(job) {
-      if (!job.worktree) {
+      if (!job.gitDir) {
+        if (job.worktree) await dropCopy(job);
         const { base, target } = await chooseBase();
         const primary = path.dirname(path.resolve(root, await git(['rev-parse', '--git-common-dir'])));
         const worktree = path.join(path.dirname(primary), 'worktrees.noindex', `VCDwebsite-ask-${job.id}`);
         const branch = `feat/ask-${job.id}`;
+        Object.assign(job, { worktree, branch });
         await mkdir(path.dirname(worktree), { recursive: true });
         await git(['worktree', 'add', '--quiet', '--no-track', '-b', branch, worktree, base]);
-        Object.assign(job, { worktree, branch, base, target, gitDir: await git(['rev-parse', '--absolute-git-dir'], { cwd: worktree }) });
+        Object.assign(job, { base, target, gitDir: await git(['rev-parse', '--absolute-git-dir'], { cwd: worktree }) });
       }
       await Promise.all(CONTENT.map((folder) => clone(job, folder)));
       void ensurePreview(job).catch(() => {});
@@ -278,27 +302,25 @@ export function createAskTools({ root, livePort }) {
       return problems.join('\n\n');
     },
 
-    async publish(job, onStep) {
+    async publish(job) {
       const known = await documents();
       const diff = await git(['diff', '--unified=0', job.base, job.commit], inCopy(job));
       const added = diff.split('\n').filter((line) => line.startsWith('+') && !line.startsWith('+++')).map((line) => line.slice(1)).join('\n');
       if (privateWording(added, known)) throw new AskError('This change writes wording from your pages into the site’s code, which is public. Reply and ask for it to come from the page instead.');
-      const problem = await checkCode(job);
-      if (problem) {
-        onStep('Fixing a mistake');
-        await runAgent(job, `The owner is happy with how it looks. The code checks failed. Fix only that, without changing how anything looks or behaves.\n\n${problem}`, () => {});
-        const files = await changedFiles(job);
-        if (files.length) job.commit = await commit(job, files, 'fix: pass the code checks');
-        const again = await checkCode(job);
-        if (again) { note(job, again); throw new AskError('The site’s own code checks turned this down, so no pull request was opened. Reply to ask for a fix, or discard it.'); }
-        const fixed = await git(['diff', '--unified=0', job.base, job.commit], inCopy(job));
-        if (privateWording(fixed, known)) throw new AskError('This change writes wording from your pages into the site’s code, which is public. Reply and ask for it to come from the page instead.');
-      }
-      onStep('Opening the pull request');
-      await git(['push', '--quiet', 'origin', `${job.commit}:refs/heads/${job.branch}`], { timeout: 60_000 });
-      const files = (await git(['diff', '--name-only', job.base, job.commit], inCopy(job))).split('\n');
+      const existing = JSON.parse(await gh(['pr', 'list', '--repo', REPO, '--head', job.branch, '--state', 'open', '--json', 'url']));
+      if (existing.length) return existing[0].url;
+      const target = await publicTarget(job);
+      const title = publicTitle(job.title, known);
+      const tree = await git(['merge-tree', '--write-tree', `--merge-base=${job.base}`, `origin/${target}`, job.commit], inCopy(job)).catch((error) => {
+        if (error.code === 1) throw new AskError('This change builds on work that isn’t published yet, or the site has moved on since. Publish or update first, then ask again.');
+        throw error;
+      });
+      const published = await git(['commit-tree', tree, '-p', `origin/${target}`, '-m', title], inCopy(job));
+      job.pushed = true;
+      await git(['push', '--quiet', 'origin', `+${published}:refs/heads/${job.branch}`], { timeout: 60_000 });
+      const files = (await git(['diff', '--name-only', `origin/${target}`, published], inCopy(job))).split('\n');
       const body = `## Why\n\nRequested from the site’s editor and approved on a preview.\n\n## What changed\n\n${files.map((file) => `- \`${file}\``).join('\n')}\n\n## Verification\n\nTypes, lint and comment checks passed before pushing. The rest run here.\n`;
-      const { stdout } = await execFile('gh', ['pr', 'create', '--repo', REPO, '--base', job.target, '--head', job.branch, '--title', publicTitle(job.title, known), '--body', body], { cwd: root, timeout: 60_000 });
+      const stdout = await gh(['pr', 'create', '--repo', REPO, '--base', target, '--head', job.branch, '--title', title, '--body', body]);
       const url = /https:\/\/github\.com\/\S+\/pull\/\d+/.exec(stdout)?.[0];
       if (!url) throw new Error(`No pull request address in: ${stdout}`);
       return url;
@@ -310,11 +332,10 @@ export function createAskTools({ root, livePort }) {
       stopGroup(previews.get(job.id)?.child);
       await starting.get(job.id)?.catch(() => {});
       stopGroup(previews.get(job.id)?.child);
-      if (!job.worktree || !/^VCDwebsite-ask-[0-9a-f]{8}$/.test(path.basename(job.worktree))) return;
+      if (!job.worktree) return;
       await wait(200);
-      await rm(job.worktree, { recursive: true, force: true, maxRetries: 3 });
-      await git(['worktree', 'prune']);
-      await git(['branch', '-D', job.branch]).catch(() => {});
+      await dropCopy(job);
+      if (job.pushed && !job.pullRequest) await git(['push', '--quiet', 'origin', '--delete', job.branch], { timeout: 60_000 }).catch((error) => note(job, error));
     },
   };
 }

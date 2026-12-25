@@ -4,7 +4,7 @@ import Button from './ui/Button.astro';
 import TaskCard from './ui/TaskCard.astro';
 ---
 
-<div class="dev-ask" data-dev-ask aria-label="Requested changes" role="region"></div>
+<div class="dev-ask" data-dev-ask aria-label="Requested changes" role="region" tabindex="-1"></div>
 
 <template data-dev-ask-card>
   <TaskCard
@@ -51,6 +51,7 @@ import TaskCard from './ui/TaskCard.astro';
     flex-direction: column;
     gap: calc(var(--space-unit) / 2);
     width: min(20rem, calc(100vw - 2em));
+    outline: 0;
     pointer-events: none;
   }
 
@@ -100,7 +101,7 @@ import TaskCard from './ui/TaskCard.astro';
     opacity: 1;
   }
 
-  .dev-ask-result[data-version='before'] iframe { opacity: 0; }
+  .dev-ask-result[data-version='before'] iframe { opacity: 0; pointer-events: none; }
 
   .dev-ask-result__bar {
     position: absolute;

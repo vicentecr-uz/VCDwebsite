@@ -15,6 +15,8 @@ type Job = {
 type Action = 'discard' | 'reply' | 'open' | 'keep' | 'close' | 'pull-request';
 
 const POLL_MS = 1000;
+const RETRY_MS = 3000;
+const SETTLE_MS = 600;
 const RESULT_FRAME = 'vcd-ask-result ';
 const CARD_ACTIONS: Record<Status, Action[]> = {
   preparing: ['discard'],
@@ -87,8 +89,8 @@ export function captureContext(element: HTMLElement, exact: Element) {
       width: rect.width,
       height: rect.height,
       styles: `${STYLES.map((name) => `${name}: ${computed.getPropertyValue(name)}`).join('; ')}${exact !== element && element.contains(exact) ? `. Opened on ${tagOf(exact)}` : ''}`,
-      text: clone.innerText || clone.textContent || '',
-      html: clone.outerHTML.replace(/\s+/g, ' '),
+      text: (clone.innerText || clone.textContent || '').slice(0, 1500),
+      html: clone.outerHTML.replace(/\s+/g, ' ').slice(0, 6000),
     },
   };
 }
@@ -120,9 +122,12 @@ export function mountDevAsk() {
     let jobs: Job[] = [];
     let token = '';
     let polling = 0;
+    let offline = false;
     let shown = '';
+    let opening = '';
+    const drafts = new Map<string, string>();
 
-    const post = async (action: string, body: object = {}) => {
+    const post = async (action: string, body: object = {}, retried = false): Promise<any> => {
       const response = await fetch(`/api/dev-ask/${action}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-vcd-ask': token },
@@ -130,16 +135,20 @@ export function mountDevAsk() {
         signal: scope.signal,
       });
       const payload = await response.json().catch(() => ({}));
+      if (response.status === 403 && action !== 'session' && !retried) {
+        token = (await post('session')).token;
+        return post(action, body, true);
+      }
       if (!response.ok) throw new Error(payload.error || 'This Mac didn’t answer. Try again.');
       return payload;
     };
 
     const paint = (card: HTMLElement, job: Job, actions: Action[]) => {
       card.querySelector('[data-task-title]')!.textContent = job.request;
-      const message = isRunning(job) ? job.step || 'Working' : job.status === 'kept' ? 'Pull request opened' : job.notice || (card === resultCard ? job.summary : 'Ready');
+      const message = opening === job.id ? 'Opening' : isRunning(job) ? job.step || 'Working' : job.status === 'kept' ? 'Pull request opened' : job.notice || (card === resultCard ? job.summary : 'Ready');
       const line = card.querySelector<HTMLElement>('[data-task-message]')!;
       if (line.textContent !== message) line.textContent = message;
-      card.querySelector<HTMLElement>('[data-task-busy]')!.hidden = !isRunning(job);
+      card.querySelector<HTMLElement>('[data-task-busy]')!.hidden = !isRunning(job) && opening !== job.id;
       const replying = !card.querySelector<HTMLElement>('[data-task-reply]')!.hidden;
       card.querySelector<HTMLElement>('[data-task-actions]')!.hidden = replying || !actions.length;
       card.querySelectorAll<HTMLButtonElement>('[data-task-action]').forEach((button) => {
@@ -168,7 +177,7 @@ export function mountDevAsk() {
 
     const poll = () => {
       window.clearTimeout(polling);
-      if (!jobs.some(isRunning)) return;
+      if (!jobs.some(isRunning) && !offline) return;
       polling = scope.timeout(async () => {
         const before = new Map(jobs.map((job) => [job.id, job.status]));
         try {
@@ -178,12 +187,13 @@ export function mountDevAsk() {
             if (was === job.status || !root.classList.contains('is-dev-mode')) continue;
             if (job.status === 'ready' && was !== 'keeping') toast('Change ready', 'success');
           }
+          offline = false;
           render();
-        } catch {
-          if (!scope.signal.aborted) await connect();
+        } catch (error) {
+          offline = error instanceof TypeError;
         }
         poll();
-      }, POLL_MS);
+      }, offline ? RETRY_MS : POLL_MS);
     };
 
     const connect = async () => {
@@ -192,9 +202,11 @@ export function mountDevAsk() {
         token = session.token;
         jobs = session.jobs;
         root.toggleAttribute('data-dev-ask-ready', true);
+        offline = false;
         render();
-      } catch {
-        root.removeAttribute('data-dev-ask-ready');
+      } catch (error) {
+        offline = error instanceof TypeError;
+        if (!offline) root.removeAttribute('data-dev-ask-ready');
       }
     };
 
@@ -205,6 +217,7 @@ export function mountDevAsk() {
     };
 
     const closeResult = () => {
+      if (shown) drafts.set(shown, resultCard.querySelector<HTMLTextAreaElement>('[data-task-reply-text]')!.value);
       shown = '';
       dialog.querySelector('iframe')?.remove();
       if (dialog.open) dialog.close();
@@ -224,7 +237,12 @@ export function mountDevAsk() {
         location.assign(job.path);
         return;
       }
-      const { port, path } = await post('open', { id: job.id });
+      if (opening) return;
+      opening = job.id;
+      render();
+      const pressedIn = document.activeElement;
+      const { port, path } = await post('open', { id: job.id }).finally(() => { opening = ''; render(); });
+      if (document.activeElement !== pressedIn && document.activeElement?.closest('[contenteditable], input, textarea')) return toast('Ready to see');
       closeResult();
       shown = job.id;
       const frame = document.createElement('iframe');
@@ -238,15 +256,25 @@ export function mountDevAsk() {
       document.querySelector(job.selector)?.scrollIntoView({ block: 'center', behavior: 'instant' });
       setVersion('after');
       setReplying(resultCard, false);
+      resultCard.querySelector<HTMLTextAreaElement>('[data-task-reply-text]')!.value = drafts.get(job.id) ?? '';
       render();
+      bar.inert = true;
       dialog.showModal();
-      resultCard.querySelector<HTMLElement>('[data-task-action="keep"]')?.focus({ preventScroll: true });
+      scope.timeout(() => {
+        bar.inert = false;
+        bar.querySelector<HTMLElement>('[data-dev-ask-version="after"]')?.focus({ preventScroll: true });
+      }, SETTLE_MS);
     };
 
     const setReplying = (card: HTMLElement, replying: boolean) => {
       card.querySelector<HTMLElement>('[data-task-reply]')!.hidden = !replying;
       card.querySelector<HTMLElement>('[data-task-actions]')!.hidden = replying;
       if (replying) card.querySelector<HTMLTextAreaElement>('[data-task-reply-text]')!.focus({ preventScroll: true });
+    };
+
+    const stopReplying = (card: HTMLElement) => {
+      setReplying(card, false);
+      card.querySelector<HTMLElement>('[data-task-action="reply"]')?.focus({ preventScroll: true });
     };
 
     const run: Record<Action, (job: Job, card: HTMLElement) => unknown> = {
@@ -257,7 +285,9 @@ export function mountDevAsk() {
       discard: async (job) => {
         await post('discard', { id: job.id });
         jobs = jobs.filter((entry) => entry.id !== job.id);
+        drafts.delete(job.id);
         render();
+        region.focus({ preventScroll: true });
       },
       'pull-request': (job) => window.open(job.pullRequest, '_blank', 'noopener'),
     };
@@ -272,7 +302,7 @@ export function mountDevAsk() {
       const card = cardOf(event);
       const job = card && jobOf(card);
       if (!card || !job) return;
-      if (button.matches('[data-task-reply-cancel]')) return setReplying(card, false);
+      if (button.matches('[data-task-reply-cancel]')) return stopReplying(card);
       const action = button.dataset.taskAction as Action | undefined;
       if (!action) return;
       button.disabled = true;
@@ -285,6 +315,7 @@ export function mountDevAsk() {
       const message = error instanceof Error ? error.message : 'Try again.';
       if (card === resultCard) card.querySelector('[data-task-message]')!.textContent = message;
       else toast(message, 'warning');
+      void refresh();
     };
 
     const onSubmit = async (event: Event) => {
@@ -297,8 +328,10 @@ export function mountDevAsk() {
       try {
         const reply = await post('reply', { id: job.id, text });
         field.value = '';
+        drafts.delete(job.id);
         setReplying(card, false);
         accept(reply.job);
+        cards.get(job.id)?.focus({ preventScroll: true });
       } catch (error) { report(error, card); }
     };
 
@@ -311,7 +344,7 @@ export function mountDevAsk() {
       }
       if (field && key.key === 'Escape') {
         key.preventDefault();
-        setReplying(cardOf(event)!, false);
+        stopReplying(cardOf(event)!);
       }
       event.stopPropagation();
     };
@@ -321,28 +354,36 @@ export function mountDevAsk() {
       scope.listen(surface, 'submit', onSubmit);
       scope.listen(surface, 'keydown', onKeydown);
     }
-    scope.listen(dialog, 'close', closeResult);
+    scope.listen(dialog, 'close', () => { if (!dialog.open) closeResult(); });
 
     scope.listen(window, 'vcd:dev-ask-send', (async (event: CustomEvent<{ element: HTMLElement; exact: Element; text: string; failed: () => void }>) => {
       const { element, exact, text, failed } = event.detail;
       try {
-        accept((await post('start', { request: text, context: captureContext(element, exact) })).job);
+        const { job } = await post('start', { request: text, context: captureContext(element, exact) });
+        accept(job);
+        if (document.activeElement === document.body) cards.get(job.id)?.focus({ preventScroll: true });
       } catch (error) {
         failed();
         report(error);
       }
     }) as unknown as EventListener);
 
-    const enter = async () => {
-      if (!root.classList.contains('is-dev-mode') || root.hasAttribute('data-dev-ask-ready')) return;
+    const refresh = async () => {
+      if (!root.classList.contains('is-dev-mode') || scope.signal.aborted) return;
       await connect();
       poll();
+    };
+
+    const enter = async () => {
+      if (!root.classList.contains('is-dev-mode')) return;
+      await refresh();
       const wanted = jobs.find((job) => job.id === sessionStorage.getItem('vcd:ask-open'));
       sessionStorage.removeItem('vcd:ask-open');
       if (wanted?.status === 'ready') await openResult(wanted).catch(report);
     };
     root.removeAttribute('data-dev-ask-ready');
     scope.listen(window, 'vcd:dev-mode-change', () => void enter());
+    scope.listen(window, 'focus', () => void refresh());
     void enter();
 
     return () => {

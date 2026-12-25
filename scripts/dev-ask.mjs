@@ -78,7 +78,7 @@ const readBody = async (req) => {
   const chunks = [];
   for await (const chunk of req) {
     length += chunk.length;
-    if (length > MAX_BODY) throw new AskError('That request is too long.');
+    if (length > MAX_BODY) throw new AskError('That block is too big to send. Try a smaller part of it.');
     chunks.push(chunk);
   }
   const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
