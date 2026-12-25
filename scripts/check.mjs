@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { CONTENT_REPO_PATHS } from './content-repository.mjs';
 
 const STEPS = ['typecheck', 'lint', 'lint:comments', 'lint:unused', 'lint:test-slicing', 'tokens:check', 'test:unit'];
+const NEEDS_QUIET = new Set(['test:unit', 'lint:test-slicing']);
 const STAMP = '.dev-session/check-passed';
 
 const statOf = (file) => lstatSync(file, { throwIfNoEntry: false });
@@ -44,19 +45,36 @@ async function runStep(name) {
   return { name, code, output: (stdout + stderr).trim(), seconds: ((performance.now() - started) / 1000).toFixed(1) };
 }
 
+async function runTogether() {
+  const results = await Promise.all(STEPS.map(runStep));
+  for (const result of results.filter(({ name, code }) => code !== 0 && NEEDS_QUIET.has(name))) {
+    const alone = await runStep(result.name);
+    const note = `Failed beside the other steps, ${alone.code === 0 ? 'passed' : 'failed again'} alone.`;
+    Object.assign(result, alone, { output: alone.code === 0 ? `${note} First output:\n${result.output}` : `${note}\n${alone.output}` });
+  }
+  return results;
+}
+
+async function runInTurn() {
+  const results = [];
+  for (const name of STEPS) results.push(await runStep(name));
+  return results;
+}
+
 async function main() {
-  const reusable = !process.env.CI && !process.argv.includes('--force');
+  const ci = Boolean(process.env.CI);
   const key = treeKey();
-  if (reusable && lastPassed() === key) {
+  if (!ci && !process.argv.includes('--force') && lastPassed() === key) {
     console.log('This exact tree already passed. Run `bun run check --force` to repeat it.');
     return;
   }
-  const results = await Promise.all(STEPS.map(runStep));
+  if (!ci) rmSync(STAMP, { force: true });
+  const results = await (ci ? runInTurn() : runTogether());
   for (const { name, code, output, seconds } of results.sort((a, b) => Number(a.code !== 0) - Number(b.code !== 0))) {
     console.log(`\n── ${name} ${code === 0 ? 'passed' : 'FAILED'} in ${seconds}s\n${output}`);
   }
   if (results.some(({ code }) => code !== 0)) process.exit(1);
-  if (treeKey() !== key) return;
+  if (ci || treeKey() !== key) return;
   mkdirSync(path.dirname(STAMP), { recursive: true });
   writeFileSync(STAMP, key);
 }

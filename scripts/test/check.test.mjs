@@ -27,7 +27,7 @@ beforeEach(async () => {
   await writeFile(path.join(root, 'src/content/page.json'), '{}');
   await writeFile(path.join(root, 'engine.txt'), 'good');
   const scripts = Object.fromEntries(STEPS.map((step) => [step, 'true']));
-  scripts['test:unit'] = 'printf x >> .dev-session/runs';
+  scripts['test:unit'] = 'printf x >> .dev-session/runs; test ! -e .dev-session/broken && ! rm .dev-session/busy 2>/dev/null';
   scripts.lint = 'grep -q good engine.txt';
   await writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts }));
 });
@@ -64,6 +64,27 @@ test('CI and --force always run every step', async () => {
   check([], { CI: 'true' });
   check(['--force']);
   expect(await runs()).toBe(3);
+});
+
+test('a forced failure forgets the earlier pass', async () => {
+  check();
+  await writeFile(path.join(root, '.dev-session/broken'), '');
+  expect(check(['--force']).code).toBe(1);
+  expect(check().code).toBe(1);
+});
+
+test('a pass in CI is not reused locally', async () => {
+  expect(check([], { CI: 'true' }).code).toBe(0);
+  check();
+  expect(await runs()).toBe(2);
+});
+
+test('unit tests that fail beside the other steps are judged by a run alone', async () => {
+  await writeFile(path.join(root, '.dev-session/busy'), '');
+  const busy = check();
+  expect(busy.code).toBe(0);
+  expect(busy.output).toContain('Failed beside the other steps, passed alone.');
+  expect(await runs()).toBe(2);
 });
 
 test('one failing step fails the check, still reports the rest, and is never remembered', async () => {
