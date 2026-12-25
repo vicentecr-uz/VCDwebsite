@@ -450,17 +450,22 @@ export async function commitBlockDrop(release: BlockDropRelease, dragRoot: HTMLE
   }
 }
 
-export async function duplicateRow(root: HTMLElement) {
+const ROW_OPS = {
+  duplicate: { label: 'Duplicate block', failure: 'Could not duplicate that block.' },
+  delete: { label: 'Delete block', failure: 'Could not delete that block.' },
+};
+
+export async function changeRow(root: HTMLElement, op: keyof typeof ROW_OPS) {
   const zone = root.parentElement?.closest<HTMLElement>('[data-dev-project-drop-zone]');
   const documentKey = zone?.dataset.pageDocument;
   const id = root.dataset.devContentId;
   if (!documentKey || !id) return;
   try {
     await savePending();
-    await commitOps({ document: documentKey, id, label: 'Duplicate block', ops: [{ op: 'duplicate', id }] });
+    await commitOps({ document: documentKey, id, label: ROW_OPS[op].label, ops: [{ op, id }] });
     seedMoveHistory();
   } catch (error) {
-    toastFailure(error, 'Could not duplicate that block.');
+    toastFailure(error, ROW_OPS[op].failure);
   }
 }
 

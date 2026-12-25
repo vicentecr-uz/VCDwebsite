@@ -155,3 +155,27 @@ test('duplicating a row copies its columns with ids of their own', () => {
   assert.equal(locateBlock(data, 'a').containerId, row.columns[1].id);
   validateProjectDocument(data, 'fixture.json');
 });
+
+test('deleting a row takes its columns with it', () => {
+  const data = applyBlockOps(page(), [{ op: 'beside', id: 'a', target: 'c', side: 'right' }]);
+  applyBlockOps(data, [{ op: 'delete', id: data.sections[1].id }]);
+  assert.deepEqual(shape(data), ['b', 'hero']);
+});
+
+test('a heading leaves the outline inside a column and returns in page order when it comes back', () => {
+  const heading = (id) => ({ type: 'sectionTitle', id, sectionId: id, spacing: 'section', title: id });
+  const entry = (id) => ({ kind: 'section', id, label: id, anchor: id });
+  const data = { ...page(), sections: [heading('one'), text('a'), heading('two'), text('b'), heading('three')], outline: ['one', 'two', 'three'].map(entry) };
+  applyBlockOps(data, [{ op: 'beside', id: 'two', target: 'b', side: 'left' }]);
+  assert.deepEqual(data.outline.map(({ id }) => id), ['one', 'three']);
+  applyBlockOps(data, [{ op: 'move', id: 'two', to: null, index: 1 }]);
+  assert.deepEqual(data.outline, ['one', 'two', 'three'].map(entry));
+});
+
+test('saving a column leaves unset trailing spacing unset', () => {
+  const data = applyBlockOps(page(), [{ op: 'beside', id: 'a', target: 'c', side: 'right' }]);
+  const before = structuredClone(data);
+  const id = data.sections[1].columns[0].id;
+  applyContainerView(data, id, containerView(data, id));
+  assert.deepEqual(data, before);
+});

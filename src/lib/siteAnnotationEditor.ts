@@ -786,7 +786,7 @@ window.addEventListener('scroll', () => {
 }, { capture: true, signal: lifecycle.signal });
 
 const bindButtons = () => {
-  for (const section of document.querySelectorAll<HTMLElement>('[data-dev-content-id][data-dev-spacing-document]')) {
+  for (const section of document.querySelectorAll<HTMLElement>('[data-dev-content-id][data-dev-spacing-document]:not(.project-columns)')) {
     if (!section.dataset.siteAnnotationSectionId) {
       section.dataset.siteAnnotationSectionId = section.dataset.devContentId;
       section.dataset.siteAnnotationDocument = section.dataset.devSpacingDocument;

@@ -39,7 +39,7 @@ import {
   resetSectionOrderIds,
   queryZone,
 } from './devSectionPaths';
-import { duplicateRow, tidyColumns } from './devBlockMoves';
+import { changeRow, tidyColumns } from './devBlockMoves';
 import { BLOCK_REFRESH } from '../lib/persistentPageSwap';
 import plusIcon from 'lucide-static/icons/plus.svg?raw';
 import rotateIcon from 'lucide-static/icons/rotate-ccw.svg?raw';
@@ -2366,7 +2366,9 @@ export const mountDevTextEditor = () => onPageLoad(() => {
     let duplicateSectionAt: (element: HTMLElement) => void = () => {};
 
     window.addEventListener('vcd:dev-section-delete-request', ((event: CustomEvent<HTMLElement>) => {
-      if (event.detail instanceof HTMLElement) void deleteSectionAt(event.detail);
+      if (!(event.detail instanceof HTMLElement)) return;
+      if (event.detail.classList.contains('project-columns')) void changeRow(event.detail, 'delete');
+      else void deleteSectionAt(event.detail);
     }) as EventListener, { signal: editorSignal });
 
     window.addEventListener('vcd:dev-section-duplicate-request', ((event: CustomEvent<HTMLElement>) => {
@@ -2707,7 +2709,7 @@ export const mountDevTextEditor = () => onPageLoad(() => {
       const documentKey = element.dataset.devSpacingDocument;
       const type = element.dataset.devSectionDeletable || '';
       if (index === null || !documentKey || !canDuplicateSection(element)) return;
-      if (element.classList.contains('project-columns')) { void duplicateRow(element); return; }
+      if (element.classList.contains('project-columns')) { void changeRow(element, 'duplicate'); return; }
       captureFieldHistory();
       pageHistory.breakGroup();
       closeSectionMenus();

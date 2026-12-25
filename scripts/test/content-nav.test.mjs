@@ -6,7 +6,8 @@ import test from 'node:test';
 
 import { normalizeOutline } from '../../src/lib/projectOutline.ts';
 import { validateProjectOutline } from '../dev-api-plugins.mjs';
-import { contentNavDevWriter, syncOutlineForSectionMutation } from '../../astro.config.mjs';
+import { contentNavDevWriter } from '../../astro.config.mjs';
+import { syncOutlineForSectionMutation } from '../../src/lib/sectionOutline.mjs';
 import { sectionOrderDevWriter } from '../dev-api-plugins.mjs';
 
 test('outline validation accepts an explicit empty outline', () => {

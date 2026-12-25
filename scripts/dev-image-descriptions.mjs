@@ -85,14 +85,16 @@ function walkJson(value, pathParts, callback) {
   for (const [key, child] of Object.entries(value)) walkJson(child, [...pathParts, key], callback);
 }
 
+/** @param {any} data @param {Array<string | number>} nodePath @param {any} node */
 function stableIds(data, nodePath, node) {
   if (nodePath.indexOf('sections') < 0) return [];
   const ids = [];
   let current = data;
-  for (const part of nodePath) {
-    if (current && typeof current === 'object' && !Array.isArray(current) && current.id && !ids.includes(current.id)) ids.push(current.id);
+  nodePath.forEach((part, depth) => {
+    const wrapsBlocks = current?.type === 'columns' || nodePath[depth - 2] === 'columns';
+    if (current && typeof current === 'object' && !Array.isArray(current) && current.id && !wrapsBlocks && !ids.includes(current.id)) ids.push(current.id);
     current = current?.[part];
-  }
+  });
   if (current?.id && !ids.includes(current.id)) ids.push(current.id);
   if (node?.id && !ids.includes(node.id)) ids.push(node.id);
   return ids;
@@ -103,7 +105,9 @@ function sourceNodes(document, data) {
   const result = [];
   walkJson(data, [], (node, nodePath) => {
     const sectionIndex = nodePath.indexOf('sections');
-    const section = sectionIndex >= 0 ? data.sections?.[nodePath[sectionIndex + 1]] : null;
+    const outer = sectionIndex >= 0 ? data.sections?.[nodePath[sectionIndex + 1]] : null;
+    const section = outer?.type === 'columns'
+      ? outer.columns?.[nodePath[sectionIndex + 3]]?.blocks?.[nodePath[sectionIndex + 5]] : outer;
     if (!['image', 'imageGrid', 'imageCarousel'].includes(String(node.type || ''))
       && (!['imageGrid', 'imageCarousel'].includes(String(section?.type || '')) || !nodePath.includes('items'))) return;
     if (typeof node.src !== 'string' || !node.src.trim() || !isRaster(node.src) || node.src === 'black-token.svg') return;

@@ -1,3 +1,5 @@
+import { syncOutlineForSectionMutation } from './sectionOutline.mjs';
+
 export const BLOCK_DOCUMENT_INFIX = ':block:';
 export const MAX_COLUMNS = 4;
 
@@ -57,7 +59,7 @@ export const containerView = (data, containerId) => {
 export function applyContainerView(data, containerId, view) {
   const column = findColumn(data, containerId);
   column.blocks = view.sections;
-  if (view.trailingSpacing !== undefined) column.trailingSpacing = view.trailingSpacing;
+  if (view.trailingSpacing !== undefined && view.trailingSpacing !== (column.trailingSpacing ?? 'none')) column.trailingSpacing = view.trailingSpacing;
   return data;
 }
 
@@ -166,6 +168,7 @@ export function applyBlockOps(data, ops) {
     if (op.op === 'move') moveBlock(data, op);
     else if (op.op === 'beside') placeBeside(data, op);
     else if (op.op === 'duplicate') duplicateBlock(data, op);
+    else if (op.op === 'delete') takeBlock(data, op.id);
     else if (op.op === 'tidy') normalizeColumns(data);
     else throw new Error('Unsupported block operation.');
   }
@@ -174,6 +177,11 @@ export function applyBlockOps(data, ops) {
     data.outline = data.outline.filter((entry) => {
       const target = String(entry?.anchor || entry?.id || '').trim();
       return !before.has(target) || after.has(target);
+    });
+    data.sections.forEach((section, index) => {
+      if (section?.type === 'sectionTitle' && !before.has(String(section.sectionId || section.id || '').trim())) {
+        syncOutlineForSectionMutation(data, { action: 'insert', section, index });
+      }
     });
   }
   return data;
