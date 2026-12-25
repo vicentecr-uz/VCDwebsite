@@ -6,4 +6,4 @@ After a pass it stores a fingerprint in `.dev-session/check-passed`: the content
 
 Unit tests can hit their time limit on a busy machine, and one of them briefly creates a folder that `lint:test-slicing` can trip over. When either step fails beside the others it runs again alone, that result counts, and the output says so.
 
-CI runs the steps in turn and neither reads nor writes the fingerprint. `bun run check --force` ignores it locally. Every run clears the old fingerprint first, so a failure is never hidden by an earlier pass, and a change made while the steps run is not recorded as passed. A file edited by hand inside `node_modules` is not noticed; use `--force` after doing that.
+CI runs the steps in turn and neither reads nor writes the fingerprint. `bun run check --force` ignores it locally. Every run replaces the old fingerprint with its own claim and records a pass only if that claim is still there, so neither an earlier pass nor an overlapping run hides a failure, and a change made while the steps run is not recorded as passed. A file edited by hand inside `node_modules` is not noticed; use `--force` after doing that.

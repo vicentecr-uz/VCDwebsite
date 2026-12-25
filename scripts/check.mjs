@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { CONTENT_REPO_PATHS } from './content-repository.mjs';
 
@@ -30,12 +30,17 @@ export function treeKey() {
   return hash.digest('hex');
 }
 
-const lastPassed = () => {
+const readStamp = () => {
   try {
     return readFileSync(STAMP, 'utf8');
   } catch {
     return '';
   }
+};
+
+const writeStamp = (value) => {
+  mkdirSync(path.dirname(STAMP), { recursive: true });
+  writeFileSync(STAMP, value);
 };
 
 async function runStep(name) {
@@ -64,19 +69,18 @@ async function runInTurn() {
 async function main() {
   const ci = Boolean(process.env.CI);
   const key = treeKey();
-  if (!ci && !process.argv.includes('--force') && lastPassed() === key) {
+  if (!ci && !process.argv.includes('--force') && readStamp() === key) {
     console.log('This exact tree already passed. Run `bun run check --force` to repeat it.');
     return;
   }
-  if (!ci) rmSync(STAMP, { force: true });
+  const claim = `running ${randomUUID()}`;
+  if (!ci) writeStamp(claim);
   const results = await (ci ? runInTurn() : runTogether());
   for (const { name, code, output, seconds } of results.sort((a, b) => Number(a.code !== 0) - Number(b.code !== 0))) {
     console.log(`\n── ${name} ${code === 0 ? 'passed' : 'FAILED'} in ${seconds}s\n${output}`);
   }
   if (results.some(({ code }) => code !== 0)) process.exit(1);
-  if (ci || treeKey() !== key) return;
-  mkdirSync(path.dirname(STAMP), { recursive: true });
-  writeFileSync(STAMP, key);
+  if (!ci && readStamp() === claim && treeKey() === key) writeStamp(key);
 }
 
 if (import.meta.main) await main();

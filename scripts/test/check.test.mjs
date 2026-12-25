@@ -27,7 +27,7 @@ beforeEach(async () => {
   await writeFile(path.join(root, 'src/content/page.json'), '{}');
   await writeFile(path.join(root, 'engine.txt'), 'good');
   const scripts = Object.fromEntries(STEPS.map((step) => [step, 'true']));
-  scripts['test:unit'] = 'printf x >> .dev-session/runs; test ! -e .dev-session/broken && ! rm .dev-session/busy 2>/dev/null';
+  scripts['test:unit'] = 'printf x >> .dev-session/runs; if [ -e .dev-session/overlap ]; then echo newer > .dev-session/check-passed; fi; test ! -e .dev-session/broken && ! rm .dev-session/busy 2>/dev/null';
   scripts.lint = 'grep -q good engine.txt';
   await writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts }));
 });
@@ -71,6 +71,14 @@ test('a forced failure forgets the earlier pass', async () => {
   await writeFile(path.join(root, '.dev-session/broken'), '');
   expect(check(['--force']).code).toBe(1);
   expect(check().code).toBe(1);
+});
+
+test('a run does not record its pass over a newer run', async () => {
+  await writeFile(path.join(root, '.dev-session/overlap'), '');
+  expect(check().code).toBe(0);
+  await rm(path.join(root, '.dev-session/overlap'));
+  check();
+  expect(await runs()).toBe(2);
 });
 
 test('a pass in CI is not reused locally', async () => {
