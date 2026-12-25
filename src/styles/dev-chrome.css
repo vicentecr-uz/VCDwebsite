@@ -382,7 +382,7 @@
   corner-shape: inherit;
 }
 
-.dev-field:has(.dev-text-field input:not(:disabled)) :where(.dev-field__value, .dev-field__value *, .dev-field__label, .dev-field__label *) {
+.dev-field:has(.dev-text-field input:not(:disabled)) :where(.dev-field__value, .dev-field__label) {
   cursor: text;
 }
 
@@ -419,7 +419,10 @@
   opacity: var(--dev-opacity-disabled);
 }
 
-.dev-field:not(.dev-field--quiet):has(:is(input, select, textarea, button):disabled, [aria-disabled='true']) :where(.dev-field__value, .dev-field__value *) {
+.dev-field:not(.dev-field--quiet):has(:is(input, select, textarea, button):disabled, [aria-disabled='true']) :where(
+  .dev-field__value,
+  .dev-field__value :is(input, select, textarea, button, .dev-text-field, .dev-text-area__resize, .dev-range-field, .dev-range-field__edit)
+) {
   cursor: not-allowed;
 }
 

@@ -64,6 +64,8 @@ function applyEdgeTint(
   caption.dataset.tintGround = isRegionDark(sample.luma) ? 'dark' : 'light';
 }
 
+const CAPTION_HOST_SELECTOR = '.project-image-grid__frame, .project-media, .project-image';
+
 function coverFor(caption: HTMLElement): HTMLElement | null {
   const frame = caption.closest<HTMLElement>('.project-image-grid__frame');
   if (frame) return frame;
@@ -223,7 +225,16 @@ export function bindCaptionMediaInk(): () => void {
     bindings.forEach(({ refresh }) => refresh());
   };
 
-  const bodyObserver = new MutationObserver(onRefresh);
+  const onBodyChange = (records: MutationRecord[]) => {
+    unbindStale();
+    bindMissing();
+    bindings.forEach(({ refresh }, caption) => {
+      const host = caption.closest(CAPTION_HOST_SELECTOR) ?? caption;
+      if (records.some(({ target }) => host.contains(target))) refresh();
+    });
+  };
+
+  const bodyObserver = new MutationObserver(onBodyChange);
   bodyObserver.observe(document.body, { childList: true, subtree: true });
 
   window.addEventListener('vcd:dev-pending-upsert', onRefresh);

@@ -1,0 +1,35 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Button from '../../components/ui/Button.astro';
+import ColorField from '../../components/ui/ColorField.astro';
+import EditorSelectField from '../../components/ui/EditorSelectField.astro';
+import Field from '../../components/ui/Field.astro';
+import Filmstrip from '../../components/ui/Filmstrip.astro';
+import ImageField from '../../components/ui/ImageField.astro';
+import RangeField from '../../components/ui/RangeField.astro';
+import SegmentedControl from '../../components/ui/SegmentedControl.astro';
+import TextArea from '../../components/ui/TextArea.astro';
+import TextField from '../../components/ui/TextField.astro';
+import ToggleRow from '../../components/ui/ToggleRow.astro';
+
+if (!import.meta.env.DEV) return Astro.redirect('/404');
+---
+
+<Layout title="Field cursor probe (dev)">
+  <main id="main-content">
+    <TextField label="Text" prefix="/" />
+    <TextField label="Number" type="number" />
+    <TextField label="Quiet" class="dev-field--quiet" />
+    <TextArea label="Notes" />
+    <ColorField label="Colour" />
+    <EditorSelectField label="Select" options={[{ label: 'A', value: 'a' }]} />
+    <ImageField label="Image" options={[]} />
+    <RangeField label="Range" id="range" />
+    <RangeField label="Compact" id="compact" variant="compact" />
+    <Field label="Frame"><Filmstrip label="Frame" /></Field>
+    <Field label="Layout">
+      <SegmentedControl label="Layout"><Button label="Grid" /><Button label="Row" /></SegmentedControl>
+    </Field>
+    <ToggleRow label="Toggle" />
+  </main>
+</Layout>
