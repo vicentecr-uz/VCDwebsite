@@ -1,6 +1,6 @@
 // @ts-check
 import { createReadStream, readdirSync, watch } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -16,6 +16,7 @@ import { normalizeListingStage, stageVideoUrl } from '../src/lib/listingStage.mj
 import { standalonePageByKey } from '../src/lib/standalonePages.mjs';
 import { applyProjectRailView, isRailDocumentKey, projectRailView, railDocumentSlug } from '../src/lib/projectRail.mjs';
 import {
+  ENCODER,
   derivativeKind,
   findOriginal,
   generateDerivativeBuffer,
@@ -664,6 +665,24 @@ export function emptyModernProject(slug, title, grid, status = 'draft') {
   };
 }
 
+/**
+ * @param {import('node:http').IncomingMessage} req
+ * @param {import('node:http').ServerResponse} res
+ * @param {{ source: string, variant: string, type: string, render: () => Promise<Buffer> }} image
+ */
+async function sendImage(req, res, { source, variant, type, render }) {
+  const { dev, ino, size, mtimeNs, ctimeNs } = await stat(source, { bigint: true });
+  const version = [ENCODER, variant, source, dev, ino, size, mtimeNs, ctimeNs].join('\0');
+  const etag = `"${createHash('sha256').update(version).digest('hex')}"`;
+  const unchanged = String(req.headers['if-none-match'] ?? '').includes(etag);
+  const body = unchanged ? undefined : await render();
+  res.statusCode = unchanged ? 304 : 200;
+  res.setHeader('cache-control', 'no-cache');
+  res.setHeader('etag', etag);
+  if (!unchanged) res.setHeader('content-type', type);
+  res.end(body);
+}
+
 export function mediaDevServer() {
   return {
     name: 'media-dev-server',
@@ -707,11 +726,12 @@ export function mediaDevServer() {
                 next();
                 return;
               }
-              const file = await generateDerivativeBuffer(originalPath, kind);
-              res.statusCode = 200;
-              res.setHeader('content-type', 'image/webp');
-              res.setHeader('cache-control', 'public, max-age=31536000, immutable');
-              res.end(file);
+              await sendImage(req, res, {
+                source: originalPath,
+                variant: kind,
+                type: 'image/webp',
+                render: () => generateDerivativeBuffer(originalPath, kind),
+              });
               return;
             }
           }
@@ -780,16 +800,11 @@ export function mediaDevServer() {
             } else {
               pipeline = pipeline.jpeg({ quality: 80 });
             }
-            const file = await pipeline.toBuffer();
             const type = ext === '.png' || ext === '.webp' || ext === '.avif' ? 'image/webp' : 'image/jpeg';
-            res.statusCode = 200;
-            res.setHeader('content-type', type);
-            res.setHeader('cache-control', 'public, max-age=31536000, immutable');
-            res.end(file);
+            await sendImage(req, res, { source: filePath, variant: `w${width}`, type, render: () => pipeline.toBuffer() });
             return;
           }
 
-          const file = await readFile(filePath);
           const type = ext === '.png'
             ? 'image/png'
             : ext === '.webp'
@@ -801,9 +816,7 @@ export function mediaDevServer() {
                   : ext === '.avif'
                     ? 'image/avif'
                     : 'image/jpeg';
-          res.statusCode = 200;
-          res.setHeader('content-type', type);
-          res.end(file);
+          await sendImage(req, res, { source: filePath, variant: 'original', type, render: () => readFile(filePath) });
         } catch {
           next();
         }

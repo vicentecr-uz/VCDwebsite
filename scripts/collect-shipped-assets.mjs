@@ -1,5 +1,6 @@
 // @ts-check
 import { readdir, readFile, copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -13,6 +14,7 @@ import { hiddenStandalonePages } from '../src/lib/standalonePages.mjs';
 import { injectPublishedDemoAssets, readPublishedDemoAssets } from './public-demo-assets.mjs';
 
 const SCAN_EXTENSIONS = new Set(['.html', '.css', '.js']);
+const MAX_WORKERS = 4;
 const REF_PATTERN = /(?<![A-Za-z0-9])\/images\/[^"'`\s<>&$]+/g;
 
 /** @param {string} dir @returns {Promise<string[]>} */
@@ -64,25 +66,26 @@ export async function collectShippedAssets(distDir, mediaDir) {
   /** @type {string[]} */
   const missing = [];
   let copied = 0;
-  for (const token of refs) {
+  /** @param {string} token */
+  const ship = async (token) => {
     const dest = path.join(distDir, 'images', token);
 
     if (isDerivativeToken(token)) {
       const originalPath = await findOriginal(mediaDir, token);
       if (!originalPath) {
         missing.push(token);
-        continue;
+        return;
       }
       const kind = derivativeKind(token);
       if (!kind) {
         missing.push(token);
-        continue;
+        return;
       }
       const buffer = await generateDerivativeBuffer(originalPath, kind);
       await mkdir(path.dirname(dest), { recursive: true });
       await writeFile(dest, buffer);
       copied += 1;
-      continue;
+      return;
     }
 
     const source = path.join(mediaDir, token);
@@ -90,15 +93,20 @@ export async function collectShippedAssets(distDir, mediaDir) {
       await stat(source);
     } catch {
       missing.push(token);
-      continue;
+      return;
     }
     await mkdir(path.dirname(dest), { recursive: true });
     await copyFile(source, dest);
     copied += 1;
-  }
+  };
+  const queue = [...refs];
+  const worker = async () => {
+    for (let token = queue.shift(); token !== undefined; token = queue.shift()) await ship(token);
+  };
+  await Promise.all(Array.from({ length: Math.min(MAX_WORKERS, os.availableParallelism()) }, worker));
 
   if (missing.length) {
-    const list = missing.map((token) => `  - ${token}`).join('\n');
+    const list = missing.sort().map((token) => `  - ${token}`).join('\n');
     throw new Error(
       `assets: ${missing.length} referenced image(s) have no file in media/:\n${list}`,
     );
