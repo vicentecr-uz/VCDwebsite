@@ -13,9 +13,62 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  fixtures:
+  part:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: static checks
+            run: |
+              if echo "$HEAD_REF" | grep -Eq '^(claude|codex|cursor|gemini)/'; then
+                echo "Branch '$HEAD_REF' uses a tool prefix. Rename to <type>/<purpose>."
+                exit 1
+              fi
+              git ls-tree -r --name-only -z HEAD | bash scripts/commit-engine.sh --check-private-paths -z
+              git fetch --no-tags --depth=1 origin main
+              bun run lint:comments --against FETCH_HEAD
+              bun run lint:test-slicing --against FETCH_HEAD
+              bun run typecheck --against FETCH_HEAD
+              remaining=$(jq -er '.scripts.check' package.json | sed -E 's/bun run (typecheck|lint:comments|lint:test-slicing|test:unit)( &&|$)/true\2/g')
+              bash -euxo pipefail -c "$remaining"
+          - name: unit tests
+            run: |
+              bun run astro sync
+              bun run test:unit
+          - name: build and engine tests
+            run: |
+              bun run build
+              bun scripts/check-production-output.mjs
+              bun run test:publish
+              bun scripts/test/publish-styles.test.mjs
+              bun run test:branch-sync
+              bun run test:dev-branch-update
+              bun test scripts/test/craft-demo-build.test.mjs scripts/test/production-media-output.test.ts
+              bun run test:assets
+          - name: editor layout
+            browser: true
+            run: bun run test:dev-e2e
+          - name: smoke 1/4
+            browser: true
+            shard: 1/4
+            run: &smoke |
+              bun run build
+              bun run test:smoke:run --fully-parallel --shard="$SHARD"
+          - name: smoke 2/4
+            browser: true
+            shard: 2/4
+            run: *smoke
+          - name: smoke 3/4
+            browser: true
+            shard: 3/4
+            run: *smoke
+          - name: smoke 4/4
+            browser: true
+            shard: 4/4
+            run: *smoke
     env:
       CI: true
       ASTRO_TELEMETRY_DISABLED: 1
@@ -54,51 +107,36 @@ jobs:
           CONTENT_REPO="$RUNNER_TEMP/content" bash scripts/fetch-content.sh --replace
       - name: Install dependencies without credentials
         run: bun install --frozen-lockfile
-      - name: Ban tool-prefixed branch names
-        if: github.event_name == 'pull_request'
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          if echo "$HEAD_REF" | grep -Eq '^(claude|codex|cursor|gemini)/'; then
-            echo "Branch '$HEAD_REF' uses a tool prefix. Rename to <type>/<purpose>."
-            exit 1
-          fi
-      - name: Ban private paths in engine tree
-        run: git ls-tree -r --name-only -z HEAD | bash scripts/commit-engine.sh --check-private-paths -z
-      - name: Ban new code comments, source-slicing tests and type baseline inflation
-        run: |
-          git fetch --no-tags --depth=1 origin main
-          bun run lint:comments --against FETCH_HEAD
-          bun run lint:test-slicing --against FETCH_HEAD
-          bun run astro sync
-          bun scripts/check-types.mjs --against FETCH_HEAD
-      - name: Fast check (types, lint, comments, tokens, unit tests)
-        run: bun run check
-      - name: Build and verify production output
-        run: |
-          bun run build
-          bun scripts/check-production-output.mjs
       - name: Read Playwright version
         id: playwright
+        if: matrix.browser
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         id: playwright-cache
+        if: matrix.browser
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-headless-shell
       - name: Install Playwright Chromium
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        if: matrix.browser && steps.playwright-cache.outputs.cache-hit != 'true'
         run: ./node_modules/.bin/playwright install --only-shell chromium
-      - name: Smoke test built site
-        run: bun run test:smoke:run
-      - name: Test editor layout on the dev server
-        run: bun run test:dev-e2e
-      - name: Test engine with fixtures
+      - name: Run ${{ matrix.name }}
+        shell: bash
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          SHARD: ${{ matrix.shard }}
+        run: ${{ matrix.run }}
+
+  fixtures:
+    if: always()
+    needs: part
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every part to succeed
+        env:
+          RESULT: ${{ needs.part.result }}
         run: |
-          bun run test:publish
-          bun scripts/test/publish-styles.test.mjs
-          bun run test:branch-sync
-          bun run test:dev-branch-update
-          bun test scripts/test/craft-demo-build.test.mjs scripts/test/production-media-output.test.ts
-          bun run test:assets
+          echo "Parts: $RESULT"
+          [ "$RESULT" = success ]
