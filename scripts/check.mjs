@@ -1,0 +1,64 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { CONTENT_REPO_PATHS } from './content-repository.mjs';
+
+const STEPS = ['typecheck', 'lint', 'lint:comments', 'lint:unused', 'lint:test-slicing', 'tokens:check', 'test:unit'];
+const STAMP = '.dev-session/check-passed';
+
+const statOf = (file) => lstatSync(file, { throwIfNoEntry: false });
+
+function hashStats(hash, target) {
+  const stat = statOf(target);
+  if (!stat) return;
+  if (!stat.isDirectory()) return hash.update(`${target}\0${stat.size}\0${stat.mtimeMs}\0`);
+  hash.update(`${target}/\0`);
+  for (const name of readdirSync(target).sort()) hashStats(hash, path.join(target, name));
+}
+
+export function treeKey() {
+  const hash = createHash('sha256').update(`${Bun.version}\0${statOf('node_modules')?.mtimeMs}\0`);
+  const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  for (const file of [...new Set(listed.split('\0'))].sort()) {
+    const stat = file && statOf(file);
+    if (!stat || stat.isDirectory()) continue;
+    hash.update(`${file}\0${stat.mode}\0`).update(stat.isSymbolicLink() ? readlinkSync(file) : readFileSync(file)).update('\0');
+  }
+  for (const target of [...CONTENT_REPO_PATHS, '.env', '.dev.vars']) hashStats(hash, target);
+  return hash.digest('hex');
+}
+
+const lastPassed = () => {
+  try {
+    return readFileSync(STAMP, 'utf8');
+  } catch {
+    return '';
+  }
+};
+
+async function runStep(name) {
+  const started = performance.now();
+  const run = Bun.spawn([process.execPath, 'run', '--silent', name], { stdout: 'pipe', stderr: 'pipe' });
+  const [stdout, stderr, code] = await Promise.all([new Response(run.stdout).text(), new Response(run.stderr).text(), run.exited]);
+  return { name, code, output: (stdout + stderr).trim(), seconds: ((performance.now() - started) / 1000).toFixed(1) };
+}
+
+async function main() {
+  const reusable = !process.env.CI && !process.argv.includes('--force');
+  const key = treeKey();
+  if (reusable && lastPassed() === key) {
+    console.log('This exact tree already passed. Run `bun run check --force` to repeat it.');
+    return;
+  }
+  const results = await Promise.all(STEPS.map(runStep));
+  for (const { name, code, output, seconds } of results.sort((a, b) => Number(a.code !== 0) - Number(b.code !== 0))) {
+    console.log(`\n── ${name} ${code === 0 ? 'passed' : 'FAILED'} in ${seconds}s\n${output}`);
+  }
+  if (results.some(({ code }) => code !== 0)) process.exit(1);
+  if (treeKey() !== key) return;
+  mkdirSync(path.dirname(STAMP), { recursive: true });
+  writeFileSync(STAMP, key);
+}
+
+if (import.meta.main) await main();

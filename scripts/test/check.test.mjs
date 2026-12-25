@@ -1,0 +1,77 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const script = path.join(import.meta.dir, '../check.mjs');
+const STEPS = ['typecheck', 'lint', 'lint:comments', 'lint:unused', 'lint:test-slicing', 'tokens:check', 'test:unit'];
+let root;
+
+const { CI: _ci, GIT_DIR: _dir, GIT_INDEX_FILE: _index, GIT_WORK_TREE: _tree, ...inherited } = process.env;
+const env = { ...inherited, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const git = (...args) => execFileSync('git', args, { cwd: root, env });
+
+const check = (args = [], extra = {}) => {
+  const run = Bun.spawnSync([process.execPath, script, ...args], { cwd: root, env: { ...env, ...extra } });
+  return { code: run.exitCode, output: run.stdout.toString() + run.stderr.toString() };
+};
+const runs = async () => (await readFile(path.join(root, '.dev-session/runs'), 'utf8')).length;
+
+beforeEach(async () => {
+  root = await mkdtemp(path.join(tmpdir(), 'vcd-check-'));
+  git('init', '-q');
+  await mkdir(path.join(root, '.dev-session'));
+  await mkdir(path.join(root, 'src/content'), { recursive: true });
+  await writeFile(path.join(root, '.gitignore'), '.dev-session/\nsrc/content/\n');
+  await writeFile(path.join(root, 'src/content/page.json'), '{}');
+  await writeFile(path.join(root, 'engine.txt'), 'good');
+  const scripts = Object.fromEntries(STEPS.map((step) => [step, 'true']));
+  scripts['test:unit'] = 'printf x >> .dev-session/runs';
+  scripts.lint = 'grep -q good engine.txt';
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts }));
+});
+afterEach(() => rm(root, { recursive: true, force: true }));
+
+test('a tree that passed is not checked again until something in it changes', async () => {
+  expect(check().code).toBe(0);
+  expect(check().code).toBe(0);
+  expect(await runs()).toBe(1);
+
+  await writeFile(path.join(root, 'engine.txt'), 'good again');
+  check();
+  expect(await runs()).toBe(2);
+
+  await writeFile(path.join(root, 'untracked.txt'), 'new');
+  check();
+  expect(await runs()).toBe(3);
+
+  await writeFile(path.join(root, 'src/content/page.json'), '{"title":"changed"}');
+  check();
+  expect(await runs()).toBe(4);
+});
+
+test('committing a tree that passed does not check it again', async () => {
+  check();
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'x');
+  expect(check().code).toBe(0);
+  expect(await runs()).toBe(1);
+});
+
+test('CI and --force always run every step', async () => {
+  check();
+  check([], { CI: 'true' });
+  check(['--force']);
+  expect(await runs()).toBe(3);
+});
+
+test('one failing step fails the check, still reports the rest, and is never remembered', async () => {
+  await writeFile(path.join(root, 'engine.txt'), 'bad');
+  const first = check();
+  expect(first.code).toBe(1);
+  expect(first.output).toContain('lint FAILED');
+  expect(first.output).toContain('test:unit passed');
+  expect(check().code).toBe(1);
+  expect(await runs()).toBe(2);
+});
