@@ -366,8 +366,8 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     scale: 1.06;
   }
 
-  html:has(.project-multi-image-tuner__avatar:popover-open),
-  html:has(.project-multi-image-tuner__avatar:popover-open) * {
+  html[data-image-board-dragging],
+  html[data-image-board-dragging] * {
     cursor: grabbing;
   }
 
@@ -458,7 +458,7 @@ import plusIcon from 'lucide-static/icons/plus.svg?raw';
     }
   }
 
-  html:has(.project-multi-image-tuner__avatar:popover-open) .project-multi-image-tuner__tools {
+  html[data-image-board-dragging] .project-multi-image-tuner__tools {
     opacity: 0;
   }
 
