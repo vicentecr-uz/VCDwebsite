@@ -217,10 +217,13 @@ export function mountDevAsk() {
     };
 
     const closeResult = () => {
+      const card = cards.get(shown);
       if (shown) drafts.set(shown, resultCard.querySelector<HTMLTextAreaElement>('[data-task-reply-text]')!.value);
       shown = '';
       dialog.querySelector('iframe')?.remove();
-      if (dialog.open) dialog.close();
+      if (!dialog.open) return;
+      dialog.close();
+      card?.focus({ preventScroll: true });
     };
 
     const setVersion = (version: string) => {
@@ -260,6 +263,7 @@ export function mountDevAsk() {
       render();
       bar.inert = true;
       dialog.showModal();
+      dialog.focus({ preventScroll: true });
       scope.timeout(() => {
         bar.inert = false;
         bar.querySelector<HTMLElement>('[data-dev-ask-version="after"]')?.focus({ preventScroll: true });
@@ -354,7 +358,7 @@ export function mountDevAsk() {
       scope.listen(surface, 'submit', onSubmit);
       scope.listen(surface, 'keydown', onKeydown);
     }
-    scope.listen(dialog, 'close', () => { if (!dialog.open) closeResult(); });
+    scope.listen(dialog, 'cancel', (event) => { event.preventDefault(); closeResult(); });
 
     scope.listen(window, 'vcd:dev-ask-send', (async (event: CustomEvent<{ element: HTMLElement; exact: Element; text: string; failed: () => void }>) => {
       const { element, exact, text, failed } = event.detail;

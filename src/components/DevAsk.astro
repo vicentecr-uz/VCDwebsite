@@ -18,7 +18,7 @@ import TaskCard from './ui/TaskCard.astro';
   />
 </template>
 
-<dialog class="dev-ask-result" data-dev-ask-result aria-label="Requested change">
+<dialog class="dev-ask-result" data-dev-ask-result aria-label="Requested change" tabindex="-1">
   <div class="dev-ask-result__bar">
     <SegmentedControl label="Version" class="dev-ask-result__versions">
       <Button label="Before" emphasis="ghost" data-dev-ask-version="before" aria-pressed="false" />
@@ -81,6 +81,7 @@ import TaskCard from './ui/TaskCard.astro';
     margin: 0;
     padding: 0;
     border: 0;
+    outline: 0;
     background: none;
   }
 

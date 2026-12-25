@@ -72,7 +72,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
     job.step = step;
   }));
 
-  const turn = async (job, prompt) => {
+  const turn = async (job, prompt, unchanged) => {
     let answer = await ask(job, prompt);
     job.asked = true;
     if (answer.outcome === 'cannot') {
@@ -80,7 +80,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
       throw new AskError(answer.summary);
     }
     let files = await tools.changedFiles(job);
-    if (!files.length) throw new AskError(answer.summary || 'Nothing on the page needed to change.');
+    if (!files.length) throw new AskError(unchanged ?? (answer.summary || 'Nothing on the page needed to change.'));
     move(job, 'checking', { step: 'Checking the page' });
     const problem = await timed(job, 'check', () => tools.renderProblem(job, files));
     if (problem) {
@@ -189,7 +189,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
           const problem = await timed(job, 'keep', () => tools.checkCode(job));
           if (problem) {
             move(job, 'working', { step: 'Fixing a mistake' });
-            await turn(job, `The owner is happy with how it looks, but the code checks failed. Fix only that, without changing how anything looks or behaves. ${WHOLE_CHANGE}\n\n${problem}`);
+            await turn(job, `The owner is happy with how it looks, but the code checks failed. Fix only that, without changing how anything looks or behaves. ${WHOLE_CHANGE}\n\n${problem}`, 'The site’s own checks turned this down and it couldn’t be fixed. Reply to describe it another way, or discard it.');
             move(job, 'ready', { notice: 'The site’s own checks needed a small fix. Have another look, then keep it.' });
             return;
           }
