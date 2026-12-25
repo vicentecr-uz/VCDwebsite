@@ -1,48 +1,51 @@
+import { Database } from 'bun:sqlite';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONTENT_REPO_PATHS } from './content-repository.mjs';
 
 const STEPS = ['typecheck', 'lint', 'lint:comments', 'lint:unused', 'lint:test-slicing', 'tokens:check', 'test:unit'];
 const NEEDS_QUIET = new Set(['test:unit', 'lint:test-slicing']);
-const STAMP = '.dev-session/check-passed';
+const STATE = '.dev-session/check.sqlite';
+const SIZE_AND_TIME_ONLY = new Set(['media', 'public/images', 'public/videos', 'uploads']);
 
 const statOf = (file) => lstatSync(file, { throwIfNoEntry: false });
 
-function hashStats(hash, target) {
+function hashPath(hash, target, contents) {
   const stat = statOf(target);
   if (!stat) return;
-  if (!stat.isDirectory()) return hash.update(`${target}\0${stat.size}\0${stat.mtimeMs}\0`);
-  hash.update(`${target}/\0`);
-  for (const name of readdirSync(target).sort()) hashStats(hash, path.join(target, name));
+  hash.update(`${target}\0${stat.mode}\0`);
+  if (stat.isDirectory()) {
+    for (const name of readdirSync(target).sort()) hashPath(hash, path.join(target, name), contents);
+  } else if (stat.isSymbolicLink()) hash.update(`${readlinkSync(target)}\0`);
+  else if (contents) hash.update(`${stat.size}\0`).update(readFileSync(target));
+  else hash.update(`${stat.size}\0${stat.mtimeMs}\0${stat.ctimeMs}\0`);
 }
 
 export function treeKey() {
   const hash = createHash('sha256').update(`${Bun.version}\0${statOf('node_modules')?.mtimeMs}\0`);
   const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 1 << 26 });
   for (const file of [...new Set(listed.split('\0'))].sort()) {
-    const stat = file && statOf(file);
-    if (!stat || stat.isDirectory()) continue;
-    hash.update(`${file}\0${stat.mode}\0`).update(stat.isSymbolicLink() ? readlinkSync(file) : readFileSync(file)).update('\0');
+    if (file && !statOf(file)?.isDirectory()) hashPath(hash, file, true);
   }
-  for (const target of [...CONTENT_REPO_PATHS, '.env', '.dev.vars']) hashStats(hash, target);
+  const localEnv = readdirSync('.').filter((name) => /^\.(env|dev\.vars)/.test(name)).sort();
+  for (const target of [...CONTENT_REPO_PATHS, ...localEnv]) hashPath(hash, target, !SIZE_AND_TIME_ONLY.has(target));
   return hash.digest('hex');
 }
 
-const readStamp = () => {
-  try {
-    return readFileSync(STAMP, 'utf8');
-  } catch {
-    return '';
-  }
-};
-
-const writeStamp = (value) => {
-  mkdirSync(path.dirname(STAMP), { recursive: true });
-  writeFileSync(STAMP, value);
-};
+function openState() {
+  mkdirSync(path.dirname(STATE), { recursive: true });
+  const db = new Database(STATE);
+  db.run('PRAGMA busy_timeout = 5000');
+  db.run('CREATE TABLE IF NOT EXISTS latest (id INTEGER PRIMARY KEY CHECK (id = 1), run TEXT NOT NULL, passed TEXT)');
+  return {
+    passed: () => db.query('SELECT passed FROM latest').get()?.passed,
+    claim: (run) => db.run('INSERT OR REPLACE INTO latest VALUES (1, ?, NULL)', [run]),
+    recordPass: (run, key) => db.run('UPDATE latest SET passed = ? WHERE run = ?', [key, run]),
+  };
+}
 
 async function runStep(name) {
   const started = performance.now();
@@ -56,7 +59,7 @@ async function runTogether(steps) {
   for (const result of results.filter(({ name, code }) => code !== 0 && NEEDS_QUIET.has(name))) {
     const alone = await runStep(result.name);
     const note = `Failed beside the other steps, ${alone.code === 0 ? 'passed' : 'failed again'} alone.`;
-    Object.assign(result, alone, { output: alone.code === 0 ? `${note} First output:\n${result.output}` : `${note}\n${alone.output}` });
+    Object.assign(result, alone, { repeated: true, output: alone.code === 0 ? `${note} First output:\n${result.output}` : `${note}\n${alone.output}` });
   }
   return results;
 }
@@ -75,20 +78,22 @@ async function main() {
     process.exit(1);
   }
   const steps = STEPS.filter((name) => !skip.includes(name));
-  const ci = Boolean(process.env.CI);
+  const state = process.env.CI ? null : openState();
   const key = treeKey();
-  if (!ci && !force && readStamp() === key) {
+  if (state && !force && state.passed() === key) {
     console.log('This exact tree already passed. Run `bun run check --force` to repeat it.');
     return;
   }
-  const claim = `running ${randomUUID()}`;
-  if (!ci) writeStamp(claim);
-  const results = await (ci ? runInTurn(steps) : runTogether(steps));
+  const run = randomUUID();
+  state?.claim(run);
+  const results = await (state ? runTogether(steps) : runInTurn(steps));
   for (const { name, code, output, seconds } of results.sort((a, b) => Number(a.code !== 0) - Number(b.code !== 0))) {
     console.log(`\n── ${name} ${code === 0 ? 'passed' : 'FAILED'} in ${seconds}s\n${output}`);
   }
   if (results.some(({ code }) => code !== 0)) process.exit(1);
-  if (!ci && !skip.length && readStamp() === claim && treeKey() === key) writeStamp(key);
+  const repeated = results.filter((result) => result.repeated).map(({ name }) => name);
+  if (repeated.length) console.log(`\nPass not recorded: ${repeated.join(', ')} failed first and passed when repeated.`);
+  else if (state && !skip.length && treeKey() === key) state.recordPass(run, key);
 }
 
 if (import.meta.main) await main();
