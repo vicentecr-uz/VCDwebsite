@@ -19,7 +19,7 @@ The editor's north star is Notion-like: anything can be dragged anywhere, includ
 - **Where a drag lands is a pure function.** `resolveBlockDrop` in `src/lib/blockDropTarget.ts` turns the pointer and measured rectangles into a move or a side placement; with no result the existing reorder proceeds untouched.
 
 ## Consequences
-- Blocks in a column are outside the page outline: a heading moved into a column leaves it, and one moved back to the page rejoins it in page order, even if it had been hidden from the outline before.
+- Blocks in a column are outside the page outline. A heading moved into a column carries its outline entry with it (`outlineEntries`) and brings it back, custom label included, when it returns. A heading that was never listed stays unlisted.
 - Moves undo and redo in order (`seedMoveHistory`, `pageHistory.seed`): each one restores the exact snapshot from the server and is refused if the page was saved differently since. Undo steps for other edits do not survive a move, because their handlers point at the replaced page.
 - Positional paths remain inside each container. Removing them needs every writer to address blocks by id.
 - Only project pages declare `data-dev-block-types`, so side placement is offered there and not on Home or the rail. It is not offered below 40em, where columns stack, or beside a row that is already full.

@@ -170,14 +170,24 @@ test('deleting a row takes its columns with it', () => {
   assert.deepEqual(shape(data), ['b', 'hero']);
 });
 
-test('a heading leaves the outline inside a column and returns in page order when it comes back', () => {
+test('a heading takes its outline entry into a column and brings it back in page order', () => {
   const heading = (id) => ({ type: 'sectionTitle', id, sectionId: id, spacing: 'section', title: id });
-  const entry = (id) => ({ kind: 'section', id, label: id, anchor: id });
-  const data = { ...page(), sections: [heading('one'), text('a'), heading('two'), text('b'), heading('three')], outline: ['one', 'two', 'three'].map(entry) };
-  applyBlockOps(data, [{ op: 'beside', id: 'two', target: 'b', side: 'left' }]);
-  assert.deepEqual(data.outline.map(({ id }) => id), ['one', 'three']);
-  applyBlockOps(data, [{ op: 'move', id: 'two', to: null, index: 1 }]);
-  assert.deepEqual(data.outline, ['one', 'two', 'three'].map(entry));
+  const entry = (id, label = id) => ({ kind: 'section', id, label, anchor: id });
+  const trip = (outline, retitle) => {
+    const data = { ...page(), sections: [heading('one'), text('a'), heading('two'), text('b'), heading('three')], outline };
+    applyBlockOps(data, [{ op: 'beside', id: 'two', target: 'b', side: 'left' }]);
+    assert.ok(!data.outline.some(({ id }) => id === 'two'));
+    if (retitle) locateBlock(data, 'two').block.title = retitle;
+    applyBlockOps(data, [{ op: 'move', id: 'two', to: null, index: 1 }]);
+    assert.ok(!('outlineEntries' in locateBlock(data, 'two').block));
+    return data.outline;
+  };
+  const three = ['one', 'two', 'three'].map((id) => entry(id));
+  assert.deepEqual(trip(structuredClone(three)), three);
+  assert.deepEqual(trip([entry('one'), entry('two', 'Short'), entry('three')], 'New title'), [entry('one'), entry('two', 'Short'), entry('three')]);
+  assert.deepEqual(trip(structuredClone(three), 'New title'), [entry('one'), entry('two', 'New title'), entry('three')]);
+  assert.deepEqual(trip([entry('one'), entry('three')]), [entry('one'), entry('three')]);
+  assert.deepEqual(trip([]), []);
 });
 
 test('saving a column leaves unset trailing spacing unset', () => {

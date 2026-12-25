@@ -1,5 +1,3 @@
-import { syncOutlineForSectionMutation } from './sectionOutline.mjs';
-
 export const BLOCK_DOCUMENT_INFIX = ':block:';
 export const MAX_COLUMNS = 4;
 
@@ -156,7 +154,7 @@ export function placeBeside(data, { id, target, side }) {
 export function duplicateBlock(data, { id }) {
   const { blocks, index, block } = locateBlock(data, id);
   const fresh = (source) => {
-    const { annotations: _annotations, ...copy } = structuredClone(source);
+    const { annotations: _annotations, outlineEntries: _outlineEntries, ...copy } = structuredClone(source);
     copy.id = newBlockId(String(source.type || 'block'));
     if (copy.sectionId !== undefined) copy.sectionId = copy.id;
     if (copy.type === 'columns') copy.columns = columnsOf(source).map((column) => ({ ...column, id: newBlockId('column'), blocks: column.blocks.map(fresh) }));
@@ -166,11 +164,35 @@ export function duplicateBlock(data, { id }) {
   return data;
 }
 
-const outlineTargets = (data) => new Set(data.sections.filter(isObject).map((block) => String(block.sectionId || block.id || '').trim()));
+const outlineTarget = (block) => String(block.sectionId || block.id || '').trim();
+const entryTarget = (entry) => String(entry?.anchor || entry?.id || '').trim();
+const pageTargets = (data) => data.sections.map((block) => (isObject(block) ? outlineTarget(block) : ''));
+
+function syncOutline(data, before) {
+  const after = pageTargets(data);
+  const left = new Set(before.filter((target) => target && !after.includes(target)));
+  const nested = data.sections.flatMap(columnsOf).flatMap((column) => column.blocks);
+  data.outline = data.outline.filter((entry) => {
+    if (!left.has(entryTarget(entry))) return true;
+    const heading = nested.find((block) => outlineTarget(block) === entryTarget(entry));
+    if (heading) {
+      const { label, ...kept } = entry;
+      heading.outlineEntries = [...(heading.outlineEntries ?? []), label === heading.title ? kept : entry];
+    }
+    return false;
+  });
+  data.sections.forEach((block, index) => {
+    if (!isObject(block) || !Array.isArray(block.outlineEntries)) return;
+    const returning = block.outlineEntries.filter((entry) => entryTarget(entry) === after[index]).map((entry) => ({ label: block.title, ...entry }));
+    delete block.outlineEntries;
+    const next = data.outline.findIndex((entry) => after.indexOf(entryTarget(entry)) > index);
+    data.outline.splice(next < 0 ? data.outline.length : next, 0, ...returning);
+  });
+}
 
 export function applyBlockOps(data, ops) {
   if (!Array.isArray(ops) || ops.length === 0 || ops.length > 20) throw new Error('Invalid block operations.');
-  const before = outlineTargets(data);
+  const before = pageTargets(data);
   for (const op of ops) {
     if (!isObject(op)) throw new Error('Invalid block operation.');
     if (op.op === 'move') moveBlock(data, op);
@@ -180,17 +202,6 @@ export function applyBlockOps(data, ops) {
     else if (op.op === 'tidy') normalizeColumns(data);
     else throw new Error('Unsupported block operation.');
   }
-  if (Array.isArray(data.outline)) {
-    const after = outlineTargets(data);
-    data.outline = data.outline.filter((entry) => {
-      const target = String(entry?.anchor || entry?.id || '').trim();
-      return !before.has(target) || after.has(target);
-    });
-    data.sections.forEach((section, index) => {
-      if (section?.type === 'sectionTitle' && !before.has(String(section.sectionId || section.id || '').trim())) {
-        syncOutlineForSectionMutation(data, { action: 'insert', section, index });
-      }
-    });
-  }
+  if (Array.isArray(data.outline)) syncOutline(data, before);
   return data;
 }
