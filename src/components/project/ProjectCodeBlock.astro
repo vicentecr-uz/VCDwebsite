@@ -77,7 +77,7 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
 <style>
   .code-block {
     /* Edit mode's lift card sits concentric with the panel's corners. */
-    --section-content-radius: var(--radius-card);
+    --section-content-radius: calc(var(--radius-card) / 2);
   }
 
   .code-block:has(> .dev-segmented) {
@@ -97,7 +97,7 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
   .code-block__panel {
     position: relative;
     overflow: hidden;
-    border-radius: calc(var(--radius-card) * var(--continuous-corner-scale, 1));
+    border-radius: calc(var(--section-content-radius) * var(--continuous-corner-scale, 1));
     corner-shape: var(--squircle-shape);
     background: var(--sys-color-srf-container-low);
     --on-surface-faint: var(--sys-color-on-srf-container-faint);
