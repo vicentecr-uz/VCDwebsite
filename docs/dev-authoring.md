@@ -185,8 +185,8 @@ Each request gets its own worktree, branch (`feat/ask-<id>`), agent and preview,
 
 1. The browser sends the page address, the block's selector, markup, text, size and computed styles, the source files behind it (from Vite's scoped style ids and the block type), the viewport and the theme. The server adds a picture of the area as saved and, when the debug recorder is on, its last few entries.
 2. `claude` runs on the owner's subscription in the new worktree. When it finishes, the page and every changed module are requested from the preview; an error goes back to the agent once.
-3. **See it** lays the preview over the page at the same block and theme, with **Before** and **After**. The page underneath keeps its unsaved edits.
-4. **Keep** runs the type, lint and comment checks, pushes the branch and opens a pull request into the branch the owner is on, or `main`. Nothing merges. **Reply** continues the same conversation. **Discard** deletes the worktree and branch.
+3. **See it** lays the preview over the page at the same block and theme, with **Before** and **After**. The page underneath keeps its unsaved edits, which **After** does not include; saved content is copied across each time it opens.
+4. **Keep** runs the type, lint and comment checks, then opens a pull request holding one commit on top of the branch the owner is on, or `main` when that branch isn't on GitHub. If the checks need a fix, the result comes back for another look first. Nothing merges. **Reply** continues the same conversation. **Discard** deletes the worktree and branch.
 
 Every ending is appended to `.dev-session/ask/log.jsonl` with the request, block, replies, outcome and timings. A request that keeps coming back is something the editor should learn to do itself. Details of an unexpected failure are in `.dev-session/ask/<id>.log`.
 

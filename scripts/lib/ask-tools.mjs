@@ -14,6 +14,7 @@ const execFile = promisify(execFileCallback);
 const REPO = 'vicentecr-uz/VCDwebsite';
 const CONTENT = ['src/content', 'media', 'public/images', 'public/videos'];
 const PICTURE = '.dev-session/ask/area.png';
+const PICTURE_LIMIT_MS = 5000;
 const isContent = (file) => CONTENT.some((folder) => file === folder || file.startsWith(`${folder}/`));
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const squash = (text) => text.replace(/\s+/g, ' ').trim();
@@ -284,7 +285,7 @@ export function createAskTools({ root, livePort }) {
       const { target } = job.context;
       const [sources, picture] = await Promise.all([
         findSources(job.worktree, { type: target.type, files: target.files }),
-        job.commit ? '' : photograph(job).catch((error) => { note(job, error); return ''; }),
+        job.commit ? '' : Promise.race([photograph(job).catch((error) => { note(job, error); return ''; }), wait(PICTURE_LIMIT_MS).then(() => '')]),
       ]);
       return firstPrompt({ request: job.turns.join('\n\n'), context: job.context, sources, picture, interactions: job.context.interactions });
     },
