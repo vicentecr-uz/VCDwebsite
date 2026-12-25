@@ -84,10 +84,10 @@ test('stopping during setup removes the copy once it exists', async () => {
   let release;
   const { jobs, calls, endings } = setup({ prepare: () => new Promise((resolve) => { release = resolve; }) });
   const { job, done } = jobs.start({ request: 'One', context });
-  await jobs.discard(job.id);
-  release();
-  await done;
+  const { done: gone } = jobs.discard(job.id);
   expect(jobs.list()).toEqual([]);
+  release();
+  await Promise.all([done, gone]);
   expect(calls).toEqual(['remove', 'remove']);
   expect(endings).toEqual([['discarded', undefined]]);
 });
@@ -103,6 +103,19 @@ test('a restart reports unfinished work instead of losing it', () => {
   let saved = [];
   setup({ prepare: () => new Promise(() => {}) }, { save: (jobs) => { saved = structuredClone(jobs); } }).jobs.start({ request: 'One', context });
   expect(setup({}, { load: () => saved }).jobs.list()[0]).toMatchObject({ status: 'failed', request: 'One' });
+});
+
+test('cleanup interrupted by a restart is finished afterwards', async () => {
+  let saved = [];
+  const first = setup({ remove: () => new Promise(() => {}) }, { save: (jobs) => { saved = structuredClone(jobs); } });
+  const { job, done } = first.jobs.start({ request: 'One', context });
+  await done;
+  first.jobs.discard(job.id);
+  const second = setup({}, { load: () => saved, save: (jobs) => { saved = structuredClone(jobs); } });
+  expect(second.jobs.list()).toEqual([]);
+  await Bun.sleep(5);
+  expect(second.calls).toEqual(['remove']);
+  expect(saved).toEqual([]);
 });
 
 test('the agent gets no shell, no network and no reach outside the site source', () => {

@@ -22,6 +22,18 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
   const cancelled = new Set();
 
   const persist = () => save([...jobs.values()]);
+  const cleanUp = async (job) => {
+    job.cleanup = 'pending';
+    persist();
+    try {
+      await tools.remove(job);
+      job.cleanup = 'done';
+      if (job.discarded) jobs.delete(job.id);
+      persist();
+    } catch (error) {
+      tools.note(job, error);
+    }
+  };
   const move = (job, status, change = {}) => {
     if (cancelled.has(job.id)) throw new AskError('Discarded.');
     if (!NEXT[job.status].includes(status)) throw new Error(`${job.status} cannot become ${status}`);
@@ -91,7 +103,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
       move(job, 'working', { step: 'Reading the request' });
       await turn(job, prompt);
     } catch (error) {
-      if (cancelled.has(job.id)) return void await tools.remove(job).catch((problem) => tools.note(job, problem));
+      if (cancelled.has(job.id)) return void await cleanUp(job);
       await tools.undo(job).catch(() => {});
       fail(job, error, 'The copy of the site for this change could not be set up. Reply to try again, or discard it.');
     }
@@ -99,7 +111,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
 
   const get = (id) => {
     const job = jobs.get(id);
-    if (!job) throw new AskError('That request is no longer here.');
+    if (!job || job.discarded) throw new AskError('That request is no longer here.');
     return job;
   };
 
@@ -116,19 +128,19 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
   });
 
   for (const job of load()) {
-    if (RUNNING.includes(job.status)) {
+    if (!job.discarded && RUNNING.includes(job.status)) {
       Object.assign(job, { status: job.commit ? 'ready' : 'failed', step: '', notice: 'The editor restarted while this was being worked on. Reply to carry on, or discard it.' });
       record(job, 'failed', job.notice);
     }
     jobs.set(job.id, job);
-    void tools.clearStray(job);
+    void tools.clearStray(job).then(() => job.cleanup === 'pending' && cleanUp(job));
   }
   persist();
 
   return {
-    list: () => [...jobs.values()].map(view),
+    list: () => [...jobs.values()].filter((job) => !job.discarded).map(view),
     start({ request, context }) {
-      if ([...jobs.values()].filter((job) => HOLDS_PREVIEW.includes(job.status)).length >= MAX_OPEN) {
+      if ([...jobs.values()].filter((job) => !job.discarded && HOLDS_PREVIEW.includes(job.status)).length >= MAX_OPEN) {
         throw new AskError(`${MAX_OPEN} changes are already open. Keep or discard one, then ask again.`);
       }
       const job = { id: randomBytes(4).toString('hex'), sessionId: randomUUID(), status: 'preparing', step: 'Copying the site', turns: [request], context, timings: {}, createdAt: now(), notice: '', summary: '' };
@@ -170,7 +182,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
           const pullRequest = await timed(job, 'keep', () => tools.publish(job, (step) => { job.step = step; }));
           move(job, 'kept', { pullRequest });
           record(job, 'kept');
-          await tools.remove(job).catch((error) => tools.note(job, error));
+          await cleanUp(job);
         } catch (error) {
           if (job.status !== 'keeping') return;
           if (!(error instanceof AskError)) tools.note(job, error);
@@ -179,15 +191,13 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
       })();
       return { job: view(job), done };
     },
-    async discard(id) {
+    discard(id) {
       const job = get(id);
       if (job.status === 'keeping') throw new AskError('This is being kept. Wait a moment, then try again.');
       cancelled.add(job.id);
-      jobs.delete(job.id);
-      persist();
-      if (job.status === 'kept') return;
-      record(job, 'discarded');
-      await tools.remove(job);
+      job.discarded = true;
+      if (job.status !== 'kept') record(job, 'discarded');
+      return { done: job.cleanup === 'done' ? Promise.resolve(jobs.delete(job.id)).then(persist) : cleanUp(job) };
     },
   };
 }

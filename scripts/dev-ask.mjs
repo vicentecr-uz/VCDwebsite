@@ -128,7 +128,7 @@ export function askDevApi({ root = process.cwd(), service = (livePort) => (globa
           reply: (body) => settle(jobs.reply(String(body.id), required(body.text, 4000))),
           open: (body) => jobs.open(String(body.id)),
           keep: (body) => settle(jobs.keep(String(body.id))),
-          discard: async (body) => { await jobs.discard(String(body.id)); return { ok: true }; },
+          discard: (body) => { settle(jobs.discard(String(body.id))); return { ok: true }; },
         };
         if (!Object.hasOwn(actions, action)) return send(404, { error: 'Not found.' });
         try {

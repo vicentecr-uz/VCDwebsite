@@ -1,6 +1,6 @@
 import { execFile as execFileCallback } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { appendFile, lstat, mkdir, readFile, readdir } from 'node:fs/promises';
+import { appendFile, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import net from 'node:net';
 import path from 'node:path';
@@ -312,8 +312,9 @@ export function createAskTools({ root, livePort }) {
       stopGroup(previews.get(job.id)?.child);
       if (!job.worktree || !/^VCDwebsite-ask-[0-9a-f]{8}$/.test(path.basename(job.worktree))) return;
       await wait(200);
-      await git(['worktree', 'remove', '--force', job.worktree]);
-      await git(['branch', '-D', job.branch]);
+      await rm(job.worktree, { recursive: true, force: true, maxRetries: 3 });
+      await git(['worktree', 'prune']);
+      await git(['branch', '-D', job.branch]).catch(() => {});
     },
   };
 }
