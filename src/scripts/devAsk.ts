@@ -20,7 +20,7 @@ const CARD_ACTIONS: Record<Status, Action[]> = {
   preparing: ['discard'],
   working: ['discard'],
   checking: ['discard'],
-  ready: ['discard', 'reply', 'open'],
+  ready: ['discard', 'open'],
   failed: ['discard', 'reply'],
   keeping: [],
   kept: ['discard', 'pull-request'],
@@ -136,7 +136,7 @@ export function mountDevAsk() {
 
     const paint = (card: HTMLElement, job: Job, actions: Action[]) => {
       card.querySelector('[data-task-title]')!.textContent = job.request;
-      const message = isRunning(job) ? job.step || 'Working' : job.status === 'kept' ? 'Pull request opened' : job.notice || job.summary;
+      const message = isRunning(job) ? job.step || 'Working' : job.status === 'kept' ? 'Pull request opened' : job.notice || (card === resultCard ? job.summary : 'Ready');
       const line = card.querySelector<HTMLElement>('[data-task-message]')!;
       if (line.textContent !== message) line.textContent = message;
       card.querySelector<HTMLElement>('[data-task-busy]')!.hidden = !isRunning(job);

@@ -71,7 +71,7 @@ const commands = contextual ? [
     const root = document.querySelector<HTMLElement>('[data-command]');
     if (!root) return;
     const scope = createPageScope();
-    const contextual = root.hasAttribute('data-contextual');
+    const contextual = import.meta.env.DEV && root.hasAttribute('data-contextual');
     const actions = new Map<string, () => void>();
     let previousFocus: HTMLElement | null = null;
     let asked: { element: HTMLElement; exact: Element } | null = null;
@@ -87,8 +87,8 @@ const commands = contextual ? [
     const list = root.querySelector<HTMLElement>('[data-list]')!;
     const status = root.querySelector<HTMLElement>('[data-status]');
     const empty = root.querySelector<HTMLElement>('[data-empty]')!;
-    const askForm = root.querySelector<HTMLFormElement>('[data-ask-form]');
-    const askText = root.querySelector<HTMLTextAreaElement>('[data-ask-text]');
+    const askForm = import.meta.env.DEV ? root.querySelector<HTMLFormElement>('[data-ask-form]') : null;
+    const askText = import.meta.env.DEV ? root.querySelector<HTMLTextAreaElement>('[data-ask-text]') : null;
     const setAsking = (asking: boolean, words = '') => {
       if (!askForm || !askText || askForm.hidden === !asking) return;
       if (!asking) askDraft = askText.value;

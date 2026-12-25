@@ -107,7 +107,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
     id: job.id,
     status: job.status,
     step: job.step,
-    request: job.turns.at(-1),
+    request: job.turns[0],
     summary: job.summary,
     notice: job.notice,
     path: job.context.page.path,
@@ -148,7 +148,7 @@ export function createAskJobs({ tools, load = () => [], save = () => {}, log = (
       move(job, 'working', { step: 'Reading your reply', notice: '' });
       const done = (async () => {
         try {
-          await turn(job, `The owner replied:\n${text}`);
+          await turn(job, `The owner replied:\n${text}\n\nWhen you answer, describe the whole change so far, not only this reply.`);
         } catch (error) {
           await tools.undo(job).catch(() => {});
           fail(job, error, 'That reply could not be worked on. Reply to try again, or discard it.');

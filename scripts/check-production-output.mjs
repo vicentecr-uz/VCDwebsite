@@ -22,6 +22,8 @@ const INSPECTOR_MARKERS = [
   'vcd-record',
   'vcd-ask',
   'data-dev-ask',
+  'data-ask-',
+  'dev-task-card',
 ];
 const AUTHORING_CONTROLS = [
   'data-dev-text-actions',
