@@ -54,32 +54,12 @@ const editable = import.meta.env.DEV && documentKey && sectionPath;
 const stackClass = projectStackClass(spacing);
 const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { contentId });
 
-const COL_COUNT = 3;
 /**
  * Uneven top offsets (em) so the first visible cards don’t share a horizon —
  * more like a mid-feed than the top of a fresh Pinterest board.
  */
 const COL_STAGGER_EM = [0.4, 2.45, 1.2] as const;
 
-type ColEntry = { item: (typeof items)[number]; index: number };
-
-/**
- * Every column gets the full item list (rotated). Same card set ⇒ equal column
- * heights ⇒ no blank “missing peek” bands when paging the infinite loop.
- */
-const columns: ColEntry[][] = Array.from({ length: COL_COUNT }, (_, colIndex) => {
-  if (!items.length) return [];
-  const offset = Math.floor((items.length * colIndex) / COL_COUNT);
-  const rotated: ColEntry[] = [];
-  for (let i = 0; i < items.length; i++) {
-    const index = (i + offset) % items.length;
-    rotated.push({ item: items[index], index });
-  }
-  return rotated;
-});
-
-/** Middle copy is interactive; the outer copies provide seamless headroom. */
-const copies = [0, 1, 2] as const;
 ---
 
 <section
@@ -118,46 +98,30 @@ const copies = [0, 1, 2] as const;
     </button>
 
     <div class="reddit-comment-board__viewport" data-reddit-board-viewport>
-            <div class="reddit-comment-board__cols" data-reddit-board-track>
-        {columns.map((colItems, colIndex) => (
+      <div class="reddit-comment-board__cols" data-reddit-board-track>
+        {COL_STAGGER_EM.map((stagger, colIndex) => (
           <div
             class="reddit-comment-board__col"
             data-reddit-board-col={String(colIndex)}
-            style={`--rcb-stagger: ${COL_STAGGER_EM[colIndex]}em`}
+            style={`--rcb-stagger: ${stagger}em`}
           >
-            {copies.map((copyIndex) => (
-              <div
-                class="reddit-comment-board__copy"
-                data-reddit-board-copy={String(copyIndex)}
-                aria-hidden={copyIndex !== 1 ? 'true' : undefined}
-                inert={copyIndex !== 1 ? true : undefined}
-              >
-                {colItems.map(({ item, index }) => (
+            {colIndex === 0 && (
+              <div class="reddit-comment-board__copy" data-reddit-board-copy="1">
+                {items.map((item, index) => (
                   <div
                     class="reddit-comment-board__item"
                     data-reddit-board-item
                     data-reddit-board-index={String(index)}
                   >
                     <ProjectRedditComment
-                      author={item.author}
-                      paragraphs={item.paragraphs}
-                      score={item.score}
-                      avatarSrc={item.avatarSrc}
-                      href={copyIndex === 1 ? item.href : undefined}
-                      theme={item.theme ?? 'light'}
-                      documentKey={
-                        editable && copyIndex === 1 && colIndex === 0 ? documentKey : undefined
-                      }
-                      pathPrefix={
-                        editable && copyIndex === 1 && colIndex === 0 && sectionPath
-                          ? [...sectionPath, 'items', index, 'paragraphs']
-                          : undefined
-                      }
+                      {...item}
+                      documentKey={editable ? documentKey : undefined}
+                      pathPrefix={editable && sectionPath ? [...sectionPath, 'items', index, 'paragraphs'] : undefined}
                     />
                   </div>
                 ))}
               </div>
-            ))}
+            )}
           </div>
         ))}
       </div>
@@ -226,6 +190,14 @@ const copies = [0, 1, 2] as const;
     gap: var(--rcb-gap);
     /* Visual phase only: does not change copy height or the loop period. */
     transform: translateY(var(--rcb-stagger, 0px));
+  }
+
+  .reddit-comment-board__col:empty {
+    display: none;
+  }
+
+  .reddit-comment-board__viewport:not(:has([data-reddit-board-copy="0"])) {
+    overflow-y: auto;
   }
 
   .reddit-comment-board__copy {
@@ -343,12 +315,15 @@ const copies = [0, 1, 2] as const;
 </style>
 
 <script>
+  import { populateCommentColumns } from '../../scripts/redditCommentColumns';
+
   const initRedditCommentBoard = (root: HTMLElement) => {
     const viewport = root.querySelector<HTMLElement>('[data-reddit-board-viewport]');
     const track = root.querySelector<HTMLElement>('[data-reddit-board-track]');
     const prevBtn = root.querySelector<HTMLButtonElement>('[data-reddit-board-prev]');
     const nextBtn = root.querySelector<HTMLButtonElement>('[data-reddit-board-next]');
     if (!viewport || !track) return;
+    populateCommentColumns(track);
 
     // Re-bind on HMR / astro:page-load (buttons may be new DOM nodes).
     const prior = (root as HTMLElement & { _rcbAbort?: AbortController })._rcbAbort;

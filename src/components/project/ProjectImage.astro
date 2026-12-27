@@ -34,6 +34,7 @@ import {
   imageDevEditAttrs,
   imageSourceDims,
   isPlaceholderSrc,
+  projectMediaAlt,
   joinMediaStyles,
   maxVhStyle,
   resolveInlineImageCrop,
@@ -45,6 +46,7 @@ import { imageBackgroundStyle, normalizeImageBackground } from '../../lib/imageB
 import { imageAppearanceAttrs } from '../../lib/imageAppearance.mjs';
 import { isVideoSrc } from '../../lib/imageUpload.mjs';
 import type { VideoAudioSetting } from '../../lib/videoAudio';
+import ProjectCaptionText from './ProjectCaptionText.astro';
 import SiteAnnotationLayer from './SiteAnnotationLayer.astro';
 
 interface Props {
@@ -102,7 +104,7 @@ interface Props {
 
 const {
   src,
-  alt = '',
+  alt: authoredAlt,
   kind = 'inline',
   layout = 'default',
   variants: suppliedVariants,
@@ -143,6 +145,7 @@ const stackClass = projectStackClass(spacing, { flush });
 const spacingAttrs = spacingDevAttrs(documentKey, path, spacing, { contentId });
 
 const isLead = kind === 'lead';
+const alt = projectMediaAlt(src, authoredAlt);
 const isPlaceholder = isPlaceholderSrc(src);
 const isVideo = isVideoSrc(src);
 const videoPoster = isVideo ? projectVideoPoster(src) : undefined;
@@ -230,6 +233,7 @@ const editAttrs = editable
         {isVideo && (<video
           src={projectImage(src)}
           poster={videoPoster}
+          data-dev-video-alt={import.meta.env.DEV ? alt : undefined}
           aria-label={alt || 'Video'}
           class="project-image__img project-inline-video"
           playsinline
@@ -264,6 +268,7 @@ const editAttrs = editable
       {isVideo && (<video
         src={projectImage(src)}
         poster={videoPoster}
+        data-dev-video-alt={import.meta.env.DEV ? alt : undefined}
         aria-label={alt || 'Video'}
         class="project-image__img project-inline-video"
         playsinline
@@ -306,9 +311,7 @@ const editAttrs = editable
         data-caption-reveal-tablet={captionReveals.tablet}
         data-caption-reveal-mobile={captionReveals.mobile}
       >
-        <span class="project-image-grid__caption-bp project-image-grid__caption-bp--desktop" data-caption-bp="desktop">{captions.desktop}</span>
-        <span class="project-image-grid__caption-bp project-image-grid__caption-bp--tablet" data-caption-bp="tablet">{captions.tablet}</span>
-        <span class="project-image-grid__caption-bp project-image-grid__caption-bp--mobile" data-caption-bp="mobile">{captions.mobile}</span>
+        <ProjectCaptionText captions={captions} />
       </span>
     )}
     {editable && (
@@ -378,6 +381,7 @@ const editAttrs = editable
             {isVideo && (<video
               src={projectImage(src)}
               poster={videoPoster}
+              data-dev-video-alt={import.meta.env.DEV ? alt : undefined}
               aria-label={alt || 'Video'}
               class:list={['project-media__img', 'project-inline-video', heightClass, fullHeight && 'project-media__img--full-height']}
               playsinline
@@ -418,6 +422,7 @@ const editAttrs = editable
         {isVideo && (<video
           src={projectImage(src)}
           poster={videoPoster}
+          data-dev-video-alt={import.meta.env.DEV ? alt : undefined}
           aria-label={alt || 'Video'}
           class:list={['project-media__img', 'project-inline-video', heightClass, mobileShort && 'project-media__img--mobile-short', maxVh && 'project-media__img--max-vh', fullHeight && 'project-media__img--full-height']}
           playsinline
@@ -467,9 +472,7 @@ const editAttrs = editable
           data-caption-reveal-tablet={captionReveals.tablet}
           data-caption-reveal-mobile={captionReveals.mobile}
         >
-          <span class="project-image-grid__caption-bp project-image-grid__caption-bp--desktop" data-caption-bp="desktop">{captions.desktop}</span>
-          <span class="project-image-grid__caption-bp project-image-grid__caption-bp--tablet" data-caption-bp="tablet">{captions.tablet}</span>
-          <span class="project-image-grid__caption-bp project-image-grid__caption-bp--mobile" data-caption-bp="mobile">{captions.mobile}</span>
+          <ProjectCaptionText captions={captions} />
         </span>
       )}
       {editable && (

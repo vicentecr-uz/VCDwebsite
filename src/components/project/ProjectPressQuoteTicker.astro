@@ -45,8 +45,6 @@ const {
 const editable = import.meta.env.DEV && documentKey && sectionPath;
 const stackClass = projectStackClass(spacing);
 const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { contentId });
-// Duplicate once for a seamless loop.
-const loopItems = [...items, ...items];
 ---
 
 <section
@@ -62,9 +60,7 @@ const loopItems = [...items, ...items];
 >
   <div class="press-quote-ticker__viewport" data-press-ticker-viewport>
     <div class="press-quote-ticker__track" data-press-ticker-track>
-      {loopItems.map((item, index) => {
-        const sourceIndex = index % items.length;
-        const isClone = index >= items.length;
+      {items.map((item, sourceIndex) => {
         const quotePath =
           editable && sectionPath
             ? JSON.stringify([...sectionPath, 'items', sourceIndex, 'quote'])
@@ -77,15 +73,13 @@ const loopItems = [...items, ...items];
             data-press-ticker-item
             data-press-ticker-source={String(sourceIndex)}
             data-press-ticker-href={item.href}
-            aria-hidden={isClone ? 'true' : undefined}
           >
             <a
               class="press-quote-ticker__hit"
               href={item.href}
               target="_blank"
               rel="noopener noreferrer"
-              tabindex={isClone ? -1 : undefined}
-              aria-label={isClone ? undefined : `${name}: ${item.quote} (opens in a new tab)`}
+              aria-label={`${name}: ${item.quote} (opens in a new tab)`}
               data-press-ticker-hit
             ></a>
             <p class="press-quote-ticker__quote">
@@ -246,7 +240,7 @@ const loopItems = [...items, ...items];
 </style>
 
 <script>
-  import { measurePressTicker } from '../../scripts/pressTickerSets';
+  import { ensurePressTickerLoop, measurePressTicker } from '../../scripts/pressTickerSets';
 
   const CLEANUP_KEY = '__pressTickerCleanup';
   const BEAT_KEY = '__pressTickerBeat';
@@ -305,6 +299,7 @@ const loopItems = [...items, ...items];
     const viewport = root.querySelector<HTMLElement>('[data-press-ticker-viewport]');
     const track = root.querySelector<HTMLElement>('[data-press-ticker-track]');
     if (!viewport || !track) return;
+    ensurePressTickerLoop(track);
 
     const ac = new AbortController();
     const { signal } = ac;

@@ -40,6 +40,7 @@ import {
   imageDevEditAttrs,
   joinMediaStyles,
   isPlaceholderSrc,
+  projectMediaAlt,
   resolveGridItemCrop,
   resolveMaxVh,
 } from '../../lib/projectImageFrame';
@@ -68,6 +69,7 @@ import {
   type MultiImageLayoutSetting,
   type ResolvedMultiImageLayout,
 } from '../../lib/multiImage';
+import ProjectCaptionText from './ProjectCaptionText.astro';
 import SiteAnnotationLayer from './SiteAnnotationLayer.astro';
 
 interface Item {
@@ -384,6 +386,7 @@ const carouselDev = showDevEditing;
               </div>
             );
           }
+          const alt = projectMediaAlt(src, item.alt);
           const isPlaceholder = isPlaceholderSrc(src);
           const isVideo = isVideoSrc(src);
           const videoPoster = isVideo ? projectVideoPoster(src) : undefined;
@@ -440,7 +443,8 @@ const carouselDev = showDevEditing;
                   {isVideo ? <video
                     src={projectImage(src)}
                     poster={videoPoster}
-                    aria-label={item.alt || 'Video'}
+                    data-dev-video-alt={import.meta.env.DEV ? alt : undefined}
+                    aria-label={alt || 'Video'}
                     class="project-image-grid__image project-inline-video"
                     playsinline
                     preload="none"
@@ -450,10 +454,10 @@ const carouselDev = showDevEditing;
                     data-image-preview={isPlaceholder ? undefined : projectImageTier(src, 'preview')}
                     data-image-compact={isPlaceholder || !src ? undefined : projectImageTier(src, 'compact')}
                     data-image-original={isPlaceholder ? undefined : projectImage(src)}
-                    alt={item.alt ?? ''}
+                    alt={alt}
                     role={isPlaceholder ? undefined : 'button'}
                     tabindex={isPlaceholder ? undefined : '0'}
-                    aria-label={isPlaceholder ? undefined : `Open image: ${item.alt || 'image'}`}
+                    aria-label={isPlaceholder ? undefined : `Open image: ${alt || 'image'}`}
                     class="project-image-grid__image"
                     loading="eager"
                   />}
@@ -489,9 +493,7 @@ const carouselDev = showDevEditing;
                       data-caption-reveal-tablet={captionReveals.tablet}
                       data-caption-reveal-mobile={captionReveals.mobile}
                     >
-                      <span class="project-image-grid__caption-bp project-image-grid__caption-bp--desktop" data-caption-bp="desktop">{captions.desktop}</span>
-                      <span class="project-image-grid__caption-bp project-image-grid__caption-bp--tablet" data-caption-bp="tablet">{captions.tablet}</span>
-                      <span class="project-image-grid__caption-bp project-image-grid__caption-bp--mobile" data-caption-bp="mobile">{captions.mobile}</span>
+                      <ProjectCaptionText captions={captions} />
                     </span>
                   )}
                 </div>
@@ -508,9 +510,7 @@ const carouselDev = showDevEditing;
                       data-caption-reveal-tablet={captionReveals.tablet}
                       data-caption-reveal-mobile={captionReveals.mobile}
                     >
-                      <span class="project-image-grid__caption-bp project-image-grid__caption-bp--desktop" data-caption-bp="desktop">{captions.desktop}</span>
-                      <span class="project-image-grid__caption-bp project-image-grid__caption-bp--tablet" data-caption-bp="tablet">{captions.tablet}</span>
-                      <span class="project-image-grid__caption-bp project-image-grid__caption-bp--mobile" data-caption-bp="mobile">{captions.mobile}</span>
+                      <ProjectCaptionText captions={captions} />
                     </span>
                   )}
                 </div>
@@ -602,9 +602,7 @@ const carouselDev = showDevEditing;
         data-caption-reveal-tablet={entry.captionReveals.tablet}
         data-caption-reveal-mobile={entry.captionReveals.mobile}
       >
-        <span class="project-image-grid__caption-bp project-image-grid__caption-bp--desktop" data-caption-bp="desktop">{entry.captions.desktop}</span>
-        <span class="project-image-grid__caption-bp project-image-grid__caption-bp--tablet" data-caption-bp="tablet">{entry.captions.tablet}</span>
-        <span class="project-image-grid__caption-bp project-image-grid__caption-bp--mobile" data-caption-bp="mobile">{entry.captions.mobile}</span>
+        <ProjectCaptionText captions={entry.captions} />
       </span>
     ) : null))}
   </div>

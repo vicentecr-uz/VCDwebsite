@@ -1,0 +1,18 @@
+---
+import type { ImageCaptions } from '../../lib/imageCaptions';
+
+interface Props {
+  captions: ImageCaptions;
+}
+
+const { captions } = Astro.props;
+const shared = !import.meta.env.DEV && captions.desktop === captions.tablet && captions.desktop === captions.mobile;
+---
+
+{shared ? (
+  <span class="project-image-grid__caption-bp" data-caption-bp="all">{captions.desktop}</span>
+) : (
+  (['desktop', 'tablet', 'mobile'] as const).map(viewport => (
+    <span class={`project-image-grid__caption-bp project-image-grid__caption-bp--${viewport}`} data-caption-bp={viewport}>{captions[viewport]}</span>
+  ))
+)}

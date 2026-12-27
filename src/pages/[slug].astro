@@ -75,7 +75,7 @@ const layoutProps = isWriteup
   <PageLayout title={project.title} description={project.description} next={next} ogImage={ogImage} {...layoutProps}>
     <TeaserGate slug={slug} status={project.status}>
       <div data-dev-project-drop-zone data-page-document={slug}>
-        <ProjectSections documentKey={slug} sections={sections} />
+        <ProjectSections documentKey={slug} sections={sections} outline={projectOutline} />
         <div
           data-read-end={slug}
           data-read-layout={isWriteup ? 'writeup' : 'case-study'}

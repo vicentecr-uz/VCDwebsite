@@ -45,6 +45,8 @@ const RENDERING_PATHS = [
   'src/lib/project',
   'src/lib/multiImage.ts',
   'src/scripts/multiImageLayout.js',
+  'src/scripts/pressTickerSets.ts',
+  'src/scripts/redditCommentColumns.ts',
   'src/lib/projects.ts',
   'src/components/Header.astro',
   'src/pages/index.astro',

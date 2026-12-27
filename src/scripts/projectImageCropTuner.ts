@@ -17,7 +17,7 @@ import 'color-dialog-box';
 import { applyColorPickerStyles } from '../lib/colorPicker';
 import { normalizeImageBackground } from '../lib/imageBackground.mjs';
 import { applyImageAppearance, IMAGE_APPEARANCE_DEFAULTS, readImageAppearance } from '../lib/imageAppearance.mjs';
-import { isPlaceholderSrc, syncImageSourceDims, syncPlaceholderState } from '../lib/projectImageFrame';
+import { isPlaceholderSrc, projectMediaAlt, syncImageSourceDims, syncPlaceholderState } from '../lib/projectImageFrame';
 import { cancelImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 import { bindFitPlaceholderLabel } from '../lib/placeholderLabel';
 import { pageHistory, registerHistoryScope } from '../lib/devHistory';
@@ -1067,7 +1067,10 @@ export const mountProjectImageCropTuners = () => onPageLoad(() => {
       sourceRevision += 1;
       image.removeAttribute('srcset');
       image.src = projectImage(src);
-      if (!isListingCover(target)) syncLightboxImage(image, image.src);
+      if (!isListingCover(target)) {
+        image.alt = projectMediaAlt(src, image.alt);
+        syncLightboxImage(image, image.src);
+      }
       syncPlaceholderState(target, src, slot);
       if (slot === 'hover') target.dataset.devHoverImageSrc = src;
       else {

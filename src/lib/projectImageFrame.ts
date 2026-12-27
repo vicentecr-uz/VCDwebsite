@@ -34,6 +34,11 @@ export function isPlaceholderSrc(src: string): boolean {
   return src === 'placeholder.svg' || src.endsWith('/placeholder.svg');
 }
 
+export function projectMediaAlt(src: string, alt = ''): string {
+  if (isPlaceholderSrc(src)) return alt || 'Placeholder';
+  return alt === 'Placeholder' ? '' : alt;
+}
+
 export function syncPlaceholderState(
   target: HTMLElement,
   src: string,
