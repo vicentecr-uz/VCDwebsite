@@ -14,6 +14,7 @@ type TitleVisibility = {
 
 interface Props {
   title: string;
+  outlineLabel?: string;
   /** When true (default), following block uses related spacing. */
   tightBottom?: boolean;
   level?: 2 | 3;
@@ -33,6 +34,7 @@ interface Props {
 
 const {
   title,
+  outlineLabel,
   tightBottom = true,
   level = 2,
   spacing = 'group',
@@ -58,6 +60,8 @@ const Tag = level === 3 ? 'h3' : 'h2';
 const stackClass = projectStackClass(spacing, { precedeRelated: tightBottom });
 const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { contentId });
 const editable = import.meta.env.DEV && documentKey && sectionPath?.length;
+const label = outlineLabel?.trim();
+const showLabel = !editable && label && !title.toLowerCase().includes(label.toLowerCase());
 const deletable = Boolean(editable);
 const rawIntroHeight = Number(introHeight);
 const normalizedIntroHeight = Number.isFinite(rawIntroHeight)
@@ -94,6 +98,6 @@ const normalizedIntroHeight = Number.isFinite(rawIntroHeight)
     data-dev-text-document={editable ? documentKey : undefined}
     data-dev-text-path={editable ? JSON.stringify([...sectionPath, 'title']) : undefined}
     data-dev-text-kind={editable ? 'text' : undefined}
-  >{title}</Tag>
+  >{showLabel && <span class="sr-only">{label} — </span>}{title}</Tag>
   {contentId && (import.meta.env.DEV || (Array.isArray(annotations) && annotations.length > 0)) && <SiteAnnotationLayer sectionId={contentId} annotations={annotations} />}
 </div>

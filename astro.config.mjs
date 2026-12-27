@@ -84,7 +84,7 @@ import { buildRailSection, railInsertError } from './src/lib/projectRail.mjs';
 import { normalizeImageBackground } from './src/lib/imageBackground.mjs';
 import { imageAppearanceChangeError } from './src/lib/imageAppearance.mjs';
 import { isVideoSrc } from './src/lib/imageUpload.mjs';
-import { isPlaceholderSrc } from './src/lib/projectImageFrame';
+import { isPlaceholderSrc, projectMediaAlt } from './src/lib/projectImageFrame';
 import { normalizeImageGridGap } from './src/lib/responsiveImage';
 import { imageDescriptionsDevWriter } from './scripts/dev-image-descriptions.mjs';
 import { devInspectors, lapseInstalled } from './scripts/dev-inspectors.mjs';
@@ -852,6 +852,10 @@ export const applyCropChange = (data, change) => {
         delete target.srcHeight;
       }
     } else {
+      if ('src' in target && 'alt' in target && typeof target.alt === 'string'
+        && (isPlaceholderSrc(String(target.src)) || isPlaceholderSrc(requestedSrc))) {
+        target.alt = projectMediaAlt(requestedSrc, target.alt);
+      }
       target.src = requestedSrc;
       const srcWidth = Number(change.srcWidth);
       const srcHeight = Number(change.srcHeight);

@@ -3,6 +3,22 @@ export const desiredPressTickerSets = (viewportWidth: number, columnGap: number,
   return Math.max(2, Math.ceil((viewportWidth + columnGap) / loopWidth) + 1);
 };
 
+function cloneQuote(item: HTMLElement) {
+  const clone = item.cloneNode(true) as HTMLElement;
+  clone.setAttribute('aria-hidden', 'true');
+  clone.querySelectorAll('a').forEach((link) => {
+    link.tabIndex = -1;
+    link.removeAttribute('aria-label');
+  });
+  return clone;
+}
+
+export function ensurePressTickerLoop(track: HTMLElement) {
+  if (track.querySelector('[data-press-ticker-item][aria-hidden]')) return;
+  const items = track.querySelectorAll<HTMLElement>('[data-press-ticker-item]');
+  items.forEach(item => track.append(cloneQuote(item)));
+}
+
 export function measurePressTicker(root: HTMLElement, track: HTMLElement, viewport: HTMLElement) {
   const sourceCount = Number(root.dataset.pressTickerCount) || 0;
   const tickerItems = [...track.querySelectorAll<HTMLElement>('[data-press-ticker-item]')];
@@ -22,10 +38,8 @@ export function measurePressTicker(root: HTMLElement, track: HTMLElement, viewpo
       .filter((item) => !item.hasAttribute('data-press-ticker-generated'))
       .slice(0, sourceCount);
     for (let index = generatedItems.length; index < desiredGeneratedCount; index += 1) {
-      const clone = sourceItems[index % sourceCount].cloneNode(true) as HTMLElement;
+      const clone = cloneQuote(sourceItems[index % sourceCount]);
       clone.dataset.pressTickerGenerated = 'true';
-      clone.setAttribute('aria-hidden', 'true');
-      clone.querySelectorAll<HTMLAnchorElement>('a').forEach((link) => { link.tabIndex = -1; });
       track.appendChild(clone);
     }
   } else if (generatedItems.length > desiredGeneratedCount) {

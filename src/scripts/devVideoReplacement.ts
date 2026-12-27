@@ -2,7 +2,7 @@ import { isAcceptedImageFile, isAcceptedVideoFile, isVideoSrc, isHeicUpload } fr
 import { projectImage } from '../lib/images';
 import { syncLightboxImage } from '../lib/imageLightbox';
 import { createInlineVideo } from '../lib/inlineVideo';
-import { syncImageSourceDims, syncPlaceholderState } from '../lib/projectImageFrame';
+import { projectMediaAlt, syncImageSourceDims, syncPlaceholderState } from '../lib/projectImageFrame';
 import { refreshProjectCropCovers } from '../lib/projectCropCover';
 import { cancelImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 import { pageHistory } from '../lib/devHistory';
@@ -41,16 +41,20 @@ export function readReplacementMedia(src: string, video: boolean): Promise<{ src
   });
 }
 
-export function applyMediaSource(target: HTMLElement, state: Source) {
-  const previous = [...target.querySelectorAll<HTMLImageElement | HTMLVideoElement>('img, video[data-project-inline-video]')]
+const sourceMedia = (target: HTMLElement) =>
+  [...target.querySelectorAll<HTMLImageElement | HTMLVideoElement>('img:not(.project-video-player__poster), video[data-project-inline-video]')]
     .find((media) => !media.closest('.dev-crop-ghost') && !media.hasAttribute('data-preview-reveal'));
+
+export function applyMediaSource(target: HTMLElement, state: Source) {
+  const previous = sourceMedia(target);
   if (!previous) return;
   if (previous instanceof HTMLImageElement) cancelImagePreviewUpgrade(previous);
   else previous.pause();
-  const media = isVideoSrc(state.src) ? createInlineVideo(projectImage(state.src), state.alt) : document.createElement('img');
+  const alt = projectMediaAlt(state.src, state.alt);
+  const media = isVideoSrc(state.src) ? createInlineVideo(projectImage(state.src), alt) : document.createElement('img');
   media.src = projectImage(state.src);
   if (media instanceof HTMLImageElement) {
-    media.alt = state.alt;
+    media.alt = alt;
     syncLightboxImage(media, media.src);
     media.className = target.matches('.project-image-grid__item, .project-image-carousel__slide')
       ? 'project-image-grid__image' : 'project-media__img';
@@ -75,12 +79,15 @@ export function bindVideoReplacement() {
   const baselines = new Map<string, { state: Source; revert: () => void; pending?: Pending }>();
   const attempts = new Map<HTMLElement, AbortController>();
   let generation = 0;
-  const snapshot = (target: HTMLElement): Source => ({
-    src: target.dataset.devImageSrc || '',
-    srcWidth: Number(target.dataset.devImageSrcWidth) || 0,
-    srcHeight: Number(target.dataset.devImageSrcHeight) || 0,
-    alt: target.querySelector('img')?.alt || target.querySelector('video')?.getAttribute('aria-label') || '',
-  });
+  const snapshot = (target: HTMLElement): Source => {
+    const media = sourceMedia(target);
+    return {
+      src: target.dataset.devImageSrc || '',
+      srcWidth: Number(target.dataset.devImageSrcWidth) || 0,
+      srcHeight: Number(target.dataset.devImageSrcHeight) || 0,
+      alt: media instanceof HTMLImageElement ? media.alt : media?.dataset.devVideoAlt ?? '',
+    };
+  };
   window.addEventListener('vcd:dev-pending-upsert', ((event: CustomEvent<Pending>) => {
     if (event.detail?.kind === 'crop') pending.set(event.detail.id, event.detail);
   }) as EventListener);

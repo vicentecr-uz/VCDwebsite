@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
+import { populateCommentColumns } from '../../src/scripts/redditCommentColumns';
+import { ensurePressTickerLoop } from '../../src/scripts/pressTickerSets';
 import { renderAstro } from './lib/astroComponents.mjs';
 
-const document = new Window().document;
+const document = new Window().document as unknown as Document;
 
 async function render(name: string, props: Record<string, unknown>) {
   const root = document.createElement('div');
@@ -27,7 +29,18 @@ test('the HTML contains one linked card per authored comment in source order', a
   }));
   const root = await render('ProjectRedditCommentCarousel', { items });
   assert.equal(root.querySelectorAll('article').length, items.length);
-  assert.deepEqual([...root.querySelectorAll('article a')].map(a => a.getAttribute('href')), items.map(i => i.href));
+  const links = () => [...root.querySelectorAll('article a')].map(a => a.getAttribute('href'));
+  assert.deepEqual(links(), items.map(i => i.href));
+
+  const track = root.querySelector<HTMLElement>('[data-reddit-board-track]')!;
+  populateCommentColumns(track);
+  populateCommentColumns(track);
+  assert.equal(root.querySelectorAll('article').length, items.length * 9);
+  assert.deepEqual(links(), [0, 1, 2].flatMap(i => [...items.slice(i), ...items.slice(0, i)].map(item => item.href)));
+  assert.equal(root.querySelectorAll('[inert] a').length, 0);
+  assert.equal(root.querySelectorAll('[aria-hidden="true"] a[tabindex="-1"]').length, items.length * 2);
+  root.querySelectorAll('[aria-hidden="true"], [inert]').forEach(node => node.remove());
+  assert.deepEqual(links(), items.map(i => i.href));
 });
 
 test('press quotes appear once before the ticker starts', async () => {
@@ -35,6 +48,11 @@ test('press quotes appear once before the ticker starts', async () => {
   const root = await render('ProjectPressQuoteTicker', { items });
   assert.equal(root.querySelectorAll('article').length, 1);
   assert.equal(root.querySelector('a')?.getAttribute('href'), '/review');
+  const track = root.querySelector<HTMLElement>('[data-press-ticker-track]')!;
+  ensurePressTickerLoop(track);
+  ensurePressTickerLoop(track);
+  assert.equal(root.querySelectorAll('article').length, 2);
+  assert.equal(root.querySelector('article[aria-hidden="true"] a')?.getAttribute('tabindex'), '-1');
 });
 
 test('real images discard the default placeholder label while keeping authored descriptions', async () => {

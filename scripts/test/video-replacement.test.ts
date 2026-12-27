@@ -82,13 +82,18 @@ test('video can be replaced by an image and both replacements undo in order', as
   const controller = h.document.createElement('media-controller');
   controller.setAttribute('data-project-video-controller', '');
   video.replaceWith(controller);
-  controller.append(video);
+  const poster = h.document.createElement('img');
+  poster.className = 'project-video-player__poster';
+  poster.alt = '';
+  controller.append(poster, video);
   controller.append(h.document.createElement('media-mute-button'));
   h.replace('still.png'); await h.finish();
   expect(h.target.querySelector('video')).toBeNull();
   expect(h.target.querySelector('media-controller')).toBeNull();
   expect(h.target.querySelector('img')?.getAttribute('src')).toBe('/images/still.png');
+  expect(h.target.querySelector('img')?.alt).toBe('Demo');
   await pageHistory.undo();
+  expect(h.target.querySelector('video')?.getAttribute('aria-label')).toBe('Demo');
   expect(h.target.dataset.devImageSrc).toBe('demo.mp4');
   await pageHistory.undo();
   expect(h.target.dataset.devImageSrc).toBe('placeholder.svg');
@@ -149,4 +154,18 @@ test('live source replacements refresh lightbox original and remove placeholder 
   expect(image.getAttribute('tabindex')).toBe('0');
   h.applyMediaSource(h.target, { src: 'placeholder.svg', alt: '', srcWidth: 100, srcHeight: 100 });
   expect(h.target.querySelector('img')!.hasAttribute('tabindex')).toBe(false);
+});
+
+test('video fallback names never become image descriptions during replacement or undo', async () => {
+  const h = await setup();
+  h.target.querySelector('img')!.alt = 'Placeholder';
+  h.replace('demo.mp4');
+  await h.finish();
+  expect(h.target.querySelector('video')!.getAttribute('aria-label')).toBe('Video');
+  h.replace('still.png');
+  await h.finish();
+  expect(h.target.querySelector('img')!.alt).toBe('');
+  await pageHistory.undo();
+  await pageHistory.undo();
+  expect(h.target.querySelector('img')!.alt).toBe('Placeholder');
 });

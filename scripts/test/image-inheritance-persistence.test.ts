@@ -147,3 +147,20 @@ test('grid Save stores only non-default gaps and removes the field when all are 
   expect('gap' in document.sections[0]).toBe(false);
   expect(applyGridChange(document, { ...change, gap: { mobile: 'quarter' } }).ok).toBe(false);
 });
+
+test('replacing a placeholder clears only the default label on the replaced item', () => {
+  const items = ['Placeholder', 'Annotated sketch', 'Placeholder'].map((alt, index) => ({
+    id: String(index), src: 'placeholder.svg', alt,
+  }));
+  const data = { sections: [{ type: 'imageCarousel', items }] };
+  for (const index of [0, 1]) {
+    const change = { path: ['sections', 0, 'items', index], src: 'image.jpg' };
+    expect(applyCropChange(data, change).ok).toBe(true);
+  }
+  expect(items.map(item => item.alt)).toEqual(['', 'Annotated sketch', 'Placeholder']);
+  for (const index of [0, 1]) {
+    const undo = { path: ['sections', 0, 'items', index], src: 'placeholder.svg' };
+    expect(applyCropChange(data, undo).ok).toBe(true);
+  }
+  expect(items.map(item => item.alt)).toEqual(['Placeholder', 'Annotated sketch', 'Placeholder']);
+});
