@@ -85,6 +85,15 @@ const showPrototypeControls = false;
   .image-area { position: relative; width: 100%; height: 100%; }
   .image-stack { position: absolute; inset: 0; border-radius: calc(var(--radius-control-smooth) * var(--continuous-corner-scale, 1)); corner-shape: var(--squircle-shape); overflow: hidden; }
   .image-stack img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+  @media (prefers-reduced-motion: reduce) {
+    .image-stack :global(.image-preview-pair > img) {
+      transition-property: --preview-reveal-y !important;
+      --preview-reveal-y: 0%;
+    }
+    .image-stack :global(.image-preview-pair.is-revealing > img) {
+      --preview-reveal-y: 100%;
+    }
+  }
   .image-quality-badge { --image-quality-inset: 12px; position: absolute; top: var(--image-quality-inset); left: var(--image-quality-inset); z-index: 1; pointer-events: none; padding: 6px 8px; font-size: 11px; font-weight: 700; background: color-mix(in srgb, var(--sys-color-srf) 92%, var(--ref-palette-red-500) 8%); color: var(--ref-palette-red-100); }
   .image-quality-badge--high { opacity: 0; background: color-mix(in srgb, var(--sys-color-srf) 92%, var(--ref-palette-green-500) 8%); color: var(--ref-palette-green-100); }
   :global(:root[data-theme='dark']) .image-quality-badge { color: var(--ref-palette-red-800); }

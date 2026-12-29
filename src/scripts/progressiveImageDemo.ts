@@ -47,7 +47,7 @@ export function initializeDemo(host: HTMLElement) {
   let loading = false;
   let activeImage = thumbnail;
   let frame = 0;
-  let following = false;
+  let snapshot: ReturnType<typeof readReveal> = null;
   type Breakpoint = 'mobile' | 'tablet' | 'desktop';
   type LensConfig = { diameter: number; zoom: number; zRadius: number; bevelWidth: number; rimWidth: number; sheen: number; sheenInset: number; sheenWidth: number; colourPickup: number; glowStrength: number; glowSpread: number; refraction: number; edgeHighlight: number; specular: number; shadowOpacity: number; hintX: number; hintY: number };
   const presetDefaults: Record<Breakpoint, LensConfig> = {
@@ -191,23 +191,35 @@ export function initializeDemo(host: HTMLElement) {
 
   function currentImage() { return activeImage; }
 
-  function syncBadges(reveal: Element | null = stack.querySelector('[data-preview-reveal]')) {
-    const high = Boolean(reveal || currentImage()?.dataset.imageUpgraded);
-    const setMask = (badge: HTMLElement, value: string) => {
-      badge.style.maskImage = value;
-      badge.style.setProperty('-webkit-mask-image', value);
+  function readReveal() {
+    const high = stack.querySelector<HTMLImageElement>('[data-preview-reveal]');
+    if (!high) return null;
+    const style = getComputedStyle(high);
+    return {
+      high,
+      low: stack.querySelector<HTMLImageElement>('[data-preview-thumb]'),
+      progress: parseFloat(style.getPropertyValue('--preview-reveal-y')) / 100,
+      feather: parseFloat(style.getPropertyValue('--preview-reveal-feather')) / 100,
+      fade: reducedMotion.matches,
     };
-    if (!reveal) {
-      lowBadge.style.opacity = high ? '0' : '1';
-      highBadge.style.opacity = high ? '1' : '0';
-      setMask(lowBadge, '');
-      setMask(highBadge, '');
+  }
+
+  function syncLayers(frame: ReturnType<typeof readReveal>) {
+    const setLayer = (layer: HTMLElement, opacity: number, mask = '') => {
+      layer.style.opacity = String(opacity);
+      layer.style.maskImage = mask;
+      layer.style.setProperty('-webkit-mask-image', mask);
+    };
+    if (!frame || frame.fade) {
+      const alpha = frame?.progress ?? Number(Boolean(currentImage().dataset.imageUpgraded));
+      setLayer(lowBadge, 1 - alpha);
+      setLayer(highBadge, alpha);
+      if (frame?.low) setLayer(frame.low, 1 - alpha);
+      if (frame) setLayer(frame.high, alpha);
       return;
     }
+    const { high, low, progress, feather } = frame;
     const stackRect = stack.getBoundingClientRect();
-    const revealStyle = getComputedStyle(reveal);
-    const progress = Number.parseFloat(revealStyle.getPropertyValue('--preview-reveal-y')) / 100;
-    const feather = Number.parseFloat(revealStyle.getPropertyValue('--preview-reveal-feather')) / 100;
     const mask = `linear-gradient(to bottom, #000 ${(progress - feather) * 100}%, transparent ${(progress + feather) * 100}%)`;
     const inverse = `linear-gradient(to bottom, transparent ${(progress - feather) * 100}%, #000 ${(progress + feather) * 100}%)`;
     const position = (badge: HTMLElement) => {
@@ -217,18 +229,12 @@ export function initializeDemo(host: HTMLElement) {
       badge.style.setProperty('-webkit-mask-size', badge.style.maskSize);
       badge.style.setProperty('-webkit-mask-position', badge.style.maskPosition);
     };
-    if (reducedMotion.matches) {
-      lowBadge.style.opacity = String(1 - Number.parseFloat(getComputedStyle(reveal).opacity));
-      highBadge.style.opacity = getComputedStyle(reveal).opacity;
-      setMask(lowBadge, '');
-      setMask(highBadge, '');
-    } else {
-      lowBadge.style.opacity = highBadge.style.opacity = '1';
-      setMask(lowBadge, inverse);
-      setMask(highBadge, mask);
-      position(lowBadge);
-      position(highBadge);
-    }
+    if (low) setLayer(low, 1, inverse);
+    setLayer(high, 1, mask);
+    setLayer(lowBadge, 1, inverse);
+    setLayer(highBadge, 1, mask);
+    position(lowBadge);
+    position(highBadge);
   }
 
   function drawBadge(target: CanvasRenderingContext2D, badge: HTMLElement, imageWidth: number, imageHeight: number, alpha = 1) {
@@ -277,21 +283,17 @@ export function initializeDemo(host: HTMLElement) {
     context.beginPath();
     context.roundRect(0, 0, imageWidth, imageHeight, radii);
     context.clip();
-    const reveal = stack.querySelector<HTMLImageElement>('[data-preview-reveal]');
-    const low = stack.querySelector<HTMLImageElement>('[data-preview-thumb]') ?? image;
-    context.drawImage(reveal ? low : image, 0, 0, imageWidth, imageHeight);
-    if (reveal?.complete && reveal.naturalWidth) {
-      const revealStyle = getComputedStyle(reveal);
-      const progress = parseFloat(revealStyle.getPropertyValue('--preview-reveal-y')) / 100;
-      const feather = parseFloat(revealStyle.getPropertyValue('--preview-reveal-feather')) / 100;
+    context.drawImage(snapshot?.low ?? image, 0, 0, imageWidth, imageHeight);
+    if (snapshot?.high.complete && snapshot.high.naturalWidth) {
+      const { high: reveal, progress, feather, fade } = snapshot;
       maskContext.resetTransform();
       maskContext.clearRect(0, 0, mask.width, mask.height);
       maskContext.globalCompositeOperation = 'source-over';
       maskContext.setTransform(zoomScale, 0, 0, zoomScale, offsetX, offsetY);
       maskContext.drawImage(reveal, 0, 0, imageWidth, imageHeight);
       maskContext.globalCompositeOperation = 'destination-in';
-      if (reducedMotion.matches) {
-        maskContext.fillStyle = `rgba(0, 0, 0, ${revealStyle.opacity})`;
+      if (fade) {
+        maskContext.fillStyle = `rgba(0, 0, 0, ${progress})`;
       } else {
         const gradient = maskContext.createLinearGradient(0, revealY(progress - feather), 0, revealY(progress + feather));
         gradient.addColorStop(0, '#000');
@@ -323,10 +325,8 @@ export function initializeDemo(host: HTMLElement) {
         context.resetTransform();
         context.drawImage(badgeCanvas, 0, 0);
       };
-      const badgeReveal = reveal && reveal.getAttribute('data-preview-reveal') !== null ? getComputedStyle(reveal) : null;
-      if (badgeReveal && !reducedMotion.matches) {
-        const progress = Number.parseFloat(badgeReveal.getPropertyValue('--preview-reveal-y')) / 100;
-        const feather = Number.parseFloat(badgeReveal.getPropertyValue('--preview-reveal-feather')) / 100;
+      if (snapshot && !snapshot.fade) {
+        const { progress, feather } = snapshot;
         badgeContext.setTransform(zoomScale, 0, 0, zoomScale, offsetX, offsetY);
         const highGradient = badgeContext.createLinearGradient(0, revealY(progress - feather), 0, revealY(progress + feather));
         highGradient.addColorStop(0, '#000'); highGradient.addColorStop(1, 'transparent');
@@ -334,8 +334,8 @@ export function initializeDemo(host: HTMLElement) {
         lowGradient.addColorStop(0, 'transparent'); lowGradient.addColorStop(1, '#000');
         renderBadge(lowBadge, lowGradient);
         renderBadge(highBadge, highGradient);
-      } else if (badgeReveal) {
-        const alpha = Number.parseFloat(badgeReveal.opacity);
+      } else if (snapshot) {
+        const alpha = snapshot.progress;
         renderBadge(lowBadge, null, 1 - alpha);
         renderBadge(highBadge, null, alpha);
       } else {
@@ -354,10 +354,10 @@ export function initializeDemo(host: HTMLElement) {
 
   function followReveal() {
     if (signal.aborted) return;
-    syncBadges();
+    snapshot = readReveal();
+    syncLayers(snapshot);
     if (currentImage()?.dataset.imageUpgraded && status.textContent !== 'High-resolution image loaded') status.textContent = 'High-resolution image loaded';
     drawSource();
-    following = Boolean(stack.querySelector('[data-preview-reveal]') || lowBadge.getAnimations().length || highBadge.getAnimations().length);
   }
 
   function place() {
@@ -907,11 +907,11 @@ export function initializeDemo(host: HTMLElement) {
     }
     ++generation;
     upgrade?.destroy();
-    following = false;
+    snapshot = null;
     setLoadingState(false);
     if (activeImage !== thumbnail) activeImage.remove();
     activeImage = thumbnail;
-    syncBadges();
+    syncLayers(null);
     drawSource();
     status.textContent = 'Low-resolution image shown';
   }
@@ -929,7 +929,7 @@ export function initializeDemo(host: HTMLElement) {
   }, { signal });
   const revealLoop = () => {
     if (signal.aborted) return;
-    if (following) followReveal();
+    if (snapshot) followReveal();
     frame = requestAnimationFrame(revealLoop);
   };
   frame = requestAnimationFrame(revealLoop);
