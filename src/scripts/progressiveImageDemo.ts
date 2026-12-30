@@ -260,8 +260,9 @@ export function initializeDemo(host: HTMLElement) {
   function drawSource() {
     if (signal.aborted || !context || !maskContext) return;
     const current = currentImage();
-    const image = current.complete && current.naturalWidth ? current : thumbnail;
-    if (!image?.complete || !image.naturalWidth) return;
+    const reveal = stack.querySelector<HTMLImageElement>('[data-preview-reveal]');
+    const image = !reveal && current.dataset.imageUpgraded && current.complete && current.naturalWidth ? current : thumbnail;
+    if (!image.complete || !image.naturalWidth) return;
     const { width: imageWidth, height: imageHeight, diameter, padding, scale, radii, background } = geometry;
     if (!imageWidth || !imageHeight) return;
     source.style.transform = `translate(${position.x - padding}px, ${position.y - padding}px)`;
@@ -277,9 +278,7 @@ export function initializeDemo(host: HTMLElement) {
     context.beginPath();
     context.roundRect(0, 0, imageWidth, imageHeight, radii);
     context.clip();
-    const reveal = stack.querySelector<HTMLImageElement>('[data-preview-reveal]');
-    const low = stack.querySelector<HTMLImageElement>('[data-preview-thumb]') ?? image;
-    context.drawImage(reveal ? low : image, 0, 0, imageWidth, imageHeight);
+    context.drawImage(image, 0, 0, imageWidth, imageHeight);
     if (reveal?.complete && reveal.naturalWidth) {
       const revealStyle = getComputedStyle(reveal);
       const progress = parseFloat(revealStyle.getPropertyValue('--preview-reveal-y')) / 100;
@@ -884,6 +883,7 @@ export function initializeDemo(host: HTMLElement) {
     const incoming = template.content.cloneNode(true) as DocumentFragment;
     const image = incoming.querySelector<HTMLImageElement>('[data-progressive-image]');
     if (!image) throw new Error('Progressive image template is missing its image');
+    image.setAttribute('data-frame-ready', '');
     thumbnail.insertAdjacentElement('afterend', image);
     activeImage = image;
     setLoadingState(true);
