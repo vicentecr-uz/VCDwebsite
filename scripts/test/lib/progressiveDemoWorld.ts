@@ -25,6 +25,7 @@ export class FakeElement extends EventTarget {
   nodes: Record<string, FakeElement> = {};
   captures = new Set<number>();
   clientWidth = 800;
+  clientHeight = 336;
   width = 300;
   height = 150;
   complete = false;
@@ -65,7 +66,13 @@ const world = {
 };
 
 export function mockDemoCollaborators(mockModule: (path: string, factory: () => object) => void) {
-  mockModule('@ybouane/liquidglass', () => ({ LiquidGlass: {} }));
+  mockModule('@ybouane/liquidglass', () => ({
+    DEFAULTS: {},
+    LiquidGlass: class {
+      renderer = { canvas: new FakeElement(), uploadAndBlur() {}, clear() {}, renderGlassPanel() {} };
+      destroy() {}
+    },
+  }));
   mockModule(new URL('../../../src/lib/imagePreviewUpgrade.ts', import.meta.url).pathname, () => ({
     createImagePreviewUpgrade: ({ onError }: { onError: () => void }) => {
       const attempt: UpgradeAttempt = { image: world.activeImage!, onError, destroyed: false, bind() {}, open() {}, destroy() { this.destroyed = true; } };
