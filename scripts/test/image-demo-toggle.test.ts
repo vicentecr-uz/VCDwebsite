@@ -26,6 +26,7 @@ function mount(thumbnailReady = true) {
   assert.equal(world.upgradeAttempts.length, 1);
   const first = world.activeImage!;
   assert.notEqual(first, baseImage);
+  assert.equal(first.attributes['data-frame-ready'], '', 'the duplicate thumbnail skips the page entrance blur');
   assert.equal(baseImage.src, 'thumb.jpg');
   assert.equal(baseImage.removed, 0);
   demo.ready(first);

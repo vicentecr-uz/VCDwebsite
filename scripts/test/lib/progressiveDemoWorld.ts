@@ -1,8 +1,6 @@
 import { installGlobals } from './globals';
 
 export class CanvasContext {
-  constructor(readonly canvas: FakeElement) {}
-  fillStyle: unknown;
   operations: string[] = [];
   private composite = 'source-over';
   get globalCompositeOperation() { return this.composite; }
@@ -27,7 +25,6 @@ export class FakeElement extends EventTarget {
   nodes: Record<string, FakeElement> = {};
   captures = new Set<number>();
   clientWidth = 800;
-  clientHeight = 336;
   width = 300;
   height = 150;
   complete = false;
@@ -49,7 +46,7 @@ export class FakeElement extends EventTarget {
   remove() { this.removed++; }
   toggleAttribute(_name: string, _value: boolean) {}
   getBoundingClientRect() { return this.rect; }
-  context = new CanvasContext(this);
+  context = new CanvasContext();
   getContext() { return this.context; }
   setPointerCapture(id: number) { this.captures.add(id); }
   hasPointerCapture(id: number) { return this.captures.has(id); }
@@ -61,7 +58,6 @@ export type UpgradeAttempt = { image: FakeElement; onError: () => void; destroye
 
 const world = {
   time: 0,
-  revealOpacity: '1',
   revealFeather: '22%',
   revealPosition: '122%',
   upgradeAttempts: [] as UpgradeAttempt[],
@@ -69,13 +65,7 @@ const world = {
 };
 
 export function mockDemoCollaborators(mockModule: (path: string, factory: () => object) => void) {
-  mockModule('@ybouane/liquidglass', () => ({
-    DEFAULTS: {},
-    LiquidGlass: class {
-      renderer = { canvas: new FakeElement(), uploadAndBlur() {}, clear() {}, renderGlassPanel() {} };
-      destroy() {}
-    },
-  }));
+  mockModule('@ybouane/liquidglass', () => ({ LiquidGlass: {} }));
   mockModule(new URL('../../../src/lib/imagePreviewUpgrade.ts', import.meta.url).pathname, () => ({
     createImagePreviewUpgrade: ({ onError }: { onError: () => void }) => {
       const attempt: UpgradeAttempt = { image: world.activeImage!, onError, destroyed: false, bind() {}, open() {}, destroy() { this.destroyed = true; } };
@@ -140,7 +130,7 @@ export function createDemoWorld() {
     document,
     window,
     matchMedia: () => media,
-    getComputedStyle: () => ({ borderTopLeftRadius: '11.2px', borderTopRightRadius: '11.2px', borderBottomRightRadius: '11.2px', borderBottomLeftRadius: '11.2px', backgroundColor: 'rgb(249, 249, 251)', opacity: world.revealOpacity, getPropertyValue: (name: string) => name === '--preview-reveal-y' ? world.revealPosition : name === '--preview-reveal-feather' ? world.revealFeather : '#f9f9fb' }),
+    getComputedStyle: () => ({ borderTopLeftRadius: '11.2px', borderTopRightRadius: '11.2px', borderBottomRightRadius: '11.2px', borderBottomLeftRadius: '11.2px', backgroundColor: 'rgb(249, 249, 251)', opacity: '1', getPropertyValue: (name: string) => name === '--preview-reveal-y' ? world.revealPosition : name === '--preview-reveal-feather' ? world.revealFeather : '#f9f9fb' }),
     ResizeObserver,
     MutationObserver,
     requestAnimationFrame: (callback: (time: number) => void) => { frames.set(++nextFrame, callback); return nextFrame; },

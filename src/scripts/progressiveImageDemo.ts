@@ -1,6 +1,6 @@
 import { imageLensBounds } from '../lib/imageLensBounds';
 import { createEaseOut, inWall, LENS_INERTIA, stepContact } from '../lib/imageLensInertia';
-import { LiquidGlass, DEFAULTS } from '@ybouane/liquidglass';
+import { LiquidGlass } from '@ybouane/liquidglass';
 import { createDemoIndicatorLayer } from '../lib/demoIndicatorLayer';
 import { createImagePreviewUpgrade } from '../lib/imagePreviewUpgrade';
 
@@ -35,27 +35,19 @@ export function initializeDemo(host: HTMLElement) {
   const indicators = createDemoIndicatorLayer(host);
   if (hint) indicators.element.append(hint);
   const context = source.getContext('2d');
-  const shadowPad = 20;
-  const glassCanvas = document.createElement('canvas');
-  const glassContext = glassCanvas.getContext('2d');
-  lens.append(glassCanvas);
-  const output = document.createElement('canvas');
-  output.setAttribute('aria-hidden', 'true');
-  output.hidden = true;
-  root.append(output);
-  const display = output.getContext('2d');
-  const lowScene = document.createElement('canvas').getContext('2d');
-  const highScene = document.createElement('canvas').getContext('2d');
-  const masked = document.createElement('canvas').getContext('2d');
+  const mask = document.createElement('canvas');
+  const maskContext = mask.getContext('2d');
+  const badgeCanvas = document.createElement('canvas');
+  const badgeContext = badgeCanvas.getContext('2d');
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
-  let glass: LiquidGlass | undefined;
+  let glass: Awaited<ReturnType<typeof LiquidGlass.init>> | undefined;
   let upgrade: ReturnType<typeof createImagePreviewUpgrade> | undefined;
   let generation = 0;
   let loading = false;
   let activeImage = thumbnail;
   let frame = 0;
-  let snapshot: ReturnType<typeof readReveal> = null;
+  let following = false;
   type Breakpoint = 'mobile' | 'tablet' | 'desktop';
   type LensConfig = { diameter: number; zoom: number; zRadius: number; bevelWidth: number; rimWidth: number; sheen: number; sheenInset: number; sheenWidth: number; colourPickup: number; glowStrength: number; glowSpread: number; refraction: number; edgeHighlight: number; specular: number; shadowOpacity: number; hintX: number; hintY: number };
   const presetDefaults: Record<Breakpoint, LensConfig> = {
@@ -199,47 +191,47 @@ export function initializeDemo(host: HTMLElement) {
 
   function currentImage() { return activeImage; }
 
-  function readReveal() {
-    const high = stack.querySelector<HTMLImageElement>('[data-preview-reveal]');
-    if (!high?.complete || !high.naturalWidth) return null;
-    const style = getComputedStyle(high);
-    return {
-      high,
-      progress: reducedMotion.matches ? parseFloat(style.opacity) : parseFloat(style.getPropertyValue('--preview-reveal-y')) / 100,
-      feather: parseFloat(style.getPropertyValue('--preview-reveal-feather')) / 100,
-      fade: reducedMotion.matches,
+  function syncBadges(reveal: Element | null = stack.querySelector('[data-preview-reveal]')) {
+    const high = Boolean(reveal || currentImage()?.dataset.imageUpgraded);
+    const setMask = (badge: HTMLElement, value: string) => {
+      badge.style.maskImage = value;
+      badge.style.setProperty('-webkit-mask-image', value);
     };
-  }
-
-  function paintReveal() {
-    if (!snapshot || !display || !lowScene || !highScene || !masked || !output.width) return;
-    const { progress, feather, fade } = snapshot;
-    const { width, height } = output;
-    const { height: imageHeight, scale } = geometry;
-    const top = (height - imageHeight * scale) / 2;
-    const edge = top + progress * imageHeight * scale;
-    const spread = feather * imageHeight * scale;
-    if (fade) {
-      display.fillStyle = masked.fillStyle = `rgba(0, 0, 0, ${progress})`;
-    } else {
-      const wipe = display.createLinearGradient(0, edge - spread, 0, edge + spread);
-      wipe.addColorStop(0, '#000');
-      wipe.addColorStop(1, 'transparent');
-      display.fillStyle = masked.fillStyle = wipe;
+    if (!reveal) {
+      lowBadge.style.opacity = high ? '0' : '1';
+      highBadge.style.opacity = high ? '1' : '0';
+      setMask(lowBadge, '');
+      setMask(highBadge, '');
+      return;
     }
-    display.globalCompositeOperation = 'copy';
-    display.drawImage(lowScene.canvas, 0, 0);
-    masked.globalCompositeOperation = 'copy';
-    masked.drawImage(highScene.canvas, 0, 0);
-    display.globalCompositeOperation = 'destination-out';
-    masked.globalCompositeOperation = 'destination-in';
-    display.fillRect(0, 0, width, height);
-    masked.fillRect(0, 0, width, height);
-    display.globalCompositeOperation = 'lighter';
-    display.drawImage(masked.canvas, 0, 0);
+    const stackRect = stack.getBoundingClientRect();
+    const revealStyle = getComputedStyle(reveal);
+    const progress = Number.parseFloat(revealStyle.getPropertyValue('--preview-reveal-y')) / 100;
+    const feather = Number.parseFloat(revealStyle.getPropertyValue('--preview-reveal-feather')) / 100;
+    const mask = `linear-gradient(to bottom, #000 ${(progress - feather) * 100}%, transparent ${(progress + feather) * 100}%)`;
+    const inverse = `linear-gradient(to bottom, transparent ${(progress - feather) * 100}%, #000 ${(progress + feather) * 100}%)`;
+    const position = (badge: HTMLElement) => {
+      const rect = badge.getBoundingClientRect();
+      badge.style.maskSize = `${rect.width}px ${stackRect.height}px`;
+      badge.style.maskPosition = `0px -${rect.top - stackRect.top}px`;
+      badge.style.setProperty('-webkit-mask-size', badge.style.maskSize);
+      badge.style.setProperty('-webkit-mask-position', badge.style.maskPosition);
+    };
+    if (reducedMotion.matches) {
+      lowBadge.style.opacity = String(1 - Number.parseFloat(getComputedStyle(reveal).opacity));
+      highBadge.style.opacity = getComputedStyle(reveal).opacity;
+      setMask(lowBadge, '');
+      setMask(highBadge, '');
+    } else {
+      lowBadge.style.opacity = highBadge.style.opacity = '1';
+      setMask(lowBadge, inverse);
+      setMask(highBadge, mask);
+      position(lowBadge);
+      position(highBadge);
+    }
   }
 
-  function drawBadge(target: CanvasRenderingContext2D, badge: HTMLElement, imageWidth: number, imageHeight: number) {
+  function drawBadge(target: CanvasRenderingContext2D, badge: HTMLElement, imageWidth: number, imageHeight: number, alpha = 1) {
     const rect = badge.getBoundingClientRect();
     const stackRect = stack.getBoundingClientRect();
     const scaleX = imageWidth / stackRect.width;
@@ -249,7 +241,8 @@ export function initializeDemo(host: HTMLElement) {
     const width = rect.width * scaleX;
     const height = rect.height * scaleY;
     const style = getComputedStyle(badge);
-    if (!width || !height) return;
+    if (!alpha || !width || !height) return;
+    target.globalAlpha = alpha;
     target.fillStyle = style.backgroundColor;
     target.beginPath();
     target.roundRect(x, y, width, height, parseFloat(style.borderTopLeftRadius) * scaleX);
@@ -259,109 +252,119 @@ export function initializeDemo(host: HTMLElement) {
     target.textAlign = 'center';
     target.textBaseline = 'middle';
     target.fillText(badge.textContent?.trim() || '', x + width / 2, y + height / 2);
+    target.globalAlpha = 1;
     target.textAlign = 'start';
     target.textBaseline = 'alphabetic';
   }
 
-  function renderGlass(image: HTMLImageElement, badge: HTMLElement) {
-    if (!context || !glassContext || !image.complete || !image.naturalWidth) return;
-    const { width, height, diameter, scale, radii, background } = geometry;
-    if (!width || !height) return;
-    context.resetTransform();
-    context.fillStyle = background;
-    context.fillRect(0, 0, source.width, source.height);
-    context.save();
-    const zoom = scale * config.zoom;
-    const x = source.width / 2 - (position.x + diameter / 2) * zoom;
-    const y = source.height / 2 - (position.y + diameter / 2) * zoom;
-    context.setTransform(zoom, 0, 0, zoom, x, y);
-    context.beginPath();
-    context.roundRect(0, 0, width, height, radii);
-    context.clip();
-    context.drawImage(image, 0, 0, width, height);
-    drawBadge(context, badge, width, height);
-    context.restore();
-    if (!glass || glass.renderer.contextLost) return;
-    const { renderer } = glass;
-    const pixels = glassCanvas.width;
-    const inset = (source.width - pixels) / 2;
-    renderer.uploadAndBlur(source, inset, inset, pixels, pixels, 0);
-    renderer.clear();
-    renderer.renderGlassPanel({
-      ...DEFAULTS, ...config, cornerRadius: diameter / 2, bevelMode: 2, chromAberration: 0.025,
-    }, diameter, diameter, scale);
-    glassContext.clearRect(0, 0, pixels, pixels);
-    glassContext.drawImage(renderer.canvas, 0, 0, pixels, pixels, 0, 0, pixels, pixels);
-  }
-
-  function renderScene(scene: CanvasRenderingContext2D, image: HTMLImageElement, badge: HTMLElement) {
-    const { width, height, scale, radii } = geometry;
-    const x = (output.width - width * scale) / 2;
-    const y = (output.height - height * scale) / 2;
-    scene.resetTransform();
-    scene.clearRect(0, 0, output.width, output.height);
-    scene.save();
-    scene.setTransform(scale, 0, 0, scale, x, y);
-    scene.beginPath();
-    scene.roundRect(0, 0, width, height, radii);
-    scene.clip();
-    scene.drawImage(image, 0, 0, width, height);
-    drawBadge(scene, badge, width, height);
-    scene.restore();
-    renderGlass(image, badge);
-    scene.drawImage(glassCanvas, Math.round(x + (position.x - shadowPad) * scale), Math.round(y + (position.y - shadowPad) * scale));
-  }
-
   function drawSource() {
-    if (signal.aborted) return;
+    if (signal.aborted || !context || !maskContext) return;
     const current = currentImage();
-    const high = Boolean(current.dataset.imageUpgraded);
-    lowBadge.style.opacity = high ? '0' : '1';
-    highBadge.style.opacity = high ? '1' : '0';
-    if (snapshot && glass && display && lowScene && highScene && masked && geometry.width) {
-      const { width, height, diameter, scale } = geometry;
-      const pad = diameter / 2 + shadowPad + elasticReach;
-      const w = Math.ceil((width + 2 * pad) * scale);
-      const h = Math.ceil((height + 2 * pad) * scale);
-      for (const canvas of [output, lowScene.canvas, highScene.canvas, masked.canvas]) {
-        if (canvas.width !== w) canvas.width = w;
-        if (canvas.height !== h) canvas.height = h;
+    const image = current.complete && current.naturalWidth ? current : thumbnail;
+    if (!image?.complete || !image.naturalWidth) return;
+    const { width: imageWidth, height: imageHeight, diameter, padding, scale, radii, background } = geometry;
+    if (!imageWidth || !imageHeight) return;
+    source.style.transform = `translate(${position.x - padding}px, ${position.y - padding}px)`;
+    context.resetTransform();
+    context.clearRect(0, 0, source.width, source.height);
+    context.save();
+    const zoomScale = scale * config.zoom;
+    const offsetX = source.width / 2 - (position.x + diameter / 2) * zoomScale;
+    const centerY = position.y + diameter / 2;
+    const offsetY = source.height / 2 - centerY * zoomScale;
+    const revealY = (fraction: number) => centerY + (fraction * imageHeight - centerY) / config.zoom;
+    context.setTransform(zoomScale, 0, 0, zoomScale, offsetX, offsetY);
+    context.beginPath();
+    context.roundRect(0, 0, imageWidth, imageHeight, radii);
+    context.clip();
+    const reveal = stack.querySelector<HTMLImageElement>('[data-preview-reveal]');
+    const low = stack.querySelector<HTMLImageElement>('[data-preview-thumb]') ?? image;
+    context.drawImage(reveal ? low : image, 0, 0, imageWidth, imageHeight);
+    if (reveal?.complete && reveal.naturalWidth) {
+      const revealStyle = getComputedStyle(reveal);
+      const progress = parseFloat(revealStyle.getPropertyValue('--preview-reveal-y')) / 100;
+      const feather = parseFloat(revealStyle.getPropertyValue('--preview-reveal-feather')) / 100;
+      maskContext.resetTransform();
+      maskContext.clearRect(0, 0, mask.width, mask.height);
+      maskContext.globalCompositeOperation = 'source-over';
+      maskContext.setTransform(zoomScale, 0, 0, zoomScale, offsetX, offsetY);
+      maskContext.drawImage(reveal, 0, 0, imageWidth, imageHeight);
+      maskContext.globalCompositeOperation = 'destination-in';
+      if (reducedMotion.matches) {
+        maskContext.fillStyle = `rgba(0, 0, 0, ${revealStyle.opacity})`;
+      } else {
+        const gradient = maskContext.createLinearGradient(0, revealY(progress - feather), 0, revealY(progress + feather));
+        gradient.addColorStop(0, '#000');
+        gradient.addColorStop(1, 'transparent');
+        maskContext.fillStyle = gradient;
       }
-      output.style.width = `${w / scale}px`;
-      output.style.height = `${h / scale}px`;
-      output.style.left = `${(width - w / scale) / 2}px`;
-      output.style.top = `${(height - h / scale) / 2}px`;
-      renderScene(lowScene, thumbnail, lowBadge);
-      renderScene(highScene, snapshot.high, highBadge);
-      paintReveal();
-      stack.style.opacity = '0';
-      glassCanvas.hidden = true;
-      output.hidden = false;
-    } else {
-      renderGlass(current.complete && current.naturalWidth ? current : thumbnail, high ? highBadge : lowBadge);
-      stack.style.opacity = '';
-      glassCanvas.hidden = false;
-      if (!output.hidden && lowScene && highScene && masked) {
-        output.hidden = true;
-        for (const canvas of [output, lowScene.canvas, highScene.canvas, masked.canvas]) canvas.width = 0;
+      context.globalCompositeOperation = 'destination-out';
+      context.fillStyle = maskContext.fillStyle;
+      context.fillRect(0, 0, imageWidth, imageHeight);
+      maskContext.fillRect(0, 0, imageWidth, imageHeight);
+      maskContext.globalCompositeOperation = 'source-over';
+      context.resetTransform();
+      context.globalCompositeOperation = 'lighter';
+      context.drawImage(mask, 0, 0);
+      context.globalCompositeOperation = 'source-over';
+    }
+    if (badgeContext) {
+      const renderBadge = (badge: HTMLElement, gradient: CanvasGradient | null, alpha = 1) => {
+        badgeContext.resetTransform();
+        badgeContext.clearRect(0, 0, badgeCanvas.width, badgeCanvas.height);
+        badgeContext.setTransform(zoomScale, 0, 0, zoomScale, offsetX, offsetY);
+        drawBadge(badgeContext, badge, imageWidth, imageHeight, alpha);
+        if (gradient) {
+          badgeContext.globalCompositeOperation = 'destination-in';
+          badgeContext.fillStyle = gradient;
+          badgeContext.fillRect(0, 0, imageWidth, imageHeight);
+          badgeContext.globalCompositeOperation = 'source-over';
+        }
+        context.resetTransform();
+        context.drawImage(badgeCanvas, 0, 0);
+      };
+      const badgeReveal = reveal && reveal.getAttribute('data-preview-reveal') !== null ? getComputedStyle(reveal) : null;
+      if (badgeReveal && !reducedMotion.matches) {
+        const progress = Number.parseFloat(badgeReveal.getPropertyValue('--preview-reveal-y')) / 100;
+        const feather = Number.parseFloat(badgeReveal.getPropertyValue('--preview-reveal-feather')) / 100;
+        badgeContext.setTransform(zoomScale, 0, 0, zoomScale, offsetX, offsetY);
+        const highGradient = badgeContext.createLinearGradient(0, revealY(progress - feather), 0, revealY(progress + feather));
+        highGradient.addColorStop(0, '#000'); highGradient.addColorStop(1, 'transparent');
+        const lowGradient = badgeContext.createLinearGradient(0, revealY(progress - feather), 0, revealY(progress + feather));
+        lowGradient.addColorStop(0, 'transparent'); lowGradient.addColorStop(1, '#000');
+        renderBadge(lowBadge, lowGradient);
+        renderBadge(highBadge, highGradient);
+      } else if (badgeReveal) {
+        const alpha = Number.parseFloat(badgeReveal.opacity);
+        renderBadge(lowBadge, null, 1 - alpha);
+        renderBadge(highBadge, null, alpha);
+      } else {
+        renderBadge(lowBadge, null, currentImage()?.dataset.imageUpgraded ? 0 : 1);
+        renderBadge(highBadge, null, currentImage()?.dataset.imageUpgraded ? 1 : 0);
       }
     }
+    context.restore();
+    context.resetTransform();
+    context.globalCompositeOperation = 'destination-over';
+    context.fillStyle = background;
+    context.fillRect(0, 0, source.width, source.height);
+    context.globalCompositeOperation = 'source-over';
+    glass?.markChanged(source);
   }
 
   function followReveal() {
     if (signal.aborted) return;
-    const previous = snapshot;
-    snapshot = readReveal();
-    if (snapshot && !frame) frame = requestAnimationFrame(revealLoop);
+    syncBadges();
     if (currentImage()?.dataset.imageUpgraded && status.textContent !== 'High-resolution image loaded') status.textContent = 'High-resolution image loaded';
-    if (!snapshot || previous?.high !== snapshot.high) drawSource();
-    else paintReveal();
+    drawSource();
+    following = Boolean(stack.querySelector('[data-preview-reveal]') || lowBadge.getAnimations().length || highBadge.getAnimations().length);
   }
 
   function place() {
     lens.style.transform = `translate(${position.x}px, ${position.y}px)`;
     if (geometry.width && geometry.height && coordinates) coordinates.textContent = `${((position.x + geometry.diameter / 2) / geometry.width * 100).toFixed(1)}%, ${((position.y + geometry.diameter / 2) / geometry.height * 100).toFixed(1)}%`;
     drawSource();
+    glass?.markChanged();
   }
 
   let tooltipTimer = 0;
@@ -631,15 +634,24 @@ export function initializeDemo(host: HTMLElement) {
       background: getComputedStyle(host).getPropertyValue('--comp-demo-frame-container').trim() };
     source.style.backgroundColor = 'var(--comp-demo-frame-container)';
     geometry.background = getComputedStyle(source).backgroundColor;
+    source.style.position = 'absolute';
+    source.style.left = source.style.top = '0';
+    source.style.width = source.style.height = `${size}px`;
     if (source.width !== pixels || source.height !== pixels) source.width = source.height = pixels;
-    const glassSize = diameter + 2 * shadowPad;
-    const glassPixels = Math.round(glassSize * geometry.scale);
-    glassCanvas.style.left = glassCanvas.style.top = `${-shadowPad}px`;
-    glassCanvas.style.width = glassCanvas.style.height = `${glassSize}px`;
-    if (glassCanvas.width !== glassPixels || glassCanvas.height !== glassPixels) glassCanvas.width = glassCanvas.height = glassPixels;
+    if (mask.width !== pixels || mask.height !== pixels) mask.width = mask.height = pixels;
+    if (badgeCanvas.width !== pixels || badgeCanvas.height !== pixels) badgeCanvas.width = badgeCanvas.height = pixels;
     host.dataset.boundaryCircle = (boundaryRadius / radius * 100).toFixed(1);
     host.dataset.elasticReach = elasticReach.toFixed(1);
     lens.style.width = lens.style.height = `${diameter}px`;
+    lens.dataset.config = JSON.stringify({
+      floating: false, blurAmount: 0, refraction: config.refraction,
+      cornerRadius: diameter / 2, zRadius: config.zRadius,
+      bevelMode: 2,
+      bevelWidth: config.bevelWidth, rimWidth: config.rimWidth, sheen: config.sheen, sheenInset: config.sheenInset, sheenWidth: config.sheenWidth,
+      colourPickup: config.colourPickup, glowStrength: config.glowStrength, glowSpread: config.glowSpread,
+      edgeHighlight: config.edgeHighlight, specular: config.specular, shadowOpacity: config.shadowOpacity,
+      chromAberration: 0.025, shadowSpread: 10,
+    });
     if (pointer) {
       pointer.origin = { x: unresist(position.x, limit.x), y: unresist(position.y, limit.y) };
       pointer.x = pointer.lastX;
@@ -773,6 +785,7 @@ export function initializeDemo(host: HTMLElement) {
       config = { ...presets[activeBreakpoint] };
       try { sessionStorage.setItem(presetsStorageKey, JSON.stringify(presets)); } catch {}
       configure();
+      drawSource();
     }, { signal });
   }
   if (isDev && useLensPosition) useLensPosition.addEventListener('click', () => {
@@ -871,6 +884,7 @@ export function initializeDemo(host: HTMLElement) {
     const incoming = template.content.cloneNode(true) as DocumentFragment;
     const image = incoming.querySelector<HTMLImageElement>('[data-progressive-image]');
     if (!image) throw new Error('Progressive image template is missing its image');
+    image.setAttribute('data-frame-ready', '');
     thumbnail.insertAdjacentElement('afterend', image);
     activeImage = image;
     setLoadingState(true);
@@ -894,10 +908,11 @@ export function initializeDemo(host: HTMLElement) {
     }
     ++generation;
     upgrade?.destroy();
-    snapshot = null;
+    following = false;
     setLoadingState(false);
     if (activeImage !== thumbnail) activeImage.remove();
     activeImage = thumbnail;
+    syncBadges();
     drawSource();
     status.textContent = 'Low-resolution image shown';
   }
@@ -913,21 +928,12 @@ export function initializeDemo(host: HTMLElement) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { configure(); }
   }, { signal });
-  function revealLoop() {
-    frame = 0;
-    if (signal.aborted || !snapshot) return;
-    const next = readReveal();
-    if (!next) {
-      snapshot = null;
-      drawSource();
-      return;
-    }
-    if (next.progress !== snapshot.progress || next.feather !== snapshot.feather || next.fade !== snapshot.fade) {
-      snapshot = next;
-      paintReveal();
-    }
+  const revealLoop = () => {
+    if (signal.aborted) return;
+    if (following) followReveal();
     frame = requestAnimationFrame(revealLoop);
-  }
+  };
+  frame = requestAnimationFrame(revealLoop);
   const observer = new MutationObserver(followReveal);
   observer.observe(stack, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'data-image-upgraded', 'class'] });
   const resize = new ResizeObserver(() => { configure(); });
@@ -942,12 +948,17 @@ export function initializeDemo(host: HTMLElement) {
       await currentImage().decode();
       await document.fonts.ready;
       if (signal.aborted) return;
-      if (!context || !glassContext || !display || !lowScene || !highScene || !masked) throw new Error('Canvas unavailable');
-      glass = new LiquidGlass({ root });
-      glass.renderer.canvas.addEventListener('webglcontextrestored', drawSource, { signal });
+      if (!context || !maskContext) throw new Error('Canvas unavailable');
+      configure();
+      drawSource();
       lens.hidden = false;
       position = { x: root.clientWidth * 0.76 - config.diameter / 2, y: root.clientHeight * 0.31 - config.diameter / 2 };
       configure();
+      const instance = await LiquidGlass.init({ root, glassElements: [lens] });
+      if (signal.aborted) { instance.destroy(); return; }
+      glass = instance;
+      if (signal.aborted) return;
+      drawSource();
       lens.dataset.ready = '';
       status.textContent = '';
       playHint();
@@ -977,9 +988,6 @@ export function initializeDemo(host: HTMLElement) {
     indicators.destroy();
     cancelAnimationFrame(frame);
     upgrade?.destroy();
-    stack.style.opacity = '';
-    glassCanvas.remove();
-    output.remove();
     glass?.destroy();
   }
   window.addEventListener('pagehide', (event) => { if (!event.persisted) dispose(); }, { signal });
