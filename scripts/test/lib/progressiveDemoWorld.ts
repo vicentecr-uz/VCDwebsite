@@ -1,6 +1,8 @@
 import { installGlobals } from './globals';
 
 export class CanvasContext {
+  constructor(readonly canvas: FakeElement) {}
+  fillStyle: unknown;
   operations: string[] = [];
   private composite = 'source-over';
   get globalCompositeOperation() { return this.composite; }
@@ -47,7 +49,7 @@ export class FakeElement extends EventTarget {
   remove() { this.removed++; }
   toggleAttribute(_name: string, _value: boolean) {}
   getBoundingClientRect() { return this.rect; }
-  context = new CanvasContext();
+  context = new CanvasContext(this);
   getContext() { return this.context; }
   setPointerCapture(id: number) { this.captures.add(id); }
   hasPointerCapture(id: number) { return this.captures.has(id); }
@@ -59,6 +61,7 @@ export type UpgradeAttempt = { image: FakeElement; onError: () => void; destroye
 
 const world = {
   time: 0,
+  revealOpacity: '1',
   revealFeather: '22%',
   revealPosition: '122%',
   upgradeAttempts: [] as UpgradeAttempt[],
@@ -137,7 +140,7 @@ export function createDemoWorld() {
     document,
     window,
     matchMedia: () => media,
-    getComputedStyle: () => ({ borderTopLeftRadius: '11.2px', borderTopRightRadius: '11.2px', borderBottomRightRadius: '11.2px', borderBottomLeftRadius: '11.2px', backgroundColor: 'rgb(249, 249, 251)', opacity: '1', getPropertyValue: (name: string) => name === '--preview-reveal-y' ? world.revealPosition : name === '--preview-reveal-feather' ? world.revealFeather : '#f9f9fb' }),
+    getComputedStyle: () => ({ borderTopLeftRadius: '11.2px', borderTopRightRadius: '11.2px', borderBottomRightRadius: '11.2px', borderBottomLeftRadius: '11.2px', backgroundColor: 'rgb(249, 249, 251)', opacity: world.revealOpacity, getPropertyValue: (name: string) => name === '--preview-reveal-y' ? world.revealPosition : name === '--preview-reveal-feather' ? world.revealFeather : '#f9f9fb' }),
     ResizeObserver,
     MutationObserver,
     requestAnimationFrame: (callback: (time: number) => void) => { frames.set(++nextFrame, callback); return nextFrame; },
