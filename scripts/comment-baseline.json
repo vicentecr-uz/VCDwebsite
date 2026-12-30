@@ -30,7 +30,7 @@
   "src/components/project/ProjectImageCaptionTuner.astro": 2,
   "src/components/project/ProjectImageCropTuner.astro": 3,
   "src/components/project/ProjectInteractiveDemo.astro": 5,
-  "src/components/project/ProjectPressQuoteTicker.astro": 61,
+  "src/components/project/ProjectPressQuoteTicker.astro": 53,
   "src/components/project/ProjectProductHero.astro": 10,
   "src/components/project/ProjectRedditComment.astro": 19,
   "src/components/project/ProjectRedditCommentCarousel.astro": 16,

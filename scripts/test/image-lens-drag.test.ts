@@ -5,8 +5,9 @@ import { createDemoWorld, FakeElement, mockDemoCollaborators } from './lib/progr
 
 mockDemoCollaborators(mock.module);
 const { initializeDemo } = await import('../../src/scripts/progressiveImageDemo');
-const { world, host, baseImage, lens, resizeCallbacks, mutationCallbacks, canvases, frames, advance } = createDemoWorld();
+const { intersect, world, host, baseImage, lens, resizeCallbacks, mutationCallbacks, canvases, frames, advance } = createDemoWorld();
 const dispose = initializeDemo(host as unknown as HTMLElement);
+intersect(true);
 resizeCallbacks.forEach(callback => callback());
 const pointer = (type: string, x: number, y: number) => lens.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y }));
 pointer('pointerdown', 100, 100);
@@ -37,6 +38,7 @@ for (let i = 0; i < 45; i++) advance(16);
 const settled = lens.style.transform;
 advance(16);
 assert.equal(lens.style.transform, settled, 'spring settles');
+assert.equal(frames.size, 0, 'idle lens schedules no reveal loop');
 baseImage.complete = true;
 resizeCallbacks.forEach(callback => callback());
 const sourceCanvas = host.nodes['.glass-source'];
@@ -85,6 +87,8 @@ assert.deepEqual(sourceCanvas.context.operations, ['destination-out', 'lighter',
 reveal.getAttribute = (name: string) => name === 'data-preview-reveal' ? '' : null;
 world.revealFeather = '35%';
 world.revealPosition = '50%';
+reveal.animations.push({ playState: 'running' });
+updateReveal();
 updateReveal();
 resizeCallbacks.forEach(callback => callback());
 const imageHeight = host.nodes['.glass-root'].rect.height;
@@ -96,6 +100,16 @@ assert.deepEqual(projectedStops(mask.context.gradients.at(-1)!), expectedStops, 
 assert.deepEqual(canvases[1].context.gradients.slice(-2).map(projectedStops), [expectedStops, expectedStops], 'both badge masks read the same changed feather token');
 const domBadgeMask = host.nodes['[data-image-root]'].nodes['.image-quality-badge--high'].style.maskImage;
 assert.ok(domBadgeMask.includes('85%'), 'the DOM badge uses the changed feather too');
+assert.equal(frames.size, 1, 'mutations share one reveal frame');
+advance(16);
+assert.equal(frames.size, 1);
+intersect(false);
+assert.equal(frames.size, 0);
+intersect(true);
+assert.equal(frames.size, 1);
+reveal.animations.length = 0;
+advance(16);
+assert.equal(frames.size, 0, 'finished transition stops even before the clone is removed');
 world.revealFeather = '22%';
 world.revealPosition = '122%';
 delete stack.nodes['[data-preview-thumb]'];

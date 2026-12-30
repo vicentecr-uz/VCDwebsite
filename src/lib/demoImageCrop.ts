@@ -149,6 +149,23 @@ export function createDemoImageCrop({ host, controls, sourceAspect: initialSourc
   const contentHeight = () => w * sourceAspect / aspectValue();
   const minWidth = () => coverWidthFraction(aspect, sourceAspect) / 100;
   const maxWidth = () => coverWidthFraction(aspect, sourceAspect) / (locked ? 1 : 0.01);
+  const feedback = [stage, preview].flatMap((surface) => {
+    if (!surface) return [];
+    const status = surface.ownerDocument.createElement('span');
+    status.className = 'sr-only';
+    status.setAttribute('role', 'status');
+    surface.append(status);
+    return [{ surface, status }];
+  });
+  let announcement = 0;
+  const describeCrop = () => {
+    const percent = (value: number) => Math.round(value * 1000) / 10;
+    const description = `Crop centre ${percent(cx)}% from left, ${percent(cy)}% from top. Zoom ${percent(1 / w)}%.`;
+    for (const { surface, status } of feedback) {
+      surface.setAttribute('aria-description', description);
+      if (surface.ownerDocument.activeElement === surface && status.textContent !== description) status.textContent = description;
+    }
+  };
   const render = () => {
     cancelPointerRender();
     w = clamp(w, minWidth(), maxWidth());
@@ -196,6 +213,8 @@ export function createDemoImageCrop({ host, controls, sourceAspect: initialSourc
       lockPath?.setAttribute('d', locked ? 'M7 11V7a5 5 0 0 1 10 0v4' : 'M7 11V7a5 5 0 0 1 9.9-1');
       renderedLocked = locked;
     }
+    win.clearTimeout(announcement);
+    announcement = win.setTimeout(describeCrop, 180);
     onChange?.();
   };
   const syncSelect = () => {
@@ -237,10 +256,10 @@ export function createDemoImageCrop({ host, controls, sourceAspect: initialSourc
   const releases: Array<() => void> = [];
   const bind = (surface: HTMLElement) => {
     surface.setAttribute('role', 'group');
-    surface.setAttribute('aria-label', 'Crop image. Drag or use arrow keys to pan; pinch or use plus and minus to zoom. Drag an edge to resize.');
+    surface.setAttribute('aria-label', 'Crop image. Use arrow keys to pan and plus or minus to zoom. Drag an edge to resize.');
     surface.tabIndex = 0;
     const pointers = new Map<number, { x: number; y: number }>();
-    let gesture: { x: number; y: number; cx: number; cy: number; w: number; h: number; bounds: DOMRect; direction?: CropResizeDirection } | undefined;
+    let gesture: { horizontal?: boolean; x: number; y: number; cx: number; cy: number; w: number; h: number; bounds: DOMRect; direction?: CropResizeDirection } | undefined;
     let pinch: { distance: number; w: number; sourceX: number; sourceY: number } | undefined;
     let wheelFrame = 0;
     let wheelIdle = 0;
@@ -298,6 +317,15 @@ export function createDemoImageCrop({ host, controls, sourceAspect: initialSourc
       if (!pointers.has(event.pointerId) || !gesture) return;
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       const { bounds } = gesture;
+      if (surface === stage && event.pointerType === 'touch' && !gesture.direction) {
+        if (pointers.size > 1) return;
+        const dx = event.clientX - gesture.x;
+        if (!gesture.horizontal && Math.max(4, Math.abs(event.clientY - gesture.y)) >= Math.abs(dx)) return;
+        gesture.horizontal = true;
+        cx = gesture.cx - dx / bounds.width * gesture.w;
+        schedulePointerRender();
+        return;
+      }
       if (pinch && pointers.size >= 2) {
         const [a, b] = [...pointers.values()];
         w = clamp(pinch.w * pinch.distance / Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)), minWidth(), maxWidth());
@@ -326,6 +354,7 @@ export function createDemoImageCrop({ host, controls, sourceAspect: initialSourc
     surface.addEventListener('lostpointercapture', end, { signal });
     surface.addEventListener('wheel', (event) => {
       if (!active || gesture) return;
+      if (surface === stage && !event.ctrlKey && Math.abs(event.deltaY) > Math.abs(event.deltaX)) return;
       const bounds = surface.getBoundingClientRect();
       if (!bounds.width || !bounds.height) return;
       event.preventDefault();
@@ -443,10 +472,15 @@ export function createDemoImageCrop({ host, controls, sourceAspect: initialSourc
     stage.setAttribute('aria-hidden', String(!active));
   };
   applySource();
-  render(); syncSelect(); setActive(active);
+  render(); syncSelect(); setActive(active); describeCrop();
   return { reset, setSource, getState, restore, setViewport, getViewport, setActive, panBy, zoomBy, whenReady: bitmap.whenReady, destroy() {
     cancelPointerRender();
     releases.forEach((release) => release());
+    win.clearTimeout(announcement);
+    for (const { surface, status } of feedback) {
+      status.remove();
+      surface.removeAttribute('aria-description');
+    }
     lifecycle.abort();
     bitmap.destroy();
     stage.remove(); ghost.remove();

@@ -25,6 +25,10 @@ export class FakeElement extends EventTarget {
   nodes: Record<string, FakeElement> = {};
   captures = new Set<number>();
   clientWidth = 800;
+  clientHeight = 576;
+  classList = { add() {}, remove() {} };
+  animations: { playState: string }[] = [];
+  getAnimations() { return this.animations; }
   width = 300;
   height = 150;
   complete = false;
@@ -58,6 +62,7 @@ export type UpgradeAttempt = { image: FakeElement; onError: () => void; destroye
 
 const world = {
   time: 0,
+  glassStarts: [] as Array<{ destroyed: boolean; finish(): void }>,
   revealFeather: '22%',
   revealPosition: '122%',
   upgradeAttempts: [] as UpgradeAttempt[],
@@ -65,7 +70,17 @@ const world = {
 };
 
 export function mockDemoCollaborators(mockModule: (path: string, factory: () => object) => void) {
-  mockModule('@ybouane/liquidglass', () => ({ LiquidGlass: {} }));
+  mockModule('@ybouane/liquidglass', () => ({ LiquidGlass: {
+    init: () => new Promise(resolve => {
+      const instance = {
+        destroyed: false,
+        finish() { resolve(instance); },
+        markChanged() {},
+        destroy() { this.destroyed = true; },
+      };
+      world.glassStarts.push(instance);
+    }),
+  } }));
   mockModule(new URL('../../../src/lib/imagePreviewUpgrade.ts', import.meta.url).pathname, () => ({
     createImagePreviewUpgrade: ({ onError }: { onError: () => void }) => {
       const attempt: UpgradeAttempt = { image: world.activeImage!, onError, destroyed: false, bind() {}, open() {}, destroy() { this.destroyed = true; } };
@@ -105,6 +120,14 @@ export function createDemoWorld() {
   stack.nodes['.image-quality-badge--low'] = new FakeElement();
   stack.nodes['.image-quality-badge--high'] = new FakeElement();
 
+  let intersect = (_visible: boolean) => {};
+  class IntersectionObserver {
+    constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+      intersect = isIntersecting => callback([{ isIntersecting }]);
+    }
+    observe() {}
+    disconnect() { intersect = () => {}; }
+  }
   const resizeCallbacks: Array<() => void> = [];
   class ResizeObserver {
     constructor(callback: () => void) { resizeCallbacks.push(callback); }
@@ -118,18 +141,29 @@ export function createDemoWorld() {
     disconnect() {}
   }
   const canvases: FakeElement[] = [];
-  const document = Object.assign(new EventTarget(), { documentElement: new FakeElement(), body: new FakeElement(), fonts: { ready: Promise.resolve() }, createElement: (tag: string) => { const canvas = new FakeElement(); if (tag === 'canvas') canvases.push(canvas); return canvas; } });
+  const document = Object.assign(new EventTarget(), { hidden: false, documentElement: new FakeElement(), body: new FakeElement(), fonts: { ready: Promise.resolve() }, createElement: (tag: string) => { const canvas = new FakeElement(); if (tag === 'canvas') canvases.push(canvas); return canvas; } });
   const window = Object.assign(new EventTarget(), { setTimeout, clearTimeout });
-  const media = Object.assign(new EventTarget(), { matches: false });
+  const densities = new Map<string, EventTarget>();
+  const changeDensity = (value: number) => {
+    const previous = densities.get(`(resolution: ${devicePixelRatio}dppx)`)!;
+    globalThis.devicePixelRatio = value;
+    previous.dispatchEvent(new Event('change'));
+  };
   const frames = new Map<number, (time: number) => void>();
   let nextFrame = 0;
+  world.glassStarts = [];
   world.upgradeAttempts = [];
   world.activeImage = undefined;
   const restore = installGlobals({
     HTMLElement: FakeElement,
     document,
     window,
-    matchMedia: () => media,
+    IntersectionObserver,
+    matchMedia: (query: string) => {
+      const media = Object.assign(new EventTarget(), { matches: false });
+      if (query.startsWith('(resolution:')) densities.set(query, media);
+      return media;
+    },
     getComputedStyle: () => ({ borderTopLeftRadius: '11.2px', borderTopRightRadius: '11.2px', borderBottomRightRadius: '11.2px', borderBottomLeftRadius: '11.2px', backgroundColor: 'rgb(249, 249, 251)', opacity: '1', getPropertyValue: (name: string) => name === '--preview-reveal-y' ? world.revealPosition : name === '--preview-reveal-feather' ? world.revealFeather : '#f9f9fb' }),
     ResizeObserver,
     MutationObserver,
@@ -139,5 +173,5 @@ export function createDemoWorld() {
     performance: { now: () => world.time },
   });
   const advance = (ms: number) => { world.time += ms; const pending = [...frames.values()]; frames.clear(); pending.forEach((callback) => callback(world.time)); };
-  return { world, host, stack, baseImage, lens: host.nodes['.lens'], load: host.nodes['[data-load]'], status: host.nodes['.status'], resizeCallbacks, mutationCallbacks, canvases, frames, advance, restore };
+  return { intersect: (visible: boolean) => intersect(visible), changeDensity, document, world, host, stack, baseImage, lens: host.nodes['.lens'], load: host.nodes['[data-load]'], status: host.nodes['.status'], resizeCallbacks, mutationCallbacks, canvases, frames, advance, restore };
 }

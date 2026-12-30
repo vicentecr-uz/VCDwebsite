@@ -120,3 +120,8 @@ html.is-section-reorder-dragging.is-dev-mode :is([data-dev-spacing-document], [d
 @media (pointer: coarse) {
   vcd-gap-spacing-demo .dev-spacing-control__btn { min-width: 44px; min-height: 44px; }
 }
+
+@media (max-width: 32em) {
+  vcd-gap-spacing-demo .dev-spacing-control__mark { display: none; }
+  vcd-gap-spacing-demo .dev-spacing-control__btn { width: 44px; }
+}

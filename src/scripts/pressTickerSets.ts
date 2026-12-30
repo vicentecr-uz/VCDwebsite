@@ -13,6 +13,16 @@ function cloneQuote(item: HTMLElement) {
   return clone;
 }
 
+export function removePressTickerLoop(track: HTMLElement) {
+  track.querySelectorAll('[data-press-ticker-item][aria-hidden="true"]').forEach(item => item.remove());
+}
+
+export function focusedPressTickerPhase(phase: number, viewportWidth: number, item: HTMLElement) {
+  const start = item.offsetLeft;
+  const end = start + item.offsetWidth;
+  return Math.min(start, Math.max(phase, end - viewportWidth));
+}
+
 export function ensurePressTickerLoop(track: HTMLElement) {
   if (track.querySelector('[data-press-ticker-item][aria-hidden]')) return;
   const items = track.querySelectorAll<HTMLElement>('[data-press-ticker-item]');
