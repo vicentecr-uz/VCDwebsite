@@ -173,6 +173,10 @@ for (const file of await readdir(path.join(root, 'src/content/projects'))) {
   assert.equal(blocks.length, demos.length, `${file}: every demo uses the shared frame`);
   blocks.forEach((block, index) => {
     const registered = craftDemo(demos[index].demo);
+    for (const frame of allNodes(block).filter((node) => node.tagName === 'iframe')) {
+      const src = attr(frame, 'src');
+      if (src?.startsWith('/preview/')) assert.ok(existsSync(path.join(dist, src, 'index.html')), `${file}: missing embedded demo ${src}`);
+    }
     assert.equal(attr(block, 'data-demo-frame'), registered.frame ?? 'default', `${file}: shared default unless explicitly opted out in the registry`);
     const frames = allNodes(block).filter((node) => attr(node, 'class')?.split(/\s+/).includes('demo-frame'));
     assert.equal(frames.length, 1, `${file}: exactly one shared visual frame`);

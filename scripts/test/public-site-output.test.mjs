@@ -242,3 +242,20 @@ test('writes a sitemap of indexable pages only', async () => {
     '</urlset>', '',
   ].join('\n'));
 });
+
+test('link-only articles keep their embedded noindex demos without publishing other routes', async () => {
+  const { root, put } = await fixture();
+  await put('index.html', 'Home');
+  await put('article/index.html', '<div data-interactive-demo="example"><iframe src="/preview/example"></iframe><iframe src="/preview/other"></iframe></div><iframe src="/preview/unused"></iframe>');
+  const meta = '<meta name="robots" content="noindex,nofollow">';
+  await put('preview/example/index.html', meta + '<script src="/_astro/example.js"></script><a href="/old">Old</a>');
+  await put('_astro/example.js', 'export {};');
+  await put('preview/other/index.html', 'Other');
+  await put('preview/unused/index.html', meta);
+  await put('old/index.html', 'Old');
+  const result = await prunePublicOutput(root, { site, publicRoutes: ['/article/'] });
+  assert.deepEqual(result.linkOnlyHtml, ['article/index.html', 'preview/example/index.html']);
+  assert.ok(result.retainedAssets.includes('_astro/example.js'));
+  for (const file of ['preview/other/index.html', 'preview/unused/index.html', 'old/index.html']) assert.ok(result.removedHtml.includes(file));
+  for (const file of ['robots.txt', 'sitemap.xml']) assert.doesNotMatch(await readFile(path.join(root, file), 'utf8'), /preview|article/);
+});

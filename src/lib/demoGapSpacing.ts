@@ -112,9 +112,6 @@ export function createDemoGapSpacing(root: HTMLElement, options: DemoGapSpacingO
     state.pill.addEventListener('wheel', (event) => {
       if (!suppressed && state.toolbar.classList.contains('is-near-spacing')) event.preventDefault();
     }, { signal, passive: false });
-    state.pill.addEventListener('touchmove', (event) => {
-      if (!suppressed) event.preventDefault();
-    }, { signal, passive: false });
   }
   root.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'touch' || event.buttons || suppressed) { cancelIntent(); return; }

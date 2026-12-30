@@ -77,6 +77,7 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
             <a
               class="press-quote-ticker__hit"
               href={item.href}
+              draggable="false"
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`${name}: ${item.quote} (opens in a new tab)`}
@@ -124,11 +125,11 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
 
   .press-quote-ticker__viewport {
     position: relative;
-    overflow: hidden;
+    overflow: clip;
     -webkit-mask-image: linear-gradient(to right, transparent 0, #000 3.5em, #000 calc(100% - 3.5em), transparent 100%);
     mask-image: linear-gradient(to right, transparent 0, #000 3.5em, #000 calc(100% - 3.5em), transparent 100%);
     /* Vertical page scroll still works; horizontal drag is ours. */
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
     cursor: grab;
     user-select: none;
   }
@@ -232,19 +233,37 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     opacity: 1;
   }
 
+  .press-quote-ticker__viewport:focus-within {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .press-quote-ticker__hit:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .press-quote-ticker__viewport {
+      overflow-x: auto;
+      touch-action: auto;
+      cursor: auto;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+
     .press-quote-ticker__track {
+      will-change: auto;
       transform: none !important;
     }
   }
 </style>
 
 <script>
-  import { ensurePressTickerLoop, measurePressTicker } from '../../scripts/pressTickerSets';
+  import { ensurePressTickerLoop, focusedPressTickerPhase, measurePressTicker, removePressTickerLoop } from '../../scripts/pressTickerSets';
 
   const CLEANUP_KEY = '__pressTickerCleanup';
   const BEAT_KEY = '__pressTickerBeat';
-  /** Intentional offscreen park — ensureTickersAlive must skip these. */
   const PAUSED_KEY = '__pressTickerPaused';
   const WATCH_KEY = '__pressTickerWatch';
   const STATE_PREFIX = 'press-ticker-state:';
@@ -299,7 +318,6 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     const viewport = root.querySelector<HTMLElement>('[data-press-ticker-viewport]');
     const track = root.querySelector<HTMLElement>('[data-press-ticker-track]');
     if (!viewport || !track) return;
-    ensurePressTickerLoop(track);
 
     const ac = new AbortController();
     const { signal } = ac;
@@ -347,11 +365,22 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
       { capture: true, signal },
     );
 
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) {
-      host[CLEANUP_KEY] = () => ac.abort();
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    motion.addEventListener('change', () => initPressQuoteTicker(root), { signal });
+    if (motion.matches) {
+      removePressTickerLoop(track);
+      track.style.removeProperty('transform');
+      const item = track.querySelector<HTMLElement>('[data-press-ticker-item]:focus-within');
+      if (item) viewport.scrollLeft = focusedPressTickerPhase(viewport.scrollLeft, viewport.clientWidth, item);
+      host[PAUSED_KEY] = true;
+      host[CLEANUP_KEY] = () => {
+        ac.abort();
+        delete host[PAUSED_KEY];
+        delete host[CLEANUP_KEY];
+      };
       return;
     }
+    ensurePressTickerLoop(track);
 
     const baseSpeed = Math.max(8, Number(root.dataset.pressTickerSpeed) || 36);
     // Positive speed = content moves right→left.
@@ -373,13 +402,13 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     const minFlickSpeed = 40;
     // Tip-of-gesture window — short enough to feel like the flick, not the whole drag.
     const sampleWindowMs = 70;
-    let resumeTimer = 0;
     let wheelIdleTimer = 0;
     // Soft hover pause — armed after leave (or when cursor starts outside).
     // Drag/wheel disarms until the next leave→re-enter.
     let hoverArmed = !viewport.matches(':hover');
     let hoverPaused = false;
-    let dragging = false;
+    let pointerId: number | null = null;
+    let focused = viewport.contains(document.activeElement);
     let coasting = false;
     let dragStartX = 0;
     let dragStartPhase = 0;
@@ -397,21 +426,28 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     };
 
     const persist = () => {
-      writeStoredState(root, { phase, speed, targetSpeed });
+      if (import.meta.env.DEV) writeStoredState(root, { phase, speed, targetSpeed });
     };
 
     const measure = () => {
       loopWidth = measurePressTicker(root, track, viewport);
       phase = wrapPhase(phase);
+      if (focused) revealFocus();
     };
 
     const apply = () => {
       track.style.transform = `translate3d(${-phase}px, 0, 0)`;
     };
 
+    const revealFocus = () => {
+      const item = track.querySelector<HTMLElement>('[data-press-ticker-item]:focus-within');
+      if (item && pointerId === null) {
+        phase = focusedPressTickerPhase(phase, viewport.clientWidth, item);
+      }
+    };
+
     const pauseForUser = () => {
       targetSpeed = 0;
-      window.clearTimeout(resumeTimer);
     };
 
     // After drag/wheel, stay-over should not keep it paused — only leave→re-enter.
@@ -422,15 +458,14 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
 
     const beginCoast = (flick: number) => {
       releaseHoverPause();
-      window.clearTimeout(resumeTimer);
       speed = flick;
       targetSpeed = baseSpeed;
       // Use the longer coast tau whenever we're settling from a flick (or from 0
       // back up to auto-scroll) so wheel and drag share the same feel.
       coasting = true;
+      unpark();
     };
 
-    /** Cancel RAF once settled offscreen. Watchdog skips hosts with PAUSED_KEY. */
     const park = () => {
       if (parked) return;
       parked = true;
@@ -441,7 +476,7 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     };
 
     const unpark = () => {
-      if (!parked) return;
+      if (!parked || focused || offscreen || (pointerId !== null && dragMoved)) return;
       parked = false;
       delete host[PAUSED_KEY];
       lastTs = 0;
@@ -472,7 +507,7 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
       if (!lastTs) lastTs = ts;
       const dt = Math.min(48, ts - lastTs);
       lastTs = ts;
-      host[BEAT_KEY] = ts;
+      if (import.meta.env.DEV) host[BEAT_KEY] = ts;
 
       const tau = coasting ? coastTauMs : tauMs;
       const alpha = 1 - Math.exp(-dt / tau);
@@ -484,20 +519,39 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
       }
 
       // Finger owns phase while dragging; raf only coasts / auto-scrolls otherwise.
-      if (loopWidth > 0 && Math.abs(speed) > SPEED_SETTLED && !(dragging && dragMoved)) {
+      if (loopWidth > 0 && Math.abs(speed) > SPEED_SETTLED) {
         phase = wrapPhase(phase + (speed * dt) / 1000);
         apply();
       }
 
       if (parked) return;
-      // Offscreen + settled → cancel RAF. Hover-pause while on-screen keeps looping.
-      if (offscreen && !dragging && Math.abs(speed) < SPEED_SETTLED) {
+      if (targetSpeed === 0 && Math.abs(speed) < SPEED_SETTLED) {
         park();
         return;
       }
 
       raf = requestAnimationFrame(tick);
     };
+
+    const resume = () => {
+      if (focused || hoverPaused || offscreen || pointerId !== null) return;
+      targetSpeed = baseSpeed;
+      unpark();
+    };
+
+    viewport.addEventListener('focusin', () => {
+      focused = true;
+      speed = 0;
+      pauseForUser();
+      park();
+      revealFocus();
+      apply();
+    }, { signal });
+    viewport.addEventListener('focusout', (event) => {
+      if (event.relatedTarget instanceof Node && viewport.contains(event.relatedTarget)) return;
+      focused = false;
+      resume();
+    }, { signal });
 
     // Soft hover pause — armed after leave (or when cursor starts outside).
     // Drag/wheel disarms until the next leave→re-enter.
@@ -515,20 +569,16 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
       () => {
         hoverArmed = true;
         hoverPaused = false;
-        if (dragging) return;
-        window.clearTimeout(resumeTimer);
-        window.clearTimeout(wheelIdleTimer);
-        if (!offscreen) targetSpeed = baseSpeed;
+        resume();
       },
       { signal },
     );
 
     // Drag / swipe to scrub with release momentum.
-    // Plain clicks (open press link) do not pause — only a real drag does.
     viewport.addEventListener(
       'pointerdown',
       (event) => {
-        if (event.button !== 0) return;
+        if (!event.isPrimary || event.button !== 0 || pointerId !== null) return;
         // Dev Mode caret placement owns the gesture on quotes.
         if (
           document.documentElement.classList.contains('is-dev-mode') &&
@@ -536,25 +586,27 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
         ) {
           return;
         }
-        dragging = true;
+        pointerId = event.pointerId;
         dragMoved = false;
         coasting = false;
         dragStartX = event.clientX;
         dragStartPhase = phase;
         samples = [{ t: performance.now(), x: event.clientX }];
-        viewport.setPointerCapture(event.pointerId);
+        park();
       },
       { signal },
     );
 
-    viewport.addEventListener(
+    window.addEventListener(
       'pointermove',
       (event) => {
-        if (!dragging) return;
+        if (event.pointerId !== pointerId) return;
         const dx = event.clientX - dragStartX;
         if (!dragMoved) {
           if (Math.abs(dx) <= 4) return;
           dragMoved = true;
+          viewport.setPointerCapture(event.pointerId);
+          if (focused && document.activeElement instanceof HTMLElement) document.activeElement.blur();
           viewport.classList.add('is-dragging');
           pauseForUser();
           speed = 0; // kill auto-scroll under the finger
@@ -568,13 +620,15 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
       { signal },
     );
 
-    const endDrag = () => {
-      if (!dragging) return;
-      const wasDragging = dragMoved;
-      dragging = false;
+    const endDrag = (event: PointerEvent) => {
+      if (event.pointerId !== pointerId) return;
+      pointerId = null;
       viewport.classList.remove('is-dragging');
-      if (!wasDragging) {
+      if (!dragMoved || event.type === 'pointercancel') {
+        dragMoved = false;
         samples = [];
+        if (hoverPaused) speed = 0;
+        resume();
         return;
       }
 
@@ -584,14 +638,14 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
       persist();
     };
 
-    viewport.addEventListener('pointerup', endDrag, { signal });
-    viewport.addEventListener('pointercancel', endDrag, { signal });
+    window.addEventListener('pointerup', endDrag, { signal });
+    window.addEventListener('pointercancel', endDrag, { signal });
 
     // After a drag, suppress the click so we don't open the press link.
     viewport.addEventListener(
       'click',
       (event) => {
-        if (!dragMoved) return;
+        if (!dragMoved || event.detail === 0) return;
         event.preventDefault();
         event.stopPropagation();
         dragMoved = false;
@@ -604,12 +658,14 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     viewport.addEventListener(
       'wheel',
       (event) => {
+        if (event.ctrlKey || pointerId !== null) return;
         const absX = Math.abs(event.deltaX);
         const absY = Math.abs(event.deltaY);
         // Ignore vertical-dominant gestures so page scroll is not hijacked.
         if (absX < 0.5 || absX < absY) return;
         event.preventDefault();
 
+        if (focused && document.activeElement instanceof HTMLElement) document.activeElement.blur();
         const now = performance.now();
         if (!wheelGesture) {
           wheelGesture = true;
@@ -643,7 +699,7 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
 
     // Resume across Vite full-reloads from other agents' edits: restore phase and
     // extrapolate as if auto-scroll continued during the brief reload gap.
-    const stored = readStoredState(root);
+    const stored = import.meta.env.DEV ? readStoredState(root) : null;
     if (stored && typeof stored.phase === 'number') {
       const elapsedSec = Math.max(0, (Date.now() - (stored.wall ?? Date.now())) / 1000);
       const resumeTarget =
@@ -659,26 +715,22 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     measure();
     apply();
     persist();
-    host[BEAT_KEY] = performance.now();
+    if (import.meta.env.DEV) host[BEAT_KEY] = performance.now();
     delete host[PAUSED_KEY];
     parked = false;
 
     const io = new IntersectionObserver(
       ([entry]) => {
         offscreen = !entry.isIntersecting;
-        if (offscreen) {
-          pauseForUser(); // targetSpeed = 0; speed decays via tauMs
-          return;
-        }
-        // Back on screen — only resume auto-scroll if user hasn't paused
-        if (!hoverPaused && !dragging) targetSpeed = baseSpeed;
-        unpark();
+        if (offscreen) park();
+        else resume();
       },
       { root: null, rootMargin: '100px', threshold: 0 },
     );
     io.observe(root); // ticker root, not viewport only
 
-    raf = requestAnimationFrame(tick);
+    if (focused) park();
+    else raf = requestAnimationFrame(tick);
 
     const ro = new ResizeObserver(() => {
       measure();
@@ -692,11 +744,10 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
       cancelAnimationFrame(raf);
       raf = 0;
       parked = false;
-      window.clearTimeout(resumeTimer);
       window.clearTimeout(wheelIdleTimer);
       io.disconnect();
       ro.disconnect();
-      track.querySelectorAll<HTMLElement>('[data-press-ticker-generated]').forEach((item) => item.remove());
+      removePressTickerLoop(track);
       ac.abort();
       viewport.classList.remove('is-dragging');
       delete host[PAUSED_KEY];
@@ -704,7 +755,7 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     };
     host[CLEANUP_KEY] = cleanup;
 
-    window.addEventListener('pagehide', persist, { signal });
+    if (import.meta.env.DEV) window.addEventListener('pagehide', persist, { signal });
   };
 
   const boot = () => {
@@ -719,7 +770,6 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
     const now = performance.now();
     document.querySelectorAll<HTMLElement>('[data-press-quote-ticker]').forEach((node) => {
       const host = node as TickerRoot;
-      // Intentional offscreen park — do not treat as a dead loop.
       if (host[PAUSED_KEY]) return;
       const beat = host[BEAT_KEY] ?? 0;
       const hasLoop = typeof host[CLEANUP_KEY] === 'function';
@@ -738,21 +788,13 @@ const spacingAttrs = spacingDevAttrs(documentKey, sectionPath, spacing, { conten
   document.addEventListener('astro:before-swap', () => {
     document.querySelectorAll<HTMLElement>('[data-press-quote-ticker]').forEach((node) => (node as TickerRoot)[CLEANUP_KEY]?.());
   });
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) ensureTickersAlive();
-  });
-
-  // One shared watchdog across HMR module re-evals.
-  const previousWatch = (window as Window & { [WATCH_KEY]?: number })[WATCH_KEY];
-  if (previousWatch) window.clearInterval(previousWatch);
-  (window as Window & { [WATCH_KEY]?: number })[WATCH_KEY] = window.setInterval(
-    ensureTickersAlive,
-    1000,
-  );
-
   if (import.meta.hot) {
+    const watch = window as Window & { [WATCH_KEY]?: number };
+    window.clearInterval(watch[WATCH_KEY]);
+    watch[WATCH_KEY] = window.setInterval(ensureTickersAlive, 1000);
     import.meta.hot.accept();
     import.meta.hot.dispose(() => {
+      window.clearInterval(watch[WATCH_KEY]);
       document.querySelectorAll<HTMLElement>('[data-press-quote-ticker]').forEach((node) => {
         (node as TickerRoot)[CLEANUP_KEY]?.();
       });

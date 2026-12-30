@@ -114,6 +114,16 @@ export function createDemoBlockReorder(
     if (announceFrame) cancelAnimationFrame(announceFrame);
     announceFrame = 0;
   };
+  const syncMoves = () => {
+    const order = allItems();
+    order.forEach((item, index) => {
+      const up = item.querySelector<HTMLButtonElement>('[data-reorder-demo-move="up"]');
+      const down = item.querySelector<HTMLButtonElement>('[data-reorder-demo-move="down"]');
+      if (up) up.disabled = index === 0;
+      if (down) down.disabled = index === order.length - 1;
+    });
+  };
+  syncMoves();
   const setPressed = (pressed: boolean) => {
     allItems().forEach((item) => {
       const active = pressed && item === dragItem;
@@ -122,7 +132,10 @@ export function createDemoBlockReorder(
       item.querySelector<HTMLButtonElement>('[data-reorder-demo-handle]')?.setAttribute('aria-pressed', String(active));
     });
     if (pressed) onLift?.();
-    else onSettle?.();
+    else {
+      syncMoves();
+      onSettle?.();
+    }
   };
   const restoreNodes = (nodes: ChildNode[]) => {
     for (const node of nodes) list.append(node);
@@ -203,6 +216,25 @@ export function createDemoBlockReorder(
   for (const item of items()) {
     const handle = item.querySelector<HTMLButtonElement>('[data-reorder-demo-handle]');
     if (!handle) continue;
+    for (const button of item.querySelectorAll<HTMLButtonElement>('[data-reorder-demo-move]')) {
+      button.addEventListener('click', () => {
+        if (dragItem || dropping) return;
+        const order = allItems();
+        const up = button.dataset.reorderDemoMove === 'up';
+        const target = order.indexOf(item) + (up ? -1 : 1);
+        const neighbour = order[target];
+        if (!neighbour) return;
+        onLift?.();
+        if (up) neighbour.before(item);
+        else neighbour.after(item);
+        setPressed(false);
+        status.textContent = `${item.dataset.title} · ${target + 1}`;
+        const next = button.disabled
+          ? item.querySelector<HTMLButtonElement>(`[data-reorder-demo-move="${up ? 'down' : 'up'}"]`)
+          : button;
+        (next ?? handle).focus();
+      }, { signal });
+    }
     handle.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       event.preventDefault();

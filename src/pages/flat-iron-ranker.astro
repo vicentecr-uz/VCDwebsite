@@ -40,6 +40,7 @@ import Analytics from '../components/Analytics.astro';
       <p class="hint" id="location-status">Enter your postcode to show distances — then drag to re-rank.</p>
     </div>
 
+    <div id="rank-status" role="status"></div>
     <ol class="rank-list" id="rank-list"></ol>
 
     <div class="summary" id="summary" hidden>
@@ -87,7 +88,7 @@ import Analytics from '../components/Analytics.astro';
       userLabel: '',
     };
 
-    const listEl = document.getElementById('rank-list');
+    const listEl = document.getElementById('rank-list')!;
     const summaryEl = document.getElementById('summary');
     const summaryListEl = document.getElementById('summary-list');
     const subtitleEl = document.getElementById('subtitle');
@@ -98,12 +99,11 @@ import Analytics from '../components/Analytics.astro';
     const tabDistance = document.getElementById('tab-distance');
     const postcodeInput = document.getElementById('postcode');
 
-    let dragItem = null;
-    let dragHandle = null;
-    let dragPointerId = null;
-    let liftBackdrop = null;
+    let dragItem: HTMLElement | null = null;
+    let dragHandle: HTMLElement | null = null;
+    let dragPointerId: number | null = null;
+    let liftBackdrop: HTMLDivElement | null = null;
     let sessionButtonDown = false;
-    let sessionPointerActive = false;
     let activeSessionId = 0;
     let droppingSessionId = 0;
     let sessionSeq = 0;
@@ -111,7 +111,7 @@ import Analytics from '../components/Analytics.astro';
     const byId = (id) => LOCATIONS.find((l) => l.id === id);
 
     const getItems = () =>
-      [...listEl.querySelectorAll('.rank-item[data-id]')].filter((el) => el !== dragItem);
+      [...listEl.querySelectorAll<HTMLElement>('.rank-item[data-id]')].filter((el) => el !== dragItem);
 
     const controller = createReorderController({
       getItems,
@@ -173,16 +173,22 @@ import Analytics from '../components/Analytics.astro';
       });
     };
 
+    const setRank = (li: HTMLElement, rank: number) => {
+      const num = li.querySelector('.rank-num')!;
+      num.textContent = String(rank);
+      num.setAttribute('aria-label', `Rank ${rank}`);
+      const up = li.querySelector<HTMLButtonElement>('[data-move="up"]')!;
+      const down = li.querySelector<HTMLButtonElement>('[data-move="down"]')!;
+      up.disabled = rank === 1;
+      down.disabled = rank === state.order.length;
+      up.setAttribute('aria-label', `Move rank ${rank} up`);
+      down.setAttribute('aria-label', `Move rank ${rank} down`);
+    };
+
     const syncOrderFromDom = () => {
-      const items = [...listEl.querySelectorAll('.rank-item[data-id]')];
-      state.order = items.map((el) => el.dataset.id);
-      items.forEach((li, i) => {
-        const num = li.querySelector('.rank-num');
-        if (num) {
-          num.textContent = String(i + 1);
-          num.setAttribute('aria-label', `Rank ${i + 1}`);
-        }
-      });
+      const items = [...listEl.querySelectorAll<HTMLElement>('.rank-item[data-id]')];
+      state.order = items.map((el) => el.dataset.id!);
+      items.forEach((li, i) => setRank(li, i + 1));
       updateSummary();
       saveState();
     };
@@ -251,7 +257,7 @@ import Analytics from '../components/Analytics.astro';
     };
 
     const updateDistanceBadges = () => {
-      listEl.querySelectorAll('.rank-item[data-id]').forEach((li) => {
+      listEl.querySelectorAll<HTMLElement>('.rank-item[data-id]').forEach((li) => {
         const dist = distanceFor(li.dataset.id);
         const badge = li.querySelector('.card__distance');
         if (!badge) return;
@@ -292,14 +298,14 @@ import Analytics from '../components/Analytics.astro';
 
     const revealAll = () => {
       LOCATIONS.forEach((l) => state.revealed.add(l.id));
-      listEl.querySelectorAll('.rank-item[data-id]').forEach((li) => syncNameVisibility(li, li.dataset.id));
+      listEl.querySelectorAll<HTMLElement>('.rank-item[data-id]').forEach((li) => syncNameVisibility(li, li.dataset.id));
       updateSummary();
       saveState();
     };
 
     const hideAll = () => {
       state.revealed.clear();
-      listEl.querySelectorAll('.rank-item[data-id]').forEach((li) => syncNameVisibility(li, li.dataset.id));
+      listEl.querySelectorAll<HTMLElement>('.rank-item[data-id]').forEach((li) => syncNameVisibility(li, li.dataset.id));
       updateSummary();
       saveState();
     };
@@ -347,6 +353,21 @@ import Analytics from '../components/Analytics.astro';
       }
     };
 
+    const moveRank = (li: HTMLElement, direction: string, button: HTMLButtonElement) => {
+      if (dragItem) return;
+      const up = direction === 'up';
+      const neighbor = up ? li.previousElementSibling : li.nextElementSibling;
+      if (!neighbor) return;
+      if (up) neighbor.before(li);
+      else neighbor.after(li);
+      syncOrderFromDom();
+      const target = button.disabled ? li.querySelector<HTMLButtonElement>('[data-move]:not([disabled])')! : button;
+      target.focus();
+      target.scrollIntoView({ block: 'nearest' });
+      const rank = state.order.indexOf(li.dataset.id!) + 1;
+      document.getElementById('rank-status')!.textContent = `Moved to rank ${rank} of ${state.order.length}`;
+    };
+
     const buildItem = (id, rank) => {
       const loc = byId(id);
       const li = document.createElement('li');
@@ -354,7 +375,7 @@ import Analytics from '../components/Analytics.astro';
       li.dataset.id = id;
 
       li.innerHTML = `
-        <div class="rank-num" aria-label="Rank ${rank}">${rank}</div>
+        <div class="rank-num"></div>
         <article class="card">
           <div class="card__img-wrap">
             <img src="${loc.image}" alt="" loading="lazy" />
@@ -367,16 +388,20 @@ import Analytics from '../components/Analytics.astro';
             <button type="button" class="name-toggle-btn" aria-pressed="${state.revealed.has(id)}">👁</button>
           </div>
         </article>
-        <button type="button" class="drag-handle" aria-label="Drag to reorder">
-          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
-            <circle cx="4.5" cy="3" r="1.1" fill="currentColor"/>
-            <circle cx="9.5" cy="3" r="1.1" fill="currentColor"/>
-            <circle cx="4.5" cy="7" r="1.1" fill="currentColor"/>
-            <circle cx="9.5" cy="7" r="1.1" fill="currentColor"/>
-            <circle cx="4.5" cy="11" r="1.1" fill="currentColor"/>
-            <circle cx="9.5" cy="11" r="1.1" fill="currentColor"/>
-          </svg>
-        </button>
+        <div class="rank-controls">
+          <button type="button" data-move="up">↑</button>
+          <span class="drag-handle" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+              <circle cx="4.5" cy="3" r="1.1" fill="currentColor"/>
+              <circle cx="9.5" cy="3" r="1.1" fill="currentColor"/>
+              <circle cx="4.5" cy="7" r="1.1" fill="currentColor"/>
+              <circle cx="9.5" cy="7" r="1.1" fill="currentColor"/>
+              <circle cx="4.5" cy="11" r="1.1" fill="currentColor"/>
+              <circle cx="9.5" cy="11" r="1.1" fill="currentColor"/>
+            </svg>
+          </span>
+          <button type="button" data-move="down">↓</button>
+        </div>
       `;
 
       syncNameVisibility(li, id);
@@ -385,10 +410,18 @@ import Analytics from '../components/Analytics.astro';
         toggleReveal(id);
       });
 
-      const handle = li.querySelector('.drag-handle');
-      handle.addEventListener('click', (e) => e.preventDefault());
+      const handle = li.querySelector<HTMLElement>('.drag-handle')!;
+      setRank(li, rank);
+      li.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((button) => {
+        button.addEventListener('click', () => moveRank(li, button.dataset.move!, button));
+        button.addEventListener('keydown', (event) => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+          moveRank(li, event.key === 'ArrowUp' ? 'up' : 'down', button);
+        });
+      });
       handle.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || sessionButtonDown) return;
         enterLift(li, handle, e.pointerId, e.clientX, e.clientY);
         e.preventDefault();
       });
@@ -396,7 +429,7 @@ import Analytics from '../components/Analytics.astro';
       return li;
     };
 
-    const enterLift = (root, handle, pointerId, x, y) => {
+    const enterLift = (root: HTMLElement, handle: HTMLElement, pointerId: number, x: number, y: number) => {
       const previous = dragItem;
       let resumed = false;
       if (controller.isActive()) {
@@ -408,6 +441,10 @@ import Analytics from '../components/Analytics.astro';
         }
       }
 
+      if (previous && !resumed) {
+        previous.classList.remove('is-rank-lifted-session');
+        syncOrderFromDom();
+      }
       dragItem = root;
       dragHandle = handle;
       dragPointerId = pointerId;
@@ -420,7 +457,7 @@ import Analytics from '../components/Analytics.astro';
       } catch (_) {}
 
       if (!resumed) {
-        const items = [...listEl.querySelectorAll('.rank-item[data-id]')];
+        const items = [...listEl.querySelectorAll<HTMLElement>('.rank-item[data-id]')];
         let sourceIndex = items.indexOf(root);
         if (sourceIndex < 0) sourceIndex = 0;
         controller.beginLift(root, handle, x, y, sourceIndex);
@@ -441,10 +478,7 @@ import Analytics from '../components/Analytics.astro';
       sessionButtonDown = false;
       unbindSessionPointerListeners();
 
-      if (dragHandle && dragPointerId != null) {
-        try { dragItem?.releasePointerCapture(dragPointerId); } catch (_) {}
-        try { dragHandle.releasePointerCapture(dragPointerId); } catch (_) {}
-      }
+      releaseCapture();
 
       droppingSessionId = sessionId;
       try {
@@ -466,24 +500,37 @@ import Analytics from '../components/Analytics.astro';
       }
     };
 
-    const onSessionPointerUp = (event) => {
-      if (!sessionButtonDown || !dragItem) return;
-      if (dragPointerId !== null && event.pointerId !== dragPointerId) return;
-      void finishPointerSession();
+    const releaseCapture = () => {
+      if (dragPointerId === null) return;
+      for (const owner of [dragHandle, dragItem]) {
+        if (owner?.hasPointerCapture(dragPointerId)) owner.releasePointerCapture(dragPointerId);
+      }
     };
 
+    const onSessionPointer = (event: PointerEvent) => {
+      if (!sessionButtonDown || event.pointerId !== dragPointerId) return;
+      if (event.type === 'pointermove') {
+        controller.setPointer(event.clientX, event.clientY);
+      } else if (event.type === 'pointerup') {
+        void finishPointerSession();
+      } else {
+        if (event.type === 'lostpointercapture' && (
+          (event.target !== dragHandle && event.target !== dragItem) ||
+          dragHandle?.hasPointerCapture(event.pointerId) || dragItem?.hasPointerCapture(event.pointerId)
+        )) return;
+        abortActiveSession();
+      }
+    };
+
+    const sessionEvents = ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture'] as const;
     const bindSessionPointerListeners = () => {
-      if (sessionPointerActive) return;
-      sessionPointerActive = true;
-      document.addEventListener('pointerup', onSessionPointerUp, { capture: true });
-      document.addEventListener('mouseup', onSessionPointerUp, { capture: true });
+      for (const type of sessionEvents) {
+        document.addEventListener(type, onSessionPointer, { capture: true, passive: true });
+      }
     };
 
     const unbindSessionPointerListeners = () => {
-      if (!sessionPointerActive) return;
-      sessionPointerActive = false;
-      document.removeEventListener('pointerup', onSessionPointerUp, { capture: true });
-      document.removeEventListener('mouseup', onSessionPointerUp, { capture: true });
+      for (const type of sessionEvents) document.removeEventListener(type, onSessionPointer, true);
     };
 
     const abortActiveSession = () => {
@@ -493,6 +540,7 @@ import Analytics from '../components/Analytics.astro';
       droppingSessionId = 0;
       sessionButtonDown = false;
       unbindSessionPointerListeners();
+      releaseCapture();
       controller.destroy();
       removeLiftBackdrop();
       if (root) root.classList.remove('is-rank-lifted-session');
@@ -501,8 +549,6 @@ import Analytics from '../components/Analytics.astro';
       dragHandle = null;
       dragPointerId = null;
     };
-
-    document.addEventListener('pointermove', (e) => controller.setPointer(e.clientX, e.clientY), { capture: true, passive: true });
 
     const render = () => {
       abortActiveSession();
@@ -754,7 +800,18 @@ import Analytics from '../components/Analytics.astro';
 
   .name-toggle-btn:hover { border-color: var(--accent); }
 
-  .drag-handle {
+  #rank-status {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .rank-controls {
+    display: grid;
+    align-self: center;
+    gap: var(--lift-card-inset);
+  }
+
+  .rank-controls > * {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -762,17 +819,19 @@ import Analytics from '../components/Analytics.astro';
     border: 1px solid var(--border);
     background: var(--surface);
     border-radius: calc(0.5rem * var(--continuous-corner-scale, 1));
-corner-shape: var(--squircle-shape);
-    width: 2.5rem;
+    corner-shape: var(--squircle-shape);
+    width: 2.75rem;
     height: 2.75rem;
     padding: 0;
     color: var(--muted);
-    cursor: grab;
-    touch-action: none;
+
     box-shadow: 0 2px 8px rgba(26, 26, 26, 0.06);
   }
 
-  .drag-handle:hover { border-color: var(--accent); color: var(--accent); }
+  .drag-handle { cursor: grab; touch-action: none; }
+  .rank-controls button { cursor: pointer; font: inherit; touch-action: manipulation; }
+  .rank-controls button:disabled { cursor: not-allowed; opacity: 0.4; }
+  .rank-controls > :hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 
   .summary {
     margin-top: 2rem;

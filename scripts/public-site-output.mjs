@@ -279,11 +279,24 @@ export async function prunePublicOutput(distDir, options = {}) {
   const linkOnlyHtml = [...new Set((options.publicRoutes || [])
     .map((route) => routeFiles.get(routeKey(route)))
     .filter((file) => file && !reachable.has(file)))];
+  const embeddedDemos = new Set();
   for (const file of linkOnlyHtml) {
     const html = await readFile(file, 'utf8');
     const meta = '<meta name="robots" content="noindex">';
     await writeFile(file, /<head(?:\s[^>]*)?>/i.test(html) ? html.replace(/<head(?:\s[^>]*)?>/i, (head) => head + meta) : meta + html);
+    walk(documents.get(file), (node) => {
+      const id = attr(node, 'data-interactive-demo');
+      if (!id || !/^[a-z0-9-]+$/.test(id)) return;
+      walk(node, (child) => {
+        if (child.tagName !== 'iframe') return;
+        const src = attr(child, 'src');
+        if (src !== `/preview/${id}` && src !== `/preview/${id}-canvas`) return;
+        const demo = routeFiles.get(routeKey(src));
+        if (demo && !reachable.has(demo) && isNoindex(documents.get(demo))) embeddedDemos.add(demo);
+      });
+    });
   }
+  linkOnlyHtml.push(...embeddedDemos);
   const retainedHtml = new Set([...reachable, ...technical, ...linkOnlyHtml]);
   const disallowRoutes = [...retainedHtml]
     .filter((file) => !linkOnlyHtml.includes(file) && isNoindex(documents.get(file)))

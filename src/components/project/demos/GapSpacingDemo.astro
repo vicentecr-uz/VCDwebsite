@@ -1,4 +1,7 @@
 ---
+import arrowUp from 'lucide-static/icons/arrow-up.svg?raw';
+import arrowDown from 'lucide-static/icons/arrow-down.svg?raw';
+import { sizeIcon } from '../../../lib/icons';
 import Button from '../../ui/Button.astro';
 import SaveBar from '../../ui/SaveBar.astro';
 import ProjectImage from '../ProjectImage.astro';
@@ -25,6 +28,14 @@ const pose = { aspect: '4:3', cx: 0.5, cy: 0.5, w: 0.6 };
         <div class="dev-section-lift-backdrop" aria-hidden="true"></div>
         <div class="dev-section-drag-bridge" aria-hidden="true"></div>
         <Fragment set:html={sectionReorderHandleMarkup({ label: `Drag to reorder ${block.title}`, tabIndex: 0, demo: true, pressed: false })} />
+        <div class="gap-spacing-demo__moves">
+          <Button label="" width="fill" emphasis="ghost" aria-label={`Move ${block.title} up`} data-reorder-demo-move="up">
+            <span slot="icon" aria-hidden="true" set:html={sizeIcon(arrowUp, 16)} />
+          </Button>
+          <Button label="" width="fill" emphasis="ghost" aria-label={`Move ${block.title} down`} data-reorder-demo-move="down">
+            <span slot="icon" aria-hidden="true" set:html={sizeIcon(arrowDown, 16)} />
+          </Button>
+        </div>
         <div class="dev-gap-toolbar" data-gap-toolbar>
           <div class="dev-gap-toolbar__pill dev-surface" role="group" aria-label={`Space before ${block.title}`}>
             <div class="dev-gap-toolbar__spacing" set:html={spacingButtonsHtml(false, false)}></div>
@@ -49,7 +60,7 @@ const pose = { aspect: '4:3', cx: 0.5, cy: 0.5, w: 0.6 };
 
 <style>
   vcd-gap-spacing-demo { display: block; width: min(100%, 38rem); margin-inline: auto; }
-  .gap-spacing-demo__column { padding-inline: calc(var(--space-unit) * 2); overflow-anchor: none; }
+  .gap-spacing-demo__column { --move-gutter: max(44px, calc(var(--dev-control-height) + 2 * var(--dev-hit-inset))); padding-inline: var(--move-gutter); overflow-anchor: none; }
   .gap-spacing-demo__block { position: relative; margin-top: var(--demo-block-gap, var(--space-group)); overflow-anchor: none; }
   .gap-spacing-demo__block:first-child { margin-top: 0; }
   .gap-spacing-demo__block:first-child > .dev-gap-toolbar { display: none; }
@@ -58,11 +69,12 @@ const pose = { aspect: '4:3', cx: 0.5, cy: 0.5, w: 0.6 };
     top: calc(var(--demo-block-gap, var(--space-group)) / -2);
     left: 50%;
     width: max-content;
+    max-width: 100%;
     z-index: 80;
     transform: translate(-50%, -50%);
     pointer-events: none;
   }
-  .dev-gap-toolbar__pill { opacity: 0; pointer-events: none; transition: opacity 150ms ease; }
+  .dev-gap-toolbar__pill { max-width: 100%; opacity: 0; pointer-events: none; transition: opacity 150ms ease; }
   .dev-gap-toolbar.is-near-spacing > .dev-gap-toolbar__pill,
   .dev-gap-toolbar:focus-within > .dev-gap-toolbar__pill { opacity: 1; pointer-events: auto; }
   .dev-gap-toolbar[data-relocating] > .dev-gap-toolbar__pill,
@@ -70,12 +82,35 @@ const pose = { aspect: '4:3', cx: 0.5, cy: 0.5, w: 0.6 };
   .gap-spacing-demo__block:has(> .dev-gap-toolbar.is-near-spacing),
   .gap-spacing-demo__block:has(> .dev-gap-toolbar:focus-within) { z-index: 65; }
   .gap-spacing-demo__block:focus-within > :global(.dev-section-drag-handle) { opacity: 1; pointer-events: auto; }
+  .gap-spacing-demo__moves {
+    position: absolute;
+    left: 100%;
+    width: var(--move-gutter);
+    padding-inline: var(--dev-hit-inset);
+    box-sizing: border-box;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    gap: calc(2 * var(--dev-hit-inset));
+    opacity: 0;
+    pointer-events: none;
+  }
+  .gap-spacing-demo__block:is(:hover, :focus-within) > .gap-spacing-demo__moves { opacity: 1; pointer-events: auto; }
+  .gap-spacing-demo__moves :global(button:disabled),
+  vcd-gap-spacing-demo[data-reordering] .gap-spacing-demo__moves { display: none; }
   .gap-spacing-demo__block :global(.project-image) { margin: 0; }
   vcd-gap-spacing-demo[data-reordering] :global(.dev-block-edit-trigger) { opacity: 0; pointer-events: none; }
   .block-demo-actions { position: fixed; right: var(--space-unit); bottom: var(--space-unit); z-index: 100; }
   .gap-spacing-demo__reset-controls { position: fixed; left: var(--space-unit); right: auto; bottom: var(--space-unit); z-index: 100; }
   .gap-spacing-demo__reset-controls :global(.dev-btn) { --dev-btn-hit-inset: 8px; }
   .reorder-demo__status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (any-pointer: coarse) {
+    .gap-spacing-demo__moves { opacity: 1; pointer-events: auto; }
+    .gap-spacing-demo__block[data-block-kind="title"] { min-height: calc(2 * var(--dev-control-height) + 4 * var(--dev-hit-inset)); display: grid; align-items: center; }
+  }
+  @media (any-pointer: coarse) and (max-width: 52em) {
+    .gap-spacing-demo__block > :global(.dev-section-drag-handle) { left: calc(-1 * var(--move-gutter)); }
+  }
   @media (pointer: coarse) {
     .dev-gap-toolbar__pill { opacity: 1; pointer-events: auto; }
     .gap-spacing-demo__block > :global(.dev-section-drag-handle) { opacity: 1; pointer-events: auto; }

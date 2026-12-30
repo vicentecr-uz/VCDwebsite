@@ -47,7 +47,9 @@ export function initializeDemo(host: HTMLElement) {
   let loading = false;
   let activeImage = thumbnail;
   let frame = 0;
-  let following = false;
+  let intersecting = false;
+  let hintPending = true;
+  const visible = () => intersecting && !document.hidden && !signal.aborted;
   type Breakpoint = 'mobile' | 'tablet' | 'desktop';
   type LensConfig = { diameter: number; zoom: number; zRadius: number; bevelWidth: number; rimWidth: number; sheen: number; sheenInset: number; sheenWidth: number; colourPickup: number; glowStrength: number; glowSpread: number; refraction: number; edgeHighlight: number; specular: number; shadowOpacity: number; hintX: number; hintY: number };
   const presetDefaults: Record<Breakpoint, LensConfig> = {
@@ -353,10 +355,18 @@ export function initializeDemo(host: HTMLElement) {
 
   function followReveal() {
     if (signal.aborted) return;
-    syncBadges();
+    const reveal = stack.querySelector('[data-preview-reveal]');
+    syncBadges(reveal);
     if (currentImage()?.dataset.imageUpgraded && status.textContent !== 'High-resolution image loaded') status.textContent = 'High-resolution image loaded';
+    if (!visible()) return;
     drawSource();
-    following = Boolean(stack.querySelector('[data-preview-reveal]') || lowBadge.getAnimations().length || highBadge.getAnimations().length);
+    if (!frame && [reveal, lowBadge, highBadge].some(element =>
+      element?.getAnimations().some(animation => animation.playState === 'running'))) {
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        followReveal();
+      });
+    }
   }
 
   function place() {
@@ -457,6 +467,7 @@ export function initializeDemo(host: HTMLElement) {
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hideTooltip(); }, { signal });
 
   function stopHint() {
+    hintPending = false;
     const running = hinting || hintFrame || hintTimer;
     cancelAnimationFrame(hintFrame);
     clearTimeout(hintTimer);
@@ -476,7 +487,7 @@ export function initializeDemo(host: HTMLElement) {
   }
 
   function playHint() {
-    if (!hint || !hintPointer || signal.aborted || pointer) return;
+    if (!hint || !hintPointer || !visible() || !glass || pointer) return;
     stopHint();
     hint.hidden = false;
     const start = { ...position };
@@ -728,7 +739,7 @@ export function initializeDemo(host: HTMLElement) {
     startCoast(velocity);
   };
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) lens.addEventListener(event, release, { signal });
-  host.addEventListener('pointerdown', () => { hideTooltip(); if (hinting) stopHint(); }, { signal });
+  host.addEventListener('pointerdown', () => { hideTooltip(); stopHint(); }, { signal });
   host.addEventListener('keydown', stopHint, { signal });
   lens.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -907,7 +918,8 @@ export function initializeDemo(host: HTMLElement) {
     }
     ++generation;
     upgrade?.destroy();
-    following = false;
+    cancelAnimationFrame(frame);
+    frame = 0;
     setLoadingState(false);
     if (activeImage !== thumbnail) activeImage.remove();
     activeImage = thumbnail;
@@ -917,6 +929,7 @@ export function initializeDemo(host: HTMLElement) {
   }
 
   function toggleLoading() {
+    hintPending = false;
     hideTooltip();
     if (loading) restoreLow();
     else startLoad();
@@ -924,15 +937,6 @@ export function initializeDemo(host: HTMLElement) {
   load.addEventListener('click', toggleLoading, { signal });
 
   reducedMotion.addEventListener('change', () => { if (reducedMotion.matches && springFrame) settle(); }, { signal });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { configure(); }
-  }, { signal });
-  const revealLoop = () => {
-    if (signal.aborted) return;
-    if (following) followReveal();
-    frame = requestAnimationFrame(revealLoop);
-  };
-  frame = requestAnimationFrame(revealLoop);
   const observer = new MutationObserver(followReveal);
   observer.observe(stack, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'data-image-upgraded', 'class'] });
   const resize = new ResizeObserver(() => { configure(); });
@@ -942,33 +946,88 @@ export function initializeDemo(host: HTMLElement) {
   const theme = new MutationObserver(configure);
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
 
+  const glassUnavailable = 'Glass unavailable in this browser. Load and Unload still work.';
+  let positioned = false;
+  let starting = false;
+  let revision = 0;
+
+  function releaseGlass() {
+    revision++;
+    glass?.destroy();
+    glass = undefined;
+    delete lens.dataset.ready;
+  }
+
   async function initialize() {
+    if (!visible() || glass || starting) return;
+    starting = true;
+    const run = revision;
     try {
-      await currentImage().decode();
-      await document.fonts.ready;
-      if (signal.aborted) return;
-      if (!context || !maskContext) throw new Error('Canvas unavailable');
-      configure();
-      drawSource();
+      if (!positioned) {
+        await thumbnail.decode();
+        await document.fonts.ready;
+        if (!visible() || run !== revision) return;
+        if (!context || !maskContext) throw new Error('Canvas unavailable');
+        configure();
+        position = { x: root.clientWidth * 0.76 - config.diameter / 2, y: root.clientHeight * 0.31 - config.diameter / 2 };
+        positioned = true;
+      }
       lens.hidden = false;
-      position = { x: root.clientWidth * 0.76 - config.diameter / 2, y: root.clientHeight * 0.31 - config.diameter / 2 };
       configure();
       const instance = await LiquidGlass.init({ root, glassElements: [lens] });
-      if (signal.aborted) { instance.destroy(); return; }
+      if (!visible() || run !== revision) {
+        instance.destroy();
+        return;
+      }
       glass = instance;
-      if (signal.aborted) return;
       drawSource();
       lens.dataset.ready = '';
-      status.textContent = '';
-      playHint();
+      if (status.textContent === glassUnavailable) status.textContent = '';
+      if (hintPending) playHint();
     } catch (error) {
-      if (signal.aborted) return;
+      if (!visible() || run !== revision) return;
+      glass?.destroy();
+      glass = undefined;
       lens.hidden = true;
-      status.textContent = 'Glass unavailable in this browser. Load and Unload still work.';
+      status.textContent = glassUnavailable;
       console.error('Image magnifier:', error);
+    } finally {
+      starting = false;
+      if (run !== revision && visible()) void initialize();
     }
   }
-  initialize();
+
+  function syncVisibility() {
+    if (signal.aborted) return;
+    if (visible()) {
+      followReveal();
+      void initialize();
+    } else {
+      if (hinting) stopHint();
+      stopSpring();
+      cancelAnimationFrame(frame);
+      frame = 0;
+      releaseGlass();
+    }
+  }
+  const visibility = new IntersectionObserver(entries => {
+    intersecting = entries[entries.length - 1].isIntersecting;
+    syncVisibility();
+  });
+  visibility.observe(host);
+  document.addEventListener('visibilitychange', syncVisibility, { signal });
+
+  function watchDensity() {
+    const density = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+    density.addEventListener('change', () => {
+      watchDensity();
+      releaseGlass();
+      configure();
+      void initialize();
+    }, { once: true, signal });
+  }
+  watchDensity();
+
   function dispose() {
     if (signal.aborted) return;
     stopHint();
@@ -978,6 +1037,7 @@ export function initializeDemo(host: HTMLElement) {
     if (pointerId !== undefined && lens.hasPointerCapture(pointerId)) lens.releasePointerCapture(pointerId);
     lifecycle.abort();
     generation += 1;
+    visibility.disconnect();
     observer.disconnect();
     resize.disconnect();
     theme.disconnect();
@@ -987,7 +1047,7 @@ export function initializeDemo(host: HTMLElement) {
     indicators.destroy();
     cancelAnimationFrame(frame);
     upgrade?.destroy();
-    glass?.destroy();
+    releaseGlass();
   }
   window.addEventListener('pagehide', (event) => { if (!event.persisted) dispose(); }, { signal });
   return dispose;

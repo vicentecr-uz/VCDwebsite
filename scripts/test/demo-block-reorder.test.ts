@@ -232,3 +232,45 @@ test('re-lifts a block while its drop is settling', async () => {
   reorder.destroy();
   expect(document.documentElement.classList.contains('is-section-reorder-holding')).toBe(false);
 });
+
+test('single taps move the same block and gap, announce its position and keep focus on a valid move', () => {
+  const win = new Window();
+  const root = win.document.body as unknown as HTMLElement;
+  root.innerHTML = `<div data-reorder-demo-list>
+    ${['One', 'Two', 'Three'].map((title) => `<article data-reorder-demo-block data-title="${title}">
+      <button data-reorder-demo-handle></button>
+      <button data-reorder-demo-move="up"></button>
+      <button data-reorder-demo-move="down"></button>
+    </article>`).join('')}
+  </div><div class="reorder-demo__status"></div><button data-reorder-demo-reset></button>`;
+  const settled = mock(() => {});
+  const reorder = createDemoBlockReorder(root, { onSettle: settled });
+  const original = reorder.getOrder();
+  const [first, middle, last] = original;
+  const up = middle.querySelector<HTMLButtonElement>('[data-reorder-demo-move="up"]')!;
+  const down = middle.querySelector<HTMLButtonElement>('[data-reorder-demo-move="down"]')!;
+  const status = root.querySelector('.reorder-demo__status')!;
+  middle.style.setProperty('--demo-block-gap', '64px');
+  up.click();
+  expect(reorder.getOrder()).toEqual([middle, first, last]);
+  expect(middle.style.getPropertyValue('--demo-block-gap')).toBe('64px');
+  expect(status.textContent).toBe('Two · 1');
+  expect(up.disabled).toBe(true);
+  expect(root.ownerDocument.activeElement).toBe(down);
+  up.click();
+  expect(settled).toHaveBeenCalledTimes(1);
+  down.click();
+  expect(root.ownerDocument.activeElement).toBe(down);
+  down.click();
+  expect(reorder.getOrder()).toEqual([first, last, middle]);
+  expect(status.textContent).toBe('Two · 3');
+  expect(down.disabled).toBe(true);
+  expect(root.ownerDocument.activeElement).toBe(up);
+  reorder.restore(original);
+  expect(down.disabled).toBe(false);
+  expect(up.disabled).toBe(false);
+  expect(status.textContent).toBe('');
+  reorder.destroy();
+  up.click();
+  expect(reorder.getOrder()).toEqual(original);
+});

@@ -33,7 +33,7 @@ function setup({ sourceAspect = 16 / 9, initialAspect = 'original', initialState
     preview.getBoundingClientRect = () => stageRect;
   };
   const captures = new Set<number>();
-  const pointer = (target: Element, type: string, values: Record<string, number> = {}) => {
+  const pointer = (target: Element, type: string, values: Record<string, number | string> = {}) => {
     const event = new win.Event(type, { bubbles: true, cancelable: true }) as Event & Record<string, unknown>;
     Object.assign(event, { button: 0, pointerId: 4, clientX: 200, clientY: 150 }, values);
     target.dispatchEvent(event);
@@ -568,5 +568,49 @@ test('locked keyboard pan stays clamped and relocking an outside crop clamps it'
   h.constraint.click();
   expect(h.api.getState().locked).toBe(true);
   expect(h.api.getState().crop.cx).toBeLessThanOrEqual(1 - h.api.getState().crop.w / 2);
+  h.api.destroy();
+});
+
+test('vertical wheel scroll passes through the large crop while the panel retains two-axis pan', () => {
+  const h = setup();
+  const wheel = { deltaX: 1, deltaY: 30, deltaMode: 0 };
+  expect(h.pointer(h.stage(), 'wheel', wheel).defaultPrevented).toBe(false);
+  expect(h.pointer(h.preview, 'wheel', wheel).defaultPrevented).toBe(true);
+  h.api.destroy();
+});
+
+test('crop changes report the settled centre and zoom and clean up when remounted', async () => {
+  const h = setup();
+  const stage = h.stage();
+  stage.focus();
+  expect(stage.getAttribute('aria-description')).toContain('125%');
+  for (const key of ['ArrowRight', '+']) h.document.querySelector('.dev-crop-stage')!.dispatchEvent(new h.win.KeyboardEvent('keydown', { key }));
+  const status = stage.querySelector('[role="status"]')!;
+  expect(status.textContent).toBe('');
+  await new Promise((resolve) => h.win.setTimeout(resolve, 250));
+  expect(status.textContent).toBe('Crop centre 52% from left, 50% from top. Zoom 137.5%.');
+  expect(h.preview.getAttribute('aria-description')).toBe(status.textContent);
+  expect(h.preview.querySelector('[role="status"]')!.textContent).toBe('');
+  h.api.destroy();
+  expect(h.preview.querySelector('[role="status"]')).toBeNull();
+});
+
+test('touch on the main image waits for horizontal intent and keeps page swipes out of the crop', () => {
+  const h = setup();
+  const stage = h.stage();
+  stage.setPointerCapture = (id: number) => h.captures.add(id);
+  stage.releasePointerCapture = (id: number) => h.captures.delete(id);
+  stage.hasPointerCapture = (id: number) => h.captures.has(id);
+  const before = h.api.getState().crop;
+  h.pointer(stage, 'pointerdown', { pointerType: 'touch' });
+  h.pointer(stage, 'pointermove', { pointerType: 'touch', clientX: 202, clientY: 149 });
+  h.pointer(stage, 'pointermove', { pointerType: 'touch', clientX: 205, clientY: 161 });
+  h.pointer(stage, 'pointercancel');
+  expect(h.api.getState().crop).toEqual(before);
+  h.pointer(stage, 'pointerdown', { pointerType: 'touch' });
+  h.pointer(stage, 'pointermove', { pointerType: 'touch', clientX: 228, clientY: 154 });
+  h.pointer(stage, 'pointerup');
+  expect(h.api.getState().crop.cx).toBeLessThan(before.cx);
+  expect(h.api.getState().crop.cy).toBe(before.cy);
   h.api.destroy();
 });
