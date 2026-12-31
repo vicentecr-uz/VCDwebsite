@@ -13,6 +13,8 @@ async function dependencies(file, source) {
   await walkAsync(ast, (node) => {
     if (is.frontmatter(node)) scripts.push(node.value);
     if (is.element(node) && node.name === 'script') {
+      const type = node.attributes.find((attr) => attr.name === 'type')?.value.split(';')[0].trim().toLowerCase();
+      if (type && !/^(?:module|(?:text|application)\/(?:javascript|ecmascript|typescript))$/.test(type)) return;
       for (const child of node.children) if (is.text(child)) scripts.push(child.value);
     }
   });
@@ -46,7 +48,8 @@ import Button from './Button.astro';
 import Project from '../project/Project.astro';
 ---
 <Button />
-<script>void import('../../pages/preview?raw')</script>`;
+<script type="application/json">{"label":"Ready"}</script>
+<script type="module">void import('../../pages/preview?raw')</script>`;
   expect(await featureImports(file, source)).toHaveLength(2);
   expect(await featureImports(file, source.replace('../project/', './').replace('../../pages/', '../../lib/'))).toEqual([]);
   const island = 'src/components/base-ui/Example.tsx';
