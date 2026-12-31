@@ -8,9 +8,15 @@ Use the components and patterns listed on `/styles`. Build UI by assembling exis
 
 A component in `src/components/ui/` owns its padding, gap and radius, as `Menu` does. A call site composes it and never re-sets those; to change one, change the component (or add a variant to it) so every instance moves together. `scripts/test/dev-chrome-ownership.test.ts` enforces this.
 
+## Composition examples
+
+- [VersionMenu](../../src/components/ui/VersionMenu.astro) combines Button, Menu and Hairline. A new menu can compose these parts directly. Keep its data and commands in the feature. Promote the combination when another feature needs the same interaction.
+- [EditorSelectField](../../src/components/ui/EditorSelectField.astro) wraps [EditorSelect](../../src/components/base-ui/EditorSelect.tsx) in Field. Field owns label layout. Base UI owns keyboard and focus behaviour. Add a reusable field variant at the appropriate layer so call sites never duplicate either.
+- [StylesDocumentation](../../src/components/StylesDocumentation.astro) renders working examples. Exercise new states there and in the real consumer. Check the affected keyboard, disabled and empty states.
+
 ## When a component does not exist
 
-The rule is in the [index](../interface-conventions.md#when-the-component-does-not-exist): stop, say what is missing, build it into the design system (properly, or good-enough with at most two rounds of iteration), and file an issue to finish it. A good-enough component carries a `good-enough: #<issue>` comment at the top of its file until the issue closes; `interface-docs.test.ts` checks every such marker names an issue. Do not hand-style a one-off at the call site.
+Follow the [decision steps](../interface-conventions.md#when-the-component-does-not-exist). Do not import pages, project components or reports into shared controls. Use inputs, slots and events. The [interface docs test](../../scripts/test/interface-docs.test.ts) checks issue references for provisional components.
 
 ## Buttons
 
