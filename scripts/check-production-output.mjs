@@ -20,6 +20,10 @@ const INSPECTOR_MARKERS = [
   '/src/lib/agentationDev',
   '/src/lib/lapseDev',
   'vcd-record',
+  'vcd-ask',
+  'data-dev-ask',
+  'data-ask-',
+  'dev-task-card',
 ];
 const AUTHORING_CONTROLS = [
   'data-dev-text-actions',

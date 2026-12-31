@@ -177,6 +177,31 @@ Production output prunes pages that no link reaches, so `UNLINKED_ROUTES` in `sc
 
 `/sabi` is a hero page served at [sabi.vicentecr.uz](https://sabi.vicentecr.uz), so it ships through `UNLINKED_ROUTES` rather than a link from Home. `functions/_middleware.ts` serves it at the subdomain's root and redirects any `/sabi` path on either host to the subdomain; `public/_routes.json` limits the middleware to those paths, `/` and the existing `/api/*`, so other requests skip it. Its canonical URL is the subdomain.
 
+## Ask for a change
+
+In Edit, the block menu (right-click a block, or click its six-dot handle) ends with **Ask for a change**. The block it was opened on is what the request is about. Typing words that match no command leaves only that row, and Enter carries them into the request.
+
+Each request gets its own worktree, branch (`feat/ask-<id>`), agent and preview, up to three at a time. The checkout the owner is editing is never written to.
+
+1. The browser sends the page address, the block's selector, markup, text, size and computed styles, the source files behind it (from Vite's scoped style ids and the block type), the viewport and the theme. The server adds a picture of the area as saved and, when the debug recorder is on, its last few entries.
+2. `claude` runs on the owner's subscription in the new worktree. When it finishes, the page and every changed module are requested from the preview; an error goes back to the agent once.
+3. **See it** lays the preview over the page at the same block and theme, with **Before** and **After**. The page underneath keeps its unsaved edits, which **After** does not include; saved content is copied across each time it opens.
+4. **Keep** runs the type, lint and comment checks and saves the change to its branch on this Mac. Nothing leaves the Mac. If checks fail, the preview stays available and the diagnostics stay in the local log. Try **Keep** again or use **Reply** to ask for a fix. The editor sends your reply without the check output. Review the new result and choose **Keep** again. **Discard** deletes the worktree and branch.
+5. **Pull request…** shows everything that would become public: the title, which can be edited, the description, every file name and every changed line. Words that also appear in the content documents are pointed out. **Open pull request** then sends exactly that version, as one commit on the public commit it was made from. If the change was made on unpublished work, it is first moved onto the published site and goes back to step 3 to be seen and kept again. Nothing merges.
+
+Every ending is appended to `.dev-session/ask/log.jsonl` with the request, block, replies, outcome and timings. A request that keeps coming back is something the editor should learn to do itself. Details of an unexpected failure are in `.dev-session/ask/<id>.log`.
+
+### Security
+
+This lets a web page start an agent, so each layer assumes the one before it failed.
+
+- **Who may ask** (`scripts/lib/ask-gate.mjs`): only `POST` with a JSON body, from a loopback connection, for `localhost`, `127.0.0.1` or `<port>.dev.vicentecr.uz` on this server's own port, with a matching `Origin` and a per-start token. Behind the private proxy the caller must be this Mac itself, so other Tailscale devices, tunnels and the online editor cannot use it. It exists only on macOS, because the sandbox does.
+- **What the agent may do** (`scripts/lib/ask-agent.mjs`): read the code in its own worktree and edit `src/` and `public/`. `src/content/` is closed to it. It has no shell, network, MCP servers, hooks or user settings. Page text is fenced as data.
+- **What its code may do** (`scripts/lib/ask-sandbox.mjs`): the preview and the checks run under `sandbox-exec` with no outbound network, no reads from the home folder outside the worktree, no writes to source or Git, and no other programs. The dev server refuses API writes that come from a preview, and never serves the folder that holds requests and logs.
+- **What may leave** (`scripts/lib/ask-publish.mjs`): nothing, until the owner has been shown the exact lines, names and title and presses **Open pull request**. The server ties that approval to the Git tree it displayed and refuses any other. If a check can't finish, or a change can't be shown as lines, it stays local. The wording check is a prompt to look, not a guarantee. Only a branch this request pushed is ever updated or deleted on GitHub. Every changed path is re-checked and committed before the preview renders it (`scripts/lib/ask-tools.mjs`). Git hooks are off for these pushes because the pre-push hook would run the agent's code outside the sandbox; CI runs the full checks on the pull request.
+
+Production output contains none of it: `scripts/production-boundary.mjs` empties the component and `scripts/check-production-output.mjs` fails on its markers.
+
 ## Key implementation files
 
 - `src/components/DevTextEditor.astro` — text/spacing Save bar, section changes, pending media batches, content/style publish UI

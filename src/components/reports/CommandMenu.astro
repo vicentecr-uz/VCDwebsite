@@ -1,6 +1,9 @@
 ---
 import Hairline from '../ui/Hairline.astro';
 import Keycap from '../ui/Keycap.astro';
+import Button from '../ui/Button.astro';
+import PanelActions from '../ui/PanelActions.astro';
+import TextArea from '../ui/TextArea.astro';
 import searchIcon from 'lucide-static/icons/search.svg?raw';
 import { sizeIcon } from '../../lib/icons';
 import '../../styles/reportPrototypes.css';
@@ -17,6 +20,7 @@ const commands = contextual ? [
   ['Outline', 'Edit sections', '', 'sections'],
   ['Block', 'Duplicate', '', 'duplicate'],
   ['Block', 'Delete', '', 'delete'],
+  ['Agent', 'Ask for a change', '', 'ask'],
 ] : [
   ['Insert', 'Image', ''], ['Insert', 'Text section', ''], ['Insert', 'Section header', ''], ['Insert', 'Carousel', ''], ['Insert', 'Interactive demo', ''],
   ['Page', 'Page settings', ''], ['Page', 'Save', '⌘ S'], ['Page', 'Save & Publish', '⌘ ⇧ S'], ['Page', 'Preview on Mobile', '⌥ 3'],
@@ -44,6 +48,15 @@ const commands = contextual ? [
     <li class="command__empty proto-status" data-empty hidden>No matches</li>
   </ul>
   {!contextual && <Hairline />}
+  {contextual && (
+    <form class="command__ask" data-ask-form hidden>
+      <TextArea label="Ask for a change" rows={3} maxRows={8} data-ask-text />
+      <PanelActions>
+        <Button label="Back" emphasis="ghost" data-ask-back />
+        <Button label="Ask" emphasis="filled" type="submit" />
+      </PanelActions>
+    </form>
+  )}
   {!contextual && <p class="command__status proto-status" role="status" data-status>↑ ↓ ↵</p>}
 </div>
 
@@ -58,12 +71,15 @@ const commands = contextual ? [
     const root = document.querySelector<HTMLElement>('[data-command]');
     if (!root) return;
     const scope = createPageScope();
-    const contextual = root.hasAttribute('data-contextual');
+    const contextual = import.meta.env.DEV && root.hasAttribute('data-contextual');
     const actions = new Map<string, () => void>();
     let previousFocus: HTMLElement | null = null;
+    let asked: { element: HTMLElement; exact: Element } | null = null;
+    let askDraft = '';
     const close = (restoreFocus = false) => {
       if (!contextual || !root.matches(':popover-open')) return;
       root.hidePopover();
+      setAsking(false);
       input.setAttribute('aria-expanded', 'false');
       if (restoreFocus) previousFocus?.focus({ preventScroll: true });
     };
@@ -71,6 +87,20 @@ const commands = contextual ? [
     const list = root.querySelector<HTMLElement>('[data-list]')!;
     const status = root.querySelector<HTMLElement>('[data-status]');
     const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+    const askForm = import.meta.env.DEV ? root.querySelector<HTMLFormElement>('[data-ask-form]') : null;
+    const askText = import.meta.env.DEV ? root.querySelector<HTMLTextAreaElement>('[data-ask-text]') : null;
+    const setAsking = (asking: boolean, words = '') => {
+      if (!askForm || !askText || askForm.hidden === !asking) return;
+      if (!asking) askDraft = askText.value;
+      askForm.hidden = !asking;
+      [...root.children].forEach((child) => { if (child !== askForm) (child as HTMLElement).hidden = asking; });
+      asked?.element.toggleAttribute('data-ask-target', asking);
+      if (!asking) return;
+      askText.value = words || askDraft;
+      clampToViewport(root, root.offsetLeft, root.offsetTop);
+      askText.focus({ preventScroll: true });
+      askText.setSelectionRange(askText.value.length, askText.value.length);
+    };
     const items = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
     let active = 0;
 
@@ -89,7 +119,8 @@ const commands = contextual ? [
       let group = '';
       for (const item of items) {
         const text = `${item.dataset.group} ${item.dataset.label}`.toLowerCase();
-        item.hidden = (contextual && !actions.has(item.dataset.commandAction!)) || !words.every((word) => text.includes(word));
+        const fits = item.dataset.commandAction === 'ask' || words.every((word) => text.includes(word));
+        item.hidden = (contextual && !actions.has(item.dataset.commandAction!)) || !fits;
         // A group heading is the first visible row of each group.
         item.toggleAttribute('data-heading', !item.hidden && item.dataset.group !== group);
         if (!item.hidden) group = item.dataset.group!;
@@ -99,6 +130,10 @@ const commands = contextual ? [
     };
     const run = (item?: HTMLElement) => {
       if (!item) return;
+      if (item.dataset.commandAction === 'ask') {
+        const typed = input.value.trim();
+        return setAsking(true, item.dataset.label!.toLowerCase().includes(typed.toLowerCase()) ? '' : typed);
+      }
       if (contextual) {
         const action = actions.get(item.dataset.commandAction!);
         close(true);
@@ -138,6 +173,8 @@ const commands = contextual ? [
     });
     if (contextual) {
       const BLOCK_SELECTOR = ':is([data-dev-section-deletable], [data-dev-section-reorderable])[data-dev-spacing-document][data-dev-spacing-path]';
+      const REGION_SELECTOR = '#site-wrapper :is([data-site-row], .project-grid__item, header, footer, nav, section, article, main > *)';
+      const CHROME_SELECTOR = '.dev-surface, .dev-overlay, [data-dev-mode-only], [popover], dialog';
       let focusBeforePress: Element | null = null;
       const allowed = () => {
         const html = document.documentElement;
@@ -151,11 +188,14 @@ const commands = contextual ? [
           return false;
         }
       };
-      const populate = (target: Element) => {
+      const populate = (target: Element, region = false) => {
         const block = target.closest<HTMLElement>(BLOCK_SELECTOR);
         const blockImages = block?.querySelectorAll<HTMLElement>('[data-dev-image-target]');
         const image = target.closest<HTMLElement>('[data-dev-image-target]') ?? (blockImages?.length === 1 ? blockImages[0] : null);
         actions.clear();
+        const element = block ?? image ?? (region ? target.closest<HTMLElement>(REGION_SELECTOR) : null);
+        asked = element && { element, exact: target };
+        if (asked && document.documentElement.hasAttribute('data-dev-ask-ready')) actions.set('ask', () => {});
         for (const item of items) {
           const key = item.dataset.commandAction!;
           if (key === 'delete') {
@@ -216,7 +256,7 @@ const commands = contextual ? [
         if (!target || target.closest('input, textarea, select, video, media-controller')) return;
         const field = target.closest('[contenteditable="true"], [contenteditable="plaintext-only"]');
         if (field && focusBeforePress && field.contains(focusBeforePress)) return;
-        if (!populate(target)) return;
+        if (!populate(target, event.type === 'contextmenu' && !target.closest(CHROME_SELECTOR) && !target.closest('a[href]'))) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         const rect = target.getBoundingClientRect();
@@ -241,6 +281,25 @@ const commands = contextual ? [
         if (event.relatedTarget && !root.contains(event.relatedTarget as Node)) close();
       });
       scope.listen(window, 'vcd:dev-mode-change', close.bind(null, false));
+      scope.listen(root, 'click', (event) => {
+        if (!(event.target as Element).closest('[data-ask-back]')) return;
+        setAsking(false);
+        input.focus({ preventScroll: true });
+      });
+      scope.listen(askForm, 'keydown', (event) => {
+        if (event.key === 'Escape') { event.preventDefault(); close(true); }
+        if (event.key === 'Enter' && event.target === askText && !event.shiftKey && !event.isComposing) { event.preventDefault(); askForm!.requestSubmit(); }
+        event.stopPropagation();
+      });
+      scope.listen(askForm, 'submit', (event) => {
+        event.preventDefault();
+        const text = askText!.value.trim();
+        if (!text || !asked) return askText!.focus();
+        const target = asked;
+        close();
+        askDraft = '';
+        window.dispatchEvent(new CustomEvent('vcd:dev-ask-send', { detail: { ...target, text, failed: () => { askDraft = text; } } }));
+      });
       scope.listen(window, 'resize', () => close());
     }
     filter();
@@ -363,6 +422,9 @@ const commands = contextual ? [
   }
 
   .command__keys { display: inline-flex; gap: 3px; }
+
+  .command__ask { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+  .command__ask[hidden], .command__search[hidden], .command__list[hidden] { display: none; }
 
   .command__item[aria-selected='true'] :global(.dev-keycap) { background: var(--sys-color-srf); }
   .command__empty { padding: 12px 10px; }

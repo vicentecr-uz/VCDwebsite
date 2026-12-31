@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 
 export const authoringComponents = new Set([
   'DevAssetManager.astro',
+  'DevAsk.astro',
   'DevAwardBadgeSize.astro',
   'DevAwardBlockSize.astro',
   'DevFrameReveal.astro',

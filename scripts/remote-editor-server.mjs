@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 const SESSION_TTL = 30 * 24 * 60 * 60;
 const MAX_BODY = 4096;
 const COOKIE = '__Host-vcd_editor';
-const WRITE_BLOCKS = ['/api/publish', '/api/commit-engine', '/api/style-token', '/api/dev-branch-update'];
+const WRITE_BLOCKS = ['/api/publish', '/api/commit-engine', '/api/style-token', '/api/dev-branch-update', '/api/dev-ask'];
 const HEADERS = { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 

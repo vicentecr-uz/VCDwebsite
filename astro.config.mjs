@@ -77,6 +77,7 @@ import { localCheckoutDevApi } from './scripts/local-checkout-dev-api.mjs';
 import { annotationDevWriter } from './scripts/dev-annotations.mjs';
 import { componentNotesDevApi } from './scripts/dev-component-notes.mjs';
 import { debugRecordDevApi } from './scripts/dev-debug-record.mjs';
+import { askDevApi } from './scripts/dev-ask.mjs';
 import { createSectionRestoreStore } from './scripts/dev-section-restore.mjs';
 import { isSafeContentPath, resolveContentTarget } from './src/lib/devContentTarget.mjs';
 import { buildProjectListSection, projectListError, supportsProjectList } from './src/lib/projectLists.mjs';
@@ -3001,6 +3002,7 @@ export default defineConfig({
     plugins: [
       tailwindcss(),
       productionBoundary(),
+      askDevApi(),
       devAuthoringState(),
       devCanvasShell(),
       devAuthoringRequestQueue(),
@@ -3049,6 +3051,7 @@ export default defineConfig({
       ],
     },
     server: {
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '.dev.vars', '**/.dev-session/**', '**/.debug-records/**', '**/.content.git/**'] },
       watch: {
         ignored: [
           fileURLToPath(new URL('./.claude/worktrees/', import.meta.url)) + '**',
