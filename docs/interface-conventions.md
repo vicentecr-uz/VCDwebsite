@@ -16,10 +16,10 @@ Read this before any site or dev-layer UI work. It holds the rules every UI task
 
 ## When the component does not exist
 
-1. Stop and say which component or page block is missing. Do not style a one-off at the call site.
-2. Build it into `src/components/ui/` (or as a content block) with a specimen on `/styles`: properly, or as a good-enough version marked `good-enough: #<issue>` at the top of its file.
-3. Spend at most two rounds of iteration on a good-enough version.
-4. File a GitHub issue (label and milestone) to finish it, and put its number in the marker.
+1. A new combination is feature work. Compose existing controls now, passing data and actions from the feature. See [worked examples](interface/components.md#composition-examples).
+2. For a missing state or slot, extend its owner with a compatible API. For a genuinely missing control or editable block, name the gap, build the smallest reusable piece and add a specimen on `/styles` with a focused test.
+3. Ask before an unresolved product choice or incompatible change. Follow the normal delivery and sign-off rules.
+4. For a provisional version, limit iteration to two rounds and track the remaining work in a labelled GitHub issue with a milestone. Put `good-enough: #<issue>` at the top of its file.
 
 ## Doing X? Read Y
 
