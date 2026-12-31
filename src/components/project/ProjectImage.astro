@@ -67,7 +67,6 @@ interface Props {
   cropId?: string;
   /** Stack rhythm before this block (parent-owned). */
   spacing?: ProjectStackSpacing;
-  /** Per-breakpoint width constraint (30–90%, or 100 / omitted for full width). */
   constrained?: ImageGridConstrained;
   centered?: boolean;
   mobileHeight?: '35' | '40' | '50' | '60';
@@ -114,7 +113,7 @@ const {
   path,
   cropId,
   spacing = 'group',
-  constrained: constrainedProp = false,
+  constrained: constrainedProp,
   centered = false,
   mobileHeight,
   loading,
@@ -155,7 +154,7 @@ const { hasCrop, normalized } = resolveInlineImageCrop(src, suppliedVariants, {
   srcDims,
 });
 
-const resolvedConstrained = resolveImageGridConstrained(constrainedProp);
+const resolvedConstrained = resolveImageGridConstrained(constrainedProp, isLead || mobileInset ? 100 : 'text');
 const constrainedStyle = imageGridConstrainedStyle(resolvedConstrained);
 const hasWidthConstraint = imageHasWidthConstraint(resolvedConstrained);
 const editable = import.meta.env.DEV && !!documentKey && Array.isArray(path) && path.length > 0;
@@ -196,8 +195,7 @@ const editAttrs = editable
       captionInk,
       captionPosition: captionPositionProp,
       captionReveal,
-      ...(isLead ? {} : { constrained: constrainedProp, centered, maxVh }),
-      ...(isLead ? {} : { authoredConstrained: Astro.props.constrained }),
+      ...(isLead ? {} : { constrained: resolvedConstrained, authoredConstrained: constrainedProp, centered, maxVh }),
       mobileInset,
       videoAudio: audio,
     })

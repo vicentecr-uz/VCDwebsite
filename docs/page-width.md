@@ -33,7 +33,7 @@ same point.
 | --- | --- |
 | `min-width: 56em` | **Desktop.** `.site-columns` becomes rail + content. Case studies show the rail and its `On this page` outline and hide the top bar and inline title; write-ups move `← Index` into the sticky aside and show the aside title. In JS use `matchMedia('(min-width: 56em)')`. |
 | `min-width: 70em` | The write-up aside shows its contents list. Below it the aside is too narrow for links. |
-| `max-width: 40em` | **Phone.** Body size and `--space-unit` step down, `--site-gutter` is `2rem`, full-column media bleeds to the viewport edge. |
+| `max-width: 40em` | **Phone.** Body size and `--space-unit` step down, `--site-gutter` is `2rem`, media set to full width can bleed to the viewport edge. |
 | `48em` | Tablet and phone split for the in-page title control below. |
 
 ## Column caps
@@ -91,6 +91,19 @@ content column from `56em`, where they also start at the leading edge.
 A block's constrained width is a fraction of `--page-media-max-width`, wrapped
 in `min(100%, …)`, never a plain percentage of its column. Keep it that way:
 `calc(54rem * 0.8)` is an absolute length that would overflow a narrow phone.
+
+## Phone media defaults
+
+Single images, inline videos and carousels without a saved width use **Match text**
+on mobile. Desktop and tablet still default to 100%. A saved width inherits from
+desktop to tablet to mobile as before. Resetting the last width override restores
+the defaults. For a mixed grid and carousel, the mobile layout determines the
+default. Grids keep their full width and nested carousels fill their cell.
+
+Use **Full bleed** for an image or **Full** for a carousel when the extra size
+matters. Save keeps an explicit `constrained.mobile: 100` even if every width
+is 100%. Lead images use their own inset switch and default to inset. Their
+full-bleed choice is `mobileInset: false`.
 
 ## In-page section title visibility
 

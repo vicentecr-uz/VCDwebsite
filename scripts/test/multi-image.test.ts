@@ -278,7 +278,7 @@ test('mobile bleed eligibility follows the mobile layout', () => {
   const gridEverywhere = mount(base);
   assert.deepEqual(gridEverywhere.slides.map((slide) => slide.dataset.mobileBleedEligible), ['false', 'false', 'false']);
   document.body.replaceChildren();
-  const carouselOnMobile = mount({ ...base, layout: { mobile: 'carousel' } });
+  const carouselOnMobile = mount({ ...base, layout: { mobile: 'carousel' }, constrained: { mobile: 100 } });
   assert.deepEqual(carouselOnMobile.slides.map((slide) => slide.dataset.mobileBleedEligible), ['true', 'true', 'true']);
   document.body.replaceChildren();
   const gridOnMobile = mount({ type: 'imageCarousel', layout: { mobile: 'grid' } });
